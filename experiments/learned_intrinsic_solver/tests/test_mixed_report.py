@@ -622,6 +622,7 @@ class TestMixedReport(unittest.TestCase):
                             "nan_step": None if epoch == 15 else 120,
                             "max_penetration_r": 0.18,
                             "final_inverted_cells": 0,
+                            "max_inverted_cells": 0 if epoch == 15 else 640,
                             "gif": "stack_collide.gif",
                             "frames": ["stack_collide_f0000.png", "stack_collide_f0300.png"],
                             "key_frame": "stack_collide_f0300.png",
