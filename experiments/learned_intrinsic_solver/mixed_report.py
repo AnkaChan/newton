@@ -562,6 +562,70 @@ def _per_trajectory_relative_residual_plot(samples, iterations):
     )
 
 
+def _sequence_caption(s) -> str:
+    text = (
+        f"{_text(s.get('bodies'))} bodies, {_text(s.get('cells'))} cells, kappa {_number(s.get('kappa'))}, "
+        f"{_text(s.get('steps_done'))}/{_text(s.get('steps'))} steps"
+    )
+    if s.get("nan_step") is not None:
+        text += f", non-finite energy at step {_text(s['nan_step'])}"
+    text += f", max penetration {_number(s.get('max_penetration_r'))} r"
+    text += f", inverted cells at the end {_text(s.get('final_inverted_cells'))}"
+    return text
+
+
+def _renders_html(renders) -> str:
+    """Every rendered sequence of every rendered epoch (`render_scenes` index.json attached by the publisher as
+    report["renders"]): the newest epoch's GIFs inline, earlier epochs as key frames linking to their GIFs; the
+    files live in the sibling renders artifact (`slug`)."""
+    if not isinstance(renders, dict):
+        return ""
+    epochs = [m for m in renders.get("epochs") or [] if isinstance(m, dict) and isinstance(m.get("epoch"), int)]
+    if not epochs:
+        return ""
+    slug = renders.get("slug")
+    base = f"../{slug}" if slug else "renders"
+    every = renders.get("every")
+    cadence = f"every {_text(every)} epochs" if isinstance(every, int) and every > 0 else "selected epochs"
+    parts = [
+        '<section id="renders"><h2>Rendered sequences</h2>',
+        f'<p class="muted">Inference-only rollouts of the saved checkpoints ({cadence}, plus the latest epoch when requested): '
+        f"{_text(renders.get('queries_per_step', epochs[-1].get('queries_per_step', 8)))} network queries per physical step, no candidate noise, "
+        f"one frame per {_text(epochs[-1].get('frame_every', 5))} steps (the GIFs play at one third of real time). "
+        f"Newest epoch animated, earlier epochs as key frames; every image links to its GIF. "
+        f'<a href="{_text(base)}/index.html">Full gallery</a> · updated {_text(renders.get("updated_at"))}.</p>',
+    ]
+    for i, ep in enumerate(sorted(epochs, key=lambda m: -m["epoch"])):
+        d = f"{base}/epoch_{ep['epoch']:04d}/"
+        parts.append(
+            f'<h3>Epoch {_text(ep["epoch"])} <span class="muted">({_text(ep.get("checkpoint"))}, rendered {_text(ep.get("rendered_at"))})</span></h3>'
+        )
+        parts.append('<div class="grid wide">' if i == 0 else '<div class="grid">')
+        for s in ep.get("sequences") or []:
+            if not isinstance(s, dict):
+                continue
+            if not s.get("gif"):
+                parts.append(
+                    f"<figure><figcaption><strong>{_text(s.get('title'))}</strong><br>{_sequence_caption(s)}</figcaption></figure>"
+                )
+                continue
+            gif = d + s["gif"]
+            src = gif if i == 0 else d + (s.get("key_frame") or s["gif"])
+            links = " ".join(
+                f'<a href="{_text(d + f)}">{_text(f.rsplit("_f", 1)[-1][:-4])}</a>'
+                for f in s.get("frames") or []
+                if isinstance(f, str)
+            )
+            parts.append(
+                f'<figure><a href="{_text(gif)}"><img src="{_text(src)}" alt="{_text(s.get("title"))}" loading="lazy"></a>'
+                f"<figcaption><strong>{_text(s.get('title'))}</strong><br>{_sequence_caption(s)} · "
+                f'<a href="{_text(gif)}">GIF</a> · key frames (step): {links}</figcaption></figure>'
+            )
+        parts.append("</div>")
+    parts.append("</section>")
+    return "\n".join(parts)
+
+
 def _board_html() -> str:
     """The 留言板 section (Anka, 2026-10-02): messages are comments on a GitHub gist (env LIDO_BOARD_GIST = gist id);
     the page lists the latest comments through GitHub's public API and links to the gist for posting. Empty when
@@ -698,6 +762,7 @@ def write_mixed_report(output, report, *, updated_at=None):
         _atomic_text(output / f"{name}.csv", buffer.getvalue())
     failure = report.get("failure")
     board_html = _board_html()
+    renders_html = _renders_html(report.get("renders"))
     failure_html = (
         f'<section class="failure"><h2>Training failure</h2><pre>{escape(json.dumps(failure, indent=2))}</pre></section>'
         if failure
@@ -824,6 +889,7 @@ def write_mixed_report(output, report, *, updated_at=None):
 *{{box-sizing:border-box}}body{{font:17px/1.6 system-ui,sans-serif;max-width:1100px;margin:32px auto;padding:0 20px;color:#20323b;background:#f8fafb}}
 a{{color:#087c91}}img,svg{{display:block;width:100%;height:auto;background:white;border-radius:12px}}pre{{white-space:pre-wrap;word-break:break-word;font-size:13px}}
 .status{{background:#e6f2f4;padding:18px;border-radius:10px}}h1{{line-height:1.2}}h2{{font-size:22px}}.muted{{color:#526174;font-size:14px}}
+.grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}}.grid.wide{{grid-template-columns:repeat(auto-fill,minmax(480px,1fr))}}figure{{margin:0}}figcaption{{font-size:13px;color:#526174}}#renders img{{border:1px solid #e5eaf2}}
 .legend span{{margin-right:20px}}.failure{{padding:18px;border:1px solid #c63645;border-radius:10px;background:#fff5f5}}code{{font-size:13px}}table{{border-collapse:collapse;width:100%}}td,th{{padding:7px;border-bottom:1px solid #e5eaf2;text-align:left}}details{{margin:18px 0}}summary{{cursor:pointer}}section{{margin:28px 0}}
 @media(max-width:600px){{table{{table-layout:fixed;font-size:14px}}td,th{{padding:6px 4px;overflow-wrap:anywhere}}}}
 </style></head><body><main>
@@ -836,6 +902,7 @@ Available solver iterations: K = {escape(counts_k)} · Physical timesteps: H = {
 <p>{selection_text}<br>
 Validation energy: {_number(validation.get("mean_before_joule"))} → {_number(validation.get("mean_after_joule"))} J after one update. Descent: {descent_text}; first-update failures: {escape(validation.get("first_update_failed_count", "Not evaluated"))}; all validation failures: {escape(validation.get("failed_count", "Not evaluated"))}.</p>
 {board_html}
+{renders_html}
 {failure_html}<img src="loss_curve.svg" alt="Training objective and validation first-update objective, validation descent rate, physical energy, selection metric, physical survivors, and learning rate by epoch">
 <section><h2>Within-epoch history</h2>
 <p class="muted">Every {escape(config.get("tick_updates", 0))} updates all ranks pause and rank 0 records a tick: the running training loss since the previous tick and a cheap validation on {escape(config.get("tick_scene_count", 4))} held-out scenes ({escape(len(report.get("ticks") or []))} ticks so far). Epoch-end values are drawn in red.</p>

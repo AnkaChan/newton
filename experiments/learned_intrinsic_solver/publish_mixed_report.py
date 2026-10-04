@@ -56,6 +56,12 @@ def prepare_public_report(run, output, *, training_running=None, seen_training=F
         metrics_time = "Waiting for first epoch metrics"
     progress_file = run / "progress.json"
     report["progress"] = json.loads(progress_file.read_text()) if progress_file.is_file() else {}
+    renders_index = run / "renders" / "index.json"
+    if renders_index.is_file():
+        try:
+            report["renders"] = json.loads(renders_index.read_text())
+        except (OSError, json.JSONDecodeError):
+            pass
     failure_file = run / "failure.json"
     if failure_file.is_file():
         report["failure"] = json.loads(failure_file.read_text())

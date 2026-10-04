@@ -598,6 +598,76 @@ class TestMixedReport(unittest.TestCase):
             self.assertEqual(saved["failure"]["error"], "bad <state>")
             self.assertIn("bad &lt;state&gt;", (public / "index.html").read_text())
 
+    def _renders(self):
+        return {
+            "slug": "lido-v6-renders",
+            "every": 5,
+            "updated_at": "2026-10-04T02:00:00+00:00",
+            "epochs": [
+                {
+                    "epoch": epoch,
+                    "checkpoint": f"epoch_{epoch:04d}.pt",
+                    "rendered_at": "2026-10-04T02:00:00+00:00",
+                    "queries_per_step": 8,
+                    "frame_every": 5,
+                    "sequences": [
+                        {
+                            "name": "stack_collide",
+                            "title": "Stack of three cuboids <demo>",
+                            "bodies": 8,
+                            "cells": 1500,
+                            "kappa": 30.0,
+                            "steps": 600,
+                            "steps_done": 600,
+                            "nan_step": None if epoch == 15 else 120,
+                            "max_penetration_r": 0.18,
+                            "final_inverted_cells": 0,
+                            "gif": "stack_collide.gif",
+                            "frames": ["stack_collide_f0000.png", "stack_collide_f0300.png"],
+                            "key_frame": "stack_collide_f0300.png",
+                        }
+                    ],
+                }
+                for epoch in (10, 15)
+            ],
+        }
+
+    def test_renders_section_lists_every_sequence_of_every_epoch(self):
+        """Newest epoch inline as GIF, earlier epochs as key frames, every image linking to its GIF in the sibling artifact."""
+
+        report = self._report()
+        report["renders"] = self._renders()
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            write_mixed_report(output, report)
+            page = (output / "index.html").read_text()
+        self.assertIn("<h2>Rendered sequences</h2>", page)
+        self.assertIn("Stack of three cuboids &lt;demo&gt;", page)
+        self.assertIn('<img src="../lido-v6-renders/epoch_0015/stack_collide.gif"', page)
+        self.assertIn('<img src="../lido-v6-renders/epoch_0010/stack_collide_f0300.png"', page)
+        self.assertIn('<a href="../lido-v6-renders/epoch_0010/stack_collide.gif">', page)
+        self.assertIn("non-finite energy at step 120", page)
+        self.assertLess(page.index("Epoch 15"), page.index("Epoch 10"))
+        self.assertIn('href="../lido-v6-renders/index.html"', page)
+
+    def test_renders_section_absent_without_renders(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            write_mixed_report(output, self._report())
+            self.assertNotIn("Rendered sequences", (output / "index.html").read_text())
+
+    def test_prepare_public_report_attaches_renders_index(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            run = root / "run"
+            (run / "renders").mkdir(parents=True)
+            (run / "report.json").write_text(json.dumps(self._report()))
+            (run / "renders" / "index.json").write_text(json.dumps(self._renders()))
+            report = prepare_public_report(run, root / "public", training_running=True)
+            self.assertEqual(report["renders"]["slug"], "lido-v6-renders")
+            self.assertIn("Rendered sequences", (root / "public" / "index.html").read_text())
+            self.assertEqual({path.name for path in (root / "public").iterdir()}, _PUBLIC_FILES)
+
     def test_missing_run_is_preparing_without_creating_training_output(self):
         """Prepare a public waiting page without blocking the trainer's fresh-run guard."""
 
