@@ -617,7 +617,8 @@ def gallery_html(index: dict, title: str) -> str:
                 continue
             gif, key = d + s["gif"], d + (s.get("key_frame") or s["gif"])
             links = " ".join(
-                f'<a href="{_esc(d + f)}">{_esc(f.rsplit("_f", 1)[-1][:-4])}</a>' for f in s.get("frames", [])
+                f'<a href="{_esc(d + f)}">{_esc(f.rsplit("_f", 1)[-1][:-4].lstrip("0") or "0")}</a>'
+                for f in s.get("frames", [])
             )
             parts.append(
                 f'<figure><a href="{_esc(gif)}"><img src="{_esc(gif if i == 0 else key)}" alt="{_esc(s.get("title"))}" loading="lazy"></a>'

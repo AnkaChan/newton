@@ -562,22 +562,20 @@ def _per_trajectory_relative_residual_plot(samples, iterations):
     )
 
 
-def _sequence_caption(s) -> str:
-    text = (
-        f"{_text(s.get('bodies'))} bodies, {_text(s.get('cells'))} cells, kappa {_number(s.get('kappa'))}, "
-        f"{_text(s.get('steps_done'))}/{_text(s.get('steps'))} steps"
-    )
+def _sequence_result(s) -> str:
+    """Short outcome of one rendered sequence: steps, deepest penetration, inverted cells (or the failure step)."""
     if s.get("nan_step") is not None:
-        text += f", non-finite energy at step {_text(s['nan_step'])}"
-    text += f", max penetration {_number(s.get('max_penetration_r'))} r"
-    text += f", inverted cells at the end {_text(s.get('final_inverted_cells'))}"
+        text = f"non-finite energy at step {_text(s['nan_step'])} of {_text(s.get('steps'))}"
+    else:
+        text = f"{_text(s.get('steps_done'))}/{_text(s.get('steps'))} steps"
+    text += f", {_number(s.get('max_penetration_r'))} r, {_text(s.get('final_inverted_cells'))} inverted"
     return text
 
 
 def _renders_html(renders) -> str:
-    """Every rendered sequence of every rendered epoch (`render_scenes` index.json attached by the publisher as
-    report["renders"]): the newest epoch's GIFs inline, earlier epochs as key frames linking to their GIFs; the
-    files live in the sibling renders artifact (`slug`)."""
+    """Links to every rendered sequence of every rendered epoch (`render_scenes` index.json attached by the publisher
+    as report["renders"]), one table row each, newest epoch first; the files live in the sibling renders artifact
+    (`slug`). Links only, no inline media (Anka, board, 2026-10-04)."""
     if not isinstance(renders, dict):
         return ""
     epochs = [m for m in renders.get("epochs") or [] if isinstance(m, dict) and isinstance(m.get("epoch"), int)]
@@ -587,43 +585,37 @@ def _renders_html(renders) -> str:
     base = f"../{slug}" if slug else "renders"
     every = renders.get("every")
     cadence = f"every {_text(every)} epochs" if isinstance(every, int) and every > 0 else "selected epochs"
-    parts = [
-        '<section id="renders"><h2>Rendered sequences</h2>',
-        f'<p class="muted">Inference-only rollouts of the saved checkpoints ({cadence}, plus the latest epoch when requested): '
-        f"{_text(renders.get('queries_per_step', epochs[-1].get('queries_per_step', 8)))} network queries per physical step, no candidate noise, "
-        f"one frame per {_text(epochs[-1].get('frame_every', 5))} steps (the GIFs play at one third of real time). "
-        f"Newest epoch animated, earlier epochs as key frames; every image links to its GIF. "
-        f'<a href="{_text(base)}/index.html">Full gallery</a> · updated {_text(renders.get("updated_at"))}.</p>',
-    ]
-    for i, ep in enumerate(sorted(epochs, key=lambda m: -m["epoch"])):
+    rows = []
+    for ep in sorted(epochs, key=lambda m: -m["epoch"]):
         d = f"{base}/epoch_{ep['epoch']:04d}/"
-        parts.append(
-            f'<h3>Epoch {_text(ep["epoch"])} <span class="muted">({_text(ep.get("checkpoint"))}, rendered {_text(ep.get("rendered_at"))})</span></h3>'
-        )
-        parts.append('<div class="grid wide">' if i == 0 else '<div class="grid">')
         for s in ep.get("sequences") or []:
             if not isinstance(s, dict):
                 continue
-            if not s.get("gif"):
-                parts.append(
-                    f"<figure><figcaption><strong>{_text(s.get('title'))}</strong><br>{_sequence_caption(s)}</figcaption></figure>"
+            links = []
+            if s.get("gif"):
+                links.append(f'<a href="{_text(d + s["gif"])}">GIF</a>')
+            frames = [f for f in s.get("frames") or [] if isinstance(f, str)]
+            if frames:
+                links.append(
+                    "frames "
+                    + " ".join(
+                        f'<a href="{_text(d + f)}">{_text(f.rsplit("_f", 1)[-1][:-4].lstrip("0") or "0")}</a>'
+                        for f in frames
+                    )
                 )
-                continue
-            gif = d + s["gif"]
-            src = gif if i == 0 else d + (s.get("key_frame") or s["gif"])
-            links = " ".join(
-                f'<a href="{_text(d + f)}">{_text(f.rsplit("_f", 1)[-1][:-4])}</a>'
-                for f in s.get("frames") or []
-                if isinstance(f, str)
+            rows.append(
+                f'<tr><td>{_text(ep["epoch"])}</td><td>{_text(s.get("title"))} <span class="muted">({_text(s.get("bodies"))} bodies, '
+                f"kappa {_number(s.get('kappa'))})</span></td><td>{_sequence_result(s)}</td><td>{' · '.join(links) or '—'}</td></tr>"
             )
-            parts.append(
-                f'<figure><a href="{_text(gif)}"><img src="{_text(src)}" alt="{_text(s.get("title"))}" loading="lazy"></a>'
-                f"<figcaption><strong>{_text(s.get('title'))}</strong><br>{_sequence_caption(s)} · "
-                f'<a href="{_text(gif)}">GIF</a> · key frames (step): {links}</figcaption></figure>'
-            )
-        parts.append("</div>")
-    parts.append("</section>")
-    return "\n".join(parts)
+    return (
+        '<section id="renders"><h2>Rendered sequences</h2>\n'
+        f'<p class="muted">Inference-only rollouts of the saved checkpoints ({cadence}, plus the latest epoch when requested), '
+        f"{_text(renders.get('queries_per_step', epochs[-1].get('queries_per_step', 8)))} network queries per physical step, no candidate noise; "
+        f'the GIFs play at one third of real time. <a href="{_text(base)}/index.html">Gallery with the animations</a> · updated {_text(renders.get("updated_at"))}.</p>\n'
+        "<table><tr><th>Epoch</th><th>Sequence</th><th>Result (steps, deepest penetration, inverted cells at the end)</th><th>Links</th></tr>\n"
+        + "\n".join(rows)
+        + "</table></section>"
+    )
 
 
 def _board_html() -> str:

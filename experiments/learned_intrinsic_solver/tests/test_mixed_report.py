@@ -632,8 +632,8 @@ class TestMixedReport(unittest.TestCase):
             ],
         }
 
-    def test_renders_section_lists_every_sequence_of_every_epoch(self):
-        """Newest epoch inline as GIF, earlier epochs as key frames, every image linking to its GIF in the sibling artifact."""
+    def test_renders_section_links_every_sequence_of_every_epoch(self):
+        """One table row per sequence and epoch, newest epoch first, links only (no inline media)."""
 
         report = self._report()
         report["renders"] = self._renders()
@@ -641,14 +641,19 @@ class TestMixedReport(unittest.TestCase):
             output = Path(directory)
             write_mixed_report(output, report)
             page = (output / "index.html").read_text()
-        self.assertIn("<h2>Rendered sequences</h2>", page)
-        self.assertIn("Stack of three cuboids &lt;demo&gt;", page)
-        self.assertIn('<img src="../lido-v6-renders/epoch_0015/stack_collide.gif"', page)
-        self.assertIn('<img src="../lido-v6-renders/epoch_0010/stack_collide_f0300.png"', page)
-        self.assertIn('<a href="../lido-v6-renders/epoch_0010/stack_collide.gif">', page)
-        self.assertIn("non-finite energy at step 120", page)
-        self.assertLess(page.index("Epoch 15"), page.index("Epoch 10"))
-        self.assertIn('href="../lido-v6-renders/index.html"', page)
+        section = page[
+            page.index('<section id="renders">') : page.index("</section>", page.index('<section id="renders">'))
+        ]
+        self.assertIn("<h2>Rendered sequences</h2>", section)
+        self.assertIn("Stack of three cuboids &lt;demo&gt;", section)
+        self.assertIn('<a href="../lido-v6-renders/epoch_0015/stack_collide.gif">GIF</a>', section)
+        self.assertIn('<a href="../lido-v6-renders/epoch_0010/stack_collide.gif">GIF</a>', section)
+        self.assertIn('<a href="../lido-v6-renders/epoch_0010/stack_collide_f0300.png">300</a>', section)
+        self.assertIn("non-finite energy at step 120 of 600", section)
+        self.assertIn("600/600 steps, 0.18 r, 0 inverted", section)
+        self.assertLess(section.index("<td>15</td>"), section.index("<td>10</td>"))
+        self.assertIn('href="../lido-v6-renders/index.html"', section)
+        self.assertNotIn("<img", section)
 
     def test_renders_section_absent_without_renders(self):
         with tempfile.TemporaryDirectory() as directory:
