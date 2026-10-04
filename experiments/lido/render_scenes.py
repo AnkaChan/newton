@@ -380,12 +380,18 @@ def render_frames(
         fig = plt.figure(figsize=(8, 6), dpi=100)
         ax = fig.add_subplot(111, projection="3d")
         verts = X[quads][:, :, [0, 2, 1]]
-        polys = np.concatenate([fixed, verts])
+        # faces that left the camera box by more than a span (exploded or escaped cells) would cover the picture
+        keep = (
+            (np.abs(verts[:, :, 0] - cx) <= 2 * span)
+            & (np.abs(verts[:, :, 1] - cz) <= 2 * span)
+            & (verts[:, :, 2] <= y_top + span)
+        ).all(axis=1)
+        polys = np.concatenate([fixed, verts[keep]])
         ax.add_collection3d(
             Poly3DCollection(
                 polys,
-                facecolors=np.concatenate([fixed_face, body_colours]),
-                edgecolors=np.concatenate([fixed_edge, body_edge]),
+                facecolors=np.concatenate([fixed_face, body_colours[keep]]),
+                edgecolors=np.concatenate([fixed_edge, body_edge[keep]]),
                 linewidths=0.3,
                 zsort="average",
             )
@@ -397,9 +403,11 @@ def render_frames(
         ax.view_init(elev=22, azim=-58)
         ax.set_axis_off()
         s = stats[i]
+        dropped = int((~keep).sum())
         ax.set_title(
-            f"{title}: {n_bodies} bodies, t = {s[0] * dt:.2f} s, step {s[0]}, max penetration {s[1]:.2f} r, "
-            f"inverted cells {s[2]}, contact pairs {s[3]}",
+            f"{title}: {n_bodies} bodies, t = {s[0] * dt:.2f} s (step {s[0]})\n"
+            f"max penetration {s[1]:.2f} r, inverted cells {s[2]}, contact pairs {s[3]}"
+            + (f", {dropped} faces outside the view" if dropped else ""),
             fontsize=9,
         )
         fig.tight_layout(pad=0)
@@ -486,6 +494,14 @@ def render_sequence(seq: Sequence, cfg, step, grids, aug, device: str, out: Path
     return entry
 
 
+def run_label(name: str) -> str:
+    """ "lido_v6_20261002" -> "LIDO v6"; other run names unchanged."""
+    parts = name.split("_")
+    if len(parts) >= 2 and parts[0] == "lido":
+        return f"LIDO {parts[1]}"
+    return name
+
+
 def render_epoch(run: Path, epoch: int, checkpoint: Path, device: str) -> dict:
     """Render every sequence of `SEQUENCES` with the checkpoint into <run>/renders/epoch_XXXX/ and write its manifest."""
     from .config import TrainConfig
@@ -494,7 +510,7 @@ def render_epoch(run: Path, epoch: int, checkpoint: Path, device: str) -> dict:
     out.mkdir(parents=True, exist_ok=True)
     cfg = TrainConfig.load(str(run / "config.json"))
     step, grids, aug = load_step(cfg, checkpoint, device)
-    title = f"LIDO {run.name} epoch {epoch}"
+    title = f"{run_label(run.name)} epoch {epoch}"
     sequences = [render_sequence(seq, cfg, step, grids, aug, device, out, title) for seq in SEQUENCES]
     manifest = {
         "epoch": epoch,

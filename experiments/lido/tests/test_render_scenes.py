@@ -70,6 +70,10 @@ class TestRenderSchedule(unittest.TestCase):
             self.assertIn("non-finite energy at step 42", page)
             self.assertLess(page.index("Epoch 15"), page.index("Epoch 10"))
 
+    def test_run_label(self):
+        self.assertEqual(render_scenes.run_label("lido_v6_20261002"), "LIDO v6")
+        self.assertEqual(render_scenes.run_label("training_v4"), "training_v4")
+
     def test_sequences_are_fixed_and_named_uniquely(self):
         names = [s.name for s in render_scenes.SEQUENCES]
         self.assertEqual(len(names), len(set(names)))
