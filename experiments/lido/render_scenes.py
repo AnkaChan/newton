@@ -606,7 +606,7 @@ def gallery_html(index: dict, title: str) -> str:
     for i, ep in enumerate(sorted(index.get("epochs", []), key=lambda m: -int(m["epoch"]))):
         d = f"epoch_{int(ep['epoch']):04d}/"
         parts.append(
-            f'<h2>Epoch {_esc(ep["epoch"])} <span class="muted">({_esc(ep.get("checkpoint"))}, rendered {_esc(ep.get("rendered_at"))})</span></h2>'
+            f'<h2><a href="{_esc(d)}index.html">Epoch {_esc(ep["epoch"])}</a> <span class="muted">({_esc(ep.get("checkpoint"))}, rendered {_esc(ep.get("rendered_at"))})</span></h2>'
         )
         parts.append('<div class="grid wide">' if i == 0 else '<div class="grid">')
         for s in ep.get("sequences", []):
@@ -630,12 +630,48 @@ def gallery_html(index: dict, title: str) -> str:
     return "\n".join(parts)
 
 
+def epoch_gallery_html(manifest: dict, title: str) -> str:
+    """One epoch's page: every sequence of that checkpoint as a GIF with its description, outcome and key frames
+    (the dashboard links one such page per epoch)."""
+    parts = [
+        '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">',
+        f"<title>{_esc(title)}</title>",
+        "<style>body{font:16px/1.5 system-ui,sans-serif;max-width:1000px;margin:2em auto;padding:0 1em;color:#222}"
+        "img{max-width:100%;border:1px solid #ddd;border-radius:6px;display:block}figure{margin:0 0 2em 0}figcaption{font-size:14px;color:#445}"
+        "h2{margin-top:1.5em}.muted{color:#667}</style></head><body>",
+        f'<p><a href="../index.html">All rendered epochs</a></p><h1>{_esc(title)}</h1>',
+        f'<p class="muted">Checkpoint {_esc(manifest.get("checkpoint"))}, rendered {_esc(manifest.get("rendered_at"))}; inference only, '
+        f"{_esc(manifest.get('queries_per_step', QUERIES_PER_STEP))} network queries per physical step, one frame per "
+        f"{_esc(manifest.get('frame_every', FRAME_EVERY))} steps (the GIFs play at one third of real time).</p>",
+    ]
+    for s in manifest.get("sequences", []):
+        parts.append(f'<h2>{_esc(s.get("title"))}</h2><p class="muted">{_esc(s.get("description"))}</p>')
+        if not s.get("gif"):
+            parts.append(f"<p>{sequence_caption(s)}</p>")
+            continue
+        links = " ".join(
+            f'<a href="{_esc(f)}">{_esc(f.rsplit("_f", 1)[-1][:-4].lstrip("0") or "0")}</a>'
+            for f in s.get("frames", [])
+        )
+        parts.append(
+            f'<figure><a href="{_esc(s["gif"])}"><img src="{_esc(s["gif"])}" alt="{_esc(s.get("title"))}" loading="lazy"></a>'
+            f'<figcaption>{sequence_caption(s)} · <a href="{_esc(s["gif"])}">GIF</a> · key frames (step): {links}</figcaption></figure>'
+        )
+    parts.append("</body></html>")
+    return "\n".join(parts)
+
+
 def write_index(run: Path, slug: str | None, every: int) -> dict:
     renders = run / "renders"
     renders.mkdir(parents=True, exist_ok=True)
     index = build_index(renders, slug, every)
     (renders / "index.json").write_text(json.dumps(index, indent=1) + "\n")
     (renders / "index.html").write_text(gallery_html(index, f"LIDO {run.name}: rendered sequences"))
+    for manifest in index["epochs"]:
+        page = renders / f"epoch_{int(manifest['epoch']):04d}" / "index.html"
+        page.write_text(
+            epoch_gallery_html(manifest, f"{run_label(run.name)} epoch {manifest['epoch']}: rendered sequences")
+        )
     return index
 
 

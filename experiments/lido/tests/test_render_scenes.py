@@ -69,6 +69,12 @@ class TestRenderSchedule(unittest.TestCase):
             self.assertIn('<img src="epoch_0010/stack_collide_f0300.png"', page)
             self.assertIn("non-finite energy at step 42", page)
             self.assertLess(page.index("Epoch 15"), page.index("Epoch 10"))
+            self.assertIn('<a href="epoch_0015/index.html">Epoch 15</a>', page)
+            epoch_page = (run / "renders" / "epoch_0015" / "index.html").read_text()
+            self.assertIn("Stack &lt;demo&gt;", epoch_page)
+            self.assertIn('<img src="stack_collide.gif"', epoch_page)
+            self.assertIn("non-finite energy at step 42", epoch_page)
+            self.assertIn('<a href="../index.html">', epoch_page)
 
     def test_run_label(self):
         self.assertEqual(render_scenes.run_label("lido_v6_20261002"), "LIDO v6")

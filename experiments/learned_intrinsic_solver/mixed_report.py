@@ -562,20 +562,17 @@ def _per_trajectory_relative_residual_plot(samples, iterations):
     )
 
 
-def _sequence_result(s) -> str:
-    """Short outcome of one rendered sequence: steps, deepest penetration, inverted cells (or the failure step)."""
-    if s.get("nan_step") is not None:
-        text = f"non-finite energy at step {_text(s['nan_step'])} of {_text(s.get('steps'))}"
-    else:
-        text = f"{_text(s.get('steps_done'))}/{_text(s.get('steps'))} steps"
-    text += f", {_number(s.get('max_penetration_r'))} r, {_text(s.get('final_inverted_cells'))} inverted"
-    return text
+def _epoch_render_summary(ep) -> str:
+    """One phrase per rendered epoch: how many sequences ran to the end without a non-finite energy."""
+    seqs = [s for s in ep.get("sequences") or [] if isinstance(s, dict)]
+    ok = sum(1 for s in seqs if s.get("nan_step") is None and s.get("steps_done") == s.get("steps"))
+    return f"{ok} of {len(seqs)} sequences ran to the end"
 
 
 def _renders_html(renders) -> str:
-    """Links to every rendered sequence of every rendered epoch (`render_scenes` index.json attached by the publisher
-    as report["renders"]), one table row each, newest epoch first; the files live in the sibling renders artifact
-    (`slug`). Links only, no inline media (Anka, board, 2026-10-04)."""
+    """One link per rendered epoch (`render_scenes` index.json attached by the publisher as report["renders"]),
+    newest first, pointing at that epoch's page in the sibling renders artifact (`slug`). Links only, one per
+    epoch (Anka, board, 2026-10-04)."""
     if not isinstance(renders, dict):
         return ""
     epochs = [m for m in renders.get("epochs") or [] if isinstance(m, dict) and isinstance(m.get("epoch"), int)]
@@ -585,36 +582,16 @@ def _renders_html(renders) -> str:
     base = f"../{slug}" if slug else "renders"
     every = renders.get("every")
     cadence = f"every {_text(every)} epochs" if isinstance(every, int) and every > 0 else "selected epochs"
-    rows = []
-    for ep in sorted(epochs, key=lambda m: -m["epoch"]):
-        d = f"{base}/epoch_{ep['epoch']:04d}/"
-        for s in ep.get("sequences") or []:
-            if not isinstance(s, dict):
-                continue
-            links = []
-            if s.get("gif"):
-                links.append(f'<a href="{_text(d + s["gif"])}">GIF</a>')
-            frames = [f for f in s.get("frames") or [] if isinstance(f, str)]
-            if frames:
-                links.append(
-                    "frames "
-                    + " ".join(
-                        f'<a href="{_text(d + f)}">{_text(f.rsplit("_f", 1)[-1][:-4].lstrip("0") or "0")}</a>'
-                        for f in frames
-                    )
-                )
-            rows.append(
-                f'<tr><td>{_text(ep["epoch"])}</td><td>{_text(s.get("title"))} <span class="muted">({_text(s.get("bodies"))} bodies, '
-                f"kappa {_number(s.get('kappa'))})</span></td><td>{_sequence_result(s)}</td><td>{' · '.join(links) or '—'}</td></tr>"
-            )
+    items = "\n".join(
+        f'<li><a href="{_text(base)}/epoch_{ep["epoch"]:04d}/index.html">Epoch {_text(ep["epoch"])}</a> '
+        f'<span class="muted">· {_epoch_render_summary(ep)} · rendered {_text(ep.get("rendered_at"))}</span></li>'
+        for ep in sorted(epochs, key=lambda m: -m["epoch"])
+    )
     return (
         '<section id="renders"><h2>Rendered sequences</h2>\n'
-        f'<p class="muted">Inference-only rollouts of the saved checkpoints ({cadence}, plus the latest epoch when requested), '
-        f"{_text(renders.get('queries_per_step', epochs[-1].get('queries_per_step', 8)))} network queries per physical step, no candidate noise; "
-        f'the GIFs play at one third of real time. <a href="{_text(base)}/index.html">Gallery with the animations</a> · updated {_text(renders.get("updated_at"))}.</p>\n'
-        "<table><tr><th>Epoch</th><th>Sequence</th><th>Result (steps, deepest penetration, inverted cells at the end)</th><th>Links</th></tr>\n"
-        + "\n".join(rows)
-        + "</table></section>"
+        f'<p class="muted">One page per rendered epoch ({cadence}, plus the latest epoch when requested): the fixed demo '
+        f'sequences of that checkpoint as GIFs with their outcome. <a href="{_text(base)}/index.html">All epochs</a>.</p>\n'
+        f"<ul>\n{items}\n</ul></section>"
     )
 
 

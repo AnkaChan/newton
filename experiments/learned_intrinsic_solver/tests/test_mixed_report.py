@@ -632,8 +632,8 @@ class TestMixedReport(unittest.TestCase):
             ],
         }
 
-    def test_renders_section_links_every_sequence_of_every_epoch(self):
-        """One table row per sequence and epoch, newest epoch first, links only (no inline media)."""
+    def test_renders_section_is_one_link_per_epoch(self):
+        """One list item per rendered epoch, newest first, linking to that epoch's page; no per-sequence links, no media."""
 
         report = self._report()
         report["renders"] = self._renders()
@@ -645,15 +645,15 @@ class TestMixedReport(unittest.TestCase):
             page.index('<section id="renders">') : page.index("</section>", page.index('<section id="renders">'))
         ]
         self.assertIn("<h2>Rendered sequences</h2>", section)
-        self.assertIn("Stack of three cuboids &lt;demo&gt;", section)
-        self.assertIn('<a href="../lido-v6-renders/epoch_0015/stack_collide.gif">GIF</a>', section)
-        self.assertIn('<a href="../lido-v6-renders/epoch_0010/stack_collide.gif">GIF</a>', section)
-        self.assertIn('<a href="../lido-v6-renders/epoch_0010/stack_collide_f0300.png">300</a>', section)
-        self.assertIn("non-finite energy at step 120 of 600", section)
-        self.assertIn("600/600 steps, 0.18 r, 0 inverted", section)
-        self.assertLess(section.index("<td>15</td>"), section.index("<td>10</td>"))
+        self.assertIn('<a href="../lido-v6-renders/epoch_0015/index.html">Epoch 15</a>', section)
+        self.assertIn('<a href="../lido-v6-renders/epoch_0010/index.html">Epoch 10</a>', section)
+        self.assertIn("1 of 1 sequences ran to the end", section)
+        self.assertIn("0 of 1 sequences ran to the end", section)
+        self.assertLess(section.index("Epoch 15"), section.index("Epoch 10"))
         self.assertIn('href="../lido-v6-renders/index.html"', section)
+        self.assertNotIn("stack_collide", section)
         self.assertNotIn("<img", section)
+        self.assertEqual(section.count("<li>"), 2)
 
     def test_renders_section_absent_without_renders(self):
         with tempfile.TemporaryDirectory() as directory:
