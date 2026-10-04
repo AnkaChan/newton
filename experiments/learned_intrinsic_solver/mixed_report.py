@@ -563,10 +563,15 @@ def _per_trajectory_relative_residual_plot(samples, iterations):
 
 
 def _epoch_render_summary(ep) -> str:
-    """One phrase per rendered epoch: how many sequences ran to the end without a non-finite energy."""
+    """One phrase per rendered epoch: how many sequences ended clean (all steps, no non-finite energy, no inverted
+    cell at the end)."""
     seqs = [s for s in ep.get("sequences") or [] if isinstance(s, dict)]
-    ok = sum(1 for s in seqs if s.get("nan_step") is None and s.get("steps_done") == s.get("steps"))
-    return f"{ok} of {len(seqs)} sequences ran to the end"
+    clean = sum(
+        1
+        for s in seqs
+        if s.get("nan_step") is None and s.get("steps_done") == s.get("steps") and not s.get("final_inverted_cells")
+    )
+    return f"{clean} of {len(seqs)} sequences clean (full length, no inverted cells)"
 
 
 def _renders_html(renders) -> str:
