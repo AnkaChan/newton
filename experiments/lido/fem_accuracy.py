@@ -23,6 +23,7 @@ the first `WARMUP_STEPS` substeps excluded.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import sys
@@ -35,14 +36,14 @@ import numpy as np
 import torch
 
 from . import hex as hx
-from . import scenes
+from . import physics, scenes
 from .batch import Batch
 from .capture import CapturedQuery
 from .fusion import Fusion
 from .grid import Grid
 from .rollout import compile_inference, load_network
 from .step import Step
-from .units import material_from_si
+from .units import force_scale, material_from_si
 
 CELL_COUNTS = (10, 10, 40)
 CELL_SIZE = 0.025
@@ -251,6 +252,7 @@ CONTACT_CONDITIONING = {
     "beta": 0.0,
     "mu_f": 0.0,
 }  # no partners exist; only the network's conditioning sees these
+RUN_RECORD: dict = {"solver": "lido", "checkpoint": None, "checkpoint_epoch": None, "checkpoint_sha256": None}
 
 
 def set_material(batch: Batch, grid: Grid, scenario: Scenario, cfg, device) -> None:
@@ -313,6 +315,8 @@ def run_scenario(
     frames[0] = rest_si
     times = np.arange(scenario.frame_count + 1) / FPS
     step_seconds, query_seconds = [], []
+    residual_before, residual_after = [], []  # free-corner force residual [N] at the inertial guess and after K queries
+    f_scale = float(force_scale(batch.material))
     released_at = None
     non_finite_step = None
     t_total0 = time.perf_counter()
@@ -338,6 +342,7 @@ def run_scenario(
                 captured = None
         for s in range(steps):
             t_next = (s + 1) * TIME_STEP
+            residual_before.append(float(physics.residual(batch.gX, batch)[0]) * f_scale)
             _sync(device)
             t0 = time.perf_counter()
             if captured is not None:
@@ -352,6 +357,9 @@ def run_scenario(
             if not bool(torch.isfinite(batch.E).all()):
                 non_finite_step = s
                 break
+            residual_after.append(float(physics.residual(batch.gX, batch)[0]) * f_scale)
+            _sync(device)
+            t_adv = time.perf_counter()
             # release: the far face becomes free -> a grid with the clamp only, same corner numbering
             if (
                 driven_scenario
@@ -376,7 +384,7 @@ def run_scenario(
             t2 = time.perf_counter()
             if s >= warmup:
                 query_seconds.append(t1 - t0)
-                step_seconds.append(t2 - t0)
+                step_seconds.append((t1 - t0) + (t2 - t_adv))
             if (s + 1) % SUBSTEPS == 0:
                 frames[(s + 1) // SUBSTEPS] = (batch.X * CELL_SIZE).cpu().numpy()
     total_seconds = time.perf_counter() - t_total0
@@ -411,10 +419,27 @@ def run_scenario(
         fixed_indices=clamp.astype(np.int64),
         cell_corner_indices=cells.astype(np.int64),
     )
+    res_b, res_a = np.asarray(residual_before), np.asarray(residual_after)
+    np.savez(
+        out / "residuals.npz",
+        substep_times=TIME_STEP * (1 + np.arange(len(res_a))),
+        residual_before_n=res_b[: len(res_a)],
+        residual_after_n=res_a,
+    )
+    metrics["residual_after_n"] = {
+        "median": float(np.median(res_a)) if len(res_a) else None,
+        "mean": float(np.mean(res_a)) if len(res_a) else None,
+        "max": float(res_a.max()) if len(res_a) else None,
+        "final": float(res_a[-1]) if len(res_a) else None,
+    }
+    metrics["residual_before_n_median"] = float(np.median(res_b)) if len(res_b) else None
     (out / "metrics.json").write_text(json.dumps(metrics, indent=1) + "\n")
     (out / "run.json").write_text(
         json.dumps(
             {
+                **RUN_RECORD,
+                "iterations_per_substep": iterations,
+                "wall_seconds": total_seconds,
                 "scenario": {
                     **asdict(scenario),
                     "fps": FPS,
@@ -452,6 +477,7 @@ def main(argv=None) -> int:
     p.add_argument("--no-capture", action="store_true")
     p.add_argument("--no-compile", action="store_true")
     p.add_argument("--frames", type=int, default=0, help="override the frame count (smoke tests)")
+    p.add_argument("--solver-label", default="lido", help="solver name written to run.json (e.g. 'lido v5')")
     p.add_argument(
         "--kappa",
         type=float,
@@ -464,6 +490,14 @@ def main(argv=None) -> int:
     device = torch.device(args.device)
     net, cfg = load_network(args.checkpoint, device=device)
     CONTACT_CONDITIONING.update(kappa=args.kappa, beta=args.beta, mu_f=args.mu_f)
+    ck = torch.load(args.checkpoint, map_location="cpu", weights_only=False)
+    RUN_RECORD.update(
+        checkpoint=str(args.checkpoint),
+        checkpoint_epoch=ck.get("epoch"),
+        checkpoint_sha256=hashlib.sha256(Path(args.checkpoint).read_bytes()).hexdigest(),
+        solver=args.solver_label,
+    )
+    del ck
     out = Path(args.out)
     summary = {"checkpoint": args.checkpoint, "runs": []}
     for K in args.iterations:
