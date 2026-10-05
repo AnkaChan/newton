@@ -88,7 +88,12 @@ def load_network(
     """
     ck = load_checkpoint(checkpoint)
     if cfg is None:
-        cfg = TrainConfig.from_dict(ck["config"]) if ck is not None and "config" in ck else TrainConfig()
+        saved = dict(ck["config"]) if ck is not None and "config" in ck else None
+        if saved is not None and "edge_module" not in saved:
+            # a config saved before the pair edge module existed (the 2026-10-01 parity campaign): the A02 edge
+            # network is recognisable by its edge encoder weights, the pair module has none
+            saved["edge_module"] = "a02" if any(k.startswith("edge_encoder.") for k in ck["network_state"]) else "pair"
+        cfg = TrainConfig.from_dict(saved) if saved is not None else TrainConfig()
     if overrides:
         cfg = TrainConfig.from_dict({**cfg.to_dict(), **overrides})
     net = Net.from_config(cfg)
