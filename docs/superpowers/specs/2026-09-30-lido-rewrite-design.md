@@ -1955,7 +1955,7 @@ Implementation (2026-10-02 evening, three agents in parallel, integrated and tes
   build 5 s (grid construction, cached per shape), prepare 1.3 s, first update 3.8 s (factorisation and compile),
   then 0.120 s per training update and 0.059 s per inference query, 7.1 GB peak.
 
-## 13. v7: learned global translation (design decided with Anka, 2026-10-05; not implemented)
+## 13. v7: learned global translation (design decided with Anka, 2026-10-05; implemented the same day)
 
 ### Why: the stiff-contact explosions of v6 (investigation of 2026-10-04, `diagnose_explosion.py`)
 
@@ -2036,5 +2036,28 @@ tokens are too coarse; the per-cell embeddings already contain the contact and t
 - Acceptance: the kappa-191 demo scene through `diagnose_explosion.py` must behave like the L-BFGS reference (no
   lasting inversion, penetration of order 0.1 r), and the v6 render sequences at epochs of a v7 run.
 
-Status: design logged; the v6 run continues meanwhile (epoch 21 completed 2026-10-05 02:50 UTC, loss 0.323,
-cheap 260 N, full 17.1 N on 2 of 4 goal scenes). Implementation plan to follow.
+### Implementation (commit 1ae43cc7, 2026-10-05)
+
+- `global_translation.py`: `GlobalTranslation(width 192, heads 6, slots_per_body 8, layers 2)`. Tokens = the cell
+  transformer's final embeddings of the contact-holding cells (`NetOutput.hidden`, rows from `contact_cells`) plus
+  a projection of 18 body-frame kinematic values per cell; 8 learned slot queries per body pool its tokens
+  (segment attention); 2 attention layers over all slots of the scene with a same-body bias; one read-out query per
+  body; zero-initialised head, so the first query of a fresh head reproduces the inertial target.
+- `step.py`: `translation="learned"`; `learned_centroid_target` computes the detached features, bounds the raw
+  increment with raw / sqrt(1 + |raw|^2) x (translation_cap_factor x per-cell step cap), rotates it by R_ref and
+  hands c_t = c(x_k) + t to the fusion's centroid completion. Non-free bodies and bodies without contact cells get
+  t = 0 exactly. The Picard constant is still recorded for the guards.
+- `contact.py`: TOKEN_DIM 19 -> 23 (partner log mass ratio, clipped; partner velocity at the sample, 3). The
+  v6 token encoder is widened for the warm start by `network.adapt_state_dict` (new columns zero).
+- `fusion.py`: the centroid shift stays in the graph when no body is free (zero rows), so every parameter of the
+  module receives a gradient on every update; without it DDP aborted on the second update of an all-pinned batch
+  (the scene curriculum pins every body in epoch 1), found in the 2-rank smoke run.
+- Data: pinned beams (`beam_fraction` 0.1, sides 4-10 x 4-10 x 20-40 cells, pinned at one end face) as an eighth
+  seed stream of `scenes_v5`; `pinned_body_fraction` 0.35.
+- Campaign: `generated/lido_v7_20261005/` (start.sh; warm start from the v6 epoch-21 weights with `--init-from`),
+  4 ranks, tmux LIDO-v7 / LIDO-v7-web / LIDO-v7-renders, dashboard
+  https://ankachen.com/artifacts/lido-v7-20261005/index.html, renders slug lido-v7-renders every 5 epochs.
+- Smoke runs before launch: single rank 5 epochs x 3 updates (loss 0.57 -> 0.49, finite), 2 ranks with and
+  without the curriculum (no DDP error; head weights move once free bodies appear).
+- Not done: the frozen-pair re-detection fix above; the rollout CLI accepts `--translation learned` only without
+  CUDA-graph capture (the contact-cell gather is data dependent).
