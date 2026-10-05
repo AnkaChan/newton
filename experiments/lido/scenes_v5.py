@@ -96,6 +96,20 @@ of drifting off the plane. They follow the regular static faces in `SceneV5.stat
 stay last), their normals point inwards, `placement["well_faces"]` records their number and the ground plane remains
 the floor. Every body's box lies inside the footprint by the placement rule, so the walls stand at least the margin
 plus the body's gap from every box; a wall that met a body's box would be dropped and the count would show it.
+
+Pinned beams (v7, Anka 2026-10-05, "add a bit of pinned example to the training set", after the v6 model lost accuracy
+on the clamped-beam material tests of `fem_accuracy`; eighth seed stream): every body draws (u, three sides, end) from
+the beam stream whatever `cfg.beam_fraction`, and the body stream makes its draws (the box sides or the library index
+included) as before, so the other streams are untouched (fraction 0 reproduces the v6 scenes exactly) and body k keeps
+its material, field and velocity draws whatever the fraction. A body with u < fraction is a beam: a BOX of
+`cfg.beam_sides` cells (`BodySpec.shape` None; two cross-section ranges and the length range, U{lo..hi} each, the long
+axis the lattice's z as in the 10 x 10 x 40 beam of the tests) in place of its box or voxel shape, clamped at one end
+face (`cfg.beam_pin` "end": `BEAM_END_FACES`, zmin_face or zmax_face uniform; or that face by name) whatever the mix's
+pinned fraction, so never resting, with zero rigid velocity like every pinned body and the deformation field and the
+material (the band included) of any body. It is placed like any other pinned body (random pose above the ground, its
+bounding box in the grown-box rule, a support for the resting bodies placed after it), counts its full cell count
+against `scene_cells`, draws a pinned contact face with the same probability as the other pinned bodies, and
+`BodySpec.beam` marks it (`scene_summary`: beam_count and beam_cells; the pinned counts include the beams).
 """
 
 from __future__ import annotations
@@ -172,6 +186,7 @@ FACE_NORMALS = (
     (0, 0, -1),
     (0, 0, 1),
 )  # local outward normals, grid order
+BEAM_END_FACES = ("zmin_face", "zmax_face")  # the clamp of a pinned beam: one end of its long (z) axis (v7)
 _GEOM_TOL = 1e-9  # m: tolerance of the support and overlap geometry
 
 
@@ -193,6 +208,7 @@ class BodySpec:
     resting: bool = False  # free body starting at rest on the ground or on a pinned body (flat, no velocity, no field)
     shape: int | None = None  # id in the scene's shape library (`SceneV5.shape_library`); None = the box of cell_counts
     voxels: int | None = None  # occupied voxels of the shape; None for a box
+    beam: bool = False  # a pinned beam (v7, module docstring): a box of `cfg.beam_sides` clamped at one end face
 
     @property
     def cells(self) -> int:
@@ -242,6 +258,7 @@ class SceneV5:
                 resting=bool(b.get("resting", False)),
                 shape=None if b.get("shape") is None else int(b["shape"]),
                 voxels=None if b.get("voxels") is None else int(b["voxels"]),
+                beam=bool(b.get("beam", False)),
             )
             for b in d["bodies"]
         ]
@@ -756,17 +773,35 @@ def draw_material(rng: np.random.Generator, cfg, band: dict | None) -> dict:
     return {"E": E, "nu": nu, "rho": rho, "eta": _log_uniform(rng, *cfg.damping_range)}
 
 
+def _beam_settings(cfg) -> tuple[float, tuple, str]:
+    """The pinned-beam settings of the config (module docstring; v7): the fraction, the three (lo, hi) cell ranges
+    of `beam_sides` (cross-section, cross-section, length along z) and the clamp ("end" or one of `BEAM_END_FACES`).
+    Configs without the keys (older JSON records) draw no beams."""
+    fraction = float(getattr(cfg, "beam_fraction", 0.0) or 0.0)
+    if not 0.0 <= fraction <= 1.0:
+        raise ValueError(f"beam_fraction must lie in [0, 1], got {fraction}")
+    sides = tuple(tuple(int(v) for v in r) for r in getattr(cfg, "beam_sides", ((4, 10), (4, 10), (20, 40))))
+    if len(sides) != 3 or any(len(r) != 2 or r[0] < 1 or r[0] > r[1] for r in sides):
+        raise ValueError(f"beam_sides must be three (lo, hi) cell ranges with 1 <= lo <= hi, got {sides}")
+    pin = str(getattr(cfg, "beam_pin", "end"))
+    if pin not in ("end", *BEAM_END_FACES):
+        raise ValueError(f"beam_pin must be 'end' or one of {BEAM_END_FACES}, got {pin!r}")
+    return fraction, sides, pin
+
+
 def sample_scene(
     master_seed: int, scene_seed: int, cfg, validation: bool = False, mix: SceneMix | None = None
 ) -> SceneV5:
     """One v5 scene (SI): a pure function of (master_seed, scene_seed, validation), the config and the mix (module
     docstring); `mix` (default: the config's fractions) overrides `pinned_body_fraction` and `resting_body_fraction`
-    on the same seed streams, so the same seed with a higher pinned fraction pins a superset of the bodies."""
+    on the same seed streams, so the same seed with a higher pinned fraction pins a superset of the bodies. The
+    pinned beams (`cfg.beam_fraction`, v7) are pinned whatever the mix."""
     mix = scene_mix(cfg) if mix is None else mix
     ss = np.random.SeedSequence([master_seed, scene_seed, 1 if validation else 0, STREAM_TAG])
-    rng_scene, rng_bodies, rng_place, rng_pins, rng_rest, rng_faces, rng_pinned_faces = (
-        np.random.default_rng(s) for s in ss.spawn(7)
-    )  # the first six children of a SeedSequence do not depend on how many are spawned
+    rng_scene, rng_bodies, rng_place, rng_pins, rng_rest, rng_faces, rng_pinned_faces, rng_beams = (
+        np.random.default_rng(s) for s in ss.spawn(8)
+    )  # the first seven children of a SeedSequence do not depend on how many are spawned
+    beam_fraction, beam_sides, beam_pin = _beam_settings(cfg)
     h, dt = float(cfg.cell_size), float(cfg.time_step)
     gravity = tuple(float(v) for v in cfg.gravity)
     g_mag = math.sqrt(sum(v * v for v in gravity))
@@ -796,6 +831,7 @@ def sample_scene(
     )
     lo, hi = (int(v) for v in cfg.body_sides)
     drawn: list[dict] = []
+    beam_pins: list[str | None] = []  # per body: the clamped end face of a beam, None otherwise
     total = 0
     while total < int(cfg.scene_cells):
         if library is None:
@@ -804,6 +840,16 @@ def sample_scene(
         else:
             shape_id = int(rng_bodies.integers(0, len(library)))
             sides, cells = tuple(int(v) for v in library[shape_id].shape), int(library.cells[shape_id])
+        # pinned beams (v7; own stream, one draw set per body whatever the fraction, after the body stream's
+        # geometry draw so body k keeps its material, field and velocity draws): a box of beam_sides cells clamped
+        # at one end face replaces the box or the shape; the end is drawn even when beam_pin names the face
+        u_beam = float(rng_beams.random())
+        beam_cells = tuple(int(rng_beams.integers(a, b + 1)) for a, b in beam_sides)
+        end = BEAM_END_FACES[int(rng_beams.integers(0, len(BEAM_END_FACES)))]
+        beam = u_beam < beam_fraction
+        if beam:
+            sides, shape_id, cells = beam_cells, None, int(math.prod(beam_cells))
+        beam_pins.append((end if beam_pin == "end" else beam_pin) if beam else None)
         material = draw_material(rng_bodies, cfg, band)
         perturbation_scale = float(rng_bodies.uniform(*cfg.perturbation_scale_range))
         strength = float(rng_bodies.uniform(*cfg.strength_range))
@@ -820,7 +866,8 @@ def sample_scene(
                 "perturbation_scale": perturbation_scale,
                 "seed": seed,
                 "shape": shape_id,
-                "voxels": None if library is None else cells,
+                "voxels": None if library is None or beam else cells,
+                "beam": beam,
             }
         )
         total += cells
@@ -832,11 +879,11 @@ def sample_scene(
         quats.append(random_quaternion(rng_place))
         gaps.append(int(rng_place.integers(gap_lo, gap_hi + 1)) * h)
     # pins (own stream, one draw pair per body whatever the fraction): a pinned body is held at its pose, so its
-    # rigid velocity is zero; the deformation fields stay
+    # rigid velocity is zero; the deformation fields stay. A beam is pinned at its drawn end whatever the mix
     pins = []
-    for _ in drawn:
+    for end in beam_pins:
         u, face = float(rng_pins.random()), int(rng_pins.integers(0, len(FACE_PINS)))
-        pins.append(FACE_PINS[face] if u < float(mix.pinned_fraction) else "none")
+        pins.append(end if end is not None else FACE_PINS[face] if u < float(mix.pinned_fraction) else "none")
     # resting bodies (own stream, one draw triple per body whatever the fraction): flat on a face with a random yaw
     resting = []
     for pin in pins:
@@ -953,6 +1000,8 @@ def scene_summary(scene: SceneV5) -> dict:
         "pinned_contact_faces": scene.placement.get("pinned_contact_faces", 0),
         "well_faces": scene.placement.get("well_faces", 0),
         "voxel_bodies": sum(1 for b in scene.bodies if b.shape is not None),
+        "beam_count": sum(1 for b in scene.bodies if b.beam),
+        "beam_cells": sum(b.cells for b in scene.bodies if b.beam),
         "cells": scene.cells,
         "drift": [float(v) for v in drift],
         "drift_speed": float(np.linalg.norm(drift)),

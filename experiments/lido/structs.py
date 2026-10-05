@@ -198,7 +198,7 @@ class Features:
     node: Tensor  # [C,142] everything but the 17 contact channels (appended by the encoder)
     edge_attr: Tensor  # [E,24]
     cond: Tensor  # [O,7]
-    tokens: Tensor  # [Q,19]
+    tokens: Tensor  # [Q,23] (`contact.TOKEN_DIM`)
     token_offsets: Tensor  # [C+1]
     schema: int = 6
     # capacity-mode tokens (padded rows present): validity, owning cell and the static attention pair list
@@ -212,6 +212,9 @@ class Features:
 class NetOutput:
     corr: Tensor  # [C,7,3]
     step: Tensor  # [C]
+    # [C,W] final cell embedding: the residual stream after the last Layer, before output_norm and the heads. The
+    # v7 global translation read-out (design spec section 13) builds its tokens from the rows of the contact cells.
+    hidden: Tensor | None = None
 
 
 @dataclass

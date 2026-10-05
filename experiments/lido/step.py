@@ -38,7 +38,7 @@ from .structs import QueryOutput
 Tensor = torch.Tensor
 
 
-TRANSLATIONS = ("picard", "implicit_contact")
+TRANSLATIONS = ("picard", "implicit_contact", "learned")
 
 
 def _unwrap(net):
@@ -66,6 +66,52 @@ def translation_residual(batch, x: Tensor, F_con: Tensor | None = None) -> Tenso
     return M_tot * (physics.centroid(batch, x) - batch.c_n - batch.cdot_n - batch.material.g) - F_con
 
 
+def translation_features(
+    batch,
+    x: Tensor,
+    cells: Tensor,
+    cell_body: Tensor,
+    counts: Tensor,
+    c_x: Tensor,
+    c_rig: Tensor,
+    picard: Tensor,
+    M_tot: Tensor,
+) -> tuple[Tensor, Tensor]:
+    """Kinematic inputs of the learned translation (spec section 13), all vectors in the body frame R_ref[o]:
+    kin [Cc,18] per contact cell = [cell centre - body centroid, cell velocity, cell inertial residual x - Y, body
+    centroid velocity, c_rig - c_x, log1p(sum ke / M), log(M), log1p(tokens of the cell)];
+    body_kin [O,9] = [body centroid velocity, c_rig - c_x, log1p(sum ke / M), log(M), log1p(contact cells)]."""
+    O = batch.O
+    Rt = batch.R_ref.transpose(-1, -2).to(x.dtype)  # world -> body
+    rot_o = lambda v: torch.einsum("oab,ob->oa", Rt, v)  # noqa: E731
+    cdot_b, drig_b = rot_o(batch.cdot_n.to(x.dtype)), rot_o((c_rig - c_x).to(x.dtype))
+    log_pic, log_m = torch.log1p(picard.clamp_min(0.0)), torch.log(M_tot.clamp_min(1e-12))
+    n_cells = torch.zeros(O, dtype=x.dtype, device=x.device).index_add_(
+        0, cell_body, torch.ones_like(cell_body, dtype=x.dtype)
+    )
+    body_kin = torch.cat([cdot_b, drig_b, log_pic[:, None], log_m[:, None], torch.log1p(n_cells)[:, None]], -1)
+    corners = batch.cells[cells]  # [Cc,8]
+    centre = x[corners].mean(1)
+    vel = batch.V[corners].mean(1)
+    resid = (x - batch.Y)[corners].mean(1)
+    Rt_c = Rt[cell_body]
+    rot_c = lambda v: torch.einsum("cab,cb->ca", Rt_c, v)  # noqa: E731
+    kin = torch.cat(
+        [
+            rot_c(centre - c_x[cell_body]),
+            rot_c(vel),
+            rot_c(resid),
+            cdot_b[cell_body],
+            drig_b[cell_body],
+            log_pic[cell_body, None],
+            log_m[cell_body, None],
+            torch.log1p(counts.to(x.dtype))[:, None],
+        ],
+        -1,
+    )
+    return kin, body_kin
+
+
 class Step:
     def __init__(
         self,
@@ -78,6 +124,7 @@ class Step:
         translation: str = "implicit_contact",
         translation_step_max: float = 1.0,
         translation_step_factor: float = 2.0,
+        translation_cap_factor: float = 4.0,
     ):
         if translation not in TRANSLATIONS:
             raise ValueError(f"translation must be one of {TRANSLATIONS}, got {translation!r}")
@@ -105,6 +152,9 @@ class Step:
         # translation_step_factor x the body's inertial displacement in the step |cdot_n + g|), since the correction
         # an impact needs is never more than that displacement; so the clamp is physical at any speed
         self.translation_step_factor = float(translation_step_factor)
+        # v7 learned translation (spec section 13): per-query increment of the centroid target bounded by this many
+        # per-cell step caps (the same bounding device as the cell corrections, ramped by the same curriculum)
+        self.translation_cap_factor = float(translation_cap_factor)
         self.node_features = node_features
         self.edge_features = edge_features
         # the "pair" edge module reads the per-edge sender block; the a02 module does not need it built
@@ -126,7 +176,10 @@ class Step:
         feats = features(batch, x, R, m_c, F_c, g_m, self.node_features, self.edge_features, self.sender)
         out = self.net(feats, batch.edges, batch.edge_offsets, batch.cell_obj)
         dm_world = torch.einsum("cab,cvb->cva", R, out.step[:, None, None] * out.corr)
-        c_t, picard = self.centroid_target(batch, x) if batch.any_free else (None, None)
+        if self.translation == "learned":
+            c_t, picard = self.learned_centroid_target(batch, x, out)  # always called: DDP needs its parameters used
+        else:
+            c_t, picard = self.centroid_target(batch, x) if batch.any_free else (None, None)
         d = self.fusion.fuse(batch, hx.modes_to_gauss(dm_world, batch.hc), centroid_target=c_t)
         cand = x + d
         E_after, gX_after = physics.energy_and_grad(batch, cand)
@@ -143,6 +196,35 @@ class Step:
             step=out.step.detach(),
             picard_constant=picard,
         )
+
+    def learned_centroid_target(self, batch, x: Tensor, out) -> tuple[Tensor, Tensor]:
+        """v7 (spec section 13): c_t = c(x_k) + R_ref t for the free objects, t the bounded increment predicted by
+        `global_translation.GlobalTranslation` from the embeddings of the cells that hold contact tokens and from
+        their kinematics in the body frame; bodies without contact cells (and pinned bodies) get t = 0, so a body
+        in free flight keeps the inertial target exactly. Differentiable in the module's parameters through the
+        fusion's centroid completion (the features are detached). The Picard constant is still recorded."""
+        from .global_translation import contact_cells  # local import: the module is optional (v7)
+
+        net = _unwrap(self.net)
+        module = net.translation
+        with torch.no_grad():
+            xd = x.detach()
+            F_con = contact.contact_force(batch, xd)
+            ke_sum, _ = contact.active_stiffness(batch, xd)
+            M_tot = physics.total_mass(batch)
+            c_x = physics.centroid(batch, xd)
+            c_rig = batch.c_n + batch.cdot_n + batch.material.g + F_con / M_tot[:, None]
+            picard = (ke_sum / M_tot).masked_fill(~batch.free_objects, 0.0)
+            cells, cell_body, counts = contact_cells(batch.pairs, batch.cell_obj)
+            kin, body_kin = translation_features(batch, xd, cells, cell_body, counts, c_x, c_rig, picard, M_tot)
+            batch.picard_constant.copy_(picard)
+        hidden = out.hidden[cells]
+        raw = module(hidden, kin, cell_body, body_kin, batch.free_objects)  # [O,3] in the body frame
+        cap = self.translation_cap_factor * net.step_cap.to(raw.dtype)
+        t_body = raw / torch.sqrt(1.0 + (raw * raw).sum(-1, keepdim=True)) * cap
+        t_world = torch.einsum("oab,ob->oa", batch.R_ref.to(raw.dtype), t_body)
+        c_t = c_x + t_world.masked_fill(~batch.free_objects[:, None], 0.0)
+        return c_t, picard
 
     @torch.no_grad()
     def centroid_target(self, batch, x: Tensor) -> tuple[Tensor, Tensor]:

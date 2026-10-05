@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 """Contact (contact note 2026-09-27; design spec 1b "Contact layout"; section 11 for body-body contact): detection
-once per physical step on the step-start shape, Newton's contact law as a differentiable energy, the 19-channel
+once per physical step on the step-start shape, Newton's contact law as a differentiable energy, the 23-channel
 tokens, penetration metric, and the rigid-translation quantities of the free-body centroid target (total contact
 force, active-pair stiffness; derivation note section 7).
 
@@ -67,7 +67,9 @@ USE_WARP_GEOMETRY = True  # ... and the pair geometry of the tokens, stiffness a
 
 R_SAMPLE = 0.5  # sample radius in cell units (r = 0.5 h)
 M_PAIR = 4  # nearest partners kept per sample besides the plane (static points and other bodies' faces)
-TOKEN_DIM = 19
+TOKEN_DIM = 23  # the 19 channels of v5 / v6 plus the 4 partner channels of v7 (`contact_tokens`, spec section 13)
+TOKEN_DIM_V6 = 19  # the token width of the checkpoints before v7 (`network.adapt_state_dict` zero-pads them)
+MASS_RATIO_CLIP = 7.0  # the log(M_partner / M_owner) channel is clipped to +-7 (a mass ratio of about 1100)
 RADIUS_CHANNEL_CAP = 10.0  # cap of the r_p / r token channel
 BODY_SIGN_RAYS = 3  # rays of the sign-parity classification per mesh query (odd; Warp's default is 1)
 KIND_BODY = 2  # the reserved slot of the kind one-hot
@@ -782,23 +784,45 @@ def translation_hessian(batch, x: Tensor) -> tuple[Tensor, Tensor]:
 
 
 def contact_tokens(batch, x: Tensor, R: Tensor) -> Tensor:
-    """One 19-channel token per pair in the owning cell's frozen frame R[cell] (note section 6).
+    """One 23-channel token per pair in the owning cell's frozen frame R[cell] (note section 6; channels 19-22 are
+    the partner channels of v7, design spec section 13).
 
-    Channels: sample position (3), partner point (3), partner normal (3), all relative to the cell centre in the
-    cell frame; gap / r; approach rate -(n . delta) / r; r_p / r (capped; 1 for planes and body faces, the cap 10
-    for static faces); log1p(kappa); beta; mu_f; kind one-hot (plane, static partner = disc or static face, other
-    body); self flag.
+    Channels 0-18 (unchanged since v5, in this order): sample position (3), partner point (3), partner normal (3),
+    all relative to the cell centre in the cell frame; gap / r; approach rate -(n . delta) / r; r_p / r (capped; 1
+    for planes and body faces, the cap 10 for static faces); log1p(kappa); beta; mu_f; kind one-hot (plane, static
+    partner = disc or static face, other body); self flag.
+
+    Channels 19-22 (v7): what the coupled centroid Newton step of v6 knew about the partner and the learned
+    translation read-out has to get from the token instead. 19: log(M_partner / M_owner) of a body pair, the total
+    masses of `physics.total_mass` (the scene's common unit; the ratio is the physical one), clipped to
+    +-MASS_RATIO_CLIP: how much the partner yields relative to the owner, from a wall-like heavy partner to a light
+    one. 20-22: the partner's velocity at the contact point, the mean of `batch.V` over the four corners of the
+    partner face (`pairs.partner_face`; cells per step in the one world frame of body contact), in the cell frame,
+    so the read-out sees the partner's full motion and not only the normal approach rate of channel 10. Both are
+    zero for plane and static partners (kinds 0 and 1: immovable and infinitely heavy, which their one-hot already
+    says) and on the padded rows of the capacity layout.
     """
     pairs = batch.pairs
     Q = pairs.count
     if Q == 0:
         return torch.zeros(0, TOKEN_DIM, dtype=x.dtype, device=x.device)
+    from .physics import total_mass  # physics imports this module: resolved at call time
+
     xs, p, n, gap, _, delta = _geometry(batch, x, pairs)
     centre = x[batch.cells[pairs.cell]].mean(1)
     Rt = R[pairs.cell].transpose(-1, -2).to(x.dtype)
     loc = lambda v: torch.einsum("qab,qb->qa", Rt, v)  # noqa: E731
     m, o = batch.material, pairs.obj
     approach = -(n * delta).sum(-1) / R_SAMPLE
+    # partner channels (v7), valid body rows only: `partner_body` is -1 for the plane and the discs and PARTNER_STATIC
+    # for a static face (where `partner_face` indexes the static-face table), and a padded body slot of the capacity
+    # layout carries its candidate's ids, so both are masked before they index anything
+    is_body = (pairs.partner_body >= 0) & pairs.valid
+    partner = pairs.partner_body.masked_fill(~is_body, 0)
+    M = total_mass(batch).to(x.dtype)
+    log_mass_ratio = (M[partner].log() - M[o].log()).clamp(-MASS_RATIO_CLIP, MASS_RATIO_CLIP)
+    face = pairs.partner_face.masked_fill(~is_body, 0)
+    v_partner = loc(batch.V[batch.sample_corners[face]].mean(1).to(x.dtype))
     return torch.cat(
         [
             loc(xs - centre),
@@ -811,7 +835,9 @@ def contact_tokens(batch, x: Tensor, R: Tensor) -> Tensor:
             m.beta[o][:, None],  # beta = kd / (ke dt)
             m.mu_f[o][:, None],
             torch.zeros(Q, 3, dtype=x.dtype, device=x.device).scatter_(1, pairs.kind[:, None], 1.0),  # kind one-hot
-            torch.zeros(Q, 1, dtype=x.dtype, device=x.device),
+            torch.zeros(Q, 1, dtype=x.dtype, device=x.device),  # self flag
+            log_mass_ratio.masked_fill(~is_body, 0.0)[:, None],  # v7: log(M_partner / M_owner)
+            v_partner.masked_fill(~is_body[:, None], 0.0),  # v7: partner velocity at the contact point
         ],
         -1,
     )

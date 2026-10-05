@@ -307,7 +307,9 @@ class TestEnergy(unittest.TestCase):
         b = make_batch(self.grid)
         self.assertEqual(b.pairs.count, 0)
         self.assertTrue(torch.equal(contact.contact_energy(b, b.x), torch.zeros(1, dtype=DT)))
-        self.assertEqual(contact.contact_tokens(b, b.x, torch.eye(3, dtype=DT).expand(b.C, 3, 3)).shape, (0, 19))
+        self.assertEqual(
+            contact.contact_tokens(b, b.x, torch.eye(3, dtype=DT).expand(b.C, 3, 3)).shape, (0, contact.TOKEN_DIM)
+        )
         self.assertEqual(contact.penetration(b, b.x).item(), 0.0)
 
 

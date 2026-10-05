@@ -110,7 +110,7 @@ def within_range_pairs(offsets: Tensor) -> tuple[Tensor, Tensor]:
 
 
 class ContactEncoder(nn.Module):
-    """tokens [Q,19] sorted by cell with token_offsets [C+1] -> [C,17]: 16 pooled channels (zero-init) + count / M."""
+    """tokens [Q,23] sorted by cell with token_offsets [C+1] -> [C,17]: 16 pooled channels (zero-init) + count / M."""
 
     def __init__(self, width: int = 64, heads: int = 2, tokens_per_cell: int = 24):
         super().__init__()
@@ -253,6 +253,9 @@ class Net(nn.Module):
         tokens_per_cell: int = 24,
         cond_width: int = 7,
         edge_module: str = "a02",
+        learned_translation: bool = False,
+        translation_slots: int = 8,
+        translation_layers: int = 2,
     ):
         super().__init__()
         if edge_module not in EDGE_MODULES:
@@ -274,6 +277,13 @@ class Net(nn.Module):
         self.output_norm = nn.LayerNorm(width)
         self.correction_head = zero_init(nn.Linear(width, 3 * MODE_COUNT))
         self.step_head = zero_init(nn.Linear(width, 1))
+        # v7 (design spec section 13): the free bodies' translation read out of the contact cells' embeddings by a
+        # global transformer over per-body slot tokens (Step.learned_centroid_target); None keeps the Newton step
+        self.translation = None
+        if learned_translation:
+            from .global_translation import GlobalTranslation  # imports mlp2 / zero_init from here: local import
+
+            self.translation = GlobalTranslation(width, heads, translation_slots, translation_layers)
         self._compiled_layers = None
         self._compiled_edge_encoder = None  # one-element list: a bare OptimizedModule would register as a submodule
 
@@ -305,7 +315,7 @@ class Net(nn.Module):
         raw = self.correction_head(y)
         corr = raw / torch.sqrt(1.0 + (raw * raw).sum(-1, keepdim=True))  # bounded 21-vector, old layout [3,7]
         step = self.step_cap * torch.sigmoid(self.step_head(y)).squeeze(-1)
-        return NetOutput(corr=unpack(corr), step=step)
+        return NetOutput(corr=unpack(corr), step=step, hidden=x)
 
     def compile_layers(
         self, edge_encoder: bool = False, fullgraph: bool = False, dynamic: bool = False, **kwargs
@@ -338,4 +348,42 @@ class Net(nn.Module):
             cfg.max_step_size,
             cfg.contact_tokens_per_cell,
             edge_module=cfg.edge_module,
+            learned_translation=bool(getattr(cfg, "learned_translation", False)),
+            translation_slots=int(getattr(cfg, "translation_slots", 8)),
+            translation_layers=int(getattr(cfg, "translation_layers", 2)),
         )
+
+
+TOKEN_ENCODER_WEIGHT = "contact_encoder.token_encoder.0.weight"  # [contact_width, TOKEN_WIDTH]: one column per channel
+
+
+def adapt_state_dict(state_dict: dict, net: nn.Module) -> tuple[dict, list[str]]:
+    """A checkpoint's network state made loadable by `net` across the v7 additions (design spec section 13),
+    without changing what the saved network computes.
+
+    - Token width: the first linear of the contact encoder has one weight column per token channel. A checkpoint
+      saved with fewer channels (19 before v7, `contact.TOKEN_DIM_V6`) gets zero columns appended for the new ones,
+      so they contribute nothing until trained and the outputs on the old channels are exactly those of the saved
+      network. More saved columns than the model has is an error (the channels would be misaligned).
+    - Missing keys: parameters and buffers of `net` that the checkpoint does not have (a submodule added after the
+      save, the global translation read-out) keep the model's current values, its fresh init, and are returned
+      so that the caller can report them.
+
+    Returns (a shallow copy of the state dict with those changes, the sorted missing keys); the copy loads with the
+    default strict `load_state_dict`. Keys the model does not have are left in place, so strict loading still
+    rejects a checkpoint of a different architecture.
+    """
+    state = dict(state_dict)
+    model_state = net.state_dict()
+    saved = state.get(TOKEN_ENCODER_WEIGHT)
+    if saved is not None and TOKEN_ENCODER_WEIGHT in model_state:
+        have, want = saved.shape[1], model_state[TOKEN_ENCODER_WEIGHT].shape[1]
+        if have > want:
+            raise ValueError(f"{TOKEN_ENCODER_WEIGHT}: the checkpoint has {have} token channels, the model {want}")
+        if have < want:
+            pad = torch.zeros(saved.shape[0], want - have, dtype=saved.dtype, device=saved.device)
+            state[TOKEN_ENCODER_WEIGHT] = torch.cat([saved, pad], 1)
+    missing = sorted(k for k in model_state if k not in state)
+    for k in missing:
+        state[k] = model_state[k].detach().clone()
+    return state, missing

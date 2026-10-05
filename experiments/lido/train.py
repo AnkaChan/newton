@@ -28,7 +28,7 @@ from .config import TrainConfig
 from .fusion import Fusion
 from .grid import GridCache
 from .jobs import growth_stage
-from .network import Net
+from .network import Net, adapt_state_dict
 from .runner import make_runner
 from .step import Step
 from .units import force_scale
@@ -99,6 +99,8 @@ def train(
     rank: int = 0,
     world: int = 1,
     max_updates: int | None = None,
+    *,
+    init_from: str | None = None,
 ):
     device = torch.device(cfg.device if world == 1 else f"cuda:{rank}")
     if device.type == "cuda":
@@ -115,9 +117,24 @@ def train(
     opt = torch.optim.AdamW(net.parameters(), lr=cfg.learning_rate, weight_decay=cfg.weight_decay)
     start_epoch, updates_done, best = 1, 0, None
     initialized_from = None
+    if init_from and not resume:
+        # v7: start from another run's weights (a new head keeps its fresh zero init, widened token encoders are
+        # padded with zeros: network.adapt_state_dict), optimizer and schedule fresh
+        ck = torch.load(init_from, map_location=device, weights_only=False)
+        state, missing = adapt_state_dict(ck["network_state"], net)
+        net.load_state_dict(state)
+        if missing and rank == 0:
+            print(f"init-from {init_from}: {len(missing)} parameters keep their fresh init (v7 additions)", flush=True)
+        initialized_from = {
+            "checkpoint": str(init_from),
+            "weights_only": True,
+            "missing_keys": missing,
+        }
+        del ck
     if resume:
         ck = torch.load(resume, map_location=device, weights_only=False)
-        net.load_state_dict(ck["network_state"])
+        state, _missing = adapt_state_dict(ck["network_state"], net)
+        net.load_state_dict(state)
         opt.load_state_dict(ck["optimizer_state"])
         start_epoch, updates_done, best = ck["epoch"] + 1, ck["updates_done"], ck.get("best_selection")
         STEP_CAP_STATE.update(ck.get("step_cap_state", {"advanced": cfg.step_cap_ramp_epochs, "last_metric": None}))
@@ -145,8 +162,10 @@ def train(
         Fusion(batched=v5),  # v5: one padded Kron solve
         aug,
         noise_range=cfg.candidate_noise_range,
+        translation="learned" if getattr(cfg, "learned_translation", False) else "implicit_contact",
         translation_step_max=getattr(cfg, "translation_step_max", 1.0),
         translation_step_factor=getattr(cfg, "translation_step_factor", 2.0),
+        translation_cap_factor=getattr(cfg, "translation_cap_factor", 4.0),
     )
     runner = make_runner(cfg, step, aug, grids, rank, world, device, cfg.seed)
     report = rep.RunReport(run_dir, cfg, world, git_sha(), initialized_from) if rank == 0 else None
@@ -372,12 +391,15 @@ def main():
     ap.add_argument("--config", required=True)
     ap.add_argument("--run-dir", required=True)
     ap.add_argument("--resume", default=None)
+    ap.add_argument(
+        "--init-from", default=None, help="checkpoint whose network weights initialise the run (no optimizer state)"
+    )
     ap.add_argument("--max-updates", type=int, default=None)
     args = ap.parse_args()
     cfg = TrainConfig.load(args.config)
     rank = int(os.environ.get("RANK", "0"))
     world = int(os.environ.get("WORLD_SIZE", "1"))
-    train(cfg, args.run_dir, args.resume, rank, world, args.max_updates)
+    train(cfg, args.run_dir, args.resume, rank, world, args.max_updates, init_from=args.init_from)
 
 
 if __name__ == "__main__":

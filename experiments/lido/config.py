@@ -120,6 +120,15 @@ class TrainConfig:
     # 0 = unbounded; nothing physical in the v5 scenes moves faster than 0.6 cells per step
     translation_step_max: float = 1.0
     translation_step_factor: float = 2.0  # the bound is at least this many times the body's inertial displacement
+    # v7 (Anka, 2026-10-05; spec section 13): the free bodies' translation is a learned read-out of the contact
+    # cells' embeddings (global_translation.GlobalTranslation, Step.learned_centroid_target) instead of the Newton
+    # step 7.15, whose oscillation under stiff contact caused the v6 explosions. Each query adds a bounded increment
+    # to the body's centroid target: at most translation_cap_factor x the per-cell step cap (cells); the slots and
+    # layers size the global transformer over the per-body slot tokens
+    learned_translation: bool = False
+    translation_slots: int = 8
+    translation_layers: int = 2
+    translation_cap_factor: float = 4.0
     # inverted quadrature points (J <= 0) use lambda = factor x max(mu, lambda_0) in the elastic energy (Anka,
     # 2026-10-02; physics.effective_lambda): the stable Neo-Hookean energy is finite at J = 0 and piles under stiff
     # contact shrank and inverted their surface cells; 0 = off
@@ -134,6 +143,18 @@ class TrainConfig:
     world_well: bool = True  # four static walls around the placement footprint; the ground plane stays the floor
     well_margin_cells: float = 2.0  # the walls stand this many cells outside the footprint
     well_height_m: float = 1.5
+    # pinned beams (v7; Anka, 2026-10-05: "add a bit of pinned example to the training set", after the v6 model lost
+    # accuracy on the clamped-beam material tests of fem_accuracy, the 10 x 10 x 40 beam clamped at one end face):
+    # with probability beam_fraction a body is drawn as a beam instead of its box or voxel shape (scenes_v5, own
+    # seed stream; 0 = none, the generator of v5/v6 bit for bit). A beam is a box of beam_sides cells per axis (two
+    # cross-section ranges and the length range, U{lo..hi} each; the long axis is z of the body lattice, the axis of
+    # the test beam, so the length range covers its 40 cells and the cross-section ranges its 10 x 10), clamped at
+    # one end face whatever the scene mix's pinned fraction: beam_pin "end" picks zmin_face or zmax_face uniformly
+    # (the test beam is clamped at zmin_face and driven or loaded at zmax_face; both ends in the data keep the body
+    # frame unbiased), or names one of the two end faces. A beam counts its full cell count against scene_cells
+    beam_fraction: float = 0.0
+    beam_sides: tuple = ((4, 10), (4, 10), (20, 40))
+    beam_pin: str = "end"
     scene_count: int = 64  # fixed scenes per epoch
     validation_scene_count: int = 8
     validation_full_scene_count: int = 2

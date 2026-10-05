@@ -26,7 +26,7 @@ from .capture import CapturedQuery
 from .config import TrainConfig
 from .fusion import Fusion
 from .grid import Grid
-from .network import Net
+from .network import Net, adapt_state_dict
 from .step import Step
 from .units import energy_scale, force_scale, material_from_si
 
@@ -82,7 +82,9 @@ def load_network(
 ) -> tuple[Net, TrainConfig]:
     """Net and TrainConfig from a checkpoint (or a fresh zero-init-headed Net when `checkpoint` is None).
 
-    `cfg` replaces the checkpoint's config; `overrides` are applied on top of whichever config is used.
+    `cfg` replaces the checkpoint's config; `overrides` are applied on top of whichever config is used. The saved
+    state goes through `network.adapt_state_dict` (pre-v7 token width, parameters the checkpoint lacks; a warning
+    names the latter).
     """
     ck = load_checkpoint(checkpoint)
     if cfg is None:
@@ -91,7 +93,12 @@ def load_network(
         cfg = TrainConfig.from_dict({**cfg.to_dict(), **overrides})
     net = Net.from_config(cfg)
     if ck is not None:
-        net.load_state_dict(ck["network_state"])
+        state, missing = adapt_state_dict(ck["network_state"], net)
+        if missing:
+            warnings.warn(
+                f"checkpoint lacks {len(missing)} parameter(s), kept at their fresh init: {missing}", stacklevel=2
+            )
+        net.load_state_dict(state)
     return net.to(device).eval(), cfg
 
 
@@ -160,6 +167,8 @@ def rollout(
     batch.X_prev = batch.X.clone()
     batch.x = batch.X.clone()
     capture = bool(capture) and device.type == "cuda"
+    if translation == "learned" and capture:
+        raise ValueError("the learned translation gathers a data-dependent set of contact cells: run without --capture")
     step = Step(net, Fusion(), pair_capacity=capture, translation=translation)
     if compile_network:
         compile_inference(net, step)
@@ -279,8 +288,8 @@ def main(argv=None) -> dict:
     p.add_argument(
         "--translation",
         default="implicit_contact",
-        choices=["picard", "implicit_contact"],
-        help="free-body centroid target",
+        choices=["picard", "implicit_contact", "learned"],
+        help="free-body centroid target ('learned' needs a v7 checkpoint and runs without CUDA-graph capture)",
     )
     a = p.parse_args(argv)
     scenario = {

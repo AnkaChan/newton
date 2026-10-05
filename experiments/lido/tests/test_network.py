@@ -12,7 +12,15 @@ import torch
 
 from experiments.lido import network
 from experiments.lido.features import EDGE_WIDTH, NODE_WIDTH, TOKEN_WIDTH
-from experiments.lido.network import Layer, Net, csr_attention, gather, within_range_pairs
+from experiments.lido.network import (
+    TOKEN_ENCODER_WEIGHT,
+    Layer,
+    Net,
+    adapt_state_dict,
+    csr_attention,
+    gather,
+    within_range_pairs,
+)
 from experiments.lido.structs import Features
 
 V4 = "generated/training_v4_20260928/checkpoints/best_validation.pt"
@@ -206,6 +214,9 @@ class TestNetwork(unittest.TestCase):
         state = torch.load(V4, map_location="cpu", weights_only=False)["network_state"]
         state = {k: v for k, v in state.items() if not k.startswith("neighbor_")}
         net = Net()
+        self.assertEqual(state[TOKEN_ENCODER_WEIGHT].shape[1], 19)  # the pre-v7 token width (adapt_state_dict pads)
+        state, adapted_missing = adapt_state_dict(state, net)
+        self.assertEqual(adapted_missing, [])
         missing, unexpected = net.load_state_dict(state, strict=False)
         self.assertEqual(list(missing), [])
         self.assertEqual(list(unexpected), [])

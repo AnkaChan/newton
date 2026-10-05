@@ -623,7 +623,9 @@ class Fusion:
             0, batch.cells.reshape(-1), contrib.reshape(-1, 3)
         )
         d = solver.solve(rhs)
-        if centroid_target is not None and batch.any_free:
+        if centroid_target is not None:
+            # also when no object is free: the shift is then zero on every row but keeps a learned target (v7) in the
+            # graph, which DDP needs (every parameter must receive a gradient on every update)
             from .units import unit_rho
 
             o = batch.corner_obj

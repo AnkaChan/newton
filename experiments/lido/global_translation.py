@@ -1,0 +1,223 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 The Newton Developers
+# SPDX-License-Identifier: Apache-2.0
+
+"""Learned global translation of the free bodies (design spec section 13, v7).
+
+Physics. The 21-value cell representation of the method deliberately excludes the rigid translation of a body;
+up to v6 the translation was the one degree of freedom still produced by a hand-written Newton iteration on the
+translational contact Hessian (eq. 7.15), and that iteration is what breaks in the stiff-contact regime (section
+13, "Why"): the active set of the one-sided penalty flips between the queries, the step saturates the trust
+region and the crushed contact surface inverts. v7 removes the iteration and lets the network produce the
+translation as a read-out of the element embeddings: the final cell embeddings of the cells that hold at least
+one valid contact token, together with the kinematic state of the cell and of its body, attend within the body
+and then across bodies, and one query per body emits the body's translation increment for the query. The
+increment enters the fusion where the centroid target entered before; the caller rotates it to world axes and
+applies the per-query step cap (the method's own bounding device). A body without contact cells gets no read-out
+and its centroid follows the inertial target c_rig exactly, so this module returns exactly zero for it, as it
+does for pinned (non-free) bodies.
+
+Units and frames. Everything inside a body is in the normalised units of the method (h = mu = dt = 1); every
+vector fed to the network is expressed in the body's frozen frame R_ref (batch.R_ref[o]), so the output is a
+body-frame vector. The integrator computes the kinematic inputs (`features` is not involved); their layouts:
+
+    kin [Cc, 18], one row per contact cell, body frame:
+        [0:3]   cell centre minus body centroid
+        [3:6]   cell velocity
+        [6:9]   cell inertial residual x - Y
+        [9:12]  body centroid velocity
+        [12:15] c_rig - c_x (inertial centroid target minus current centroid)
+        [15]    log1p(sum ke / M) (contact stiffness over inertia per step, eq. 7.13)
+        [16]    log(mass)
+        [17]    log1p(number of valid contact tokens of the cell)
+    body_kin [O, 9], one row per body, body frame:
+        [0:3]   body centroid velocity
+        [3:6]   c_rig - c_x
+        [6]     log1p(sum ke / M)
+        [7]     log(mass)
+        [8]     log1p(number of contact cells)
+
+Architecture (section 13 "Design", refined for memory: attention over all contact cells of a scene would form a
+[Cc, Cc] matrix with Cc in the thousands at every query, so the cells are first pooled per body into M slots and
+the dense attention runs over the O M slots, a few thousand at most):
+  1. token_c = LayerNorm(W_h hidden_c + W_k kin_c), W the cell transformer's width.
+  2. Slot pooling per body: M learned slot queries plus a linear map of body_kin attend to the body's own tokens
+     with a segment softmax indexed by cell_obj (cost O(Cc M), no [Cc, Cc] matrix), giving slots [O, M, W]; the
+     slot token is the query plus the projected attention output (a residual, as in a Perceiver).
+  3. L pre-LayerNorm transformer layers over the slots of all bodies with contact, dense attention with a learned
+     scalar bias b_same added where two slots belong to the same body, so a slot can tell its own body from the
+     others: the coupling that the 3O x 3O solve provided explicitly becomes learned.
+  4. Read-out: one query per body (a shared learned vector plus a linear map of body_kin) cross-attends to all
+     slots with the same same-body bias; a zero-initialised Linear(W, 3) on the LayerNormed result emits the raw
+     increment, so a fresh module leaves the fusion exactly as it was.
+Bodies without contact cells are compacted away before the slot pooling, so they are keys of no attention and
+their outputs are zero; non-free bodies' outputs are zeroed at the end. With no contact cell at all the module
+returns zeros plus 0 x the parameter sum, as `network.ContactEncoder` does (DDP needs every parameter used).
+"""
+
+from __future__ import annotations
+
+import math
+
+import torch
+import torch.nn.functional as F
+from torch import nn
+
+from .network import mlp2, zero_init
+from .structs import Pairs
+
+Tensor = torch.Tensor
+
+KIN_WIDTH = 18  # the kin layout of the module docstring
+BODY_KIN_WIDTH = 9  # the body_kin layout of the module docstring
+NEG = -1e30  # masked attention score (the package's convention, network.py)
+
+
+def contact_cells(pairs: Pairs, cell_obj_all: Tensor) -> tuple[Tensor, Tensor, Tensor]:
+    """Cells that hold at least one valid contact token at this query: the element tokens of section 13.
+
+    `pairs.cell` [Q] is every token's owning global cell and `pairs.valid` [Q] marks the real rows (padded rows of
+    a capacity-layout Pairs carry False and are excluded); `cell_obj_all` [C] is the body of every cell of the
+    batch. Returns (cells [Cc] unique global cell ids in ascending order, bodies [Cc] their body ids, counts [Cc]
+    the number of valid tokens of each cell, the source of kin[:, 17]). The shape depends on the data, so this
+    synchronises with the host: training path and uncaptured inference, not the CUDA-graph query.
+    """
+    cells, counts = torch.unique(pairs.cell[pairs.valid], return_counts=True)
+    return cells, cell_obj_all[cells], counts
+
+
+def segment_attention_pool(q: Tensor, k: Tensor, v: Tensor, seg: Tensor) -> Tensor:
+    """Softmax attention of the M queries of each segment over the keys and values that belong to that segment.
+
+    q [B, M, H, D], k and v [N, H, D], seg [N] the segment (0..B-1) of every key -> [B, M, H, D]. Index based:
+    the scores [N, M, H] come from gathering each key's own segment queries, the softmax is a scatter max and a
+    scatter sum over the keys of a segment, so the cost is O(N M H D) and no [N, N] matrix exists. Segments
+    without keys return zero. The max shift is detached: a constant per segment does not change the softmax.
+    """
+    B, M, H, D = q.shape
+    N = k.shape[0]
+    score = (q[seg] * k[:, None]).sum(-1) / math.sqrt(D)  # [N, M, H]
+    idx = seg[:, None, None].expand(N, M, H)
+    mx = torch.full((B, M, H), NEG, dtype=score.dtype, device=score.device)
+    mx = mx.scatter_reduce(0, idx, score.detach(), "amax")
+    w = (score - mx[seg]).exp()  # the maximum of every segment maps to 1, so no denominator is zero
+    den = torch.zeros(B, M, H, dtype=w.dtype, device=w.device).index_add_(0, seg, w)
+    w = w / den[seg]
+    out = torch.zeros(B, M, H, D, dtype=v.dtype, device=v.device)
+    return out.index_add_(0, seg, w[..., None] * v[:, None])
+
+
+def dense_attention(q: Tensor, k: Tensor, v: Tensor, bias: Tensor) -> Tensor:
+    """Multi-head softmax attention with an additive score bias: q [Nq, H, D], k and v [Nk, H, D], bias [Nq, Nk]
+    shared by the heads -> [Nq, H, D]. Dense: for the slot tokens only (a few thousand), never for the cells."""
+    out = F.scaled_dot_product_attention(q.transpose(0, 1), k.transpose(0, 1), v.transpose(0, 1), attn_mask=bias[None])
+    return out.transpose(0, 1)
+
+
+class SlotLayer(nn.Module):
+    """Pre-LayerNorm transformer layer over the slot tokens (step 3 of the module docstring): dense multi-head
+    attention with the learned same-body bias, then the 4W FFN. `same` [N, N] bool marks slot pairs of one body."""
+
+    def __init__(self, width: int, heads: int):
+        super().__init__()
+        assert width % heads == 0
+        self.heads = heads
+        self.attention_norm = nn.LayerNorm(width)
+        self.qkv = nn.Linear(width, 3 * width)
+        self.out_projection = nn.Linear(width, width)
+        self.same_body_bias = nn.Parameter(torch.zeros(()))
+        self.ffn_norm = nn.LayerNorm(width)
+        self.ffn = mlp2(width, 4 * width, width)
+
+    def forward(self, x: Tensor, same: Tensor) -> Tensor:
+        N = x.shape[0]
+        q, k, v = self.qkv(self.attention_norm(x)).view(N, 3, self.heads, -1).unbind(1)
+        msg = dense_attention(q, k, v, self.same_body_bias * same.to(x.dtype))
+        x = x + self.out_projection(msg.reshape(N, -1))
+        return x + self.ffn(self.ffn_norm(x))
+
+
+class GlobalTranslation(nn.Module):
+    """Raw body-frame translation increment [O, 3] of every body from the contact cells' embeddings (section 13).
+
+    Inputs of `forward` (one device, the network dtype): `hidden` [Cc, W] the cell transformer's final embeddings
+    of the contact cells (the rows `cells` of `contact_cells` taken from the output of the last layer), `kin`
+    [Cc, kin_width] and `body_kin` [O, body_kin_width] in the layouts of the module docstring, `cell_obj` [Cc] the
+    body of every contact cell, `free` [O] bool the bodies whose translation is predicted. Bodies without contact
+    cells and non-free bodies return exactly zero. The caller rotates the output to world axes with R_ref and
+    applies the per-query step cap.
+    """
+
+    def __init__(
+        self,
+        width: int = 192,
+        heads: int = 6,
+        slots_per_body: int = 8,
+        layers: int = 2,
+        kin_width: int = KIN_WIDTH,
+        body_kin_width: int = BODY_KIN_WIDTH,
+    ):
+        super().__init__()
+        assert width % heads == 0
+        self.width = width
+        self.heads = heads
+        self.slots_per_body = slots_per_body
+        # 1. tokens
+        self.hidden_projection = nn.Linear(width, width)
+        self.kin_projection = nn.Linear(kin_width, width)
+        self.token_norm = nn.LayerNorm(width)
+        # 2. slot pooling: unit-variance slot queries, the scale of a LayerNorm output, so the M slots differ
+        self.slot_query = nn.Parameter(torch.randn(slots_per_body, width))
+        self.slot_body = nn.Linear(body_kin_width, width)
+        self.pool_kv = nn.Linear(width, 2 * width)
+        self.pool_out = nn.Linear(width, width)
+        # 3. global layers over the slots
+        self.layers = nn.ModuleList([SlotLayer(width, heads) for _ in range(layers)])
+        # 4. read-out
+        self.read_query = nn.Parameter(torch.randn(width))
+        self.read_body = nn.Linear(body_kin_width, width)
+        self.read_norm = nn.LayerNorm(width)
+        self.read_kv = nn.Linear(width, 2 * width)
+        self.read_out = nn.Linear(width, width)
+        self.read_same_bias = nn.Parameter(torch.zeros(()))
+        self.output_norm = nn.LayerNorm(width)
+        self.head = zero_init(nn.Linear(width, 3))
+
+    def forward(self, hidden: Tensor, kin: Tensor, cell_obj: Tensor, body_kin: Tensor, free: Tensor) -> Tensor:
+        O = body_kin.shape[0]
+        Cc = hidden.shape[0]
+        dtype, dev = hidden.dtype, hidden.device
+        if Cc == 0:
+            # no contact in this query: keep every parameter in the graph (DDP requires a gradient for each one)
+            unused = sum(p.sum() for p in self.parameters()) * 0.0
+            return torch.zeros(O, 3, dtype=dtype, device=dev) + unused
+        M, H, W = self.slots_per_body, self.heads, self.width
+        # bodies with contact cells, compacted: the only tokens of every attention below
+        has_contact = torch.zeros(O, dtype=torch.bool, device=dev)
+        has_contact[cell_obj] = True
+        active = has_contact.nonzero().squeeze(1)  # [A] body ids
+        A = active.numel()
+        compact = torch.full((O,), -1, dtype=torch.long, device=dev)
+        compact[active] = torch.arange(A, device=dev)
+        seg = compact[cell_obj]  # [Cc] compact body of every token
+        bk = body_kin[active]  # [A, body_kin_width]
+        # 1. tokens
+        t = self.token_norm(self.hidden_projection(hidden) + self.kin_projection(kin))  # [Cc, W]
+        # 2. slot pooling within each body
+        slot_q = self.slot_query[None] + self.slot_body(bk)[:, None]  # [A, M, W]
+        k, v = self.pool_kv(t).view(Cc, 2, H, -1).unbind(1)
+        pooled = segment_attention_pool(slot_q.view(A, M, H, -1), k, v, seg)  # [A, M, H, D]
+        x = (slot_q + self.pool_out(pooled.reshape(A, M, W))).reshape(A * M, W)
+        # 3. global layers over all slots, same-body bias
+        slot_body = torch.arange(A, device=dev).repeat_interleave(M)  # [A M] compact body of every slot
+        same = slot_body[:, None] == slot_body[None, :]
+        for layer in self.layers:
+            x = layer(x, same)
+        # 4. read-out, one query per body
+        read_q = self.read_query[None] + self.read_body(bk)  # [A, W]
+        k, v = self.read_kv(self.read_norm(x)).view(A * M, 2, H, -1).unbind(1)
+        same_read = torch.arange(A, device=dev)[:, None] == slot_body[None, :]  # [A, A M]
+        msg = dense_attention(read_q.view(A, H, -1), k, v, self.read_same_bias * same_read.to(x.dtype))
+        r = read_q + self.read_out(msg.reshape(A, W))
+        raw = self.head(self.output_norm(r))  # [A, 3]
+        out = torch.zeros(O, 3, dtype=dtype, device=dev).index_copy(0, active, raw)
+        return torch.where(free[:, None], out, torch.zeros_like(out))

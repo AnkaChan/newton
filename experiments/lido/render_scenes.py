@@ -250,8 +250,10 @@ def load_step(cfg, checkpoint: Path, device: str):
         Fusion(batched=True),
         aug,
         noise_range=cfg.candidate_noise_range,
+        translation="learned" if getattr(cfg, "learned_translation", False) else "implicit_contact",
         translation_step_max=getattr(cfg, "translation_step_max", 1.0),
         translation_step_factor=getattr(cfg, "translation_step_factor", 2.0),
+        translation_cap_factor=getattr(cfg, "translation_cap_factor", 4.0),
     )
     return step, grids, aug
 

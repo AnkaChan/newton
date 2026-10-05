@@ -21,7 +21,7 @@ NODE_WIDTH = 142
 CONTACT_WIDTH = 17
 EDGE_WIDTH = 24
 SENDER_WIDTH = 3 * MODE_COUNT  # 21: one cell's modes packed, the per-edge sender block of the "pair" edge module
-TOKEN_WIDTH = 19
+TOKEN_WIDTH = _contact.TOKEN_DIM  # 23: defined with the token builder (`contact.contact_tokens`), re-exported here
 
 
 def seg_rms(v: Tensor, seg: Tensor, count: int) -> Tensor:
