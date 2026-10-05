@@ -1954,3 +1954,87 @@ Implementation (2026-10-02 evening, three agents in parallel, integrated and tes
 - Measured on one L40 for a v6 scene (398 voxel bodies, 128k cells, all pinned, well, 194 static quads): batch
   build 5 s (grid construction, cached per shape), prepare 1.3 s, first update 3.8 s (factorisation and compile),
   then 0.120 s per training update and 0.059 s per inference query, 7.1 GB peak.
+
+## 13. v7: learned global translation (design decided with Anka, 2026-10-05; not implemented)
+
+### Why: the stiff-contact explosions of v6 (investigation of 2026-10-04, `diagnose_explosion.py`)
+
+Anka observed explosions in the v6 renders (voxel bodies in the well at kappa 100-1000) and asked for the root
+cause, found by replaying a sequence and not by limiting outputs. The replay of the stiff voxel-well demo (seed 5,
+kappa 191, epoch-18 checkpoint) with per-body and per-cell instrumentation at every step gave:
+
+- Onset: a body-body impact (a 374-cell body, E 6.2e5 Pa, nu 0.44, rho 2700, falling onto a 298-cell body at rest,
+  E 1.7e5 Pa, nu 0.43, rho 740). Within three steps of first contact the penetration is 2.2 r and the surface cells
+  of the falling body that hold the pairs invert (64 cells, J down to -0.14), then hundreds, then the pile is gone.
+  The onset step is not reproducible between identical runs (45 and 78): a chaotic instability.
+- Not the material: both bodies had lambda / mu of 6-7, and nu = 0.45 for every body (lambda / mu = 9) still explodes
+  (step 61, 3373 of 3441 cells inverted). Not the iteration count: K = 32 explodes too (step 62).
+- The unstable quantity is the contact stiffness over the inertia per step, sum of ke over the active samples times
+  dt^2 over the body mass (the Picard constant of section 7, eq. 7.13): at kappa 191 median 18, p90 100, max 670
+  per body; at kappa 10 median 0.8, p90 5. In absolute units one sample's spring is 1-3 MN/m against a cell
+  stiffness E h of 3-16 kN/m (ke / (mu h) about 550): the contact is far stiffer than the material, so any
+  penetration the solver produces becomes compression of the surface cells.
+- The step is solvable: L-BFGS on the SAME incremental potential with the SAME frozen pairs (100 iterations per
+  step, no learned update, no translation step) runs the scene 150 steps with max penetration 0.10 r and no lasting
+  inversion (the nu-0.28 body has 1-3 transiently inverted cells while squeezed and recovers). VBD survives such
+  parameters for the same reason. The learned step cannot solve it, in this order:
+  1. The coupled centroid Newton step (eq. 7.15; the 3O x 3O translational contact Hessian assembled per query
+     from the active pairs) oscillates between the K queries because the active set of the one-sided penalty flips
+     as the body is pushed out and pulled back: 3.9 sign flips per step at kappa 191 against 0.66 at kappa 10, and
+     at the impact it saturates the 1-cell trust-region bound in 7 of 8 queries, moving the body about a cell per
+     query in alternating directions.
+  2. The per-cell correction (step cap 0.05 cells per iteration) cannot absorb a 1-cell crush of the contact
+     surface, so those cells invert.
+  3. After such moves the pairs frozen at step start no longer cover the samples that actually penetrate (margin
+     r + |v|, about 0.5-1 cell), so the next step begins at 2-4 r penetration with penalty accelerations of about
+     400 cells / step^2: runaway.
+- An energy line search on the translation step alone (prototype, not committed) only delays the explosion (steps
+  94 and 111): the translation step is the trigger, not the whole mechanism. Stability boundary of the v6 solver
+  on this scene: kappa 10 stable; 30 fails at step 130; 60 at 100; 191 at 45-78. The epoch-20 renders confirmed
+  kappa 30 at the boundary (the stack demo collapsed mid-sequence and recovered).
+
+Rejected on the way (Anka): a contact Hessian inside the fusion solve (the method has no Hessian for elasticity
+either and that works; a contact Hessian would be a foreign body), and a reduced kappa range as the fix (it
+avoids the regime instead of solving it; what range is physically sensible remains a data question).
+
+### Design: the translation becomes a learned read-out of the element embeddings
+
+The 21-value cell representation deliberately excludes translation; in v6 translation is the one degree of
+freedom still produced by a hand-written Newton iteration, and that iteration is where the stiff regime breaks.
+v7 removes it and lets the network produce the translation, at the element level, as Anka asked (body-level
+tokens are too coarse; the per-cell embeddings already contain the contact and the state).
+
+- Tokens: the cell transformer's final embedding (width 192) of every cell that holds at least one contact token
+  at this query, concatenated with a kinematic part in the body frame R_ref: the cell's position relative to its
+  body centroid, the body's mass, velocity and inertial residual c(x) - c_rig, and a body id embedding so attention
+  can distinguish same-body from other-body tokens. Contact cells per scene number in the hundreds to a few
+  thousand, so full attention is affordable at every query; attention over all cells (128k) is not, and cells away
+  from contact have nothing to say about translation that their neighbours have not already passed to the contact
+  cells through the edges.
+- Global transformer: a few attention layers over all contact cells of the scene (or of each connected contact
+  component, floor and walls included as fixed tokens), cross-body included: the cells of body a that press on
+  body b attend to b's cells on the same faces, so the coupling that the 3O x 3O solve provided explicitly becomes
+  learned, and the model can tell a single contact from a stack or a wedge before deciding how far to move.
+- Read-out: one learned query token per free body cross-attends to the contact cells and emits that body's
+  translation increment for the query, through the same per-query step-cap mechanism and curriculum as the cells
+  (the method's own bounding device, not an extra clamp), into the fusion exactly where the centroid target enters
+  today. A body with no contact cells gets no read-out and its centroid follows the inertial target c_rig exactly.
+- Contact token additions so the read-out has what the Newton solve had: the partner body's mass relative to the
+  owner's and the partner's velocity at the contact point (today only the normal approach rate).
+- Training: no new loss. The translation changes the body's inertia and contact energies, which the per-query
+  energy loss already measures; the gradient reaches the global transformer through the fusion and, through the
+  shared embeddings, the cell transformer. The guards stay, but the stiff impacts must remain in the data (the
+  pre-roll piles produce them once the solver stops blowing them up).
+- Later, optional: feed the global layer's output back into the cells' FiLM conditioning so the deformation also
+  knows the body-level contact situation.
+
+### Separate fixes that the learned translation does not cover
+
+- Frozen pairs: the per-query loss cannot see a partner the detector did not pair, so bodies can still tunnel.
+  Re-detect pairs after a translation larger than the detection margin, or tie the margin to the actual per-query
+  motion. A correctness fix, no physics change.
+- Acceptance: the kappa-191 demo scene through `diagnose_explosion.py` must behave like the L-BFGS reference (no
+  lasting inversion, penetration of order 0.1 r), and the v6 render sequences at epochs of a v7 run.
+
+Status: design logged; the v6 run continues meanwhile (epoch 21 completed 2026-10-05 02:50 UTC, loss 0.323,
+cheap 260 N, full 17.1 N on 2 of 4 goal scenes). Implementation plan to follow.
