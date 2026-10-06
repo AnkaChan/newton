@@ -199,7 +199,7 @@ class PairEdge(nn.Module):
 class Layer(nn.Module):
     """Pre-LayerNorm transformer layer with FiLM on both branches, edge bias/values and the A02 edge update."""
 
-    def __init__(self, width: int, heads: int, edge_hidden: int, edge_network: bool):
+    def __init__(self, width: int, heads: int, edge_hidden: int, edge_network: bool, update_hidden: int = 0):
         super().__init__()
         assert width % heads == 0
         self.heads = heads
@@ -211,7 +211,11 @@ class Layer(nn.Module):
         self.out_projection = nn.Linear(width, width)
         self.ffn = mlp2(width, 4 * width, width)
         self.film = zero_init(nn.Linear(width, 4 * width))
-        self.edge_update = mlp2(2 * width + edge_hidden, width, edge_hidden, zero_last=True) if edge_network else None
+        # the A02 refinement MLP(h_i, h_j, e_ij) -> residual on e_ij; its hidden width is the network width in the v4
+        # checkpoints, `update_hidden` narrows it (Anka, 2026-10-06: the per-edge cost is 2 x 96 x hidden)
+        self.edge_update = (
+            mlp2(2 * width + edge_hidden, update_hidden or width, edge_hidden, zero_last=True) if edge_network else None
+        )
 
     def forward(self, x: Tensor, e: Tensor, edges: Tensor, offsets: Tensor, cond: Tensor) -> Tensor:
         g1, b1, g2, b2 = self.film(cond).chunk(4, -1)  # cond [C,W] per cell
@@ -253,6 +257,8 @@ class Net(nn.Module):
         tokens_per_cell: int = 24,
         cond_width: int = 7,
         edge_module: str = "a02",
+        edge_encoder_layers: int = 2,
+        edge_update_hidden: int = 0,
         learned_translation: bool = False,
         translation_slots: int = 8,
         translation_layers: int = 2,
@@ -260,6 +266,8 @@ class Net(nn.Module):
         super().__init__()
         if edge_module not in EDGE_MODULES:
             raise ValueError(f"edge_module must be one of {EDGE_MODULES}, got {edge_module!r}")
+        if edge_encoder_layers not in (1, 2):
+            raise ValueError(f"edge_encoder_layers must be 1 or 2, got {edge_encoder_layers}")
         self.max_step = max_step
         # per-cell step cap applied to the step head; the trainer ramps it from a fraction of max_step to max_step
         # (Anka's curriculum of 2026-10-02); a non-persistent buffer so compiled graphs do not bake it in
@@ -270,10 +278,21 @@ class Net(nn.Module):
         self.contact_encoder = ContactEncoder(contact_width, 2, tokens_per_cell)
         self.node_encoder = mlp2(NODE_WIDTH + CONTACT_WIDTH, width, width)
         # "a02": geometry encoder here, the A02 update (edge_network) inside the layer; "pair": PairEdge, no update
-        self.edge_encoder = mlp2(EDGE_WIDTH, edge_hidden, edge_hidden) if edge_module == "a02" else None
+        # a02 geometry encoder: the two-layer MLP of the v4 checkpoints, or one linear (Anka, 2026-10-06: the
+        # refinement MLP in the layer supplies the nonlinearity; saves 9k multiply-adds per edge)
+        if edge_module == "a02":
+            self.edge_encoder = (
+                mlp2(EDGE_WIDTH, edge_hidden, edge_hidden)
+                if edge_encoder_layers == 2
+                else nn.Linear(EDGE_WIDTH, edge_hidden)
+            )
+        else:
+            self.edge_encoder = None
         self.pair_edge = PairEdge(edge_hidden) if edge_module == "pair" else None
         self.condition_encoder = mlp2(cond_width, width, width)
-        self.layers = nn.ModuleList([Layer(width, heads, edge_hidden, edge_network and edge_module == "a02")])
+        self.layers = nn.ModuleList(
+            [Layer(width, heads, edge_hidden, edge_network and edge_module == "a02", edge_update_hidden)]
+        )
         self.output_norm = nn.LayerNorm(width)
         self.correction_head = zero_init(nn.Linear(width, 3 * MODE_COUNT))
         self.step_head = zero_init(nn.Linear(width, 1))
@@ -348,6 +367,8 @@ class Net(nn.Module):
             cfg.max_step_size,
             cfg.contact_tokens_per_cell,
             edge_module=cfg.edge_module,
+            edge_encoder_layers=int(getattr(cfg, "edge_encoder_layers", 2)),
+            edge_update_hidden=int(getattr(cfg, "edge_update_hidden", 0)),
             learned_translation=bool(getattr(cfg, "learned_translation", False)),
             translation_slots=int(getattr(cfg, "translation_slots", 8)),
             translation_layers=int(getattr(cfg, "translation_layers", 2)),
@@ -355,6 +376,11 @@ class Net(nn.Module):
 
 
 TOKEN_ENCODER_WEIGHT = "contact_encoder.token_encoder.0.weight"  # [contact_width, TOKEN_WIDTH]: one column per channel
+
+
+def _edge_path(key: str) -> bool:
+    """Parameters of the edge path: the pair module, the a02 geometry encoder and the a02 refinement MLP."""
+    return key.startswith(("pair_edge.", "edge_encoder.")) or ".edge_update." in key
 
 
 def adapt_state_dict(state_dict: dict, net: nn.Module) -> tuple[dict, list[str]]:
@@ -375,6 +401,12 @@ def adapt_state_dict(state_dict: dict, net: nn.Module) -> tuple[dict, list[str]]
     """
     state = dict(state_dict)
     model_state = net.state_dict()
+    # the edge path (pair module, a02 geometry encoder, a02 refinement MLP) may differ between the checkpoint and the
+    # model (edge module switch, encoder depth, refinement width; Anka, 2026-10-06): its saved parameters that the
+    # model lacks or that have another shape are dropped and the model's fresh init stays (reported as missing)
+    dropped = [k for k in state if _edge_path(k) and (k not in model_state or state[k].shape != model_state[k].shape)]
+    for k in dropped:
+        del state[k]
     saved = state.get(TOKEN_ENCODER_WEIGHT)
     if saved is not None and TOKEN_ENCODER_WEIGHT in model_state:
         have, want = saved.shape[1], model_state[TOKEN_ENCODER_WEIGHT].shape[1]

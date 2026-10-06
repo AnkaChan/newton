@@ -32,6 +32,8 @@ class TrainConfig:
     feature_schema_version: int = 6
     edge_network: bool = True
     edge_module: str = "pair"  # "a02": edge encoder + A02 update (the trained checkpoints); "pair": one MLP on the pair
+    edge_encoder_layers: int = 2  # a02: 2 = geometry MLP 24 -> 96 -> 96 (the v4 checkpoints); 1 = one linear 24 -> 96
+    edge_update_hidden: int = 0  # a02: hidden width of the refinement MLP(h_i, h_j, e_ij); 0 = hidden_dim (v4)
     compile_network: bool = True  # torch.compile the cell-graph layer on CUDA (implementation only)
     # regime
     regime: str = "fixed_states"
