@@ -448,7 +448,7 @@ def load_timing(
     """Return the timing table data, or ``None`` when ``timing_dir`` is absent or holds no benchmark.
 
     Learned rows read ``<timing_dir>[/parity]/lido_K<K>/extension/run.json`` (``timing`` dict); VBD rows read
-    the ``vbd<N>_clamp_only`` (or ``vbd<N>``) entries of ``vbd_timing`` for N = 10 and 20 when that file exists.
+    the ``vbd<N>_clamp_only`` (or ``vbd<N>``) entries of ``vbd_timing`` for N in 10, 20, 100, 400 when present in that file.
     """
     if timing_dir is None:
         return None
@@ -480,7 +480,7 @@ def load_timing(
     vbd_source = None
     if vbd_timing is not None and Path(vbd_timing).is_file():
         entries = report._read_json(Path(vbd_timing)) or {}
-        for iterations in (10, 20):
+        for iterations in (10, 20, 100, 400):  # the rows present in the timing file (Anka: VBD 10 / 20 / 100)
             entry = entries.get(f"vbd{iterations}_clamp_only") or entries.get(f"vbd{iterations}")
             if entry and entry.get("step_ms_median") is not None:
                 rows.append(
