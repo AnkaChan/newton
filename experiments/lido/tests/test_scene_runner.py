@@ -419,7 +419,7 @@ class TestPreRoll(unittest.TestCase):
         self.assertEqual(set(moved.values()), {False})
         self.assertEqual(
             [s["pre_roll"] for s in runner.scene_summaries],
-            [{"steps": 0, "drawn": 0, "seconds": 0.0, "truncated": None}] * 3,
+            [{"steps": 0, "drawn": 0, "seconds": 0.0, "truncated": None, "exempt": False}] * 3,
         )
         summary = runner.epoch_summary()
         self.assertEqual((summary["pre_roll_steps_mean"], summary["pre_roll_seconds"]), (0.0, 0.0))

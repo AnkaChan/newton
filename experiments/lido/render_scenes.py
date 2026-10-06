@@ -302,7 +302,8 @@ def simulate(step, batch, steps: int, h: float):
                         int((pairs.kind == 2).sum()) if pairs is not None and pairs.count else 0,
                     )
                 )
-            step.advance(batch, batch.active, None)
+            X_p, V_p = batch.advance_prescribed(batch.active)  # manipulated pins of a training-mix scene
+            step.advance(batch, batch.active, None, prescribed=X_p, prescribed_velocity=V_p)
             done = i + 1
     return frames, stats, done, nan_step
 
@@ -337,11 +338,23 @@ def _bilinear(c0, c1, c2, c3, s: float, t: float) -> np.ndarray:
 
 
 def render_frames(
-    frames, stats, quads, body_ids, static_faces, plane_height: float, dt: float, title: str, n_bodies: int
+    frames,
+    stats,
+    quads,
+    body_ids,
+    static_faces,
+    plane_height: float,
+    dt: float,
+    title: str,
+    n_bodies: int,
+    caption=None,
+    bounds=None,
 ):
     """One image per frame: the floor at `plane_height` (tiled), the static faces (walls, contact faces; tiled,
     translucent) and the bodies' exposed faces coloured per body, all in one depth-sorted collection so the floor
-    never hides a body (the v5 ground fix); camera fixed on the initial scene (matplotlib: world y is up)."""
+    never hides a body (the v5 ground fix); camera fixed on the initial scene (matplotlib: world y is up), or on
+    `bounds` = (lo [3], hi [3]) in metres when given. `caption(i, stats[i])` replaces the default per-frame title
+    text (the pinning gallery shows its own metrics); `body_ids` index the tab10 colours of the quads."""
     import matplotlib
 
     matplotlib.use("Agg")
@@ -352,7 +365,7 @@ def render_frames(
     cmap = plt.get_cmap("tab10")
     body_colours = np.asarray([cmap(int(o) % 10) for o in body_ids])
     X0 = frames[0]
-    lo, hi = X0.min(0), X0.max(0)
+    lo, hi = (X0.min(0), X0.max(0)) if bounds is None else (np.asarray(bounds[0]), np.asarray(bounds[1]))
     cx, cz = 0.5 * (lo[0] + hi[0]), 0.5 * (lo[2] + hi[2])
     span = max(hi[0] - lo[0], hi[2] - lo[2], hi[1] - plane_height) * 0.65 + 0.05
     y_top = plane_height + 1.3 * span  # the box aspect below keeps the units equal on all axes
@@ -406,12 +419,13 @@ def render_frames(
         ax.set_axis_off()
         s = stats[i]
         dropped = int((~keep).sum())
-        ax.set_title(
-            f"{title}: {n_bodies} bodies, t = {s[0] * dt:.2f} s (step {s[0]})\n"
+        text = (
+            caption(i, s)
+            if caption is not None
+            else f"{title}: {n_bodies} bodies, t = {s[0] * dt:.2f} s (step {s[0]})\n"
             f"max penetration {s[1]:.2f} r, inverted cells {s[2]}, contact pairs {s[3]}"
-            + (f", {dropped} faces outside the view" if dropped else ""),
-            fontsize=9,
         )
+        ax.set_title(text + (f", {dropped} faces outside the view" if dropped else ""), fontsize=9)
         fig.tight_layout(pad=0)
         fig.canvas.draw()
         images.append(Image.fromarray(np.asarray(fig.canvas.buffer_rgba())[:, :, :3].copy()))

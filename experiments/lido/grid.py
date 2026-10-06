@@ -17,6 +17,7 @@ from dataclasses import dataclass
 import torch
 
 from . import hex as hx
+from . import pinning
 from .structs import FaceSamples
 
 Tensor = torch.Tensor
@@ -315,34 +316,66 @@ def reference_corners(corner_lattice: Tensor, pinned: Tensor, cells: Tensor) -> 
     return cells[0, [0, 4, 2]].clone()
 
 
+def resolve_pins(pins) -> tuple[str, dict | None]:
+    """(cache name, pin spec) of a `GridCache` pin argument: a pin name of `BOX_PINS` (or None for "none") names
+    itself with no spec; a pin spec dict (`pinning`, 2026-10-06) of mode "face" is the name of that face, so it shares
+    the grid of the face name (the Kron solve of the box grids included); any other spec names itself by
+    `pinning.pin_key` and the grid is built from `pinning.pin_mask`."""
+    if pins is None:
+        return "none", None
+    if isinstance(pins, dict):
+        if pins.get("mode") == "face":
+            return FACE_PINS[int(pins["face"])], None
+        return pinning.pin_key(pins), pins
+    return str(pins), None
+
+
 class GridCache:
     """Grids by shape and pins on one device: `get` the box grids (key (nx, ny, nz, pins)), `get_voxel` the grids of
-    the voxel bodies of the v6 scenes (key (shape_id, pins))."""
+    the voxel bodies of the v6 scenes (key (shape_id, pins)). `pins` is "none", a face name of `FACE_PINS` or a pin
+    spec dict of `pinning` (`resolve_pins`: a face spec is its face name, another spec keys by `pinning.pin_key`
+    and clamps the corners of `pinning.pin_mask`)."""
 
     def __init__(self, device):
         self.device = torch.device(device)
         self.grids: dict[tuple, Grid] = {}
 
-    def get(self, cell_counts, pins: str = "zmin_face") -> Grid:
-        key = (*(int(v) for v in cell_counts), pins)
+    def get(self, cell_counts, pins="zmin_face") -> Grid:
+        """The box grid of `cell_counts` cells: `Grid.build` for "none" and the face names (and face specs); for any
+        other pin spec `Grid.from_voxels` on the full box with the spec's corner mask (key ("voxel", digest, "mask"):
+        the fusion takes the sparse Dirichlet solve, as for the voxel bodies). A spec of one or two pinned corners
+        builds (the reference frame falls back to the first cell's corners, with the warning of `reference_corners`)."""
+        counts = tuple(int(v) for v in cell_counts)
+        name, spec = resolve_pins(pins)
+        key = (*counts, name)
         if key not in self.grids:
-            self.grids[key] = Grid.build(cell_counts, pins, self.device)
+            if spec is None:
+                self.grids[key] = Grid.build(counts, name, self.device)
+            else:
+                mask = pinning.pin_mask(spec, counts)[0]
+                self.grids[key] = Grid.from_voxels(torch.ones(counts, dtype=torch.bool), mask, self.device)
         return self.grids[key]
 
-    def get_voxel(self, shape_id: int, occupancy, pins: str = "none") -> Grid:
+    def get_voxel(self, shape_id: int, occupancy, pins="none") -> Grid:
         """The grid of a voxel body (v6 scenes, 2026-10-02): `Grid.from_voxels` of the bool occupancy [nx, ny, nz]
-        (numpy or tensor) with `pins` "none" or one of `FACE_PINS`, handed to the constructor as the corner mask of
-        that lattice face (`lattice_face_mask`: the present corners with that coordinate at 0 or n are clamped).
-        Keyed by (shape_id, pins): the ids of a run's shape library (`shapes.ShapeLibrary`) are stable, so a cache
-        serves one library; a hit whose lattice or cell count disagrees with the occupancy raises."""
-        key = (int(shape_id), str(pins))
+        (numpy or tensor) with `pins` "none", one of `FACE_PINS` (or a face spec), handed to the constructor as the
+        corner mask of that lattice face (`lattice_face_mask`: the present corners with that coordinate at 0 or n are
+        clamped), or any other pin spec dict, whose mask is `pinning.pin_mask(spec, lattice, occupancy)` (present
+        corners only; an absent requested corner moves to the nearest present one, so the mask is never empty).
+        Keyed by (shape_id, pins name): the ids of a run's shape library (`shapes.ShapeLibrary`) are stable, so a
+        cache serves one library; a hit whose lattice or cell count disagrees with the occupancy raises."""
+        name, spec = resolve_pins(pins)
+        key = (int(shape_id), name)
         occ = torch.as_tensor(occupancy).to("cpu", torch.bool)
         if key not in self.grids:
-            mask = None if pins == "none" else lattice_face_mask(occ.shape, pins)
+            if spec is not None:
+                mask = pinning.pin_mask(spec, occ.shape, occ)[0]
+            else:
+                mask = None if name == "none" else lattice_face_mask(occ.shape, name)
             self.grids[key] = Grid.from_voxels(occ, mask, self.device)
         grid = self.grids[key]
         if grid.cell_counts != tuple(int(v) for v in occ.shape) or grid.C != int(occ.sum()):
-            raise ValueError(f"GridCache: shape {shape_id} with pins {pins!r} was cached from a different occupancy")
+            raise ValueError(f"GridCache: shape {shape_id} with pins {name!r} was cached from a different occupancy")
         return grid
 
 

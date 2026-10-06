@@ -212,7 +212,8 @@ def rollout(
             energy_joule[s] = (batch.E * e_scale).item()
             residual_n[s] = (physics.residual(batch.gX, batch) * f_scale).item()
             penetration_r[s] = _contact.penetration(batch, batch.x).item()
-            step.advance(batch, sel)
+            X_p, V_p = batch.advance_prescribed(sel)  # (None, None) for the beam's held clamp
+            step.advance(batch, sel, prescribed=X_p, prescribed_velocity=V_p)
             positions[s + 1] = origin + h * batch.X
             velocities[s + 1] = batch.V * (h / dt)
     timed = query_seconds[K:] if steps > 1 else query_seconds  # the first step pays warm-up (kernel loads, factor)

@@ -110,6 +110,22 @@ material (the band included) of any body. It is placed like any other pinned bod
 bounding box in the grown-box rule, a support for the resting bodies placed after it), counts its full cell count
 against `scene_cells`, draws a pinned contact face with the same probability as the other pinned bodies, and
 `BodySpec.beam` marks it (`scene_summary`: beam_count and beam_cells; the pinned counts include the beams).
+
+Pin modes and manipulations (Anka 2026-10-06, "more subtle pinning point selection and pinning", after the beam-test
+regression traced to the data; `pinning.py`; ninth and tenth seed streams): every body draws a pin spec from the
+pin-spec stream (`pinning.sample_pin_spec` with `cfg.pin_mode_weights` over `pinning.PIN_MODES`) and, from the
+manipulation stream, a yaw, a kind (`cfg.manipulation_weights` over `pinning.MANIPULATIONS`) and its spec
+(`pinning.sample_manipulation`), whatever the fractions and the mix, so no other stream moves and body k keeps its
+draws when a weight changes; a free body discards both. The whole-face mode takes the face of the pin stream (a beam
+its end face), so the default weights (all on "face" and on "held") reproduce the v7 scenes bit for bit.
+`BodySpec.pin_spec` and `BodySpec.manipulation` record the two dicts (JSON through `asdict` / `from_dict`);
+`BodySpec.pins` stays the face name of a face pin and reads "spec" for any other mode. A `hanging` body is posed with
+the face `pinning.hanging_face` names turned upward (`face_up_quaternion`: the outward normal along +y, against the
+scene's gravity, a random yaw about the vertical) and placed like every other pinned body (its lowest point the
+usual height above the ground); a pin without such a face (points) is held instead. The pinned contact face of a body
+with a non-face pin stands off the face `hanging_face` names (no quad for a points pin). `realise` hands the spec to
+the grid cache (`GridCache.get` / `get_voxel`: the corner mask of `pinning.pin_mask`, the face names as before), and
+`scene_summary` counts the bodies per pin mode (`pin_modes`) and per manipulation kind (`manipulations`).
 """
 
 from __future__ import annotations
@@ -120,7 +136,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import torch
 
-from . import shapes
+from . import pinning, shapes
 from .augment import DISPLACEMENT_SCALE
 from .grid import FACE_PINS
 from .jobs import _log_uniform
@@ -204,11 +220,13 @@ class BodySpec:
     velocity_dt: float
     perturbation_scale: float
     seed: int  # deformation-field seed
-    pins: str = "none"  # "none" (free body) or the clamped lattice face, one of `grid.FACE_PINS` (held at the pose)
+    pins: str = "none"  # "none" (free body), the clamped lattice face of a face pin (`grid.FACE_PINS`) or "spec"
     resting: bool = False  # free body starting at rest on the ground or on a pinned body (flat, no velocity, no field)
     shape: int | None = None  # id in the scene's shape library (`SceneV5.shape_library`); None = the box of cell_counts
     voxels: int | None = None  # occupied voxels of the shape; None for a box
     beam: bool = False  # a pinned beam (v7, module docstring): a box of `cfg.beam_sides` clamped at one end face
+    pin_spec: dict | None = None  # the pin set (`pinning` spec dict; a face spec names the face of `pins`); None = free
+    manipulation: dict | None = None  # the pinning mode (`pinning.MANIPULATIONS` spec dict); None = free
 
     @property
     def cells(self) -> int:
@@ -217,7 +235,12 @@ class BodySpec:
 
     @property
     def pinned(self) -> bool:
-        return self.pins != "none"
+        return self.pins != "none" or self.pin_spec is not None
+
+    @property
+    def grid_pins(self):
+        """The pin argument of `GridCache.get` / `get_voxel`: the pin spec when the body has one, else `pins`."""
+        return self.pin_spec if self.pin_spec is not None else self.pins
 
 
 @dataclass
@@ -243,25 +266,29 @@ class SceneV5:
 
     @staticmethod
     def from_dict(d: dict) -> SceneV5:
-        bodies = [
-            BodySpec(
-                cell_counts=tuple(int(v) for v in b["cell_counts"]),
-                material=dict(b["material"]),
-                position=tuple(float(v) for v in b["position"]),
-                quaternion=tuple(float(v) for v in b["quaternion"]),
-                velocity=tuple(float(v) for v in b["velocity"]),
-                strength=float(b["strength"]),
-                velocity_dt=float(b["velocity_dt"]),
-                perturbation_scale=float(b["perturbation_scale"]),
-                seed=int(b["seed"]),
-                pins=str(b.get("pins", "none")),
-                resting=bool(b.get("resting", False)),
-                shape=None if b.get("shape") is None else int(b["shape"]),
-                voxels=None if b.get("voxels") is None else int(b["voxels"]),
-                beam=bool(b.get("beam", False)),
+        bodies = []
+        for b in d["bodies"]:
+            pin_spec, manipulation = _body_pin_fields(b)
+            bodies.append(
+                BodySpec(
+                    cell_counts=tuple(int(v) for v in b["cell_counts"]),
+                    material=dict(b["material"]),
+                    position=tuple(float(v) for v in b["position"]),
+                    quaternion=tuple(float(v) for v in b["quaternion"]),
+                    velocity=tuple(float(v) for v in b["velocity"]),
+                    strength=float(b["strength"]),
+                    velocity_dt=float(b["velocity_dt"]),
+                    perturbation_scale=float(b["perturbation_scale"]),
+                    seed=int(b["seed"]),
+                    pins=str(b.get("pins", "none")),
+                    resting=bool(b.get("resting", False)),
+                    shape=None if b.get("shape") is None else int(b["shape"]),
+                    voxels=None if b.get("voxels") is None else int(b["voxels"]),
+                    beam=bool(b.get("beam", False)),
+                    pin_spec=pin_spec,
+                    manipulation=manipulation,
+                )
             )
-            for b in d["bodies"]
-        ]
         library = dict(d.get("shape_library") or {})
         if library:
             library = {
@@ -283,6 +310,24 @@ class SceneV5:
             static_faces=[[tuple(float(v) for v in c) for c in f] for f in d.get("static_faces", [])],
             shape_library=library,
         )
+
+
+def _body_pin_fields(b: dict) -> tuple[dict | None, dict | None]:
+    """(pin_spec, manipulation) of a body record: the recorded dicts. A record written before the pin specs existed
+    (2026-10-06) describes a whole-face clamp held at its pose, so a face pin without the keys reads as that face's
+    spec with the "held" manipulation (and realises on the same grid as before)."""
+    pinned = str(b.get("pins", "none")) != "none"
+    spec = b.get("pin_spec")
+    if spec is not None:
+        spec = dict(spec)
+    elif pinned and "pin_spec" not in b:
+        spec = pinning.face_spec(str(b["pins"]))
+    manip = b.get("manipulation")
+    if manip is not None:
+        manip = dict(manip)
+    elif pinned and "manipulation" not in b:
+        manip = {"kind": "held"}
+    return spec, manip
 
 
 # ---------------------------------------------------------------------------------------------------- geometry
@@ -353,6 +398,13 @@ def face_down_quaternion(face: int, yaw: float) -> tuple:
     cy, sy = math.cos(yaw), math.sin(yaw)
     Ry = np.array([[cy, 0.0, sy], [0.0, 1.0, 0.0], [-sy, 0.0, cy]])
     return quaternion_from_matrix(Ry @ R0)
+
+
+def face_up_quaternion(face: int, yaw: float) -> tuple:
+    """The pose of a body hanging from its lattice face `face` (0..5, `FACE_NORMALS` order; 2026-10-06): the face's
+    outward normal points up (+y, against the scene's gravity) with a yaw about the vertical, i.e. the pose of
+    `face_down_quaternion` for the opposite face."""
+    return face_down_quaternion(int(face) ^ 1, yaw)
 
 
 def box_corners(centre, R: np.ndarray, half_sides) -> np.ndarray:
@@ -519,14 +571,16 @@ def _place_pinned_faces(rng: np.random.Generator, cfg, h: float, drawn, centres,
     sigma of the deformation field) from that face, covering it with sides U(PINNED_FACE_SCALE) x the face's sides
     and an in-plane offset of U(-PINNED_FACE_OFFSET, PINNED_FACE_OFFSET) x the sides; a quad below the ground or
     intersecting another body's grown box is redrawn (side, gap, size, offset) up to MAX_PINNED_FACE_DRAWS times,
-    then dropped. Returns the corner arrays [4,3] (m, the order of `static_face_corners`), the owner index of each
-    and the statistics."""
+    then dropped. `pins` [n]: "none" for a free body, else the face name the quad must not parallel (the pinned face
+    of a face pin, the upward face of a patch, strip or two_patches pin; module docstring) or None for a pinned body
+    without such a face (a points pin), which draws its uniform number and gets no quad. Returns the corner arrays
+    [4,3] (m, the order of `static_face_corners`), the owner index of each and the statistics."""
     p = float(getattr(cfg, "pinned_contact_face_fraction", 0.0) or 0.0)
     faces, owners, dropped, candidates = [], [], 0, 0
     index = np.arange(len(drawn))
     for i, (body, pin) in enumerate(zip(drawn, pins, strict=True)):
         u = float(rng.random())
-        if pin == "none" or u >= p:
+        if pin is None or pin == "none" or u >= p:
             continue
         candidates += 1
         R = rotation_matrix(quats[i])
@@ -789,6 +843,19 @@ def _beam_settings(cfg) -> tuple[float, tuple, str]:
     return fraction, sides, pin
 
 
+def _pin_settings(cfg) -> tuple[np.ndarray, np.ndarray]:
+    """The pin-mode and manipulation weights of the config (module docstring; `pinning.PIN_MODES` and
+    `pinning.MANIPULATIONS` order), normalised to sum to one. Configs without the keys (older JSON records) take the
+    whole-face clamp held at its pose of v5/v6."""
+    out = []
+    for name, modes in (("pin_mode_weights", pinning.PIN_MODES), ("manipulation_weights", pinning.MANIPULATIONS)):
+        w = np.asarray(getattr(cfg, name, (1.0,) + (0.0,) * (len(modes) - 1)), dtype=float)
+        if w.shape != (len(modes),) or bool((w < 0).any()) or not float(w.sum()) > 0.0:
+            raise ValueError(f"{name} must be {len(modes)} non-negative weights over {modes}, got {w.tolist()}")
+        out.append(w / w.sum())
+    return out[0], out[1]
+
+
 def sample_scene(
     master_seed: int, scene_seed: int, cfg, validation: bool = False, mix: SceneMix | None = None
 ) -> SceneV5:
@@ -798,10 +865,22 @@ def sample_scene(
     pinned beams (`cfg.beam_fraction`, v7) are pinned whatever the mix."""
     mix = scene_mix(cfg) if mix is None else mix
     ss = np.random.SeedSequence([master_seed, scene_seed, 1 if validation else 0, STREAM_TAG])
-    rng_scene, rng_bodies, rng_place, rng_pins, rng_rest, rng_faces, rng_pinned_faces, rng_beams = (
-        np.random.default_rng(s) for s in ss.spawn(8)
-    )  # the first seven children of a SeedSequence do not depend on how many are spawned
+    (
+        rng_scene,
+        rng_bodies,
+        rng_place,
+        rng_pins,
+        rng_rest,
+        rng_faces,
+        rng_pinned_faces,
+        rng_beams,
+        rng_pin_specs,
+        rng_manip,
+    ) = (
+        np.random.default_rng(s) for s in ss.spawn(10)
+    )  # child k of a SeedSequence is the same however many are spawned
     beam_fraction, beam_sides, beam_pin = _beam_settings(cfg)
+    pin_weights, manipulation_weights = _pin_settings(cfg)
     h, dt = float(cfg.cell_size), float(cfg.time_step)
     gravity = tuple(float(v) for v in cfg.gravity)
     g_mag = math.sqrt(sum(v * v for v in gravity))
@@ -879,11 +958,29 @@ def sample_scene(
         quats.append(random_quaternion(rng_place))
         gaps.append(int(rng_place.integers(gap_lo, gap_hi + 1)) * h)
     # pins (own stream, one draw pair per body whatever the fraction): a pinned body is held at its pose, so its
-    # rigid velocity is zero; the deformation fields stay. A beam is pinned at its drawn end whatever the mix
-    pins = []
-    for end in beam_pins:
+    # rigid velocity is zero; the deformation fields stay. A beam is pinned at its drawn end whatever the mix.
+    # Pin specs and manipulations (2026-10-06; ninth and tenth streams, one spec, one yaw, one kind and its spec per
+    # body whatever the fractions and the mix): the whole-face mode takes the face of the pin stream (a beam its
+    # end face), so the default weights reproduce the earlier scenes; a free body discards both draws
+    pins, pin_specs, manipulations, hanging = [], [], [], []
+    for body, end in zip(drawn, beam_pins, strict=True):
         u, face = float(rng_pins.random()), int(rng_pins.integers(0, len(FACE_PINS)))
-        pins.append(end if end is not None else FACE_PINS[face] if u < float(mix.pinned_fraction) else "none")
+        pinned = end is not None or u < float(mix.pinned_fraction)
+        spec = pinning.sample_pin_spec(rng_pin_specs, body["cell_counts"], weights=pin_weights)
+        if spec["mode"] == "face":
+            spec = pinning.face_spec(end) if end is not None else {"mode": "face", "face": face}
+        yaw = float(rng_manip.uniform(0.0, 2.0 * math.pi))
+        kind = pinning.MANIPULATIONS[int(rng_manip.choice(len(pinning.MANIPULATIONS), p=manipulation_weights))]
+        manip = pinning.sample_manipulation(rng_manip, kind, body["cell_counts"], spec)
+        up = pinning.hanging_face(spec) if manip["kind"] == "hanging" else None
+        if manip["kind"] == "hanging" and up is None:
+            manip = {"kind": "held"}  # a points pin has no face to turn upward: held instead
+        if not pinned:
+            spec, manip, up = None, None, None
+        pins.append("none" if spec is None else FACE_PINS[int(spec["face"])] if spec["mode"] == "face" else "spec")
+        pin_specs.append(spec)
+        manipulations.append(manip)
+        hanging.append(None if up is None else (up, yaw))
     # resting bodies (own stream, one draw triple per body whatever the fraction): flat on a face with a random yaw
     resting = []
     for pin in pins:
@@ -892,6 +989,11 @@ def sample_scene(
         resting.append(rest)
         if rest:
             quats[-len(pins) + len(resting) - 1] = face_down_quaternion(face, yaw)
+    # hanging bodies (2026-10-06): the pin's upward face on top, a random yaw about the vertical; placed like every
+    # other pinned body, so the lowest point keeps the usual height above the ground
+    for i, up in enumerate(hanging):
+        if up is not None:
+            quats[i] = face_up_quaternion(*up)
     any_resting = any(resting)
     extents = np.stack([half_extents(b["cell_counts"], q, h) for b, q in zip(drawn, quats, strict=True)])
     rotations = [rotation_matrix(q) for q in quats] if any_resting else None
@@ -914,9 +1016,18 @@ def sample_scene(
     centres_np = np.asarray(centres, dtype=float)
     lo_grown, hi_grown = centres_np - extents - grown, centres_np + extents + grown
     static_faces, face_stats = _place_faces(rng_faces, cfg, h, placement["footprint"], lo_grown, hi_grown)
-    # pinned contact faces (seventh stream): within the deformation reach of pinned bodies, after the regular faces
+    # pinned contact faces (seventh stream): within the deformation reach of pinned bodies, after the regular faces;
+    # the quad avoids the pinned face of a face pin or the upward face of another pin, a points pin gets none
+    contact_pins = [
+        pin
+        if spec is None or spec["mode"] == "face"
+        else None
+        if pinning.hanging_face(spec) is None
+        else FACE_PINS[pinning.hanging_face(spec)]
+        for pin, spec in zip(pins, pin_specs, strict=True)
+    ]
     pinned_faces, pinned_stats = _place_pinned_faces(
-        rng_pinned_faces, cfg, h, drawn, centres_np, quats, pins, clearance, lo_grown, hi_grown
+        rng_pinned_faces, cfg, h, drawn, centres_np, quats, contact_pins, clearance, lo_grown, hi_grown
     )
     # the well (v6): four walls around the footprint, between the regular faces and the pinned contact faces
     plane_height = 0.0
@@ -941,9 +1052,13 @@ def sample_scene(
             quaternion=q,
             pins=pin,
             resting=rest,
+            pin_spec=spec,
+            manipulation=manip,
             **({**b, **still, "perturbation_scale": 0.0} if rest else {**b, **still} if pin != "none" else b),
         )
-        for b, q, c, pin, rest in zip(drawn, quats, centres, pins, resting, strict=True)
+        for b, q, c, pin, rest, spec, manip in zip(
+            drawn, quats, centres, pins, resting, pin_specs, manipulations, strict=True
+        )
     ]
 
     # contact stiffness ratio with the load floor over every body
@@ -1002,6 +1117,14 @@ def scene_summary(scene: SceneV5) -> dict:
         "voxel_bodies": sum(1 for b in scene.bodies if b.shape is not None),
         "beam_count": sum(1 for b in scene.bodies if b.beam),
         "beam_cells": sum(b.cells for b in scene.bodies if b.beam),
+        "pin_modes": {
+            m: sum(1 for b in scene.bodies if b.pin_spec is not None and b.pin_spec["mode"] == m)
+            for m in pinning.PIN_MODES
+        },
+        "manipulations": {
+            k: sum(1 for b in scene.bodies if b.manipulation is not None and b.manipulation["kind"] == k)
+            for k in pinning.MANIPULATIONS
+        },
         "cells": scene.cells,
         "drift": [float(v) for v in drift],
         "drift_speed": float(np.linalg.norm(drift)),
@@ -1025,9 +1148,10 @@ def realise(scene: SceneV5, grids, aug, device, dtype=torch.float32, physical_fl
 
     `grids` is a GridCache and `aug` an Augmenter on the same device (the deformation fields are drawn there, one
     generator per body seeded by `BodySpec.seed`). X = R(q) (rest - centre + deformation) + position / h in cells,
-    V = R(q) deformation velocity + velocity dt / h in cells per step. A pinned body (`BodySpec.pins`) takes the
-    grid with that face clamped: its pinned corners sit exactly at the rigid pose (the deformation field is zero
-    there) with zero velocity, and its rigid velocity is zero whatever the spec says. A voxel body (`BodySpec.shape`)
+    V = R(q) deformation velocity + velocity dt / h in cells per step. A pinned body (`BodySpec.grid_pins`: the pin
+    spec, or the face name of the earlier records) takes the grid with that corner set clamped: its pinned corners
+    sit exactly at the rigid pose (the deformation field is zero there) with zero velocity, and its rigid velocity is
+    zero whatever the spec says. A voxel body (`BodySpec.shape`)
     takes `GridCache.get_voxel` on its occupancy from the scene's library (`SceneV5.shape_library`), its rest
     lattice being the bounding box's, so the pose and the centre are those of a box of `cell_counts`. `dtype` other than float32
     builds the state and the material tensors in that precision (CPU float64 tests). All bodies share one unit of energy, mu_ref h^3
@@ -1042,7 +1166,9 @@ def realise(scene: SceneV5, grids, aug, device, dtype=torch.float32, physical_fl
             raise ValueError("the scene has voxel bodies but no shape library record")
         library = shapes.shape_library(**scene.shape_library)
     gs = [
-        grids.get(b.cell_counts, b.pins) if b.shape is None else grids.get_voxel(b.shape, library[b.shape], b.pins)
+        grids.get(b.cell_counts, b.grid_pins)
+        if b.shape is None
+        else grids.get_voxel(b.shape, library[b.shape], b.grid_pins)
         for b in scene.bodies
     ]
     gens = [torch.Generator(device=aug.device).manual_seed(b.seed) for b in scene.bodies]
@@ -1095,3 +1221,42 @@ def realise(scene: SceneV5, grids, aug, device, dtype=torch.float32, physical_fl
         faces=torch.tensor(scene.static_faces, dtype=torch.float64, device=device).reshape(-1, 4, 3).to(dtype) / h,
     )
     return gs, X, V, material, contact_scene
+
+
+# ------------------------------------------------------------------------------------ pinned manipulation (runner)
+# The runner's view of a body's pins (pinning.py, 2026-10-06): `runner.scene_batch` calls `apply_pinning` on the
+# Batch it builds from `realise`, so the pins of a body with a `BodySpec.manipulation` of kind translate / rotate /
+# separate follow `Batch.prescribed` during training and rollouts. Bodies without the `pin_spec` / `manipulation`
+# fields (or with None) are held at their pose as before. Delimited: the scene generator above is edited elsewhere.
+def body_pinning(body: BodySpec, grid, h: float) -> tuple:
+    """(manipulation, pin groups [P_o], R [3,3], offset [3]) of a pinned body for `Batch.set_pinning`: the
+    `BodySpec.manipulation` spec (None when the body has none), the `pinning.pin_groups` value of every pinned corner
+    of `grid` in `grid.pinned` order (from `BodySpec.pin_spec` and the grid's occupancy through `pinning.pin_mask`;
+    all 0 without a pin spec or for a corner outside the spec's set), and the transform of `realise`:
+    X_world = X_body @ R^T + offset with offset = position / h - centre @ R^T (cells)."""
+    manipulation = getattr(body, "manipulation", None)
+    spec = getattr(body, "pin_spec", None)
+    counts = tuple(int(v) for v in grid.cell_counts)
+    lattice = grid.rest[grid.pinned].detach().to("cpu", torch.float64).round().to(torch.long)  # [P_o,3]
+    if spec is None:
+        groups = torch.zeros(lattice.shape[0], dtype=torch.int64)
+    else:
+        occupancy = None
+        if grid.kind == "voxel":
+            occupancy = torch.zeros(counts, dtype=torch.bool)
+            voxels = grid.voxel_index.detach().to("cpu", torch.long)
+            occupancy[voxels[:, 0], voxels[:, 1], voxels[:, 2]] = True
+        _mask, full = pinning.pin_mask(spec, counts, occupancy)
+        groups = full[lattice[:, 0], lattice[:, 1], lattice[:, 2]].to(torch.int64).clamp_min(0)
+    R = rotation_matrix(body.quaternion)
+    centre = np.asarray(body.cell_counts, dtype=np.float64) / 2
+    offset = np.asarray(body.position, dtype=np.float64) / h - centre @ R.T
+    return (dict(manipulation) if manipulation is not None else None), groups, R, offset
+
+
+def apply_pinning(batch, scene: SceneV5) -> None:
+    """Record the pinning of every pinned body of the realised `scene` on `batch` (`Batch.set_pinning` from
+    `body_pinning`); free bodies are left alone. Called by `runner.scene_batch`."""
+    for o, (grid, body) in enumerate(zip(batch.grids, scene.bodies, strict=True)):
+        if grid.pinned.numel() > 0:
+            batch.set_pinning(o, *body_pinning(body, grid, scene.h))

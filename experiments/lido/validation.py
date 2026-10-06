@@ -149,7 +149,8 @@ def validate_full_horizon(
                 )
             if not bool(alive.any()):
                 break
-            step.advance(batch, alive, None)
+            X_p, V_p = batch.advance_prescribed(alive)
+            step.advance(batch, alive, None, prescribed=X_p, prescribed_velocity=V_p)
             batch.x = torch.where(torch.isfinite(batch.x), batch.x, batch.X)  # keep dead objects finite
         for o, seed in enumerate(chunk):
             records.append(
@@ -277,7 +278,8 @@ def validate_full_horizon_v5(
             rows.append(m)
             if not alive:
                 break
-            step.advance(batch, batch.active, None)
+            X_p, V_p = batch.advance_prescribed(batch.active)
+            step.advance(batch, batch.active, None, prescribed=X_p, prescribed_velocity=V_p)
         drift = momentum_drift_check(step, cfg, grids, aug, device, master_seed, K, H, scene) if index == 0 else None
         records.append(
             {
@@ -354,7 +356,8 @@ def momentum_drift_check(step, cfg, grids, aug, device, master_seed: int, K: int
         if not bool(torch.isfinite(batch.E).all()):
             _release(batch)
             return float("nan")
-        step.advance(batch, batch.active, None)
+        X_p, V_p = batch.advance_prescribed(batch.active)
+        step.advance(batch, batch.active, None, prescribed=X_p, prescribed_velocity=V_p)
     M = total_mass_si(batch)
     if M == 0.0:
         _release(batch)

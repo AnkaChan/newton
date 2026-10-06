@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 
 import torch
 
+from . import pinning
 from .hex import MODE_COUNT, HexConstants
 from .structs import ContactScene, Group, Material, Pairs
 
@@ -120,6 +121,17 @@ class Batch:
     noise_cache: object = None  # augment.Augmenter's padded-lattice tables of the whole batch, reset by relayout
     # job-constant network cache
     film: tuple = None
+    # pinned manipulation (pinning.py, 2026-10-06): per body the pinned corners' rest positions in the body lattice
+    # frame, their pin groups, the manipulation spec and the rigid transform of the lattice frame into the batch's
+    # world frame (X_world = X_body @ R^T + offset, cells, as `scenes_v5.realise` poses the body); `manip_step`
+    # counts the physical steps of the manipulation time (0 at the scene's first training step). Host-side: the
+    # prescribed positions are built in float64 on the CPU (`prescribed`) and cast. None = no pins / held pins
+    pin_rest: list = field(default_factory=list)  # [O] of [P_o,3] float64 CPU (in `grids[o].pinned` order) or None
+    pin_group: list = field(default_factory=list)  # [O] of [P_o] int64 CPU (`pinning.pin_groups` values) or None
+    manipulation: list = field(default_factory=list)  # [O] of dict (`pinning.sample_manipulation`) or None
+    body_R: Tensor = None  # [O,3,3] float64 CPU
+    body_offset: Tensor = None  # [O,3] float64 CPU
+    manip_step: Tensor = None  # [O] int64 CPU
     # sizes, cached at layout time (reading them must not synchronise: the query is CUDA-graph captured)
     _N: int = 0
     _C: int = 0
@@ -162,6 +174,7 @@ class Batch:
         b.scene = empty_scene(O, device)
         b.origin = z(O, 3)
         b.material = None
+        b._reset_pinning(range(O))
         return b
 
     def _layout(self) -> None:
@@ -274,3 +287,102 @@ class Batch:
         self.release_fusion()
         self.noise_cache = None
         self.film = None
+        self._reset_pinning([o for o in range(self.O) if o not in keep])
+
+    # ------------------------------------------------------------------------------------ pinned manipulation
+    def _reset_pinning(self, objects) -> None:
+        """Held pins for the given objects (no manipulation, identity transform, manipulation time 0); allocates the
+        per-body fields when the batch is built."""
+        O = self.O
+        if len(self.pin_rest) != O:
+            self.pin_rest, self.pin_group, self.manipulation = [None] * O, [None] * O, [None] * O
+            self.body_R = torch.eye(3, dtype=torch.float64).expand(O, 3, 3).clone()
+            self.body_offset = torch.zeros(O, 3, dtype=torch.float64)
+            self.manip_step = torch.zeros(O, dtype=torch.int64)
+        for o in objects:
+            self.pin_rest[o] = self.pin_group[o] = self.manipulation[o] = None
+            self.body_R[o] = torch.eye(3, dtype=torch.float64)
+            self.body_offset[o] = 0.0
+            self.manip_step[o] = 0
+
+    def set_pinning(self, o: int, manipulation: dict | None, groups=None, R=None, offset=None) -> None:
+        """Record body `o`'s pinning for `prescribed`: its manipulation spec (`pinning.sample_manipulation`; None or
+        kind "held" / "hanging" = the pins stay where they are), the pin groups of its pinned corners ([P_o] ints in
+        the order of `grids[o].pinned`, `pinning.pin_groups` values; all 0 when None) and the rigid transform of its
+        lattice frame into the batch's world frame (R [3,3], offset [3] in cells: X_world = X_body @ R^T + offset;
+        the identity when None). The pinned corners' rest positions come from the grid. Resets the body's
+        manipulation time to 0."""
+        g = self.grids[o]
+        rest = g.rest[g.pinned].detach().to("cpu", torch.float64)
+        n = int(rest.shape[0])
+        self.pin_rest[o] = rest
+        self.pin_group[o] = (
+            torch.zeros(n, dtype=torch.int64)
+            if groups is None
+            else torch.as_tensor(groups).detach().to("cpu", torch.int64).reshape(n)
+        )
+        self.manipulation[o] = dict(manipulation) if manipulation is not None else None
+        self.body_R[o] = (
+            torch.eye(3, dtype=torch.float64) if R is None else torch.as_tensor(R, dtype=torch.float64).reshape(3, 3)
+        )
+        self.body_offset[o] = (
+            torch.zeros(3, dtype=torch.float64)
+            if offset is None
+            else torch.as_tensor(offset, dtype=torch.float64).reshape(3)
+        )
+        self.manip_step[o] = 0
+
+    @property
+    def manipulated_objects(self) -> list:
+        """The objects whose pins move: a manipulation spec of a kind other than "held" / "hanging" on a body with
+        pinned corners."""
+        return [
+            o
+            for o, m in enumerate(self.manipulation)
+            if m is not None and m.get("kind", "held") not in ("held", "hanging") and self.grids[o].pinned.numel() > 0
+        ]
+
+    @property
+    def manipulated(self) -> bool:
+        return bool(self.manipulated_objects)
+
+    def prescribed(self, t_steps) -> tuple[Tensor, Tensor] | None:
+        """(X_p [N,3], V_p [N,3]) for `Step.advance(prescribed=X_p, prescribed_velocity=V_p)` at manipulation time
+        `t_steps` (physical steps; one number for every body, or a sequence / tensor [O] of per-body times): the
+        pinned corners of the manipulated bodies at `pinning.prescribed_pinned` / `prescribed_velocity` (float64 in
+        the body lattice frame, mapped to the world frame by `body_R` / `body_offset`, then cast to the state's
+        dtype), every other row at `X` with zero velocity (the pins of a held body stay as without prescription;
+        free rows are ignored by `advance`). None when no body is manipulated."""
+        objects = self.manipulated_objects
+        if not objects:
+            return None
+        if isinstance(t_steps, (int, float)):
+            times = [float(t_steps)] * self.O
+        else:
+            times = [float(v) for v in torch.as_tensor(t_steps).reshape(-1).tolist()]
+            if len(times) != self.O:
+                raise ValueError(f"prescribed: expected {self.O} per-body times, got {len(times)}")
+        X_p = self.X.clone()
+        V_p = torch.zeros_like(self.V)
+        for o in objects:
+            manip, rest, groups = self.manipulation[o], self.pin_rest[o], self.pin_group[o]
+            pos = pinning.prescribed_pinned(manip, rest, groups, times[o])
+            vel = pinning.prescribed_velocity(manip, rest, groups, times[o])
+            R, offset = self.body_R[o], self.body_offset[o]
+            rows = self.grids[o].pinned + self.corner_off[o]
+            X_p[rows] = (pos @ R.T + offset).to(X_p.device, X_p.dtype)
+            V_p[rows] = (vel @ R.T).to(V_p.device, V_p.dtype)
+        return X_p, V_p
+
+    def advance_prescribed(self, sel: Tensor | None = None) -> tuple:
+        """The prescribed tensors of the physical step the selected bodies (`sel` [O] bool; all when None) are
+        about to complete, i.e. at their manipulation time plus one, and that step counted (`manip_step`); the
+        unselected bodies keep their time. (None, None) when no body is manipulated: nothing is counted and
+        `Step.advance` runs exactly as without manipulation."""
+        if not self.manipulated:
+            return None, None
+        inc = torch.ones(self.O, dtype=torch.int64) if sel is None else sel.detach().to("cpu", torch.int64)
+        t_next = self.manip_step + inc
+        out = self.prescribed(t_next)
+        self.manip_step = t_next
+        return out

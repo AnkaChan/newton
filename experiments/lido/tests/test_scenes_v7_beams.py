@@ -105,6 +105,8 @@ RECORDED = {
 }
 SUMMARY_KEYS = ("bodies", "cells", "pinned_bodies", "resting_bodies", "static_faces")
 BEAM_KEYS = ("beam_count", "beam_cells")  # the summary keys the beams added
+PIN_KEYS = ("pin_modes", "manipulations")  # the summary keys the pin specs added (2026-10-06)
+PIN_FIELDS = ("pin_spec", "manipulation")  # the body fields the pin specs added
 UNTOUCHED = ("material", "seed", "strength", "velocity_dt")  # body-stream draws no pin or rest state rewrites
 
 
@@ -113,13 +115,16 @@ def _sha(x) -> str:
 
 
 def recorded_view(scene: S.SceneV5) -> tuple[str, str, str, dict]:
-    """The scene as the recorded generator would have serialised it: the body `beam` flags (all False) and the
-    summary's beam keys removed. Returns the three digests and the stripped summary."""
+    """The scene as the recorded generator would have serialised it: the body `beam` flags (all False), the body
+    pin spec and manipulation (a face spec held, or None) and the summary's beam and pin keys removed. Returns the
+    three digests and the stripped summary."""
     d = dataclasses.asdict(scene)
     for b in d["bodies"]:
         assert b.pop("beam") is False
+        for k in PIN_FIELDS:
+            b.pop(k)
     summary = S.scene_summary(scene)
-    for k in BEAM_KEYS:
+    for k in BEAM_KEYS + PIN_KEYS:
         summary.pop(k)
     return _sha(d["bodies"]), _sha(d), _sha(summary), summary
 
@@ -211,8 +216,8 @@ class TestEveryBodyABeam(unittest.TestCase):
             scene = S.sample_scene(MASTER, 1, cfg_of(BOX, beam_fraction=1.0, beam_pin=face))
             self.assertTrue(all(b.pins == face for b in scene.bodies))
             self.assertEqual(
-                [dataclasses.replace(b, pins="none") for b in scene.bodies],
-                [dataclasses.replace(b, pins="none") for b in base.bodies],
+                [dataclasses.replace(b, pins="none", pin_spec=None) for b in scene.bodies],
+                [dataclasses.replace(b, pins="none", pin_spec=None) for b in base.bodies],
             )
 
     def test_material_band_applies(self):

@@ -286,7 +286,14 @@ class TestSampleScene(unittest.TestCase):
             )
             for a, b in zip(scene.bodies, free.bodies, strict=True):
                 self.assertEqual(
-                    dataclasses.replace(a, pins="none", velocity=b.velocity if a.pinned else a.velocity), b
+                    dataclasses.replace(
+                        a,
+                        pins="none",
+                        pin_spec=None,
+                        manipulation=None,
+                        velocity=b.velocity if a.pinned else a.velocity,
+                    ),
+                    b,
                 )
         every = S.sample_scene(MASTER, 0, dataclasses.replace(CFG, pinned_body_fraction=1.0))
         self.assertTrue(all(b.pinned for b in every.bodies))

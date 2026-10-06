@@ -157,6 +157,14 @@ class TrainConfig:
     beam_fraction: float = 0.0
     beam_sides: tuple = ((4, 10), (4, 10), (20, 40))
     beam_pin: str = "end"
+    # pin selection and pinning modes (Anka, 2026-10-06: "more subtle pinning point selection and pinning", after the
+    # beam-test regression traced to the data; pinning.py): every pinned body (the beams included) draws its pin
+    # spec from pin_mode_weights over pinning.PIN_MODES (face, patch, strip, points, two_patches) and its
+    # manipulation from manipulation_weights over pinning.MANIPULATIONS (held, hanging, translate, rotate,
+    # separate), each from its own seed stream of scenes_v5. The defaults, all weight on "face" and on "held",
+    # reproduce the v5/v6/v7 scenes bit for bit (the whole-face clamp held at its pose)
+    pin_mode_weights: tuple = (1.0, 0.0, 0.0, 0.0, 0.0)
+    manipulation_weights: tuple = (1.0, 0.0, 0.0, 0.0, 0.0)
     scene_count: int = 64  # fixed scenes per epoch
     validation_scene_count: int = 8
     validation_full_scene_count: int = 2

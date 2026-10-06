@@ -154,7 +154,8 @@ class JobRunner:
         bad = (~finite) & b.active
         adv = (self.k >= self.K) & b.active & ~bad
         if bool(adv.any()):
-            self.step.advance(b, adv, self.gens)
+            X_p, V_p = b.advance_prescribed(adv)
+            self.step.advance(b, adv, self.gens, prescribed=X_p, prescribed_velocity=V_p)
             self.k[adv] = 0
             self.h[adv] += 1
         done = ((self.h >= self.H) & b.active) | bad
@@ -189,7 +190,16 @@ def scene_batch(
         b.scene.plane_present.fill_(False)
     b.X, b.V = X, V
     b.X_prev, b.x = X.clone(), X.clone()
+    scenes_v5.apply_pinning(b, scene)  # the pins' manipulation (pinning.py): `Batch.prescribed` at every advance
     return b
+
+
+def pre_roll_exempt(scene) -> bool:
+    """Whether the scene skips the pre-roll (2026-10-06): it holds a body whose pins are not simply held, i.e. a
+    `BodySpec.manipulation` of a kind other than "held" ("hanging" or a manipulated one, `pinning.MANIPULATIONS`).
+    The manipulation time starts at the scene's first training step, so its window must start from the placement;
+    bodies without the field (or None) are held."""
+    return any((getattr(b, "manipulation", None) or {}).get("kind", "held") != "held" for b in scene.bodies)
 
 
 PAIR_KINDS = ("total", "plane", "point", "static", "body")
@@ -305,9 +315,12 @@ class SceneRunner:
             scene = scenes_v5.sample_scene(
                 self.master_seed, scenes_v5.epoch_scene_seed(self.epoch, job.seed), self.cfg, mix=self.mix
             )
+            if pre_roll_exempt(scene):  # manipulated pins: no pre-roll, `load` starts it from the placement
+                kept.append(job)
+                continue
             b = scene_batch(scene, self.grids, self.aug, self.device, physical_floor=self.cfg.physical_floor)
             self.gens = seeded_generator(self.device, self.master_seed, job.seed, self.epoch, 13)
-            n = self._pre_roll_length()
+            n = self._pre_roll_length(scene)
             self.step.prepare(b, b.active, self.gens)
             kind, k, h, seconds = self._pre_roll(b, n)
             self.pre_roll_seconds += seconds
@@ -362,7 +375,8 @@ class SceneRunner:
             # one candidate-noise generator per scene (Step.prepare draws every grid group in one call); the
             # pre-roll length is the stream's first draw
             self.gens = seeded_generator(self.device, self.master_seed, job.seed, self.epoch, 13)
-            n = self._pre_roll_length()
+            exempt = pre_roll_exempt(scene)
+            n = self._pre_roll_length(scene)
             state = self.pre_rolled.pop(job.seed, None)  # settled by _pre_roll_epoch: restore, then prepare
             if state is not None:
                 b.X.copy_(state["X"].to(self.device))
@@ -386,7 +400,13 @@ class SceneRunner:
                 self.pre_roll_seconds += seconds
                 if kind is not None and kind.startswith("truncated_"):
                     truncated, kind = kind[len("truncated_") :], None
-            summary["pre_roll"] = {"steps": h, "drawn": n, "seconds": seconds, "truncated": truncated}
+            summary["pre_roll"] = {
+                "steps": h,
+                "drawn": n,
+                "seconds": seconds,
+                "truncated": truncated,
+                "exempt": exempt,  # manipulated pins (pre_roll_exempt): the window starts from the placement
+            }
             if kind is not None:
                 self.failures.append(
                     FailureRecord(job.seed, job.K, job.H, k, h, "pre_roll_" + kind, self.epoch, self.update)
@@ -416,10 +436,11 @@ class SceneRunner:
         seed = int(self.cfg.scene_count) + self.rank * 4096 + self.refills
         return Job(seed=seed, K=int(rng.choice(ks)), H=H)
 
-    def _pre_roll_length(self) -> int:
+    def _pre_roll_length(self, scene) -> int:
         """n ~ U{0..pre_roll_max} from the scene's generator stream (its first draw, before the candidate noise of
-        `Step.prepare`); 0 without a draw while the pre-roll is off. One host synchronisation per scene."""
-        if self.pre_roll_max <= 0:
+        `Step.prepare`); 0 without a draw while the pre-roll is off or the scene is exempt (`pre_roll_exempt`:
+        manipulated pins). One host synchronisation per scene."""
+        if self.pre_roll_max <= 0 or pre_roll_exempt(scene):
             return 0
         return int(torch.randint(0, self.pre_roll_max + 1, (), generator=self.gens, device=self.device))
 
@@ -435,6 +456,9 @@ class SceneRunner:
         was_training = net.training
         if was_training:
             net.eval()
+        # the manipulation time starts at the first training step: during the pre-roll the pins stay at their
+        # placement (t = 0; None for a scene without manipulated pins, which is every pre-rolled scene today)
+        X_p, V_p = b.prescribed(0) or (None, None)
         try:
             with torch.no_grad():
                 recent: deque = deque(maxlen=PRE_ROLL_BACKTRACK)  # step-start states of the last steps, known sane
@@ -457,7 +481,7 @@ class SceneRunner:
                             self.step.prepare(b, b.active, self.gens)
                             self.pre_roll_truncated += 1
                             return "truncated_" + kind, k + 1, h0, time.perf_counter() - t0
-                    self.step.advance(b, b.active, self.gens)
+                    self.step.advance(b, b.active, self.gens, prescribed=X_p, prescribed_velocity=V_p)
         finally:
             if was_training:
                 net.train()
@@ -517,7 +541,8 @@ class SceneRunner:
             self.load()
             return
         if self.k >= self.job.K:
-            self.step.advance(b, b.active, self.gens)
+            X_p, V_p = b.advance_prescribed(b.active)  # the manipulated pins' next positions (pinning.py)
+            self.step.advance(b, b.active, self.gens, prescribed=X_p, prescribed_velocity=V_p)
             self.k = 0
             self.h += 1
             self._record_pairs()
