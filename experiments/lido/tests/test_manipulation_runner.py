@@ -290,5 +290,39 @@ class TestPreRollExemption(unittest.TestCase):
         self.assertTrue(all(r["exempt"] is False for r in rolls))
 
 
+class TestManipulationClockInPreRoll(unittest.TestCase):
+    def test_clock_runs_during_the_pre_roll_and_continues_at_load(self):
+        """Anka, 2026-10-06: the manipulation clock runs from the scene's step 0, pre-roll included. After the
+        up-front pre-roll of epoch 2 (`scene_cfg`'s last growth stage; pre-rolls of 3, 0 and 3 steps) the loaded
+        scene's clock equals its pre-roll steps and its manipulated pins sit at the prescription of that time."""
+        cfg = scene_cfg(pre_roll_max_steps=3, pre_roll_queries=1, pinned_body_fraction=1.0)
+        sample = scenes_v5.sample_scene
+        translate = {"kind": "translate", "direction": [0.0, 1.0, 0.0], "amplitude": 2.0, "duration": 8}
+
+        def manipulated_scene(*args, **kwargs):
+            scene = sample(*args, **kwargs)
+            o = next(i for i, body in enumerate(scene.bodies) if body.pinned)
+            return _inject(scene, o, pin_spec=P.face_spec(scene.bodies[o].pins), manipulation=translate)
+
+        runner, _step = make_runner_cpu(cfg)
+        with mock.patch.object(scenes_v5, "sample_scene", side_effect=manipulated_scene):
+            runner.start_epoch(2)
+            b = runner.batch
+            steps = runner.scene_summaries[-1]["pre_roll"]["steps"]
+            self.assertFalse(runner.scene_summaries[-1]["pre_roll"]["exempt"])
+            self.assertEqual(
+                b.manipulated_objects, [next(i for i, body in enumerate(runner.scene.bodies) if body.pinned)]
+            )
+            self.assertEqual(set(b.manip_step.tolist()), {steps})
+            if steps > 0:  # the pins moved during the pre-roll: they sit at the prescription of time `steps`
+                o = b.manipulated_objects[0]
+                rows = b.pinned & (b.corner_obj == o)
+                X_p, _V_p = b.prescribed(b.manip_step)
+                torch.testing.assert_close(b.X[rows], X_p[rows], atol=1e-5, rtol=0)
+                self.assertGreater(
+                    float((b.X[rows] - b.prescribed(torch.zeros_like(b.manip_step))[0][rows]).abs().max()), 0.0
+                )
+
+
 if __name__ == "__main__":
     unittest.main()

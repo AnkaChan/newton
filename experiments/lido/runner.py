@@ -386,6 +386,7 @@ class SceneRunner:
                 b.V.copy_(state["V"].to(self.device))
                 b.X_prev.copy_(state["X_prev"].to(self.device))
                 b.x.copy_(b.X)
+                b.manip_step[:] = int(state["steps"])  # the manipulation clock continues where the pre-roll ended
             self.step.prepare(b, b.active, self.gens)
             self.batch, self.scene = b, scene
             self.k = self.h = 0
@@ -459,14 +460,14 @@ class SceneRunner:
         was_training = net.training
         if was_training:
             net.eval()
-        # the manipulation time starts at the first training step: during the pre-roll the pins stay at their
-        # placement (t = 0; None for a scene without manipulated pins, which is every pre-rolled scene today)
-        X_p, V_p = b.prescribed(0) or (None, None)
+        # the manipulation clock runs from the scene's step 0, the pre-roll included (Anka, 2026-10-06): the pins of a
+        # manipulated body move during the pre-roll too, so the training window starts at a random phase of the
+        # motion or in the deformed hold state (the pre-roll length is random), and a hanging body settles first
         try:
             with torch.no_grad():
                 recent: deque = deque(maxlen=PRE_ROLL_BACKTRACK)  # step-start states of the last steps, known sane
                 for h in range(n):
-                    recent.append((h, b.X.clone(), b.V.clone(), b.X_prev.clone()))
+                    recent.append((h, b.X.clone(), b.V.clone(), b.X_prev.clone(), b.manip_step.clone()))
                     for k in range(self.cfg.pre_roll_queries):
                         self.step.commit(b, self.step.query(b))
                         kind = self._guard(b)
@@ -476,14 +477,16 @@ class SceneRunner:
                             # before the violation rather than at the last step (a state on the verge of the bound
                             # tripped the training guard at once, which forfeited the scene's budget): the training
                             # window starts from the restored state and the training guard takes it from there
-                            h0, X0, V0, Xp0 = recent[0]
+                            h0, X0, V0, Xp0, t0_manip = recent[0]
                             b.X.copy_(X0)
                             b.V.copy_(V0)
                             b.X_prev.copy_(Xp0)
                             b.x.copy_(b.X)
+                            b.manip_step = t0_manip.clone()  # the manipulation clock backtracks with the state
                             self.step.prepare(b, b.active, self.gens)
                             self.pre_roll_truncated += 1
                             return "truncated_" + kind, k + 1, h0, time.perf_counter() - t0
+                    X_p, V_p = b.advance_prescribed(b.active)  # the manipulated pins' next positions, clock + 1
                     self.step.advance(b, b.active, self.gens, prescribed=X_p, prescribed_velocity=V_p)
         finally:
             if was_training:
