@@ -2061,3 +2061,33 @@ tokens are too coarse; the per-cell embeddings already contain the contact and t
   without the curriculum (no DDP error; head weights move once free bodies appear).
 - Not done: the frozen-pair re-detection fix above; the rollout CLI accepts `--translation learned` only without
   CUDA-graph capture (the contact-cell gather is data dependent).
+
+## 14. v8: the A02-lite edge network and the pinning data scheme (Anka, 2026-10-06)
+
+Why. The beam tests (section 13's `fem_accuracy` harness) regressed from v4 to v5/v6. Epoch-matched tests of the
+parity (A02 edge network, v4 data), pair-edge (pair module, v4 data), v5, v6 and an ablation (A02 on v5 data)
+checkpoint settled the causes: the implementation is not involved (the parity run reproduces v4 to three digits);
+the pair edge module costs the stretch (0.88 vs 0.770) and the twist (unwinds where A02 holds), the A02 network
+on the same v5 data fixes both at epoch 15; the extension and the compression stay wrong with either module on the
+v5 data, which has no slender body in axial tension or compression (the v4 clamped beams under varied gravity had
+them). Results in `generated/fem_accuracy_*_20261005`.
+
+Edge network. Back to A02 with two cost cuts (`edge_encoder_layers` 1: one linear 24 -> 96 geometry code;
+`edge_update_hidden` 96: the refinement MLP(h_i, h_j, e_ij) 480 -> 96 -> 96, zero-initialised last layer). Per
+edge 21.9k multiply-adds against 49.5k (v4 A02) and 16.7k (pair); 838,924 parameters. `adapt_state_dict` drops
+edge-path parameters a checkpoint has but the model lacks, so pair-module checkpoints warm-start the A02 network.
+
+Data (`pinning.py`, `scenes_v5` streams 9 and 10). Per clamped body a pin selection mode, face / patch / strip /
+points / two opposite patches at 25 / 30 / 15 / 15 / 15 %, and a pinning mode, held / hanging / translate /
+rotate / separate at 50 / 20 / 10 / 10 / 10 %. Hanging poses the body with the pinned face up; the three motions
+move the pinned corners along a smoothstep ramp bounded by 0.05 cells per step (the step cap), through
+`Step.advance(prescribed=...)` at every training, validation and rollout step, with the manipulation clock
+starting at the first training step; scenes with a hanging or manipulated body skip the pre-roll. Bodies: 10 %
+beams, 30 % other clamped (pinned_body_fraction 1/3 of the non-beams), 18 % resting, 42 % moving free. Defaults
+(1, 0, 0, 0, 0) reproduce the v7 scenes bit for bit. VBD gallery of every mode:
+https://ankachen.com/artifacts/lido-pinning-modes-20261006/index.html (`pinning_gallery.py`).
+
+Campaign. `generated/lido_v8_20261006/` launched fresh 2026-10-06 07:32 UTC on 4 ranks (v7 and the ablation
+stopped); dashboard https://ankachen.com/artifacts/lido-v8-20261006/index.html, renders slug lido-v8-renders.
+Acceptance: the four beam tests at epochs 5, 10, 15 (twist judged over several checkpoints), the v6 render
+sequences clean as in v7 epoch 5.
