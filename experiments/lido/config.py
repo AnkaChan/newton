@@ -142,6 +142,10 @@ class TrainConfig:
     shape_cell_range: tuple = (27, 1728)  # cells per voxel shape
     pre_roll_max_steps: int = 150  # at the growth table's last stage a scene first runs U{0..this} inference-only steps
     pre_roll_queries: int = 8  # network queries per pre-roll step
+    # Anka, 2026-10-06: the pre-roll stays for every scene (training starts once the scene has settled; a manipulated
+    # body's motion clock starts at the first training step anyway). True skips the pre-roll of scenes that hold a
+    # hanging or manipulated body (the first v8 epochs ran so; with ~110 clamped bodies per scene that exempted all).
+    pre_roll_exempt_manipulated: bool = False
     world_well: bool = True  # four static walls around the placement footprint; the ground plane stays the floor
     well_margin_cells: float = 2.0  # the walls stand this many cells outside the footprint
     well_height_m: float = 1.5

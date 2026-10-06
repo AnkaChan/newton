@@ -4,7 +4,7 @@
 """Pinned manipulation through the runner's advance path (pinning.py, 2026-10-06): a two_patches body under
 `separate` follows `pinning.prescribed_pinned` mapped to the world frame step by step while its free corners move;
 held pins run bitwise as before the manipulation existed; a scene batch takes the manipulation from the body
-fields; a scene with hanging or manipulated pins is exempt from the pre-roll (CPU)."""
+fields; with `pre_roll_exempt_manipulated` a scene with hanging or manipulated pins skips the pre-roll (CPU)."""
 
 import math
 import unittest
@@ -238,25 +238,28 @@ class TestSceneBatch(unittest.TestCase):
 
 class TestPreRollExemption(unittest.TestCase):
     def test_rule(self):
-        cfg = scene_cfg()
+        cfg = scene_cfg(pre_roll_exempt_manipulated=True)
         scene = scenes_v5.sample_scene(MASTER, 0, cfg)
-        self.assertFalse(RN.pre_roll_exempt(scene))  # bodies without the field
+        self.assertFalse(RN.pre_roll_exempt(scene, cfg))  # bodies without the field
         _inject(scene, 0, manipulation=None)
-        self.assertFalse(RN.pre_roll_exempt(scene))
+        self.assertFalse(RN.pre_roll_exempt(scene, cfg))
         _inject(scene, 0, manipulation={"kind": "held"})
-        self.assertFalse(RN.pre_roll_exempt(scene))
+        self.assertFalse(RN.pre_roll_exempt(scene, cfg))
         for kind in ("hanging", "translate", "rotate", "separate"):
             _inject(scene, 0, manipulation={"kind": kind})
-            self.assertTrue(RN.pre_roll_exempt(scene), kind)
+            self.assertTrue(RN.pre_roll_exempt(scene, cfg), kind)
         _inject(scene, 0, manipulation={"kind": "held"})
         _inject(scene, len(scene.bodies) - 1, manipulation={"kind": "rotate"})
-        self.assertTrue(RN.pre_roll_exempt(scene))
+        self.assertTrue(RN.pre_roll_exempt(scene, cfg))
+        # the default (Anka, 2026-10-06): every scene is pre-rolled whatever its pins
+        self.assertFalse(RN.pre_roll_exempt(scene, scene_cfg()))
+        self.assertFalse(RN.pre_roll_exempt(scene))
 
     def test_exempt_scenes_skip_the_pre_roll(self):
         """Epoch 2 of `scene_cfg` is the growth table's last stage, where the scenes draw pre-rolls of 3, 0 and 3
         steps (TestPreRoll); with a hanging body in every scene none is pre-rolled, up front or in `load`, and the
         summaries say so."""
-        cfg = scene_cfg(pre_roll_max_steps=3, pre_roll_queries=2)
+        cfg = scene_cfg(pre_roll_max_steps=3, pre_roll_queries=2, pre_roll_exempt_manipulated=True)
         sample = scenes_v5.sample_scene
 
         def hanging_scene(*args, **kwargs):

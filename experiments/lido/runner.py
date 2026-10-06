@@ -194,11 +194,14 @@ def scene_batch(
     return b
 
 
-def pre_roll_exempt(scene) -> bool:
-    """Whether the scene skips the pre-roll (2026-10-06): it holds a body whose pins are not simply held, i.e. a
-    `BodySpec.manipulation` of a kind other than "held" ("hanging" or a manipulated one, `pinning.MANIPULATIONS`).
-    The manipulation time starts at the scene's first training step, so its window must start from the placement;
-    bodies without the field (or None) are held."""
+def pre_roll_exempt(scene, cfg=None) -> bool:
+    """Whether the scene skips the pre-roll: only with `cfg.pre_roll_exempt_manipulated` (off by default; Anka,
+    2026-10-06: the pre-roll stays for every scene, training starts once the scene has settled) and when the scene
+    holds a body whose pins are not simply held, i.e. a `BodySpec.manipulation` of a kind other than "held"
+    ("hanging" or a manipulated one, `pinning.MANIPULATIONS`). The manipulation time starts at the scene's first
+    training step either way; bodies without the field (or None) are held."""
+    if cfg is None or not bool(getattr(cfg, "pre_roll_exempt_manipulated", False)):
+        return False
     return any((getattr(b, "manipulation", None) or {}).get("kind", "held") != "held" for b in scene.bodies)
 
 
@@ -315,7 +318,7 @@ class SceneRunner:
             scene = scenes_v5.sample_scene(
                 self.master_seed, scenes_v5.epoch_scene_seed(self.epoch, job.seed), self.cfg, mix=self.mix
             )
-            if pre_roll_exempt(scene):  # manipulated pins: no pre-roll, `load` starts it from the placement
+            if pre_roll_exempt(scene, self.cfg):  # manipulated pins: no pre-roll, `load` starts it from the placement
                 kept.append(job)
                 continue
             b = scene_batch(scene, self.grids, self.aug, self.device, physical_floor=self.cfg.physical_floor)
@@ -375,7 +378,7 @@ class SceneRunner:
             # one candidate-noise generator per scene (Step.prepare draws every grid group in one call); the
             # pre-roll length is the stream's first draw
             self.gens = seeded_generator(self.device, self.master_seed, job.seed, self.epoch, 13)
-            exempt = pre_roll_exempt(scene)
+            exempt = pre_roll_exempt(scene, self.cfg)
             n = self._pre_roll_length(scene)
             state = self.pre_rolled.pop(job.seed, None)  # settled by _pre_roll_epoch: restore, then prepare
             if state is not None:
@@ -440,7 +443,7 @@ class SceneRunner:
         """n ~ U{0..pre_roll_max} from the scene's generator stream (its first draw, before the candidate noise of
         `Step.prepare`); 0 without a draw while the pre-roll is off or the scene is exempt (`pre_roll_exempt`:
         manipulated pins). One host synchronisation per scene."""
-        if self.pre_roll_max <= 0 or pre_roll_exempt(scene):
+        if self.pre_roll_max <= 0 or pre_roll_exempt(scene, self.cfg):
             return 0
         return int(torch.randint(0, self.pre_roll_max + 1, (), generator=self.gens, device=self.device))
 
