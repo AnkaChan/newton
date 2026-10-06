@@ -82,11 +82,19 @@ class Case:
     manipulation: str
     factor: float | None = None  # separate: the exact factor of the rest distance
     max_patch: int | None = None  # hanging: patch sides of at most this many corners
+    end_face: bool = False  # face pins: one of the two faces across the body's long axis (the clamped-beam picture)
+    min_strip: int = 1  # strip pins: at least this many corners along the edge
 
     def accepts(self, spec: dict, counts) -> bool:
         if self.max_patch is not None and spec["mode"] == "patch":
             u0, v0, u1, v1 = spec["rect"]
             if u1 - u0 + 1 > self.max_patch or v1 - v0 + 1 > self.max_patch:
+                return False
+        if self.end_face and spec["mode"] == "face" and int(spec["face"]) // 2 != int(np.argmax(counts)):
+            return False
+        if spec["mode"] == "strip":
+            i0, i1 = spec["range"]
+            if i1 - i0 + 1 < self.min_strip:
                 return False
         if self.manipulation == "separate" and int(spec["axis"]) != int(np.argmax(counts)):
             return False
@@ -94,15 +102,15 @@ class Case:
 
 
 CASES = (
-    Case("held_face", "Held: one whole face", "face", "held"),
+    Case("held_face", "Held: one whole end face (the clamped beam)", "face", "held", end_face=True),
     Case("held_patch", "Held: a patch on one face", "patch", "held"),
-    Case("held_strip", "Held: a strip along one edge", "strip", "held"),
+    Case("held_strip", "Held: a strip along one edge", "strip", "held", min_strip=4),
     Case("held_points", "Held: 1-4 surface corners", "points", "held"),
     Case("held_two_patches", "Held: a patch on each of two opposite faces", "two_patches", "held"),
     Case("hanging_patch", "Hanging from a small top patch", "patch", "hanging", max_patch=3),
     Case("translate_patch", "Translate: a patch moves rigidly", "patch", "translate"),
     Case("rotate_patch", "Rotate: a patch turns about its centroid", "patch", "rotate"),
-    Case("rotate_strip", "Rotate: a strip turns about its centroid", "strip", "rotate"),
+    Case("rotate_strip", "Rotate: a strip turns about its centroid", "strip", "rotate", min_strip=4),
     Case("separate_stretch", "Separate: two patches to 1.8 x the rest distance", "two_patches", "separate", 1.8),
     Case("separate_compress", "Separate: two patches to 0.5 x the rest distance", "two_patches", "separate", 0.5),
 )
