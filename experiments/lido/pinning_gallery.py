@@ -28,6 +28,15 @@ corner in orange / pink) into one GIF per case plus a first and a last PNG under
 <out>/index.html lists every case: the specs, the GIF, the maximum displacement, the minimum cell Jacobian over
 the run and whether any tetrahedron inverted (both at frame granularity). A VBD failure is recorded on the page
 instead of stopping the run. `--publish-slug` publishes <out> as that artifact (`render_scenes.publish`).
+
+A second section, "FEM correctness tests (Newton VBD reference)", shows the four clamped-beam scenarios of
+`fem_accuracy.SCENARIOS` (hanging under gravity along the axis, stretched to twice the length, twisted a full
+turn, compressed to half the length then released) from the converged VBD trajectories a `--fem-tests` directory
+holds (<dir>/<scenario>/trajectory.npz and metrics.json in the 2026-09-30 harness layout; nothing is
+re-simulated): the clamp in the pinned colours, the driven far face as the moving group, the gallery's
+displacement / Jacobian / inversion stats over the run and the scenario's headline metric copied from
+metrics.json next to its reference (`FEM_TESTS`), under <out>/fem_<scenario>/. `--index-only` rebuilds both
+sections from the saved stats; the FEM section is then re-rendered only when `--fem-tests` is given.
 """
 
 from __future__ import annotations
@@ -44,8 +53,8 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from . import fem_accuracy, pinning, render_scenes, shapes
 from . import hex as hx
-from . import pinning, render_scenes, shapes
 
 CELL_SIZE = 0.025
 MATERIAL = {"E": 1.0e5, "nu": 0.3, "rho": 1000.0, "eta": 100.0}
@@ -63,6 +72,18 @@ SLUG = "lido-pinning-modes-20261006"
 LYING = np.array([[0.0, 0.0, 1.0], [0.0, 1.0, 0.0], [-1.0, 0.0, 0.0]])  # lattice z -> world x, lattice x -> world -z
 BODY_COLOUR = 0  # tab10 ids of `render_scenes.render_frames`: blue body
 PIN_COLOURS = {0: (3, 1), 1: (4, 6)}  # group -> (quad fully pinned, quad touching a pinned corner)
+
+# The FEM section: the converged VBD reference of the 2026-10-05 study (100 iterations per substep), one directory
+# per `fem_accuracy.SCENARIOS` scenario with trajectory.npz and metrics.json.
+FEM_TESTS_DIR = Path("generated/fem_accuracy_v6_20261005/vbd_iter100_all")
+FEM_MATERIAL = {
+    "E": fem_accuracy.YOUNG_MODULUS,
+    "nu": fem_accuracy.POISSON_RATIO,
+    "rho": fem_accuracy.DENSITY,
+    "eta": fem_accuracy.DAMPING,
+}
+FEM_GIF_MAX_BYTES = 8_000_000  # a FEM GIF over this drops to every second recorded frame (15 fps, still real time)
+FEM_SECTION_TITLE = "FEM correctness tests (Newton VBD reference)"
 
 # add_soft_grid's cell corners v0..v7 as `hex.CORNER_OFFSETS` local ids (k = 4 i + 2 j + l for the offset (i, j, l)),
 # and its two five-tetrahedra decompositions, alternating with the cell parity so that neighbours share diagonals.
@@ -113,6 +134,75 @@ CASES = (
     Case("rotate_strip", "Rotate: a strip turns about its centroid", "strip", "rotate", min_strip=4),
     Case("separate_stretch", "Separate: two patches to 1.8 x the rest distance", "two_patches", "separate", 1.8),
     Case("separate_compress", "Separate: two patches to 0.5 x the rest distance", "two_patches", "separate", 0.5),
+)
+
+
+@dataclasses.dataclass(frozen=True)
+class FemTest:
+    """One beam scenario of `fem_accuracy.SCENARIOS` on the page: its prescribed schedule in a line, and the headline
+    metric of its metrics.json with the reference it is read against (`scale` and `unit` for display, metres to mm
+    for the tip displacement; a `reference` of None shows the `reference_label` alone)."""
+
+    name: str
+    title: str
+    schedule: str
+    metric: str
+    label: str
+    reference: float | None
+    reference_label: str
+    scale: float = 1.0
+    unit: str = ""
+    digits: int = 3
+
+    @property
+    def scenario(self) -> fem_accuracy.Scenario:
+        return fem_accuracy.SCENARIOS[self.name]
+
+
+FEM_TESTS = (
+    FemTest(
+        "extension",
+        "Extension: hanging beam under gravity along its axis",
+        "Clamped at one end and hanging under gravity along its axis (g = 9.81 m/s^2 towards the free end), no "
+        "prescribed motion, 300 frames (10 s); the tip extension is read against the analytic rho g L^2 / 2E.",
+        "tip_displacement_final",
+        "tip displacement",
+        round(1000.0 * fem_accuracy.analytic_extension_tip(), 6),  # rho g L^2 / 2E = 9.81 mm
+        "analytic",
+        scale=1000.0,
+        unit="mm",
+        digits=2,
+    ),
+    FemTest(
+        "stretch",
+        "Stretch: far face pulled to twice the length",
+        "Far face translated along the axis to twice the rest length over 200 frames (6.67 s), then held to frame "
+        "400 (13.3 s), no gravity; lateral contraction of the mid section at the end.",
+        "lateral_contraction",
+        "lateral contraction",
+        0.770,
+        "study reference",
+    ),
+    FemTest(
+        "twist",
+        "Twist: far face turned one full turn",
+        "Far face turned one full turn about the axis over 200 frames (6.67 s), then held to frame 300 (10 s), no "
+        "gravity; minimum centre Jacobian ratio at the peak (frame 200).",
+        "min_centre_jacobian_ratio_peak",
+        "min centre J ratio at the peak",
+        None,
+        "> 0: no cell inverted at the peak",
+    ),
+    FemTest(
+        "compression_release",
+        "Compression and release: far face pushed to half the length, then released",
+        "Far face pushed along the axis to half the rest length over 100 frames (3.33 s), held to frame 150 (5 s), "
+        "then released, no gravity; length recovery ratio at frame 400 (13.3 s).",
+        "length_recovery_ratio",
+        "length recovery ratio",
+        1.0,
+        "full recovery",
+    ),
 )
 
 
@@ -262,6 +352,25 @@ def quad_colours(quads: np.ndarray, corner_groups: np.ndarray) -> np.ndarray:
     return ids
 
 
+def far_face(rest: np.ndarray, axis: int | None = None) -> np.ndarray:
+    """Corner ids of a beam's far face: the corners at the maximum rest coordinate along the beam axis (the axis of
+    the longest rest extent unless given)."""
+    rest = np.asarray(rest, dtype=np.float64)
+    if axis is None:
+        axis = int(np.argmax(np.ptp(rest, axis=0)))
+    return np.nonzero(np.isclose(rest[:, axis], rest[:, axis].max()))[0]
+
+
+def fem_corner_groups(count: int, fixed, far=None) -> np.ndarray:
+    """Pin group per corner for `quad_colours`: the clamp `fixed` is group 0, the driven far face (when given) the
+    moving group 1, -1 elsewhere."""
+    groups = np.full(int(count), -1, dtype=np.int64)
+    groups[np.asarray(fixed, dtype=np.int64)] = 0
+    if far is not None:
+        groups[np.asarray(far, dtype=np.int64)] = 1
+    return groups
+
+
 # ----------------------------------------------------------------------------------------------- simulation
 
 
@@ -273,6 +382,29 @@ def frame_metrics(X: np.ndarray, X0: np.ndarray, cells, tets, det0, h: float) ->
         "min_tet_volume_ratio": float(ratios.min()),
         "inverted_tets": int((ratios <= 0.0).sum()),
     }
+
+
+def summarise_rows(rows: list) -> dict:
+    """The run summary of per-frame `frame_metrics` rows as the page shows it: the maximum displacement and the
+    minimum Jacobian / tetrahedron volume ratio over the run, whether any tetrahedron inverted."""
+    return {
+        "frames_done": len(rows) - 1,
+        "max_displacement_m": max(r["max_displacement_m"] for r in rows),
+        "final_displacement_m": rows[-1]["max_displacement_m"],
+        "min_cell_jacobian": min(r["min_cell_jacobian"] for r in rows),
+        "min_tet_volume_ratio": min(r["min_tet_volume_ratio"] for r in rows),
+        "inverted_tets_max": max(r["inverted_tets"] for r in rows),
+        "any_inverted": any(r["inverted_tets"] > 0 for r in rows),
+    }
+
+
+def trajectory_stats(positions, rest, cells, tets, h: float) -> tuple[list, dict]:
+    """Per-frame `frame_metrics` rows of a recorded trajectory [F+1,N,3] (metres) against its rest positions, and
+    their `summarise_rows` summary."""
+    rest = np.asarray(rest, dtype=np.float64)
+    det0 = tet_determinants(rest, tets)
+    rows = [frame_metrics(np.asarray(X, dtype=np.float64), rest, cells, tets, det0, h) for X in positions]
+    return rows, summarise_rows(rows)
 
 
 def simulate_case(occupancy, spec: dict, manip: dict, device: str, seconds: float = SECONDS) -> dict:
@@ -363,19 +495,26 @@ def simulate_case(occupancy, spec: dict, manip: dict, device: str, seconds: floa
 # ----------------------------------------------------------------------------------------------- rendering
 
 
-def render_case(result: dict, title: str, out: Path, name: str) -> dict:
-    """GIF at 30 fps plus first / last PNG of a simulated case; the camera frames the whole run and the reference
-    floor sits just under its lowest excursion. Returns the file names."""
-    frames, rows = result["frames"], result["rows"]
-    every = np.concatenate(frames)
+def _save_gif(images: list, path: Path, stride: int) -> None:
+    """A real-time GIF of every `stride`-th 30 fps frame."""
+    images[0].save(path, save_all=True, append_images=images[1:], duration=round(stride * 1000 / FPS), loop=0)
+
+
+def render_case(result: dict, title: str, out: Path, name: str, stride: int = 1, max_gif_bytes=None) -> dict:
+    """GIF in real time (every `stride`-th 30 fps frame) plus first / last PNG of a simulated case; the camera frames
+    the whole run and the reference floor sits just under its lowest excursion. A GIF over `max_gif_bytes` is saved
+    again from every second rendered frame (the captions stay with their frames). Returns the file names, the GIF's
+    frame count and stride."""
+    every = np.concatenate(result["frames"])
     lo, hi = every.min(0), every.max(0)
     plane = float(lo[1]) - 0.5 * CELL_SIZE
-    stats = [(i * SUBSTEPS, 0.0, r["inverted_tets"], 0, 0) for i, r in enumerate(rows)]
+    frames, rows = result["frames"][::stride], result["rows"][::stride]
+    stats = [(i * stride * SUBSTEPS, 0.0, r["inverted_tets"], 0, 0) for i, r in enumerate(rows)]
 
     def caption(i, _s):
         r = rows[i]
         return (
-            f"{title}\nt = {i / FPS:.2f} s, max displacement {r['max_displacement_m']:.3f} m, "
+            f"{title}\nt = {i * stride / FPS:.2f} s, max displacement {r['max_displacement_m']:.3f} m, "
             f"min cell J {r['min_cell_jacobian']:.2f}, inverted tets {r['inverted_tets']}"
         )
 
@@ -383,10 +522,14 @@ def render_case(result: dict, title: str, out: Path, name: str) -> dict:
         frames, stats, result["quads"], result["quad_ids"], [], plane, TIME_STEP, title, 1, caption, (lo, hi)
     )
     gif, first, last = f"{name}.gif", f"{name}_first.png", f"{name}_last.png"
-    images[0].save(out / gif, save_all=True, append_images=images[1:], duration=round(1000 / FPS), loop=0)
+    _save_gif(images, out / gif, stride)
     images[0].save(out / first)
     images[-1].save(out / last)
-    return {"gif": gif, "first": first, "last": last, "frames": len(images)}
+    kept = images
+    if max_gif_bytes is not None and (out / gif).stat().st_size > max_gif_bytes:
+        kept, stride = images[::2], 2 * stride
+        _save_gif(kept, out / gif, stride)
+    return {"gif": gif, "first": first, "last": last, "frames": len(kept), "frame_stride": stride}
 
 
 def _round(value):
@@ -430,13 +573,7 @@ def run_case(case: Case, body: str, occupancy, case_index: int, out_root: Path, 
                 "pinned": result["pinned"],
                 "pose_R": _round(result["R"]),
                 "pose_t": _round(result["t"]),
-                "frames_done": len(result["frames"]) - 1,
-                "max_displacement_m": max(r["max_displacement_m"] for r in rows),
-                "final_displacement_m": rows[-1]["max_displacement_m"],
-                "min_cell_jacobian": min(r["min_cell_jacobian"] for r in rows),
-                "min_tet_volume_ratio": min(r["min_tet_volume_ratio"] for r in rows),
-                "inverted_tets_max": max(r["inverted_tets"] for r in rows),
-                "any_inverted": any(r["inverted_tets"] > 0 for r in rows),
+                **summarise_rows(rows),
                 "pin_drift_m": max(r["pin_drift_m"] for r in rows),
                 "error": result["error"],
             }
@@ -463,6 +600,143 @@ def run_case(case: Case, body: str, occupancy, case_index: int, out_root: Path, 
     return entry
 
 
+# ----------------------------------------------------------------------------------------------- FEM tests
+
+
+def load_fem_trajectory(path: Path, h: float = fem_accuracy.CELL_SIZE) -> dict:
+    """A trajectory.npz of the 2026-09-30 harness as the gallery needs it: positions [F+1,N,3] (metres, frame 0 the
+    rest), times, rest, the clamp's corner ids (`fixed`), the far face, the cell counts, the cells [C,8], and the
+    lattice's tetrahedra and exposed quads. The corners must be the full box lattice in lexicographic order with the
+    cells in `hex.CORNER_OFFSETS` order (checked), so `lattice_tets` and `exposed_quads` index them directly."""
+    with np.load(path) as z:
+        positions = z["positions"].astype(np.float64)
+        times = z["times"].astype(np.float64)
+        rest = z["rest_positions"].astype(np.float64)
+        fixed = z["fixed_indices"].astype(np.int64)
+        cells = z["cell_corner_indices"].astype(np.int64)
+    counts = tuple(int(round(float(v))) for v in np.ptp(rest, axis=0) / h)
+    occupancy = box_occupancy(counts)
+    corners, _corner_id, lattice_cells, tets = lattice_tets(occupancy)
+    if len(corners) != len(rest) or not np.allclose(corners * h + rest.min(0), rest, atol=1e-6 * h):
+        raise ValueError(f"{path}: the corners are not the {counts} lattice in lexicographic order")
+    if lattice_cells.shape != cells.shape or not np.array_equal(lattice_cells, cells):
+        raise ValueError(f"{path}: the cells are not in hex.CORNER_OFFSETS order")
+    return {
+        "positions": positions,
+        "times": times,
+        "rest": rest,
+        "fixed": fixed,
+        "far": far_face(rest),
+        "counts": counts,
+        "cells": cells,
+        "tets": tets,
+        "quads": exposed_quads(occupancy, cells),
+    }
+
+
+def fem_pose(scenario: fem_accuracy.Scenario, positions: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """(R [3,3], t [3]) with X_world = R @ X + t of a beam trajectory in the pictures: a scenario under gravity hangs
+    with gravity down (the clamp on top), the driven ones lie with the axis horizontal (`LYING`); the whole run is
+    centred horizontally on the origin with its lowest excursion at y = 0."""
+    g = np.asarray(scenario.gravity, dtype=np.float64)
+    R = rotation_to_up(-g) if np.linalg.norm(g) > 0.0 else LYING
+    every = np.asarray(positions, dtype=np.float64).reshape(-1, 3) @ R.T
+    lo, hi = every.min(0), every.max(0)
+    return R, np.array([-0.5 * (lo[0] + hi[0]), -lo[1], -0.5 * (lo[2] + hi[2])])
+
+
+def fem_headline(test: FemTest, metrics: dict) -> dict:
+    """The scenario's headline metric from its metrics.json in display units next to its reference."""
+    value = metrics.get(test.metric)
+    number = isinstance(value, (int, float)) and not isinstance(value, bool)
+    return {
+        "key": test.metric,
+        "label": test.label,
+        "value": value if number else None,
+        "shown": float(value) * test.scale if number else None,
+        "unit": test.unit,
+        "digits": test.digits,
+        "reference": test.reference,
+        "reference_label": test.reference_label,
+    }
+
+
+def render_fem_test(test: FemTest, source: Path, out_root: Path, max_gif_bytes=FEM_GIF_MAX_BYTES) -> dict:
+    """Render and record one scenario from <source>/<scenario>/{trajectory.npz, metrics.json} under
+    <out>/fem_<scenario>/ (nothing is simulated; every recorded frame at 30 fps, every second one when the GIF
+    outgrows `max_gif_bytes`); any exception becomes the entry's `error`."""
+    name = f"fem_{test.name}"
+    out = out_root / name
+    out.mkdir(parents=True, exist_ok=True)
+    scenario = test.scenario
+    entry = {
+        "name": name,
+        "scenario": test.name,
+        "title": test.title,
+        "schedule": test.schedule,
+        "source": str(source / test.name),
+        "error": None,
+    }
+    t0 = time.time()
+    try:
+        beam = load_fem_trajectory(source / test.name / "trajectory.npz")
+        metrics = json.loads((source / test.name / "metrics.json").read_text())
+        run_file = source / test.name / "run.json"
+        solver = json.loads(run_file.read_text()).get("solver", {}) if run_file.is_file() else {}
+        rows, summary = trajectory_stats(
+            beam["positions"], beam["rest"], beam["cells"], beam["tets"], fem_accuracy.CELL_SIZE
+        )
+        driven = scenario.motion != "none"
+        groups = fem_corner_groups(len(beam["rest"]), beam["fixed"], beam["far"] if driven else None)
+        R, t = fem_pose(scenario, beam["positions"])
+        result = {
+            "frames": [X @ R.T + t for X in beam["positions"]],
+            "rows": rows,
+            "quads": beam["quads"],
+            "quad_ids": quad_colours(beam["quads"], groups),
+        }
+        entry.update(
+            {
+                "cell_counts": list(beam["counts"]),
+                "cells": int(len(beam["cells"])),
+                "particles": int(len(beam["rest"])),
+                "tets": int(len(beam["tets"])),
+                "pinned": int(len(beam["fixed"])),
+                "far_face": int(len(beam["far"])) if driven else 0,
+                "seconds": float(beam["times"][-1]),
+                "vbd_iterations": solver.get("iterations_per_substep"),
+                "pose_R": _round(R.tolist()),
+                "pose_t": _round(t.tolist()),
+                **summary,
+                "headline": fem_headline(test, metrics),
+                "metrics": {k: v for k, v in metrics.items() if not isinstance(v, (list, dict))},
+            }
+        )
+        entry.update(render_case(result, test.title, out, name, max_gif_bytes=max_gif_bytes))
+        (out / "frames.json").write_text(json.dumps([_round(r) for r in rows]) + "\n")
+    except Exception as exc:  # a missing or malformed reference is recorded on the page rather than stopping the run
+        entry["error"] = f"{type(exc).__name__}: {exc}"
+        entry["traceback"] = traceback.format_exc()
+    entry["wall_seconds"] = round(time.time() - t0, 1)
+    (out / "stats.json").write_text(json.dumps(entry, indent=1) + "\n")
+    head = entry.get("headline") or {}
+    unit = f" {head['unit']}" if head.get("unit") else ""
+    print(
+        f"{name}: "
+        + (
+            f"{head['label']} {_num(head['shown'], head['digits'])}{unit}, "
+            f"max displacement {entry['max_displacement_m']:.3f} m, min J {entry['min_cell_jacobian']:.3f}, "
+            f"inverted {entry['inverted_tets_max']}"
+            if "max_displacement_m" in entry
+            else "no result"
+        )
+        + (f", ERROR {entry['error']}" if entry["error"] else "")
+        + f", {entry['wall_seconds']} s",
+        flush=True,
+    )
+    return entry
+
+
 # ----------------------------------------------------------------------------------------------- page
 
 
@@ -472,6 +746,100 @@ def _esc(value) -> str:
 
 def _num(value, digits: int = 3) -> str:
     return f"{value:.{digits}f}" if isinstance(value, (int, float)) and not isinstance(value, bool) else "—"
+
+
+def _media_html(e: dict) -> str:
+    """The GIF with its first / last / stats links, or the no-frames note of a failed entry."""
+    name = _esc(e.get("name"))
+    if not e.get("gif"):
+        return f"<span class='muted'>no frames</span> · <a href='{name}/stats.json'>stats</a>"
+    return (
+        f"<a href='{name}/{_esc(e['gif'])}'><img src='{name}/{_esc(e['gif'])}' alt='{name}' loading='lazy'></a>"
+        f"<span class='small'><a href='{name}/{_esc(e['first'])}'>first</a> · <a href='{name}/{_esc(e['last'])}'>last</a>"
+        f" · <a href='{name}/stats.json'>stats</a></span>"
+    )
+
+
+def _outcome_html(e: dict) -> str:
+    """The run stats of an entry: displacement, Jacobian / volume minima, the inversion check and the mesh line."""
+    if "max_displacement_m" not in e:
+        return "<span class='muted'>—</span>"
+    inverted = (
+        f"<span class='bad'>yes, up to {_esc(e.get('inverted_tets_max'))} tets</span>"
+        if e.get("any_inverted")
+        else "<span class='ok'>no</span>"
+    )
+    details = [f"{_esc(e.get('frames_done'))} frames"]
+    if "pin_drift_m" in e:
+        details.append(f"pin drift {e['pin_drift_m']:.1e} m")
+    details += [
+        f"{_esc(e.get('particles'))} particles",
+        f"{_esc(e.get('tets'))} tets",
+        f"{_esc(e.get('pinned'))} pinned",
+        f"{_esc(e.get('wall_seconds'))} s",
+    ]
+    return (
+        f"max displacement {_num(e.get('max_displacement_m'))} m (final {_num(e.get('final_displacement_m'))} m)<br>"
+        f"min cell J {_num(e.get('min_cell_jacobian'))}, min tet V/V0 {_num(e.get('min_tet_volume_ratio'))}<br>"
+        f"element inverted: {inverted}<br>"
+        f"<span class='small muted'>{', '.join(details)}</span>"
+    )
+
+
+def _headline_html(head: dict | None) -> str:
+    """The headline metric of a FEM row in display units with its reference and the relative deviation."""
+    if not head:
+        return "<span class='muted'>—</span>"
+    unit = f" {_esc(head['unit'])}" if head.get("unit") else ""
+    shown, reference = head.get("shown"), head.get("reference")
+    text = f"{_esc(head.get('label'))}: <strong>{_num(shown, head.get('digits', 3))}{unit}</strong>"
+    if reference is None:
+        return f"{text}<br><span class='small muted'>{_esc(head.get('reference_label'))}</span>"
+    deviation = ""
+    if shown is not None and reference:
+        percent = round((shown / reference - 1.0) * 100.0, 1) + 0.0  # no "-0.0"
+        deviation = f" ({percent:+.1f} %)"
+    return (
+        f"{text}<br><span class='small muted'>{_esc(head.get('reference_label'))} "
+        f"{_num(reference, head.get('digits', 3))}{unit}{deviation}</span>"
+    )
+
+
+def fem_section_html(manifest: dict) -> list:
+    """The FEM section: the beam and its reference solver, then one row per scenario with its schedule, GIF,
+    headline metric and the gallery's run stats. Empty without FEM rows."""
+    tests = manifest.get("fem_tests") or []
+    if not tests:
+        return []
+    s = manifest.get("fem_settings", {})
+    m = s.get("material", {})
+    dt, h = s.get("dt"), s.get("h")
+    iterations = sorted({e["vbd_iterations"] for e in tests if e.get("vbd_iterations") is not None})
+    sources = sorted({str(Path(e["source"]).parent) for e in tests if e.get("source")})
+    parts = [
+        f"<h2 id='fem'>{_esc(FEM_SECTION_TITLE)}</h2>",
+        f"<p class='muted'>The four clamped-beam scenarios of <code>fem_accuracy.SCENARIOS</code>: a beam of "
+        f"{_esc(s.get('cell_counts'))} cells of {(h or 0.0) * 1000.0:g} mm, E {m.get('E', 0.0):g} Pa, "
+        f"nu {_esc(m.get('nu'))}, rho {m.get('rho', 0.0):g} kg/m^3, eta {m.get('eta', 0.0):g} Pa s, dt 1/"
+        f"{_esc(round(1 / dt) if dt else None)} s, {_esc(s.get('fps'))} recorded frames per second, the clamp kinematic "
+        "and the far face driven as the scenario prescribes. The trajectories are the converged Newton SolverVBD "
+        f"reference ({', '.join(str(i) for i in iterations) or '?'} iterations per substep) read from "
+        f"<code>{_esc(', '.join(sources))}</code>; nothing is re-simulated here. The clamp is red / orange, the driven "
+        "far face purple / pink. The headline metric is copied from each scenario's metrics.json; max displacement, "
+        "min cell J (the trilinear centre Jacobian) and the inverted-tetrahedron check are the gallery's, at frame "
+        "granularity.</p>",
+        "<table><thead><tr><th>Scenario</th><th>VBD reference</th><th>Headline metric</th><th>Outcome</th></tr></thead><tbody>",
+    ]
+    for e in tests:
+        err = e.get("error")
+        status = f"<span class='bad'>FAILED: {_esc(err)}</span>" if err else "<span class='ok'>completed</span>"
+        parts.append(
+            f"<tr><td><strong>{_esc(e.get('name'))}</strong><br>{_esc(e.get('title'))}<br>"
+            f"<span class='small muted'>{_esc(e.get('schedule'))}</span><br>{status}</td>"
+            f"<td>{_media_html(e)}</td><td>{_headline_html(e.get('headline'))}</td><td>{_outcome_html(e)}</td></tr>"
+        )
+    parts.append("</tbody></table>")
+    return parts
 
 
 def gallery_html(manifest: dict) -> str:
@@ -513,42 +881,23 @@ def gallery_html(manifest: dict) -> str:
             else ""
         )
         name = _esc(e.get("name"))
-        if e.get("gif"):
-            media = (
-                f"<a href='{name}/{_esc(e['gif'])}'><img src='{name}/{_esc(e['gif'])}' alt='{name}' loading='lazy'></a>"
-                f"<span class='small'><a href='{name}/{_esc(e['first'])}'>first</a> · <a href='{name}/{_esc(e['last'])}'>last</a>"
-                f" · <a href='{name}/stats.json'>stats</a></span>"
-            )
-        else:
-            media = f"<span class='muted'>no frames</span> · <a href='{name}/stats.json'>stats</a>"
-        if "max_displacement_m" in e:
-            inverted = (
-                f"<span class='bad'>yes, up to {_esc(e.get('inverted_tets_max'))} tets</span>"
-                if e.get("any_inverted")
-                else "<span class='ok'>no</span>"
-            )
-            outcome = (
-                f"max displacement {_num(e.get('max_displacement_m'))} m (final {_num(e.get('final_displacement_m'))} m)<br>"
-                f"min cell J {_num(e.get('min_cell_jacobian'))}, min tet V/V0 {_num(e.get('min_tet_volume_ratio'))}<br>"
-                f"element inverted: {inverted}<br>"
-                f"<span class='small muted'>{_esc(e.get('frames_done'))} frames, pin drift {e.get('pin_drift_m', 0.0):.1e} m, "
-                f"{_esc(e.get('particles'))} particles, {_esc(e.get('tets'))} tets, {_esc(e.get('pinned'))} pinned, "
-                f"{_esc(e.get('wall_seconds'))} s</span>"
-            )
-        else:
-            outcome = "<span class='muted'>—</span>"
         parts.append(
             f"<tr><td><strong>{name}</strong><br>{_esc(e.get('title'))}<br><span class='small muted'>{_esc(e.get('body'))}, "
             f"{_esc(e.get('cells'))} cells of {_esc(e.get('cell_counts'))}</span><br>{status}</td>"
             f"<td><pre>{_esc(json.dumps(e.get('pin_spec'), indent=1))}</pre></td>"
             f"<td><pre>{_esc(json.dumps(manip, indent=1))}</pre>{ramp}</td>"
-            f"<td>{media}</td><td>{outcome}</td></tr>"
+            f"<td>{_media_html(e)}</td><td>{_outcome_html(e)}</td></tr>"
         )
-    parts.append("</tbody></table></body></html>")
+    parts.append("</tbody></table>")
+    parts.extend(fem_section_html(manifest))
+    parts.append("</body></html>")
     return "\n".join(parts)
 
 
-def write_index(out_root: Path, entries: list, device: str, seconds: float, slug: str | None) -> dict:
+def write_index(
+    out_root: Path, entries: list, device: str, seconds: float, slug: str | None, fem_entries: list = ()
+) -> dict:
+    """manifest.json and index.html of <out>: the pinning cases first, then the FEM rows (`fem_tests`)."""
     manifest = {
         "title": "LIDO pinning modes under Newton VBD (2026-10-06)",
         "slug": slug,
@@ -567,6 +916,15 @@ def write_index(out_root: Path, entries: list, device: str, seconds: float, slug
             "duration_range": list(DURATION_RANGE),
         },
         "cases": [{k: v for k, v in e.items() if k != "traceback"} for e in entries],
+        "fem_settings": {
+            "h": fem_accuracy.CELL_SIZE,
+            "dt": fem_accuracy.TIME_STEP,
+            "fps": fem_accuracy.FPS,
+            "cell_counts": list(fem_accuracy.CELL_COUNTS),
+            "material": FEM_MATERIAL,
+            "gif_max_bytes": FEM_GIF_MAX_BYTES,
+        },
+        "fem_tests": [{k: v for k, v in e.items() if k != "traceback"} for e in fem_entries],
     }
     (out_root / "manifest.json").write_text(json.dumps(manifest, indent=1) + "\n")
     (out_root / "index.html").write_text(gallery_html(manifest))
@@ -584,6 +942,16 @@ def saved_entries(out_root: Path) -> list:
     return entries
 
 
+def saved_fem_entries(out_root: Path) -> list:
+    """The recorded FEM rows of an earlier run (<out>/fem_<scenario>/stats.json) in `FEM_TESTS` order."""
+    entries = []
+    for test in FEM_TESTS:
+        path = out_root / f"fem_{test.name}" / "stats.json"
+        if path.is_file():
+            entries.append(json.loads(path.read_text()))
+    return entries
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--out", type=Path, default=OUT_DIR)
@@ -592,7 +960,19 @@ def main(argv=None) -> int:
     p.add_argument("--cases", nargs="+", default=[c.name for c in CASES], choices=[c.name for c in CASES])
     p.add_argument("--bodies", nargs="+", default=[b for b, _ in BODIES], choices=[b for b, _ in BODIES])
     p.add_argument("--publish-slug", default=None, help=f"publish <out> as this artifact (e.g. {SLUG})")
-    p.add_argument("--index-only", action="store_true", help="rebuild index.html from the saved cases, no simulation")
+    p.add_argument(
+        "--index-only",
+        action="store_true",
+        help="rebuild index.html from the saved rows, no simulation (the FEM rows are re-rendered only with --fem-tests)",
+    )
+    p.add_argument(
+        "--fem-tests",
+        type=Path,
+        default=None,
+        metavar="DIR",
+        help="render the FEM section from this VBD reference (<DIR>/<scenario>/trajectory.npz and metrics.json); "
+        f"a full run defaults to {FEM_TESTS_DIR} when it exists, --index-only keeps the saved rows unless given",
+    )
     args = p.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
     entries = []
@@ -605,9 +985,18 @@ def main(argv=None) -> int:
                 if case.name in args.cases:
                     entries.append(run_case(case, body, occupancy, i, args.out, args.device, args.seconds))
     entries = saved_entries(args.out) or entries
-    manifest = write_index(args.out, entries, args.device, args.seconds, args.publish_slug)
-    failed = [e["name"] for e in entries if e.get("error")]
-    print(f"{len(entries)} cases, {len(failed)} failed" + (f": {', '.join(failed)}" if failed else ""), flush=True)
+    fem_dir = args.fem_tests
+    if fem_dir is None and not args.index_only and FEM_TESTS_DIR.is_dir():
+        fem_dir = FEM_TESTS_DIR
+    fem_entries = [render_fem_test(test, fem_dir, args.out) for test in FEM_TESTS] if fem_dir is not None else []
+    fem_entries = saved_fem_entries(args.out) or fem_entries
+    manifest = write_index(args.out, entries, args.device, args.seconds, args.publish_slug, fem_entries)
+    failed = [e["name"] for e in entries + fem_entries if e.get("error")]
+    print(
+        f"{len(entries)} cases, {len(fem_entries)} FEM tests, {len(failed)} failed"
+        + (f": {', '.join(failed)}" if failed else ""),
+        flush=True,
+    )
     if args.publish_slug:
         url = render_scenes.publish(args.out, args.publish_slug)
         print(f"gallery: {manifest['url']}" + (f" (publisher: {url})" if url else ""), flush=True)
