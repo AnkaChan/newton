@@ -318,8 +318,25 @@ def load_residuals(
     return learned, vbd, before
 
 
+COINCIDE_TOLERANCE = 0.02  # relative spread below which the VBD curves count as one curve
+
+
+def vbd_coincide(vbd: dict, tolerance: float = COINCIDE_TOLERANCE) -> bool:
+    """True when every VBD curve lies within `tolerance` (relative to its median) of every other one: the residual
+    then sits on the floor that the tetrahedral discretisation sets for the hex potential, and more VBD iterations
+    change nothing (Anka, 2026-10-06: three identical lines must not look like three results)."""
+    if len(vbd) < 2:
+        return False
+    curves = [np.asarray(values, dtype=float) for _, values in (vbd[k] for k in sorted(vbd))]
+    n = min(len(c) for c in curves)
+    base = curves[-1][:n]
+    scale = float(np.median(np.abs(base))) or 1.0
+    return all(float(np.max(np.abs(c[:n] - base))) / scale <= tolerance for c in curves[:-1])
+
+
 def plot_residuals(learned: dict, vbd: dict, before, output: Path, *, window: int = 10, title: str = "") -> Path:
-    """Write the per-substep residual plot: solid blue learned curves, dashed orange VBD curves, log axis."""
+    """Write the per-substep residual plot: solid blue learned curves, dashed orange VBD curves, log axis. VBD
+    curves that coincide (`vbd_coincide`) are drawn once and labelled as the discretisation floor."""
     import matplotlib
 
     matplotlib.use("Agg")
@@ -350,16 +367,28 @@ def plot_residuals(learned: dict, vbd: dict, before, output: Path, *, window: in
             solid_capstyle="round",
             label=f"learned solver, K = {iterations}",
         )
-    for iterations in sorted(vbd):
-        times, values = vbd[iterations]
+    if vbd_coincide(vbd):
+        iterations = sorted(vbd)
+        times, values = vbd[iterations[-1]]
         axis.plot(
             times,
             running_median(values, window),
-            color=VBD_COLOURS.get(iterations, report._SERIES_COLORS["vbd"]),
+            color=VBD_COLOURS.get(iterations[-1], report._SERIES_COLORS["vbd"]),
             linewidth=1.8,
             linestyle="--",
-            label=f"Newton VBD, {iterations} iterations",
+            label=f"Newton VBD, {' / '.join(str(n) for n in iterations)} iterations (one curve: floor of the hex potential at the tet positions)",
         )
+    else:
+        for iterations in sorted(vbd):
+            times, values = vbd[iterations]
+            axis.plot(
+                times,
+                running_median(values, window),
+                color=VBD_COLOURS.get(iterations, report._SERIES_COLORS["vbd"]),
+                linewidth=1.8,
+                linestyle="--",
+                label=f"Newton VBD, {iterations} iterations",
+            )
     axis.set_yscale("log")
     axis.set_xlabel("Physical time [s]", color=ink["secondary"])
     axis.set_ylabel("Free-corner force residual [N]", color=ink["secondary"])
@@ -400,6 +429,13 @@ def _residual_caption(learned: dict, vbd: dict, before, window: int) -> str:
             + ", ".join(str(n) for n in sorted(vbd))
             + " iterations per substep, evaluated with the same hex potential at VBD's end-of-substep positions; its "
             "floor comes from the tetrahedral discretisation."
+        )
+    if vbd and vbd_coincide(vbd):
+        parts.append(
+            "The VBD curves coincide within 2 % and are drawn once: at these strains the 5-tetrahedra mesh and the "
+            "trilinear hex disagree, which sets a floor that VBD reaches with the fewest iterations shown. Here the "
+            "metric measures VBD's distance from the hex model, not VBD's convergence; a comparison on VBD's own "
+            "tetrahedral energy is pending."
         )
     if before is not None:
         parts.append("Dotted grey: the residual at the inertial guess before any iteration.")

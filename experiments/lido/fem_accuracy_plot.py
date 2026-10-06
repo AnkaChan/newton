@@ -29,6 +29,18 @@ def running_median(values: np.ndarray, window: int) -> np.ndarray:
     return np.array([np.median(padded[i : i + window]) for i in range(len(values))])
 
 
+def coincide(vbd: dict, tolerance: float = 0.02) -> bool:
+    """True when the VBD curves lie within `tolerance` of each other relative to the median (the discretisation
+    floor of the hex potential at VBD's positions: more VBD iterations change nothing there)."""
+    if len(vbd) < 2:
+        return False
+    curves = [np.asarray(vbd[k][1], dtype=float) for k in sorted(vbd)]
+    n = min(len(c) for c in curves)
+    base = curves[-1][:n]
+    scale = float(np.median(np.abs(base))) or 1.0
+    return all(float(np.max(np.abs(c[:n] - base))) / scale <= tolerance for c in curves[:-1])
+
+
 def load_runs(res: Path, scenario: str) -> tuple[dict, dict, np.ndarray | None]:
     lido, vbd, before = {}, {}, None
     for d in sorted(res.glob("lido_K*")):
@@ -66,9 +78,15 @@ def plot_scenario(res: Path, scenario: str, out: Path, window: int, title: str) 
         t, r = lido[k]
         ax.plot(t, running_median(r, window), color=c, lw=1.6, label=f"learned solver, K = {k}")
     greys = ["0.0", "0.35", "0.6"]
-    for g, k in zip(greys, sorted(vbd), strict=False):
+    if coincide(vbd):  # identical curves: the discretisation floor, drawn once (Anka, 2026-10-06)
+        k = sorted(vbd)[-1]
         t, r = vbd[k]
-        ax.plot(t, running_median(r, window), color=g, lw=1.3, ls="--", label=f"Newton VBD, {k} iterations")
+        label = f"Newton VBD, {' / '.join(str(n) for n in sorted(vbd))} it. (one curve: floor of the hex potential at the tet positions)"
+        ax.plot(t, running_median(r, window), color="0.0", lw=1.3, ls="--", label=label)
+    else:
+        for g, k in zip(greys, sorted(vbd), strict=False):
+            t, r = vbd[k]
+            ax.plot(t, running_median(r, window), color=g, lw=1.3, ls="--", label=f"Newton VBD, {k} iterations")
     ax.set_yscale("log")
     ax.set_xlabel("time [s]")
     ax.set_ylabel("free-corner force residual of the hex incremental potential [N]")

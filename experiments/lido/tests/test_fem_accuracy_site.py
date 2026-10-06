@@ -228,5 +228,20 @@ class TestBuildSite(unittest.TestCase):
             self.assertEqual(summary["scenarios"][0]["status"], written["scenarios"][0]["status"])
 
 
+class TestVbdCoincide(unittest.TestCase):
+    def test_identical_curves_count_as_one(self):
+        import numpy as np
+
+        from experiments.lido import fem_accuracy_site as site
+
+        t = np.linspace(0.0, 1.0, 50)
+        base = 300.0 + np.sin(t)
+        same = {10: (t, base * 1.004), 20: (t, base * 0.998), 100: (t, base)}
+        apart = {10: (t, base * 2.0), 20: (t, base * 1.5), 100: (t, base)}
+        self.assertTrue(site.vbd_coincide(same))
+        self.assertFalse(site.vbd_coincide(apart))
+        self.assertFalse(site.vbd_coincide({100: (t, base)}))
+
+
 if __name__ == "__main__":
     unittest.main()
