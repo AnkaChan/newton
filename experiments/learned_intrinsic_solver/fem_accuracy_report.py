@@ -417,9 +417,9 @@ def _verdict(
             for iterations, entry in sorted(references.items())
         )
         sentences.append(
-            f"Newton VBD reruns with more Gauss-Seidel iterations per substep give tip displacements of {listed}; the "
-            f"20-iteration VBD reference is therefore not converged for this gravity-driven case and its bias, not the "
-            f"material model, explains most of its distance from the analytic value."
+            f"Newton VBD runs with other Gauss-Seidel iteration counts per substep give tip displacements of {listed}; "
+            f"the VBD runs with 10 and 20 iterations are not converged for this gravity-driven case, and their bias, "
+            f"not the material model, explains most of their distance from the analytic value."
         )
     return {"status": status, "label": labels[status], "sentences": sentences}
 

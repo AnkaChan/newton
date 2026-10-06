@@ -1,0 +1,836 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 The Newton Developers
+# SPDX-License-Identifier: Apache-2.0
+
+"""The FEM accuracy page with iteration-count columns and per-scenario residual plots.
+
+Same page as :mod:`experiments.learned_intrinsic_solver.fem_accuracy_report` (clips, posters, schedule text, verdicts,
+summary, colours), with two additions per scenario: the metrics table carries one column per learned iteration
+count (K = 2, 4, 8, 16 queries per substep) and per Newton VBD iteration count (10, 20, 100 and 400 where a run
+exists) next to the analytic value, and a plot of the free-corner force residual of the hex incremental potential
+against time, one curve per variant (`fem_accuracy_plot` style). A variant without a run on disk shows "—".
+A step-timing table is added only when ``--timing`` points at a benchmark taken on an idle GPU; the timings
+recorded inside the variant runs were measured on a GPU shared with training and are never shown.
+
+    python -m experiments.lido.fem_accuracy_site --root generated/fem_accuracy_parity_20261006 \\
+        --variants-root generated/fem_accuracy_parity_20261005 \\
+        --vbd-residuals generated/fem_accuracy_v5_20261005_res/vbd_residual \\
+        --timing generated/fem_timing_idle_20261006 --vbd-timing generated/fem_accuracy_v6_20261005/vbd_timing.json \\
+        --out generated/fem_accuracy_parity_20261006/site
+
+Input layout::
+
+    <root>/learned/<scenario>/{metrics.json,run.json}            tabulated learned run (K = 8), clips, verdict
+    <root>/vbd/<scenario>/{metrics.json,run.json}                tabulated Newton VBD run (100 iterations)
+    <root>/vbd_iter<N>/<scenario>/metrics.json                   Newton VBD at N iterations per substep
+    <root>/renders/...                                           existing clips and posters (not re-rendered)
+    <variants-root>/lido_K<K>/<scenario>/{metrics.json,residuals.npz}
+    <vbd-residuals>/vbd_iter<N>/<scenario>/residuals.npz         fem_accuracy_vbd_residual output
+    <timing>[/parity]/lido_K<K>/extension/run.json               "timing" dict of the idle-GPU benchmark
+"""
+
+from __future__ import annotations
+
+import argparse
+import html
+import json
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+import numpy as np
+
+from experiments.learned_intrinsic_solver import fem_accuracy_report as report
+from experiments.learned_intrinsic_solver import fem_accuracy_scenarios as scenarios
+
+from .fem_accuracy_plot import TITLES as RESIDUAL_TITLES
+from .fem_accuracy_plot import running_median
+
+__all__ = [
+    "LEARNED_ITERATIONS",
+    "VBD_ITERATIONS",
+    "assemble_rows",
+    "build_site",
+    "load_residuals",
+    "load_timing",
+    "plot_residuals",
+    "table_html",
+    "timing_html",
+    "variant_metrics",
+]
+
+LEARNED_ITERATIONS = (2, 4, 8, 16)
+"""Learned iteration counts (queries per substep) shown as table columns, in order."""
+
+VBD_ITERATIONS = (10, 20, 100, 400)
+"""Newton VBD iteration counts shown as table columns, in order; 400 only where a run exists."""
+
+ALWAYS_SHOWN_VBD = (10, 20, 100)
+"""VBD columns present in every table even without a run; the others appear only with a run on disk."""
+
+MISSING = "—"
+"""Cell text of a variant without a run on disk."""
+
+LEARNED_COLOURS = {2: "#86b6ef", 4: "#5598e7", 8: "#2a78d6", 16: "#184f95"}
+"""Blue ordinal ramp, light to dark with K (dataviz reference palette steps 250, 350, 450, 600; validated)."""
+
+VBD_COLOURS = {10: "#f3a07a", 20: "#eb6834", 100: "#b84818", 400: "#7a2e0d"}
+"""Orange ordinal ramp, light to dark with the iteration count (validated against the light surface)."""
+
+_EXTRA_STYLE = """
+table.variants{font-size:.86em} table.variants th,table.variants td{padding:6px 7px}
+table.variants thead th.group{text-align:center;border-bottom:none;padding-bottom:2px}
+table.variants th.baseline,table.variants td.baseline{background:#f4f8fb}
+table.variants td.missing{color:#8a9aa4;text-align:center}
+.timing table{max-width:720px}
+"""
+
+
+def learned_key(iterations: int) -> str:
+    return f"lido_K{iterations}"
+
+
+def vbd_key(iterations: int) -> str:
+    return f"vbd_iter{iterations}"
+
+
+def _run_iterations(run, nested: bool) -> int | None:
+    if not run:
+        return None
+    value = (run.get("solver") or {}).get("iterations_per_substep") if nested else run.get("iterations_per_substep")
+    return int(value) if value is not None else None
+
+
+def baseline_iterations(root: Path, names) -> tuple[int | None, int | None]:
+    """Return ``(learned K, VBD iterations)`` of the tabulated runs under ``<root>/learned`` and ``<root>/vbd``."""
+    root = Path(root)
+    learned = vbd = None
+    for name in names:
+        learned = learned or _run_iterations(report._read_json(root / "learned" / name / "run.json"), nested=False)
+        vbd = vbd or _run_iterations(report._read_json(root / "vbd" / name / "run.json"), nested=True)
+    return learned, vbd
+
+
+def variant_metrics(
+    root: Path,
+    variants_root: Path | None,
+    name: str,
+    *,
+    learned_iterations=LEARNED_ITERATIONS,
+    vbd_iterations=VBD_ITERATIONS,
+    baseline: tuple[int | None, int | None] = (None, None),
+) -> dict[str, dict | None]:
+    """Return ``metrics.json`` per variant key (``lido_K<K>``, ``vbd_iter<N>``), ``None`` when no run exists.
+
+    Learned variants come from ``<variants-root>/lido_K<K>/<scenario>``; the tabulated ``<root>/learned`` run
+    stands in for its own K when the variant directory is absent. VBD variants come from
+    ``<root>/vbd_iter<N>/<scenario>``, with ``<root>/vbd`` standing in for the tabulated iteration count.
+    """
+    root = Path(root)
+    found: dict[str, dict | None] = {}
+    for iterations in learned_iterations:
+        metrics = None
+        if variants_root is not None:
+            metrics = report._read_json(Path(variants_root) / learned_key(iterations) / name / "metrics.json")
+        if metrics is None and iterations == baseline[0]:
+            metrics = report._read_json(root / "learned" / name / "metrics.json")
+        found[learned_key(iterations)] = metrics
+    for iterations in vbd_iterations:
+        metrics = report._read_json(root / vbd_key(iterations) / name / "metrics.json")
+        if metrics is None and iterations == baseline[1]:
+            metrics = report._read_json(root / "vbd" / name / "metrics.json")
+        found[vbd_key(iterations)] = metrics
+    return found
+
+
+def assemble_rows(
+    name: str,
+    variants: dict[str, dict | None],
+    *,
+    baseline: tuple[int | None, int | None],
+    learned_metrics: dict | None = None,
+    vbd_metrics: dict | None = None,
+) -> list[dict]:
+    """Return the table rows of scenario ``name`` from the per-variant metrics.
+
+    Each row keeps the fields the old builder's verdict logic reads (``values``/``display`` for the tabulated
+    ``learned`` and ``vbd`` runs, ``relative``, ``both_negative``) and adds ``variants`` (value or ``None`` per
+    variant key) and ``display["variants"]`` (formatted text, ``MISSING`` without a run, ``not reached`` when the
+    run never produced the metric). ``learned_metrics``/``vbd_metrics`` default to the baseline variants.
+    """
+    if learned_metrics is None and baseline[0] is not None:
+        learned_metrics = variants.get(learned_key(baseline[0]))
+    if vbd_metrics is None and baseline[1] is not None:
+        vbd_metrics = variants.get(vbd_key(baseline[1]))
+    tabulated = {"learned": learned_metrics, "vbd": vbd_metrics}
+    rows = []
+    for metric in report._metric_rows(name):
+        values = {solver: (entry or {}).get(metric.key) for solver, entry in tabulated.items()}
+        difference, relative = report._difference(values["learned"], values["vbd"], metric)
+        both_negative = all(value is not None and float(value) < 0 for value in values.values())
+        variant_values = {
+            key: (None if entry is None or entry.get(metric.key) is None else float(entry[metric.key]))
+            for key, entry in variants.items()
+        }
+        rows.append(
+            {
+                "key": metric.key,
+                "label": metric.label,
+                "scale": metric.scale,
+                "unit": metric.unit,
+                "digits": metric.digits,
+                "jacobian": metric.jacobian,
+                "values": {solver: (None if value is None else float(value)) for solver, value in values.items()},
+                "variants": variant_values,
+                "analytic": metric.analytic,
+                "analytic_note": metric.analytic_note,
+                "display": {
+                    **{
+                        solver: ("no run" if tabulated[solver] is None else report._format(value, metric))
+                        for solver, value in values.items()
+                    },
+                    "variants": {
+                        key: (MISSING if entry is None else report._format(entry.get(metric.key), metric))
+                        for key, entry in variants.items()
+                    },
+                    "analytic": (
+                        ""
+                        if metric.analytic is None
+                        else f"{metric.analytic:.{metric.digits}f}{' ' + metric.unit if metric.unit else ''}"
+                    ),
+                    "difference": difference,
+                },
+                "relative": relative,
+                "both_negative": both_negative,
+            }
+        )
+    return rows
+
+
+def shown_vbd_columns(variants: dict[str, dict | None], vbd_iterations=VBD_ITERATIONS) -> list[int]:
+    """Return the VBD iteration counts that get a column: the always-shown ones plus any other with a run."""
+    return [n for n in vbd_iterations if n in ALWAYS_SHOWN_VBD or variants.get(vbd_key(n)) is not None]
+
+
+def _cell(tag: str, text: str, classes: list[str]) -> str:
+    attribute = f' class="{" ".join(classes)}"' if classes else ""
+    return f"<{tag}{attribute}>{html.escape(text)}</{tag}>"
+
+
+def table_html(
+    rows: list[dict],
+    *,
+    learned_iterations=LEARNED_ITERATIONS,
+    vbd_columns=ALWAYS_SHOWN_VBD,
+    baseline: tuple[int | None, int | None] = (None, None),
+) -> str:
+    """Return the metrics table with grouped learned and Newton VBD iteration columns."""
+    learned_iterations, vbd_columns = list(learned_iterations), list(vbd_columns)
+    difference_label = (
+        f"K = {baseline[0]} minus VBD {baseline[1]}"
+        if baseline[0] is not None and baseline[1] is not None
+        else "Difference (learned minus VBD)"
+    )
+    groups = (
+        '<tr><th rowspan="2">Metric</th>'
+        f'<th colspan="{len(learned_iterations)}" class="group">Learned intrinsic solver, K queries per substep</th>'
+        f'<th colspan="{len(vbd_columns)}" class="group">Newton VBD, iterations per substep</th>'
+        f'<th rowspan="2">Analytic</th><th rowspan="2">{html.escape(difference_label)}</th></tr>'
+    )
+    columns = [(learned_key(k), str(k), k == baseline[0]) for k in learned_iterations] + [
+        (vbd_key(n), str(n), n == baseline[1]) for n in vbd_columns
+    ]
+    counts = "<tr>" + "".join(_cell("th", text, ["baseline"] if base else []) for _, text, base in columns) + "</tr>"
+    body = []
+    for row in rows:
+        cells = []
+        for key, _, base in columns:
+            text = row["display"]["variants"].get(key, MISSING)
+            classes = [name for name, on in (("baseline", base), ("missing", text == MISSING)) if on]
+            cells.append(_cell("td", text, classes))
+        analytic = row["display"]["analytic"]
+        if analytic and row["analytic_note"]:
+            analytic = f"{html.escape(analytic)}<br><small>{html.escape(row['analytic_note'])}</small>"
+        elif analytic:
+            analytic = html.escape(analytic)
+        body.append(
+            f"<tr><td>{html.escape(row['label'])}</td>{''.join(cells)}<td>{analytic or '<small>none</small>'}</td>"
+            f"<td>{html.escape(row['display']['difference'])}</td></tr>"
+        )
+    missing = sorted({text for row in rows for text in row["display"]["variants"].values() if text == MISSING})
+    caption = (
+        "Shaded columns are the two runs in the clip above. "
+        + (f"{MISSING}: no run of that variant on disk yet. " if missing else "")
+        + "Learned variants differ only in the number of network queries per substep; VBD variants only in the "
+        "Gauss-Seidel iterations per substep."
+    )
+    return (
+        f'<table class="variants"><thead>{groups}{counts}</thead><tbody>{"".join(body)}</tbody></table>'
+        f'<p class="caption">{html.escape(caption)}</p>'
+    )
+
+
+def load_residuals(
+    variants_root: Path | None,
+    vbd_residuals: Path | None,
+    name: str,
+    *,
+    learned_iterations=LEARNED_ITERATIONS,
+    vbd_iterations=VBD_ITERATIONS,
+    before_iterations: int | None = 8,
+) -> tuple[dict, dict, tuple | None]:
+    """Return ``(learned, vbd, before)`` residual series of scenario ``name``.
+
+    ``learned[K]`` and ``vbd[N]`` are ``(substep_times, residual_after_n)`` arrays from the ``residuals.npz`` of
+    each variant that exists; ``before`` is ``(substep_times, residual_before_n)`` of the learned run at
+    ``before_iterations`` (or the first learned run found) and ``None`` without any learned run.
+    """
+    learned, vbd, before = {}, {}, None
+    if variants_root is not None:
+        for iterations in learned_iterations:
+            path = Path(variants_root) / learned_key(iterations) / name / "residuals.npz"
+            if not path.is_file():
+                continue
+            with np.load(path) as data:
+                learned[iterations] = (np.asarray(data["substep_times"]), np.asarray(data["residual_after_n"]))
+                if before is None or iterations == before_iterations:
+                    before = (np.asarray(data["substep_times"]), np.asarray(data["residual_before_n"]))
+    if vbd_residuals is not None:
+        for iterations in vbd_iterations:
+            path = Path(vbd_residuals) / vbd_key(iterations) / name / "residuals.npz"
+            if path.is_file():
+                with np.load(path) as data:
+                    vbd[iterations] = (np.asarray(data["substep_times"]), np.asarray(data["residual_after_n"]))
+    return learned, vbd, before
+
+
+def plot_residuals(learned: dict, vbd: dict, before, output: Path, *, window: int = 10, title: str = "") -> Path:
+    """Write the per-substep residual plot: solid blue learned curves, dashed orange VBD curves, log axis."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    ink, surface = report._INK, report._SURFACE
+    figure, axis = plt.subplots(figsize=(11, 5.2), dpi=150)
+    figure.patch.set_facecolor(surface)
+    axis.set_facecolor(surface)
+    if before is not None:
+        times, values = before
+        axis.plot(
+            times,
+            running_median(values, window),
+            color=ink["muted"],
+            linewidth=1.2,
+            linestyle=":",
+            label="before any iteration (inertial guess)",
+        )
+    for iterations in sorted(learned):
+        times, values = learned[iterations]
+        axis.plot(
+            times,
+            running_median(values, window),
+            color=LEARNED_COLOURS.get(iterations, report._SERIES_COLORS["learned"]),
+            linewidth=2.0,
+            solid_joinstyle="round",
+            solid_capstyle="round",
+            label=f"learned solver, K = {iterations}",
+        )
+    for iterations in sorted(vbd):
+        times, values = vbd[iterations]
+        axis.plot(
+            times,
+            running_median(values, window),
+            color=VBD_COLOURS.get(iterations, report._SERIES_COLORS["vbd"]),
+            linewidth=1.8,
+            linestyle="--",
+            label=f"Newton VBD, {iterations} iterations",
+        )
+    axis.set_yscale("log")
+    axis.set_xlabel("Physical time [s]", color=ink["secondary"])
+    axis.set_ylabel("Free-corner force residual [N]", color=ink["secondary"])
+    axis.set_title(title, color=ink["primary"], loc="left")
+    axis.grid(axis="y", which="major", color=ink["grid"], linewidth=1.0)
+    axis.set_axisbelow(True)
+    for side in ("top", "right"):
+        axis.spines[side].set_visible(False)
+    for side in ("left", "bottom"):
+        axis.spines[side].set_color(ink["axis"])
+    axis.tick_params(colors=ink["muted"], labelsize=9, which="both")
+    axis.set_xlim(left=0.0)
+    axis.legend(frameon=False, loc="upper left", bbox_to_anchor=(1.01, 1.0), fontsize=9, labelcolor=ink["secondary"])
+    output = Path(output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    figure.tight_layout()
+    figure.savefig(output, facecolor=surface, bbox_inches="tight")
+    plt.close(figure)
+    return output
+
+
+def _residual_caption(learned: dict, vbd: dict, before, window: int) -> str:
+    parts = [
+        "Free-corner force residual of the hex incremental potential (inertia, stable Neo-Hookean, damping) at the "
+        f"end of each substep, log axis, running median over {window} substeps"
+        + (" (one frame)" if window == scenarios.SUBSTEPS else "")
+        + "."
+    ]
+    if learned:
+        parts.append(
+            "Solid blue, light to dark: the learned solver after K = "
+            + ", ".join(str(k) for k in sorted(learned))
+            + " queries per substep."
+        )
+    if vbd:
+        parts.append(
+            "Dashed orange, light to dark: Newton VBD after "
+            + ", ".join(str(n) for n in sorted(vbd))
+            + " iterations per substep, evaluated with the same hex potential at VBD's end-of-substep positions; its "
+            "floor comes from the tetrahedral discretisation."
+        )
+    if before is not None:
+        parts.append("Dotted grey: the residual at the inertial guess before any iteration.")
+    return " ".join(parts)
+
+
+def load_timing(
+    timing_dir: Path | None, vbd_timing: Path | None, *, learned_iterations=LEARNED_ITERATIONS
+) -> dict | None:
+    """Return the timing table data, or ``None`` when ``timing_dir`` is absent or holds no benchmark.
+
+    Learned rows read ``<timing_dir>[/parity]/lido_K<K>/extension/run.json`` (``timing`` dict); VBD rows read
+    the ``vbd<N>_clamp_only`` (or ``vbd<N>``) entries of ``vbd_timing`` for N = 10 and 20 when that file exists.
+    """
+    if timing_dir is None:
+        return None
+    timing_dir = Path(timing_dir)
+    if not timing_dir.is_dir():
+        return None
+    base = next((d for d in (timing_dir, timing_dir / "parity") if any(d.glob("lido_K*/extension/run.json"))), None)
+    if base is None:
+        return None
+    rows = []
+    for iterations in learned_iterations:
+        run = report._read_json(base / learned_key(iterations) / "extension" / "run.json")
+        timing = (run or {}).get("timing") or {}
+        if timing.get("step_ms_median") is None:
+            continue
+        rows.append(
+            {
+                "variant": learned_key(iterations),
+                "label": f"Learned intrinsic solver, K = {iterations}",
+                "step_ms": float(timing["step_ms_median"]),
+                "per_query_ms": (
+                    None if timing.get("per_query_ms_median") is None else float(timing["per_query_ms_median"])
+                ),
+                "substeps_timed": timing.get("substeps_timed"),
+            }
+        )
+    if not rows:
+        return None
+    vbd_source = None
+    if vbd_timing is not None and Path(vbd_timing).is_file():
+        entries = report._read_json(Path(vbd_timing)) or {}
+        for iterations in (10, 20):
+            entry = entries.get(f"vbd{iterations}_clamp_only") or entries.get(f"vbd{iterations}")
+            if entry and entry.get("step_ms_median") is not None:
+                rows.append(
+                    {
+                        "variant": vbd_key(iterations),
+                        "label": f"Newton VBD, {iterations} iterations",
+                        "step_ms": float(entry["step_ms_median"]),
+                        "per_query_ms": None,
+                        "substeps_timed": entry.get("substeps_timed"),
+                    }
+                )
+                vbd_source = str(vbd_timing)
+    return {"rows": rows, "learned_source": str(base), "vbd_source": vbd_source}
+
+
+def timing_html(timing: dict | None) -> str:
+    """Return the timing card, or an empty string without timing data."""
+    if not timing or not timing.get("rows"):
+        return ""
+    body = []
+    for row in timing["rows"]:
+        per_query = MISSING if row["per_query_ms"] is None else f"{row['per_query_ms']:.2f} ms"
+        body.append(
+            f"<tr><td>{html.escape(row['label'])}</td><td>{row['step_ms']:.2f} ms</td><td>{html.escape(per_query)}</td></tr>"
+        )
+    return (
+        '<article class="card timing" id="timing"><h2>Step timing on an idle GPU</h2>'
+        "<p>Median wall time of one substep of the extension scenario (dt = 1/300 s, 4961 corners), measured on an "
+        "otherwise idle GPU after warm-up. The learned solver's per-query time is the step time divided by K; "
+        "Newton VBD rows come from its own benchmark of the same beam with the clamp only.</p>"
+        "<table><thead><tr><th>Variant</th><th>Step time (median)</th><th>Per query (median)</th></tr></thead>"
+        f"<tbody>{''.join(body)}</tbody></table></article>"
+    )
+
+
+def _variants_note(present: dict, learned_iterations, vbd_iterations) -> str:
+    learned_present = [k for k in learned_iterations if any(p.get(learned_key(k)) for p in present.values())]
+    vbd_present = [n for n in vbd_iterations if any(p.get(vbd_key(n)) for p in present.values())]
+    return (
+        "<p>Each metrics table lists the learned solver at K = "
+        + ", ".join(str(k) for k in learned_iterations)
+        + " network queries per substep (runs on disk: "
+        + (", ".join(str(k) for k in learned_present) or "none")
+        + ") and Newton VBD at "
+        + ", ".join(str(n) for n in vbd_iterations)
+        + " Gauss-Seidel iterations per substep (runs on disk: "
+        + (", ".join(str(n) for n in vbd_present) or "none")
+        + f"), next to the analytic value where one exists; {MISSING} marks a variant without a run. The clips and the "
+        "verdicts use the two tabulated runs as before. Below each table a plot follows the free-corner force residual "
+        "of the hex incremental potential over time for every variant.</p>"
+    )
+
+
+def _extension_series(metrics: dict, references: dict, checkpoint: dict, vbd_settings: dict) -> list[dict]:
+    """Return the tip-displacement series of the old extension plot, unchanged."""
+    series = []
+    for solver, label in report.SOLVERS:
+        entry = metrics[solver]
+        if entry and entry.get("tip_displacement_series") and entry.get("series_times"):
+            iterations = (
+                checkpoint["iterations_per_substep"] if solver == "learned" else vbd_settings["iterations_per_substep"]
+            )
+            suffix = f" ({iterations} iterations)" if iterations is not None else ""
+            series.append(
+                {
+                    "label": label + suffix,
+                    "times": [float(value) for value in entry["series_times"]],
+                    "values_mm": [1e3 * float(value) for value in entry["tip_displacement_series"]],
+                    "color": report._SERIES_COLORS[solver],
+                }
+            )
+    for iterations, entry in sorted(references.items()):
+        color = report._SERIES_COLORS.get(f"vbd_iter{iterations}")
+        if color and entry.get("tip_displacement_series") and entry.get("series_times"):
+            series.append(
+                {
+                    "label": f"Newton VBD ({iterations} iterations)",
+                    "times": [float(value) for value in entry["series_times"]],
+                    "values_mm": [1e3 * float(value) for value in entry["tip_displacement_series"]],
+                    "color": color,
+                }
+            )
+    return series
+
+
+def _section_html(
+    scenario,
+    rows,
+    states,
+    verdict,
+    videos,
+    data_links,
+    plot,
+    residual_plot,
+    residual_caption,
+    table,
+    checkpoint,
+    vbd_settings,
+) -> str:
+    title = scenario.name.replace("_", " and ") if scenario.name == "compression_release" else scenario.name
+    state_lines = "".join(
+        f"<li>{html.escape(name)}: {html.escape(states[solver]['text'])}.</li>" for solver, name in report.SOLVERS
+    )
+    plot_html = (
+        f'<div class="plot"><img src="{html.escape(plot, quote=True)}" alt="Tip displacement per frame for the extension scenario">'
+        f'<p class="caption">Mean z displacement of the far face per recorded frame. The grey line is the small-strain analytic '
+        f"value; additional Newton VBD series, when present, rerun the same scenario with more iterations per substep.</p></div>"
+        if plot
+        else ""
+    )
+    residual_html = (
+        f'<div class="plot"><img src="{html.escape(residual_plot, quote=True)}" '
+        f'alt="Force residual against time for the {html.escape(title)} scenario, one curve per variant">'
+        f'<p class="caption">{html.escape(residual_caption)}</p></div>'
+        if residual_plot
+        else ""
+    )
+    links = " · ".join(
+        f'<a href="{html.escape(href, quote=True)}">{html.escape(label)}</a>' for label, href in data_links
+    )
+    clip_links = " · ".join(
+        f'<a href="{html.escape(videos[solver], quote=True)}">{html.escape(label)} clip</a>'
+        for solver, label in report.SOLVERS
+        if solver in videos
+    )
+    downloads = " · ".join(part for part in (clip_links, links) if part)
+    return (
+        f'<article class="card" id="{html.escape(scenario.name)}"><h2>{html.escape(title.capitalize())} '
+        f'<span class="badge {html.escape(verdict["status"])}">{html.escape(verdict["label"])}</span></h2>'
+        f"<p>{html.escape(report._schedule_text(scenario))}</p>"
+        f"{report._video_html(videos, scenario.name, checkpoint, vbd_settings)}"
+        f"{table}"
+        f"<ul>{state_lines}</ul>{plot_html}{residual_html}"
+        f'<p class="note">{" ".join(html.escape(sentence) for sentence in verdict["sentences"])}</p>'
+        + (f"<p>{downloads}</p>" if downloads else "")
+        + "</article>"
+    )
+
+
+def _variant_label(key: str) -> str:
+    return (
+        f"Learned K = {key.removeprefix('lido_K')}"
+        if key.startswith("lido_K")
+        else f"Newton VBD {key.removeprefix('vbd_iter')} iterations"
+    )
+
+
+def build_site(
+    root: Path,
+    *,
+    variants_root: Path | None = None,
+    vbd_residuals: Path | None = None,
+    timing: Path | None = None,
+    vbd_timing: Path | None = None,
+    site: Path | None = None,
+    names=None,
+    campaign: str = "v4",
+    window: int = 10,
+    learned_iterations=LEARNED_ITERATIONS,
+    vbd_iterations=VBD_ITERATIONS,
+) -> dict:
+    """Write ``index.html``, ``report.json`` and ``plots/residual_<scenario>.png`` into ``site``; return the report."""
+    root = Path(root)
+    site = root / "site" if site is None else Path(site)
+    names = list(names or scenarios.SCENARIOS)
+    learned_iterations, vbd_iterations = tuple(learned_iterations), tuple(vbd_iterations)
+    site.mkdir(parents=True, exist_ok=True)
+    staged = report.stage_renders(root, names)
+    references = report._reference_runs(root)
+    learned_runs = [report._read_json(root / "learned" / name / "run.json") for name in names]
+    vbd_runs = [report._read_json(root / "vbd" / name / "run.json") for name in names]
+    learned_run = next((run for run in learned_runs if run), None) or {}
+    vbd_run = next((run for run in vbd_runs if run), None) or {}
+    checkpoint = {
+        "campaign": campaign,
+        "epoch": learned_run.get("checkpoint_epoch"),
+        "path": learned_run.get("checkpoint"),
+        "sha256": learned_run.get("checkpoint_sha256"),
+        "iterations_per_substep": learned_run.get("iterations_per_substep"),
+    }
+    vbd_settings = {
+        "iterations_per_substep": (vbd_run.get("solver") or {}).get("iterations_per_substep"),
+        "newton_version": (vbd_run.get("environment") or {}).get("newton_version"),
+        "newton_git_revision": (vbd_run.get("environment") or {}).get("newton_git_revision"),
+    }
+    baseline = (checkpoint["iterations_per_substep"], vbd_settings["iterations_per_substep"])
+    sections, report_scenarios, verdict_items, present = [], [], [], {}
+    for index, name in enumerate(names):
+        scenario = scenarios.SCENARIOS[name]
+        metrics = {solver: report._read_json(root / solver / name / "metrics.json") for solver, _ in report.SOLVERS}
+        runs = {"learned": learned_runs[index], "vbd": vbd_runs[index]}
+        states = {solver: report._solver_state(metrics[solver], runs[solver]) for solver, _ in report.SOLVERS}
+        variants = variant_metrics(
+            root,
+            variants_root,
+            name,
+            learned_iterations=learned_iterations,
+            vbd_iterations=vbd_iterations,
+            baseline=baseline,
+        )
+        present[name] = {key: entry is not None for key, entry in variants.items()}
+        rows = assemble_rows(
+            name, variants, baseline=baseline, learned_metrics=metrics["learned"], vbd_metrics=metrics["vbd"]
+        )
+        verdict = report._verdict(scenario, rows, states, references, vbd_settings["iterations_per_substep"])
+        videos = {}
+        for solver, _ in report.SOLVERS:
+            clip = staged.get((solver, name))
+            if clip is not None:
+                target = site / "videos" / f"{solver}_{name}.mp4"
+                report._copy(clip, target)
+                videos[solver] = target.relative_to(site).as_posix()
+                poster = root / "renders" / f"{solver}_{name}" / "initial.png"
+                if poster.is_file():
+                    report._copy(poster, site / "posters" / f"{solver}_{name}.png")
+                    videos[f"{solver}_poster"] = f"posters/{solver}_{name}.png"
+        composite = root / "renders" / f"side_by_side_{name}.mp4"
+        if composite.is_file() and len([solver for solver, _ in report.SOLVERS if solver in videos]) == 2:
+            report._copy(composite, site / "videos" / composite.name)
+            videos["side_by_side"] = f"videos/{composite.name}"
+        data_links = []
+        for solver, label in report.SOLVERS:
+            for kind in ("metrics", "run"):
+                source = root / solver / name / f"{kind}.json"
+                if source.is_file():
+                    target = site / "data" / f"{solver}_{name}_{kind}.json"
+                    report._copy(source, target)
+                    data_links.append((f"{label} {kind}", target.relative_to(site).as_posix()))
+        tabulated_keys = {learned_key(baseline[0]), vbd_key(baseline[1])}
+        for key, entry in variants.items():
+            if entry is not None and key not in tabulated_keys:
+                target = site / "data" / f"{key}_{name}_metrics.json"
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(json.dumps(entry, indent=1, allow_nan=False) + "\n")
+                data_links.append((f"{_variant_label(key)} metrics", target.relative_to(site).as_posix()))
+        plot = None
+        if name == "extension":
+            series = _extension_series(metrics, references, checkpoint, vbd_settings)
+            if series:
+                plot = "plots/extension_tip_displacement.png"
+                report._plot_extension(series, 1e3 * scenarios.analytic_extension_tip_displacement(), site / plot)
+        learned_residuals, vbd_residual_series, before = load_residuals(
+            variants_root,
+            vbd_residuals,
+            name,
+            learned_iterations=learned_iterations,
+            vbd_iterations=vbd_iterations,
+            before_iterations=baseline[0],
+        )
+        residual_plot = residual_caption = None
+        if learned_residuals or vbd_residual_series:
+            residual_plot = f"plots/residual_{name}.png"
+            plot_residuals(
+                learned_residuals,
+                vbd_residual_series,
+                before,
+                site / residual_plot,
+                window=window,
+                title=RESIDUAL_TITLES.get(name, name),
+            )
+            residual_caption = _residual_caption(learned_residuals, vbd_residual_series, before, window)
+        table = table_html(
+            rows,
+            learned_iterations=learned_iterations,
+            vbd_columns=shown_vbd_columns(variants, vbd_iterations),
+            baseline=baseline,
+        )
+        sections.append(
+            _section_html(
+                scenario,
+                rows,
+                states,
+                verdict,
+                videos,
+                data_links,
+                plot,
+                residual_plot,
+                residual_caption,
+                table,
+                checkpoint,
+                vbd_settings,
+            )
+        )
+        report_scenarios.append(
+            {
+                "name": name,
+                "status": verdict["status"],
+                "verdict": verdict["sentences"],
+                "states": states,
+                "variants_present": present[name],
+                "rows": [
+                    {
+                        key: row[key]
+                        for key in (
+                            "key",
+                            "label",
+                            "values",
+                            "variants",
+                            "analytic",
+                            "analytic_note",
+                            "display",
+                            "relative",
+                        )
+                    }
+                    for row in rows
+                ],
+                "videos": videos,
+                "plot": plot,
+                "residual_plot": residual_plot,
+                "residual_variants": {
+                    "learned": sorted(learned_residuals),
+                    "vbd": sorted(vbd_residual_series),
+                },
+            }
+        )
+        verdict_items.append((scenario, verdict))
+    timing_data = load_timing(timing, vbd_timing, learned_iterations=learned_iterations)
+    counts = {}
+    for _, verdict in verdict_items:
+        counts[verdict["status"]] = counts.get(verdict["status"], 0) + 1
+    summary = {
+        "title": report.TITLE,
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "pull_request": report.PULL_REQUEST_URL,
+        "checkpoint": checkpoint,
+        "vbd": vbd_settings,
+        "reference_iterations": sorted(references),
+        "variants": {
+            "learned_iterations": list(learned_iterations),
+            "vbd_iterations": list(vbd_iterations),
+            "variants_root": None if variants_root is None else str(variants_root),
+            "vbd_residuals": None if vbd_residuals is None else str(vbd_residuals),
+            "present": present,
+        },
+        "timing": timing_data,
+        "scenarios": report_scenarios,
+        "verdict_counts": counts,
+    }
+    page_sections = [_variants_note(present, learned_iterations, vbd_iterations), *sections, timing_html(timing_data)]
+    page = report._page_html(page_sections, verdict_items, checkpoint, vbd_settings, references)
+    page = page.replace("</style>", _EXTRA_STYLE + "</style>", 1)
+    temporary = site / "report.json.tmp"
+    temporary.write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n")
+    temporary.replace(site / "report.json")
+    temporary = site / "index.html.tmp"
+    temporary.write_text(page)
+    temporary.replace(site / "index.html")
+    return summary
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument(
+        "--root", type=Path, required=True, help="report root with learned/, vbd/, vbd_iter*/, renders/"
+    )
+    parser.add_argument("--variants-root", type=Path, help="directory with lido_K<K>/<scenario>/ learned variant runs")
+    parser.add_argument("--vbd-residuals", type=Path, help="directory with vbd_iter<N>/<scenario>/residuals.npz")
+    parser.add_argument(
+        "--timing", type=Path, help="idle-GPU timing benchmark root (omit to leave out the timing table)"
+    )
+    parser.add_argument("--vbd-timing", type=Path, help="vbd_timing.json of the VBD step benchmark")
+    parser.add_argument("--out", type=Path, help="site output directory (default <root>/site)")
+    parser.add_argument(
+        "--scenarios", nargs="+", choices=sorted(scenarios.SCENARIOS), help="scenario subset in page order"
+    )
+    parser.add_argument("--campaign", default="v4")
+    parser.add_argument("--window", type=int, default=10, help="running-median window in substeps (10 = one frame)")
+    parser.add_argument("--learned-iterations", nargs="+", type=int, default=list(LEARNED_ITERATIONS))
+    parser.add_argument("--vbd-iterations", nargs="+", type=int, default=list(VBD_ITERATIONS))
+    args = parser.parse_args(argv)
+    summary = build_site(
+        args.root,
+        variants_root=args.variants_root,
+        vbd_residuals=args.vbd_residuals,
+        timing=args.timing,
+        vbd_timing=args.vbd_timing,
+        site=args.out,
+        names=args.scenarios,
+        campaign=args.campaign,
+        window=args.window,
+        learned_iterations=args.learned_iterations,
+        vbd_iterations=args.vbd_iterations,
+    )
+    site = args.root / "site" if args.out is None else args.out
+    print(
+        json.dumps(
+            {
+                "site": str(site),
+                "verdicts": {entry["name"]: entry["status"] for entry in summary["scenarios"]},
+                "variants_present": {
+                    name: sorted(key for key, on in flags.items() if on)
+                    for name, flags in summary["variants"]["present"].items()
+                },
+                "residual_plots": {entry["name"]: entry["residual_plot"] for entry in summary["scenarios"]},
+                "timing_table": summary["timing"] is not None,
+            },
+            indent=2,
+        )
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
