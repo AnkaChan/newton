@@ -80,6 +80,9 @@ _EXTRA_STYLE = """
 table.variants{font-size:.86em} table.variants th,table.variants td{padding:6px 7px}
 table.variants thead th.group{text-align:center;border-bottom:none;padding-bottom:2px}
 table.variants th.baseline,table.variants td.baseline{background:#f4f8fb}
+table.variants th,table.variants td{border-left:1px solid #d0d7de}
+table.variants tr>:first-child{border-left:none}
+table.variants th.divider,table.variants td.divider{border-left:3px solid #4a5560}
 table.variants td.missing{color:#8a9aa4;text-align:center}
 .timing table{max-width:720px}
 """
@@ -233,19 +236,31 @@ def table_html(
     groups = (
         '<tr><th rowspan="2">Metric</th>'
         f'<th colspan="{len(learned_iterations)}" class="group">Learned intrinsic solver, K queries per substep</th>'
-        f'<th colspan="{len(vbd_columns)}" class="group">Newton VBD, iterations per substep</th>'
+        f'<th colspan="{len(vbd_columns)}" class="group divider">Newton VBD, iterations per substep</th>'
         f'<th rowspan="2">Analytic</th><th rowspan="2">{html.escape(difference_label)}</th></tr>'
     )
     columns = [(learned_key(k), str(k), k == baseline[0]) for k in learned_iterations] + [
         (vbd_key(n), str(n), n == baseline[1]) for n in vbd_columns
     ]
-    counts = "<tr>" + "".join(_cell("th", text, ["baseline"] if base else []) for _, text, base in columns) + "</tr>"
+    first_vbd = vbd_key(vbd_columns[0]) if vbd_columns else None  # a thicker divider separates LIDO from VBD (Anka)
+    counts = (
+        "<tr>"
+        + "".join(
+            _cell("th", text, (["baseline"] if base else []) + (["divider"] if key == first_vbd else []))
+            for key, text, base in columns
+        )
+        + "</tr>"
+    )
     body = []
     for row in rows:
         cells = []
         for key, _, base in columns:
             text = row["display"]["variants"].get(key, MISSING)
-            classes = [name for name, on in (("baseline", base), ("missing", text == MISSING)) if on]
+            classes = [
+                name
+                for name, on in (("baseline", base), ("missing", text == MISSING), ("divider", key == first_vbd))
+                if on
+            ]
             cells.append(_cell("td", text, classes))
         analytic = row["display"]["analytic"]
         if analytic and row["analytic_note"]:
