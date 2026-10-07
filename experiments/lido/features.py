@@ -10,6 +10,7 @@ from __future__ import annotations
 import torch
 
 from . import contact as _contact
+from . import physics
 from .hex import MODE_COUNT, mat3
 from .structs import Features
 from .units import conditioning
@@ -24,9 +25,15 @@ SENDER_WIDTH = 3 * MODE_COUNT  # 21: one cell's modes packed, the per-edge sende
 TOKEN_WIDTH = _contact.TOKEN_DIM  # 23: defined with the token builder (`contact.contact_tokens`), re-exported here
 
 
-def seg_rms(v: Tensor, seg: Tensor, count: int) -> Tensor:
-    """Per-object RMS over all components of v [C,7,3] -> [O], floored."""
-    sq = torch.zeros(count, dtype=v.dtype, device=v.device).index_add(0, seg, (v * v).sum((1, 2)))
+def seg_rms(v: Tensor, seg: Tensor, count: int, offsets: Tensor | None = None) -> Tensor:
+    """Per-object RMS over all components of v [C,7,3] -> [O], floored. With `offsets` [O+1] (the cells grouped by
+    object, `Batch.cell_off`) and `physics.DETERMINISTIC` the sum of squares is a float64 cumulative sum
+    (`physics.seg_sum_sorted`, bitwise reproducible); otherwise an index_add with atomics."""
+    sq_cells = (v * v).sum((1, 2))
+    if offsets is not None and physics.DETERMINISTIC:
+        sq = physics.seg_sum_sorted(sq_cells, offsets)
+    else:
+        sq = torch.zeros(count, dtype=v.dtype, device=v.device).index_add(0, seg, sq_cells)
     # cells per object as a masked count, not an index_add of a constant: inductor (torch 2.11, max-autotune)
     # leaves the padded lanes of that scatter unmasked and adds 16 where there are 12 cells
     n = 21.0 * (seg[None, :] == torch.arange(count, device=seg.device)[:, None]).sum(1).to(v.dtype)
@@ -60,14 +67,15 @@ def node_features(
     flags: Tensor,
     seg: Tensor,
     O: int,
+    offsets: Tensor | None = None,
 ) -> Tensor:
     """The 142 per-cell values (per-cell elementwise chain; static shapes, so a caller may torch.compile it)."""
     Rt = R.transpose(1, 2)
     dtype = m_c.dtype
-    rms = seg_rms(g_m, seg, O)
+    rms = seg_rms(g_m, seg, O, offsets)
     rms_c = rms[seg][:, None, None]
     hist_ok = hist_valid.to(dtype)[seg][:, None, None]
-    rms_u = seg_rms(hist_update, seg, O)[seg][:, None, None]
+    rms_u = seg_rms(hist_update, seg, O, offsets)[seg][:, None, None]
     return torch.cat(
         [
             pack(to_frame(Rt, m_c)),
@@ -134,6 +142,7 @@ def features(
         batch.flags,
         batch.cell_obj,
         batch.O,
+        batch.cell_off,
     )
     center = x[batch.cells].mean(1)  # [C,3]
     edge_attr, edge_sender = edge_fn(batch.edges, batch.edge_rest, R, F_c, center, m_c if sender else None)

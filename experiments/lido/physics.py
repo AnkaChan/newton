@@ -17,16 +17,41 @@ import torch
 from . import contact as _contact
 from . import hex as hx
 from .contact import contact_energy
-from .energy_kernel import elastic_damping_warp, energy_and_grad_warp
+from .energy_kernel import elastic_damping_warp, energy_and_grad_warp, energy_and_grad_warp_deterministic
 from .units import unit_rho
 
 Tensor = torch.Tensor
 
 USE_WARP = True  # float32 CUDA elastic + damping energy through the Warp kernel; the torch path stays the reference
+# 2026-10-07: with DETERMINISTIC the object sums run as float64 cumulative sums (`seg_sum_sorted`) and the inference
+# pass gathers the corner gradient in a fixed order (`energy_kernel.energy_and_grad_warp_deterministic`) instead of
+# atomic adds, which makes these terms bitwise reproducible between runs at about 0.1 ms per query on the beam.
+# Off by default: the sparse direct solve (cuDSS) and the contact scatter are not reproducible either, so the flag
+# alone does not make a rollout reproducible; it is the tool for the reproducibility work and for debugging.
+DETERMINISTIC = False
 
 
 def seg_sum(values: Tensor, seg: Tensor, count: int) -> Tensor:
-    return torch.zeros(count, dtype=values.dtype, device=values.device).index_add_(0, seg, values)
+    """Sum of `values` [n] or [n,k] per segment id `seg` [n] -> [count] or [count,k]; `index_add_` accumulates with
+    atomics on CUDA, so the rounding differs between calls (`seg_sum_sorted` for grouped segments)."""
+    return torch.zeros((count, *values.shape[1:]), dtype=values.dtype, device=values.device).index_add_(0, seg, values)
+
+
+def seg_sum_sorted(values: Tensor, offsets: Tensor) -> Tensor:
+    """Sum of `values` [n] or [n,k] over the contiguous segments `offsets` [S+1] (corners and cells are grouped by
+    object: `Batch.corner_off`, `Batch.cell_off`) as differences of a float64 cumulative sum. No atomics, so bitwise
+    reproducible; CUDA-graph safe; the error is about 1e-7 of each segment's own sum (float64 partial sums)."""
+    cs = torch.cumsum(values.to(torch.float64), 0)
+    zero = torch.zeros((1, *values.shape[1:]), dtype=torch.float64, device=values.device)
+    cs = torch.cat([zero, cs])
+    return (cs[offsets[1:]] - cs[offsets[:-1]]).to(values.dtype)
+
+
+def _seg(values: Tensor, seg: Tensor, offsets: Tensor | None, count: int) -> Tensor:
+    """`seg_sum_sorted` when deterministic and the batch has the group offsets, else `seg_sum`."""
+    if DETERMINISTIC and offsets is not None:
+        return seg_sum_sorted(values, offsets)
+    return seg_sum(values, seg, count)
 
 
 INVERSION_LAMBDA_FACTOR = 10.0  # TrainConfig.inversion_lambda_factor; the trainer sets it from its config
@@ -97,8 +122,8 @@ def elastic_damping_total(batch, x: Tensor) -> Tensor:
 
 def energy(batch, x: Tensor) -> Tensor:
     """Incremental potential per object [O] in mu h^3 units."""
-    E = seg_sum(elastic_damping_total(batch, x), batch.cell_obj, batch.O) + seg_sum(
-        inertia(batch, x), batch.corner_obj, batch.O
+    E = _seg(elastic_damping_total(batch, x), batch.cell_obj, batch.cell_off, batch.O) + _seg(
+        inertia(batch, x), batch.corner_obj, batch.corner_off, batch.O
     )
     return E + contact_energy(batch, x)
 
@@ -120,6 +145,8 @@ def energy_and_grad(batch, x: Tensor) -> tuple[Tensor, Tensor]:
     """E [O] (with graph if x has one) and the detached position gradient [N,3] with pinned rows zeroed."""
     if not x.requires_grad:
         if fused_pass_applies(batch, x):
+            if DETERMINISTIC:
+                return energy_and_grad_warp_deterministic(batch, x)
             return energy_and_grad_warp(batch, x)
         with torch.enable_grad():
             x = x.detach().requires_grad_(True)
@@ -133,7 +160,7 @@ def energy_and_grad(batch, x: Tensor) -> tuple[Tensor, Tensor]:
 
 def residual(gX: Tensor, batch) -> Tensor:
     """Free-corner gradient norm per object [O] (normalised force units)."""
-    return seg_sum((gX * gX).sum(-1).masked_fill_(batch.pinned, 0.0), batch.corner_obj, batch.O).sqrt()
+    return _seg((gX * gX).sum(-1).masked_fill_(batch.pinned, 0.0), batch.corner_obj, batch.corner_off, batch.O).sqrt()
 
 
 def corner_mass(batch) -> Tensor:
@@ -144,7 +171,7 @@ def corner_mass(batch) -> Tensor:
 
 def total_mass(batch) -> Tensor:
     """M_tot = sum_i m_i per object [O]."""
-    return seg_sum(corner_mass(batch), batch.corner_obj, batch.O)
+    return _seg(corner_mass(batch), batch.corner_obj, batch.corner_off, batch.O)
 
 
 def centroid(batch, x: Tensor) -> Tensor:
@@ -153,14 +180,12 @@ def centroid(batch, x: Tensor) -> Tensor:
     origin lost ~1e-4 cells per reduction (2 % of a step's gravity increment), which the free-body centroid update
     turned into a random walk of the velocity (the v5 momentum drift check); the result is in x's dtype."""
     m = corner_mass(batch).to(torch.float64)
-    num = torch.zeros(batch.O, 3, dtype=torch.float64, device=x.device).index_add_(
-        0, batch.corner_obj, m[:, None] * x.to(torch.float64)
-    )
-    return (num / seg_sum(m, batch.corner_obj, batch.O)[:, None]).to(x.dtype)
+    num = _seg(m[:, None] * x.to(torch.float64), batch.corner_obj, batch.corner_off, batch.O)
+    return (num / _seg(m, batch.corner_obj, batch.corner_off, batch.O)[:, None]).to(x.dtype)
 
 
 def inverted_cells(F_center: Tensor, batch) -> Tensor:
-    return seg_sum((torch.linalg.det(F_center) <= 0).to(F_center.dtype), batch.cell_obj, batch.O)
+    return _seg((torch.linalg.det(F_center) <= 0).to(F_center.dtype), batch.cell_obj, batch.cell_off, batch.O)
 
 
 # ------------------------------------------------------------------------------------------- lattice edge ratio

@@ -40,6 +40,7 @@ import dataclasses
 
 import torch
 
+from .energy_kernel import corner_incidence, gather_corners, incidence
 from .grid import BOX_PINS, Grid, face_pin
 from .hex import MODE_COUNT, HexConstants
 
@@ -100,6 +101,7 @@ def dirichlet_view(grid: Grid) -> Grid:
 
 class KronFactor:
     """Fast-diagonalisation solver of the free block of K_s for a box grid with one lattice face pinned (any of
+    the six, or both faces of one axis: `grid.AXIS_PINS`), or no pins. One face pinned: (any of
     `grid.FACE_PINS`: the Dirichlet node 0 or n of that axis' 1D factor is dropped), or the pseudo-inverse of the
     whole K_s for an unpinned box (pins="none": the constant mode's inverse is 0, exact on right-hand sides with
     zero translation component).
@@ -120,9 +122,10 @@ class KronFactor:
             Ms.append(M)
             Ks.append(K)
             if axis == pin_axis:
-                sl = slice(1, None) if pin_side == "min" else slice(0, n)  # free nodes 1..n or 0..n-1
+                # free nodes 1..n (min face), 0..n-1 (max face) or 1..n-1 (both faces of the axis, 2026-10-07)
+                sl = {"min": slice(1, None), "max": slice(0, n), "both": slice(1, n)}[pin_side]
                 lam, V = generalised_eigh(K[sl, sl], M[sl, sl])
-                shape.append(n)
+                shape.append(n - 1 if pin_side == "both" else n)
             else:
                 lam, V = generalised_eigh(K, M)
                 shape.append(n + 1)
@@ -187,12 +190,35 @@ class KronFactor:
         return self.apply_full(v)[:, g.free]
 
 
+_GRID_INCIDENCE: dict[tuple, tuple[Tensor, Tensor]] = {}
+
+
+def grid_incidence(grid: Grid) -> tuple[Tensor, Tensor]:
+    """`energy_kernel.incidence` of a grid's cell table, cached per (grid key, device)."""
+    key = (grid.key, str(grid.cells.device))
+    if key not in _GRID_INCIDENCE:
+        _GRID_INCIDENCE[key] = incidence(grid.cells, grid.P)
+    return _GRID_INCIDENCE[key]
+
+
+def scatter_cells(grid: Grid, contrib: Tensor) -> Tensor:
+    """Per-cell-slot contributions [n, 8C, 3] summed onto the grid's corners [n, P, 3]: in the fixed order of the
+    incidence list when `physics.DETERMINISTIC` (bitwise reproducible), else index_add with atomics."""
+    from . import physics
+
+    if physics.DETERMINISTIC:
+        return gather_corners(contrib, *grid_incidence(grid))
+    n = contrib.shape[0]
+    out = torch.zeros(n, grid.P, 3, dtype=contrib.dtype, device=contrib.device)
+    return out.index_add_(1, grid.cells.reshape(-1), contrib)
+
+
 def apply_cell_blocks(grid: Grid, A: Tensor, v: Tensor) -> Tensor:
     """K_s v on the whole grid through the identical cell blocks A [8,8]: v [n, P, 3] -> [n, P, 3]."""
     n = v.shape[0]
     vc = v[:, grid.cells]  # [n, C, 8, 3]
     contrib = torch.einsum("kl,nclr->nckr", A, vc)
-    return torch.zeros_like(v).index_add_(1, grid.cells.reshape(-1), contrib.reshape(n, -1, 3))
+    return scatter_cells(grid, contrib.reshape(n, -1, 3))
 
 
 def assemble_free_csr(grid: Grid, dtype=torch.float64) -> Tensor:
@@ -569,8 +595,7 @@ class Fusion:
         """B^T W dF for n objects: dF [n*C,8,3,3] -> [n,P,3]."""
         n = dF.shape[0] // grid.C
         contrib = torch.einsum("q,ncqra,qka->nckr", hc.weights, dF.view(n, grid.C, 8, 3, 3), hc.Gq)
-        out = torch.zeros(n, grid.P, 3, dtype=dF.dtype, device=dF.device)
-        return out.index_add_(1, grid.cells.reshape(-1), contrib.reshape(n, grid.C * 8, 3))
+        return scatter_cells(grid, contrib.reshape(n, grid.C * 8, 3))
 
     def fuse(self, batch, dF: Tensor, d_pinned: Tensor | None = None, centroid_target: Tensor | None = None) -> Tensor:
         """Corner displacement [N,3] fitting the target increments dF [C,8,3,3]; pinned rows = d_pinned (or 0).
@@ -618,10 +643,15 @@ class Fusion:
         solve, and the centroid completion of the free objects by segment sums (the same float64 weights as the
         loop)."""
         hc = batch.hc
+        from . import physics
+
         contrib = torch.einsum("q,cqra,qka->ckr", hc.weights, dF, hc.Gq)  # [C,8,3]
-        rhs = torch.zeros(batch.N, 3, dtype=dF.dtype, device=dF.device).index_add_(
-            0, batch.cells.reshape(-1), contrib.reshape(-1, 3)
-        )
+        if physics.DETERMINISTIC:
+            rhs = gather_corners(contrib.reshape(1, -1, 3), *corner_incidence(batch))[0]
+        else:
+            rhs = torch.zeros(batch.N, 3, dtype=dF.dtype, device=dF.device).index_add_(
+                0, batch.cells.reshape(-1), contrib.reshape(-1, 3)
+            )
         d = solver.solve(rhs)
         if centroid_target is not None:
             # also when no object is free: the shift is then zero on every row but keeps a learned target (v7) in the
@@ -630,11 +660,11 @@ class Fusion:
 
             o = batch.corner_obj
             m = (unit_rho(batch.material).double()[o] * batch.mass.double()).masked_fill(~batch.free_objects[o], 0.0)
-            M = torch.zeros(batch.O, dtype=torch.float64, device=m.device).index_add_(0, o, m)
+            M = physics._seg(m, o, batch.corner_off, batch.O)
             w = (m / M.clamp_min(1e-300)[o])[:, None]  # [N,1], zero on the pinned objects' rows
             x_k = batch.x.detach().double()
-            c_x = torch.zeros(batch.O, 3, dtype=torch.float64, device=m.device).index_add_(0, o, w * x_k)
-            c_d = torch.zeros(batch.O, 3, dtype=dF.dtype, device=m.device).index_add_(0, o, w.to(dF.dtype) * d)
+            c_x = physics._seg(w * x_k, o, batch.corner_off, batch.O)
+            c_d = physics._seg(w.to(dF.dtype) * d, o, batch.corner_off, batch.O)
             shift = (centroid_target - c_x.to(dF.dtype) - c_d).masked_fill(~batch.free_objects[:, None], 0.0)
             d = d + shift[o]
         return d
@@ -651,10 +681,12 @@ class Fusion:
         hc = batch.hc
         solver = self.batched_solver(batch, gX.dtype)
         if solver is not None:
+            from . import physics
+
             o = batch.corner_obj
             free_rows = batch.free_objects[o]
-            counts = torch.bincount(o, minlength=batch.O).to(gX.dtype)
-            mean = torch.zeros(batch.O, 3, dtype=gX.dtype, device=gX.device).index_add_(0, o, gX) / counts[:, None]
+            counts = (batch.corner_off[1:] - batch.corner_off[:-1]).to(gX.dtype)
+            mean = physics._seg(gX, o, batch.corner_off, batch.O) / counts[:, None]
             g = torch.where(free_rows[:, None], gX - mean[o], gX)
             z = solver.solve(g)  # zero on pinned corners
             dFz = torch.einsum("ckr,qka->cqra", z[batch.cells], hc.Gq) * hc.weights[:, None, None]

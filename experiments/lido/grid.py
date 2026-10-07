@@ -22,22 +22,30 @@ from .structs import FaceSamples
 
 Tensor = torch.Tensor
 
-# pin patterns of a box grid: one lattice face clamped ("<axis><min|max>_face") or no pins
+# pin patterns of a box grid: one lattice face clamped ("<axis><min|max>_face"), both faces of one axis clamped
+# ("<axis>_faces", 2026-10-07: the clamped and driven beam of the FEM harness on the Kronecker solve) or no pins
 FACE_PINS = ("xmin_face", "xmax_face", "ymin_face", "ymax_face", "zmin_face", "zmax_face")
-BOX_PINS = ("none", *FACE_PINS)
+AXIS_PINS = ("x_faces", "y_faces", "z_faces")
+BOX_PINS = ("none", *FACE_PINS, *AXIS_PINS)
 
 
 def face_pin(pins: str) -> tuple[int, str]:
-    """(axis 0 | 1 | 2, "min" | "max") of a face pin name; ValueError for anything else."""
+    """(axis 0 | 1 | 2, "min" | "max" | "both") of a face pin name; ValueError for anything else."""
+    if pins in AXIS_PINS:
+        return "xyz".index(pins[0]), "both"
     if pins not in FACE_PINS:
         raise ValueError(f"unknown pin pattern {pins!r}: expected one of {BOX_PINS}")
     return "xyz".index(pins[0]), pins[1:4]
 
 
 def face_pin_mask(corner_lattice: Tensor, cell_counts, pins: str) -> Tensor:
-    """[P] bool: the corners on the lattice face `pins` (coordinate 0 for a min face, n_axis for a max face)."""
+    """[P] bool: the corners on the lattice face `pins` (coordinate 0 for a min face, n_axis for a max face, either
+    for the "<axis>_faces" pattern)."""
     axis, side = face_pin(pins)
-    return corner_lattice[:, axis] == (0 if side == "min" else int(cell_counts[axis]))
+    coord, n = corner_lattice[:, axis], int(cell_counts[axis])
+    if side == "both":
+        return (coord == 0) | (coord == n)
+    return coord == (0 if side == "min" else n)
 
 
 def lattice_face_mask(cell_counts, pins: str) -> Tensor:
@@ -48,8 +56,10 @@ def lattice_face_mask(cell_counts, pins: str) -> Tensor:
     counts = tuple(int(v) for v in cell_counts)
     mask = torch.zeros(counts[0] + 1, counts[1] + 1, counts[2] + 1, dtype=torch.bool)
     index: list = [slice(None)] * 3
-    index[axis] = 0 if side == "min" else counts[axis]
-    mask[tuple(index)] = True
+    values = (0, counts[axis]) if side == "both" else ((0 if side == "min" else counts[axis]),)
+    for value in values:
+        index[axis] = value
+        mask[tuple(index)] = True
     return mask
 
 
@@ -112,8 +122,9 @@ class Grid:
 
     @staticmethod
     def build(cell_counts, pins: str = "zmin_face", device="cpu") -> Grid:
-        """Full box of nx x ny x nz cells with `pins` one of `BOX_PINS`: "none" (a free body) or one of the six
-        lattice faces clamped ("xmin_face", ..., "zmax_face"; the corners with that coordinate at 0 or n_axis)."""
+        """Full box of nx x ny x nz cells with `pins` one of `BOX_PINS`: "none" (a free body), one of the six
+        lattice faces clamped ("xmin_face", ..., "zmax_face"; the corners with that coordinate at 0 or n_axis) or
+        both faces of one axis ("x_faces", "y_faces", "z_faces")."""
         nx, ny, nz = (int(v) for v in cell_counts)
         device = torch.device(device)
         ix, iy, iz = torch.meshgrid(torch.arange(nx + 1), torch.arange(ny + 1), torch.arange(nz + 1), indexing="ij")

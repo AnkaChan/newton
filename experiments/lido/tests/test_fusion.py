@@ -18,7 +18,7 @@ from experiments.lido.fusion import (
     assemble_scalar,
     sparse_solver_available,
 )
-from experiments.lido.grid import FACE_PINS, Grid
+from experiments.lido.grid import AXIS_PINS, FACE_PINS, Grid
 
 
 def full_B(grid):
@@ -148,6 +148,55 @@ class TestFusion(unittest.TestCase):
             p_k = Fusion("kron").project_gradient(batch, gX)
             p_d = Fusion("dense").project_gradient(batch, gX)
             self.assertLess((p_k - p_d).abs().max().item(), 1e-11)
+
+    def test_deterministic_scatter_matches_index_add(self):
+        """With `physics.DETERMINISTIC` the fusion's cell-to-corner sums run in a fixed order (2026-10-07): the same
+        right-hand side, fused displacement and projected gradient as the index_add path to float64 rounding, and
+        the same bits on every call."""
+        from experiments.lido import physics
+
+        g = Grid.build((3, 2, 4), "z_faces")
+        batch = Batch.build([g], "cpu", torch.float64)
+        dF = hx.modes_to_gauss(torch.randn(g.C, 7, 3, dtype=torch.float64), self.hc64)
+        gX = torch.randn(g.P, 3, dtype=torch.float64)
+        old = physics.DETERMINISTIC
+        try:
+            physics.DETERMINISTIC = False
+            r0, d0, p0 = Fusion().rhs(g, dF, self.hc64), Fusion().fuse(batch, dF), Fusion().project_gradient(batch, gX)
+            physics.DETERMINISTIC = True
+            r1, d1, p1 = Fusion().rhs(g, dF, self.hc64), Fusion().fuse(batch, dF), Fusion().project_gradient(batch, gX)
+            self.assertLess((r1 - r0).abs().max().item(), 1e-12)
+            self.assertLess((d1 - d0).abs().max().item(), 1e-11)
+            self.assertLess((p1 - p0).abs().max().item(), 1e-11)
+            self.assertTrue(torch.equal(Fusion().fuse(batch, dF), d1))
+        finally:
+            physics.DETERMINISTIC = old
+
+    def test_kron_both_faces_of_one_axis_equals_dense(self):
+        """Both lattice faces of one axis clamped ("x_faces", "y_faces", "z_faces"; 2026-10-07, the driven beam of
+        the FEM harness): the Kronecker solve, K_fp and the fused displacement with prescribed pins equal the dense
+        inverse's within 1e-11 (float64), and "auto" picks the Kronecker factor."""
+        for cc in ((2, 3, 4), (3, 2, 2)):
+            for pins in AXIS_PINS:
+                g = Grid.build(cc, pins)
+                axis = "xyz".index(pins[0])
+                self.assertEqual(g.pinned.numel(), 2 * (cc[(axis + 1) % 3] + 1) * (cc[(axis + 2) % 3] + 1))
+                coords = g.rest[g.pinned, axis]
+                self.assertTrue(((coords == 0) | (coords == cc[axis])).all())
+                kron, dense = KronFactor(g, torch.float64), DenseFactor(g, torch.float64)
+                self.assertEqual(kron.shape[axis], cc[axis] - 1)
+                r = torch.randn(2, g.Pf, 3, dtype=torch.float64)
+                self.assertLess((kron.solve(r) - dense.solve(r)).abs().max().item(), 1e-11, pins)
+                dp = torch.randn(2, g.pinned.numel(), 3, dtype=torch.float64)
+                self.assertLess((kron.K_fp(dp) - dense.K_fp(dp)).abs().max().item(), 1e-11, pins)
+                batch = Batch.build([g], "cpu", torch.float64)
+                dF = hx.modes_to_gauss(torch.randn(g.C, 7, 3, dtype=torch.float64), self.hc64)
+                d_pinned = torch.zeros(g.P, 3, dtype=torch.float64)
+                d_pinned[g.pinned] = 0.1 * torch.randn(g.pinned.numel(), 3, dtype=torch.float64)
+                auto = Fusion()
+                self.assertIsInstance(auto.factor(g, torch.float64), KronFactor)
+                d_k, d_d = auto.fuse(batch, dF, d_pinned), Fusion("dense").fuse(batch, dF, d_pinned)
+                self.assertLess((d_k - d_d).abs().max().item(), 1e-11, pins)
 
     def test_kron_every_pinned_face_equals_dense(self):
         """One lattice face clamped (any of the six): the Kronecker solve, K_fp, the fused displacement with

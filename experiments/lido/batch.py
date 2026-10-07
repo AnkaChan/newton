@@ -120,6 +120,9 @@ class Batch:
     )
     noise_cache: object = None  # augment.Augmenter's padded-lattice tables of the whole batch, reset by relayout
     lattice_edges: Tensor = None  # [2,L] unique axis edges of the hex cells (physics.lattice_edges), reset by relayout
+    # (offsets [N+1], order [8C]): the corner -> cell-slot incidence of the hex cells, sorted by corner
+    # (energy_kernel.corner_incidence, the deterministic gradient assembly), reset by relayout
+    corner_incidence: tuple = None
     # job-constant network cache
     film: tuple = None
     # pinned manipulation (pinning.py, 2026-10-06): per body the pinned corners' rest positions in the body lattice
@@ -288,6 +291,7 @@ class Batch:
         self.release_fusion()
         self.noise_cache = None
         self.lattice_edges = None
+        self.corner_incidence = None
         self.film = None
         self._reset_pinning([o for o in range(self.O) if o not in keep])
 

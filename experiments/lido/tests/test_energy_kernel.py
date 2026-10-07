@@ -132,6 +132,32 @@ class TestEnergyKernel(unittest.TestCase):
                 grads.append(src.grad)
         self.assertLess(rel_err(grads[0], grads[1]), 1e-4)
 
+    def test_deterministic_pass_matches_fused_and_is_reproducible(self):
+        """The deterministic inference pass (2026-10-07) equals the atomic fused pass to float32 rounding, is bitwise
+        identical between calls, and its corner incidence lists every cell slot of every corner."""
+        from experiments.lido.energy_kernel import (
+            corner_incidence,
+            energy_and_grad_warp,
+            energy_and_grad_warp_deterministic,
+        )
+
+        b = make_batch(CANONICAL, 2, 5)
+        E_det, g_det = energy_and_grad_warp_deterministic(b, b.x)
+        E_fused, g_fused = energy_and_grad_warp(b, b.x)
+        self.assertLess(rel_err(E_det, E_fused), 1e-5)
+        self.assertLess(rel_err(g_det, g_fused), 1e-4)
+        self.assertTrue((g_det[b.pinned] == 0).all())
+        for _ in range(5):
+            E2, g2 = energy_and_grad_warp_deterministic(b, b.x)
+            self.assertTrue(torch.equal(E2, E_det))
+            self.assertTrue(torch.equal(g2, g_det))
+        offsets, order = corner_incidence(b)
+        self.assertEqual(int(offsets[-1]), 8 * b.C)
+        corner_of_entry = b.cells.reshape(-1)[order]
+        expected = torch.repeat_interleave(torch.arange(b.N, device=b.device), offsets[1:] - offsets[:-1])
+        self.assertTrue(torch.equal(corner_of_entry, expected))
+        self.assertIs(corner_incidence(b), b.corner_incidence)
+
     def test_dispatch_keeps_torch_for_float64(self):
         b = make_batch((2, 2, 3), 2, 4, dtype=torch.float64)
         E_el, E_damp = physics.elastic_damping(b, b.x)

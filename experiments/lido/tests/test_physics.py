@@ -49,6 +49,18 @@ class TestPhysics(unittest.TestCase):
         torch.manual_seed(1)
         self.grid = Grid.build((2, 2, 3))
 
+    def test_seg_sum_sorted_matches_seg_sum(self):
+        """The cumulative-sum segment sum (2026-10-07) equals the index_add sum for grouped segments, [n] and [n,k],
+        with an empty segment, and gives the same bits on every call."""
+        off = torch.tensor([0, 3, 3, 7])
+        seg = torch.repeat_interleave(torch.arange(3), off[1:] - off[:-1])
+        v = torch.randn(7, dtype=torch.float64)
+        self.assertTrue(torch.allclose(physics.seg_sum_sorted(v, off), physics.seg_sum(v, seg, 3), atol=1e-12))
+        v3 = torch.randn(7, 3)
+        self.assertTrue(torch.allclose(physics.seg_sum_sorted(v3, off), physics.seg_sum(v3, seg, 3), atol=1e-6))
+        self.assertEqual(physics.seg_sum_sorted(v3, off).dtype, torch.float32)
+        self.assertTrue(torch.equal(physics.seg_sum_sorted(v3, off), physics.seg_sum_sorted(v3, off)))
+
     def test_stress_matches_newton_formula(self):
         F = torch.eye(3, dtype=torch.float64) + 0.3 * torch.randn(16, 3, 3, dtype=torch.float64)
         F.requires_grad_(True)

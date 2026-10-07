@@ -240,9 +240,11 @@ def pin_mask(both_faces: bool) -> torch.Tensor:
 
 
 def build_beam(device, both_faces: bool, cfg) -> tuple[Grid, Batch]:
-    """The 10 x 10 x 40 beam with the clamp pinned (and the far face when `both_faces`); full occupancy, so the
-    corner numbering equals `Grid.build`'s whatever the pins."""
-    grid = Grid.from_voxels(torch.ones(CELL_COUNTS, dtype=torch.bool), pins=pin_mask(both_faces), device=device)
+    """The 10 x 10 x 40 beam as a box grid with the clamp face pinned, and the far face too when `both_faces`
+    (the "z_faces" pattern), so the fusion runs on the Kronecker solve: exact and bitwise reproducible, where the
+    sparse direct solve of the voxel grid used until 2026-10-07 gave different bits on every call. The corner
+    numbering is the lattice order either way (`pin_mask` is the same clamp as a lattice mask)."""
+    grid = Grid.build(CELL_COUNTS, "z_faces" if both_faces else "zmin_face", device=device)
     batch = Batch.build([grid], device)
     return grid, batch
 
@@ -475,6 +477,12 @@ def main(argv=None) -> int:
     p.add_argument("--out", required=True)
     p.add_argument("--device", default="cuda")
     p.add_argument("--no-capture", action="store_true")
+    p.add_argument(
+        "--deterministic",
+        action="store_true",
+        help="physics.DETERMINISTIC: object sums as float64 cumulative sums and the gathered corner gradient "
+        "instead of atomic adds (2026-10-07); with the Kronecker beam the runs are then bitwise reproducible",
+    )
     p.add_argument("--no-compile", action="store_true")
     p.add_argument("--frames", type=int, default=0, help="override the frame count (smoke tests)")
     p.add_argument("--solver-label", default="lido", help="solver name written to run.json (e.g. 'lido v5')")
@@ -488,6 +496,8 @@ def main(argv=None) -> int:
     p.add_argument("--mu-f", type=float, default=0.0)
     args = p.parse_args(argv)
     device = torch.device(args.device)
+    if args.deterministic:
+        physics.DETERMINISTIC = True
     net, cfg = load_network(args.checkpoint, device=device)
     CONTACT_CONDITIONING.update(kappa=args.kappa, beta=args.beta, mu_f=args.mu_f)
     ck = torch.load(args.checkpoint, map_location="cpu", weights_only=False)
@@ -497,10 +507,16 @@ def main(argv=None) -> int:
         checkpoint_sha256=hashlib.sha256(Path(args.checkpoint).read_bytes()).hexdigest(),
         solver=args.solver_label,
         step_cap=float(net.step_cap),
+        deterministic=bool(args.deterministic),
     )
     del ck
     out = Path(args.out)
-    summary = {"checkpoint": args.checkpoint, "step_cap": float(net.step_cap), "runs": []}
+    summary = {
+        "checkpoint": args.checkpoint,
+        "step_cap": float(net.step_cap),
+        "deterministic": bool(args.deterministic),
+        "runs": [],
+    }
     for K in args.iterations:
         for name in args.scenarios:
             sc = SCENARIOS[name]

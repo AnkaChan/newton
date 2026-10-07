@@ -131,6 +131,40 @@ def corner_kernel(
     grad_x[n] = grad_x[n] + k * dx
 
 
+@wp.kernel
+def corner_gather_kernel(
+    x: wp.array[wp.vec3],
+    Y: wp.array[wp.vec3],
+    corner_obj: wp.array[wp.int64],  # [N]
+    rho: wp.array[float],  # [O]
+    mu_scale: wp.array[float],  # [O]
+    mass: wp.array[float],  # [N]
+    pinned: wp.array[wp.bool],  # [N]
+    grad_cells: wp.array[wp.vec3],  # [8C] flat: entry 8 c + k is cell c's gradient on its corner slot k
+    order: wp.array[wp.int64],  # [8C] the entries sorted by corner (corner_incidence)
+    offsets: wp.array[wp.int64],  # [N+1]
+    energy_corner: wp.array[float],  # [N] out: the corner's inertia energy, 0 when pinned
+    grad_x: wp.array[wp.vec3],  # [N] out: the cells' gradient gathered in a fixed order plus inertia; pinned rows zero
+):
+    """Deterministic corner assembly (2026-10-07): the cell contributions of corner n are summed in the order of the
+    incidence list and the inertia term is added, without atomics. `corner_kernel` and the fused branch of
+    `elastic_damping_kernel` accumulate with atomic adds, whose order, and so the float rounding, varies between
+    runs."""
+    n = wp.tid()
+    if pinned[n]:
+        energy_corner[n] = 0.0
+        grad_x[n] = wp.vec3(0.0)
+        return
+    g = wp.vec3(0.0)
+    for j in range(int(offsets[n]), int(offsets[n + 1])):
+        g = g + grad_cells[int(order[j])]
+    o = int(corner_obj[n])
+    dx = x[n] - Y[n]
+    k = (mu_scale[o] * rho[o]) * mass[n]
+    energy_corner[n] = 0.5 * k * wp.dot(dx, dx)
+    grad_x[n] = g + k * dx
+
+
 def _array(t: torch.Tensor | None, dtype):
     """Warp array descriptor aliasing t without a copy; requires_grad=False keeps Warp from allocating and
     attaching a .grad to the candidate, whose gradient is handled by the Function's backward."""
@@ -228,4 +262,85 @@ def energy_and_grad_warp(batch, x: torch.Tensor) -> tuple[torch.Tensor, torch.Te
     if pairs is not None and pairs.count > 0:
         launch_contact(batch, x, pairs, R_SAMPLE, energy, None, grad_x)
     _launch_corners(batch, x, energy, grad_x)
+    return energy, grad_x
+
+
+def incidence(cells: torch.Tensor, N: int) -> tuple[torch.Tensor, torch.Tensor]:
+    """(offsets [N+1], order [8C]) of the corner -> cell-slot incidence of a cell table [C,8] over N corners: the
+    entries 8 c + k sorted by corner (stable, so a corner's cells come in cell order). Device ops only."""
+    ids = cells.reshape(-1)
+    counts = torch.zeros(int(N), dtype=torch.int64, device=ids.device).scatter_add_(0, ids, torch.ones_like(ids))
+    offsets = torch.zeros(int(N) + 1, dtype=torch.int64, device=ids.device)
+    offsets[1:] = counts.cumsum(0)  # integer atomics are exact, so the order does not matter
+    return offsets, torch.argsort(ids, stable=True)
+
+
+def gather_corners(values: torch.Tensor, offsets: torch.Tensor, order: torch.Tensor) -> torch.Tensor:
+    """Sum the per-cell-slot values [..., 8C, 3] onto the corners [..., N, 3] in the fixed order of `incidence`
+    (`physics.seg_sum_sorted` over the sorted entries): the deterministic form of index_add over the cell table."""
+    from . import physics
+
+    lead = values.shape[:-2]
+    v = values.reshape(-1, values.shape[-2], 3)[:, order]  # [n, 8C, 3] sorted by corner
+    n = v.shape[0]
+    summed = physics.seg_sum_sorted(v.permute(1, 0, 2).reshape(v.shape[1], n * 3), offsets)  # [N, n*3]
+    return summed.reshape(-1, n, 3).permute(1, 0, 2).reshape(*lead, -1, 3)
+
+
+def corner_incidence(batch) -> tuple[torch.Tensor, torch.Tensor]:
+    """(offsets [N+1], order [8C]) of the corner -> cell-slot incidence: the entries 8 c + k of the flattened cell
+    table sorted by corner (stable, so a corner's cells come in cell order). Cached on the batch
+    (`Batch.corner_incidence`, reset by `relayout`); device ops only, so it can also be built inside a capture."""
+    if batch.corner_incidence is None:
+        batch.corner_incidence = incidence(batch.cells, int(batch.N))
+    return batch.corner_incidence
+
+
+def _launch_corner_gather(batch, x, grad_cells, order, offsets, energy_corner, grad_x) -> None:
+    N = x.shape[0]
+    if N == 0:
+        return
+    m = batch.material
+    inputs = [
+        _array(x, wp.vec3),
+        _array(batch.Y, wp.vec3),
+        _array(batch.corner_obj, wp.int64),
+        _array(m.rho, wp.float32),
+        _array(m.mu_scale, wp.float32),
+        _array(batch.mass, wp.float32),
+        _array(batch.pinned, wp.bool),
+        _array(grad_cells.view(-1, 3), wp.vec3),
+        _array(order, wp.int64),
+        _array(offsets, wp.int64),
+        _array(energy_corner, wp.float32),
+        _array(grad_x, wp.vec3),
+    ]
+    wp.launch(corner_gather_kernel, dim=N, inputs=inputs, stream=_stream(x))
+
+
+def energy_and_grad_warp_deterministic(batch, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    """`energy_and_grad_warp` without atomic adds in the elastic, damping and inertia terms (2026-10-07): per-cell
+    energies and corner gradients from `elastic_damping_kernel` (fused 0), the corner gradient gathered in the fixed
+    order of `corner_incidence`, the object sums as float64 cumulative sums (`physics.seg_sum_sorted`). Bitwise
+    reproducible between runs. The contact term, when pairs exist, still accumulates with atomics."""
+    from . import physics
+
+    x = x.detach().contiguous()
+    N, C = x.shape[0], batch.cells.shape[0]
+    energy_cells = torch.zeros(C, dtype=x.dtype, device=x.device)
+    grad_cells = torch.zeros(C, 8, 3, dtype=x.dtype, device=x.device)
+    _launch_cells(batch, x, energy_cells, grad_cells, None, None)
+    offsets, order = corner_incidence(batch)
+    energy_corner = torch.zeros(N, dtype=x.dtype, device=x.device)
+    grad_x = torch.zeros(N, 3, dtype=x.dtype, device=x.device)
+    _launch_corner_gather(batch, x, grad_cells, order, offsets, energy_corner, grad_x)
+    energy = physics.seg_sum_sorted(energy_cells, batch.cell_off) + physics.seg_sum_sorted(
+        energy_corner, batch.corner_off
+    )
+    pairs = batch.pairs
+    if pairs is not None and pairs.count > 0:
+        e_contact = torch.zeros(batch.O, dtype=x.dtype, device=x.device)
+        launch_contact(batch, x, pairs, R_SAMPLE, e_contact, None, grad_x)
+        energy = energy + e_contact
+        grad_x = grad_x.masked_fill(batch.pinned[:, None], 0.0)
     return energy, grad_x
