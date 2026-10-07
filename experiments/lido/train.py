@@ -43,11 +43,14 @@ from .validation import (
 
 
 def cosine_lr(epoch: int, cfg: TrainConfig) -> float:
-    """Cosine from learning_rate to lr_final over `schedule_epochs` (max_epochs when 0); lr_final afterwards."""
+    """Cosine from learning_rate to lr_final over `schedule_epochs` epochs (max_epochs when 0) that starts at epoch
+    `schedule_start_epoch` (1 by default): learning_rate before the start, lr_final after the horizon. A later start
+    anchors the cosine at the current rate, so a running campaign changes its schedule without a jump (2026-10-07)."""
     horizon = int(getattr(cfg, "schedule_epochs", 0) or 0) or cfg.max_epochs
+    start = int(getattr(cfg, "schedule_start_epoch", 1) or 1)
     if horizon <= 1:
         return cfg.learning_rate
-    t = min(1.0, (epoch - 1) / (horizon - 1))
+    t = min(1.0, max(0.0, (epoch - start) / (horizon - 1)))
     return cfg.lr_final + 0.5 * (cfg.learning_rate - cfg.lr_final) * (1 + math.cos(math.pi * t))
 
 

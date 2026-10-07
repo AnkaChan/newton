@@ -51,6 +51,9 @@ class TrainConfig:
     # linear warm-up (2026-10-07): over the run's first this many updates the rate rises from 0.1 x the epoch's cosine
     # value to that value, then the cosine schedule continues unchanged (train.learning_rate); 0 = off
     lr_warmup_updates: int = 0
+    # first epoch of the cosine (2026-10-07, Anka: v8 switches to a cosine that ends at 1e-6 without a jump): the rate
+    # stays at learning_rate before it and the cosine runs from this epoch over schedule_epochs epochs
+    schedule_start_epoch: int = 1
     schedule_epochs: int = 0  # cosine horizon in epochs (0 = max_epochs); after it the rate stays at lr_final, so a run with a huge max_epochs is open-ended (Anka, 2026-10-02: no upper limit)
     tick_updates: int = 0  # every this many updates all ranks pause and rank 0 records a tick: running training loss and a small cheap validation (0 = off; Anka, 2026-10-02: history plotted within 3-hour epochs)
     tick_scene_count: int = 4  # held-out scenes of a tick's cheap validation

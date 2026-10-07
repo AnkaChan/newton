@@ -6,6 +6,7 @@ that rate over the run's first `lr_warmup_updates` updates; the default 0 is the
 
 import itertools
 import json
+import math
 import unittest
 
 from experiments.lido.config import TrainConfig
@@ -35,6 +36,31 @@ class TestWarmup(unittest.TestCase):
         self.assertEqual(learning_rate(2, 200, cfg), cosine_lr(2, cfg))
         self.assertEqual(learning_rate(5, 10_000, cfg), cosine_lr(5, cfg))
         self.assertLess(cosine_lr(5, cfg), cosine_lr(2, cfg))
+
+    def test_schedule_start_epoch_anchors_the_cosine(self):
+        """`schedule_start_epoch` (2026-10-07): the rate stays at learning_rate before the start, the cosine begins
+        there without a jump and reaches lr_final at start + schedule_epochs - 1; the default 1 is the old schedule."""
+        base = TrainConfig(max_epochs=100_000, learning_rate=1.4e-4, lr_final=2.5e-5)
+        self.assertEqual(base.schedule_start_epoch, 1)
+        self.assertAlmostEqual(cosine_lr(12, base), 1.4e-4, places=7)  # the v8 schedule before the switch
+        cfg = TrainConfig(
+            max_epochs=100_000, learning_rate=1.4e-4, lr_final=1e-6, schedule_epochs=30, schedule_start_epoch=13
+        )
+        for epoch in (1, 12, 13):
+            self.assertEqual(cosine_lr(epoch, cfg), 1.4e-4)
+        self.assertLess(cosine_lr(14, cfg), 1.4e-4)
+        t = 14 / 29  # epoch 27 of the 29 intervals between the start (13) and the end (42)
+        self.assertAlmostEqual(
+            cosine_lr(27, cfg), 1e-6 + 0.5 * (1.4e-4 - 1e-6) * (1 + math.cos(math.pi * t)), places=12
+        )
+        self.assertAlmostEqual(cosine_lr(42, cfg), 1e-6)
+        self.assertAlmostEqual(cosine_lr(60, cfg), 1e-6)
+        values = [cosine_lr(e, cfg) for e in range(13, 43)]
+        self.assertTrue(all(b < a for a, b in itertools.pairwise(values)))
+        old = TrainConfig(max_epochs=10, learning_rate=1e-4, lr_final=2.5e-5)
+        anchored = TrainConfig(max_epochs=10, learning_rate=1e-4, lr_final=2.5e-5, schedule_start_epoch=1)
+        for e in range(1, 12):
+            self.assertEqual(cosine_lr(e, old), cosine_lr(e, anchored))
 
     def test_config_round_trip(self):
         d = json.loads(json.dumps(TrainConfig(lr_warmup_updates=300).to_dict()))
