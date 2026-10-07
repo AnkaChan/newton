@@ -84,6 +84,7 @@ table.variants th,table.variants td{border-left:1px solid #d0d7de}
 table.variants tr>:first-child{border-left:none}
 table.variants th.divider,table.variants td.divider{border-left:3px solid #4a5560}
 table.variants td.missing{color:#8a9aa4;text-align:center}
+table.variants tr.timing td{border-top:2px solid #4a5560;color:#333;font-style:italic}
 .timing table{max-width:720px}
 """
 
@@ -225,8 +226,10 @@ def table_html(
     learned_iterations=LEARNED_ITERATIONS,
     vbd_columns=ALWAYS_SHOWN_VBD,
     baseline: tuple[int | None, int | None] = (None, None),
+    step_times: dict | None = None,
 ) -> str:
-    """Return the metrics table with grouped learned and Newton VBD iteration columns."""
+    """Return the metrics table with grouped learned and Newton VBD iteration columns; with ``step_times`` (variant key
+    -> ms per substep, idle GPU) a last row gives the step time of every column (Anka, 2026-10-07)."""
     learned_iterations, vbd_columns = list(learned_iterations), list(vbd_columns)
     difference_label = (
         f"K = {baseline[0]} minus VBD {baseline[1]}"
@@ -271,9 +274,29 @@ def table_html(
             f"<tr><td>{html.escape(row['label'])}</td>{''.join(cells)}<td>{analytic or '<small>none</small>'}</td>"
             f"<td>{html.escape(row['display']['difference'])}</td></tr>"
         )
+    if step_times:
+        cells = []
+        for key, _, base in columns:
+            ms = step_times.get(key)
+            text = MISSING if ms is None else f"{ms:.1f} ms"
+            classes = (
+                ["timing"]
+                + (["baseline"] if base else [])
+                + (["missing"] if ms is None else [])
+                + (["divider"] if key == first_vbd else [])
+            )
+            cells.append(_cell("td", text, classes))
+        body.append(
+            f'<tr class="timing"><td>step time per substep (idle GPU)</td>{"".join(cells)}<td></td><td></td></tr>'
+        )
     missing = sorted({text for row in rows for text in row["display"]["variants"].values() if text == MISSING})
     caption = (
         "Shaded columns are the two runs in the clip above. "
+        + (
+            "The last row is the median wall time of one substep on an idle GPU, measured on the extension beam. "
+            if step_times
+            else ""
+        )
         + (f"{MISSING}: no run of that variant on disk yet. " if missing else "")
         + "Learned variants differ only in the number of network queries per substep; VBD variants only in the "
         "Gauss-Seidel iterations per substep."
@@ -703,6 +726,14 @@ def build_site(
     site.mkdir(parents=True, exist_ok=True)
     staged = report.stage_renders(root, names)
     references = report._reference_runs(root)
+    vbd_roots = {10: root / "vbd_iter10", 20: root / "vbd_iter20", 100: root / "vbd", 400: root / "vbd_iter400"}
+    accuracy = dict(accuracy_roots or {})
+    if variants_root is not None:
+        accuracy.setdefault("parity", Path(variants_root))
+    timing_data = load_timing(
+        timing, vbd_timing, learned_iterations=learned_iterations, accuracy_roots=accuracy, vbd_roots=vbd_roots
+    )
+    step_times = {row["variant"]: row["step_ms"] for row in (timing_data or {}).get("rows", [])}
     learned_runs = [report._read_json(root / "learned" / name / "run.json") for name in names]
     vbd_runs = [report._read_json(root / "vbd" / name / "run.json") for name in names]
     learned_run = next((run for run in learned_runs if run), None) or {}
@@ -800,6 +831,7 @@ def build_site(
             learned_iterations=learned_iterations,
             vbd_columns=shown_vbd_columns(variants, vbd_iterations),
             baseline=baseline,
+            step_times=step_times,
         )
         sections.append(
             _section_html(
@@ -850,13 +882,6 @@ def build_site(
             }
         )
         verdict_items.append((scenario, verdict))
-    vbd_roots = {10: root / "vbd_iter10", 20: root / "vbd_iter20", 100: root / "vbd", 400: root / "vbd_iter400"}
-    accuracy = dict(accuracy_roots or {})
-    if variants_root is not None:
-        accuracy.setdefault("parity", Path(variants_root))
-    timing_data = load_timing(
-        timing, vbd_timing, learned_iterations=learned_iterations, accuracy_roots=accuracy, vbd_roots=vbd_roots
-    )
     counts = {}
     for _, verdict in verdict_items:
         counts[verdict["status"]] = counts.get(verdict["status"], 0) + 1
