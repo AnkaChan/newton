@@ -62,7 +62,9 @@ def _held_out_batch(step, cfg, aug, grid, seeds: list, device, master_seed: int)
     batch.X, batch.V = torch.cat(Xs), torch.cat(Vs)
     batch.X_prev, batch.x = batch.X.clone(), batch.X.clone()
     sel = torch.ones(len(seeds), dtype=torch.bool, device=device)
-    step.prepare(batch, sel, gens)  # candidates: the training rule (50 % inertial, 50 % perturbed), seeded per state
+    # candidates: the training rule (perturbed with the step's noise_prob = cfg.candidate_noise_prob, 0.5 by default,
+    # inertial otherwise), seeded per state
+    step.prepare(batch, sel, gens)
     return batch, specs, sel
 
 
@@ -182,7 +184,8 @@ SCENE_CURVES = (
 def _held_out_scene_batch(step, cfg, grids, aug, scene, device, master_seed: int, plane: bool = True):
     batch = scene_batch(scene, grids, aug, device, plane=plane, physical_floor=cfg.physical_floor)
     gens = seeded_generator(device, master_seed, scene.seed, 1, 101)  # one candidate-noise stream per scene
-    step.prepare(batch, batch.active, gens)  # candidates: the training rule (50 % inertial, 50 % perturbed)
+    # candidates: the training rule (perturbed with the step's noise_prob = cfg.candidate_noise_prob, else inertial)
+    step.prepare(batch, batch.active, gens)
     return batch
 
 

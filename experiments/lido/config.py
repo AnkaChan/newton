@@ -48,6 +48,9 @@ class TrainConfig:
     learning_rate: float = 1e-4
     lr_schedule: str = "cosine"
     lr_final: float = 2.5e-5
+    # linear warm-up (2026-10-07): over the run's first this many updates the rate rises from 0.1 x the epoch's cosine
+    # value to that value, then the cosine schedule continues unchanged (train.learning_rate); 0 = off
+    lr_warmup_updates: int = 0
     schedule_epochs: int = 0  # cosine horizon in epochs (0 = max_epochs); after it the rate stays at lr_final, so a run with a huge max_epochs is open-ended (Anka, 2026-10-02: no upper limit)
     tick_updates: int = 0  # every this many updates all ranks pause and rank 0 records a tick: running training loss and a small cheap validation (0 = off; Anka, 2026-10-02: history plotted within 3-hour epochs)
     tick_scene_count: int = 4  # held-out scenes of a tick's cheap validation
@@ -74,6 +77,9 @@ class TrainConfig:
     velocity_dt_range: tuple = (0.0, 0.1)
     perturbation_scale_range: tuple = (0.0, 1.0)
     candidate_noise_range: tuple = (0.01, 0.10)
+    # probability that a step's candidate is perturbed instead of inertial (Step.noise_prob; 0.5 = the rule of the v4
+    # to v8 campaigns, "50 % inertial, 50 % perturbed"); 0 = always inertial, 1 = always perturbed (2026-10-07)
+    candidate_noise_prob: float = 0.5
     # contact
     contact: bool = True
     contact_plane_probability: float = 0.8
@@ -140,6 +146,11 @@ class TrainConfig:
     shape_library_size: int = 2048  # voxel shapes drawn once per run from shape_library_seed; bodies pick from it
     shape_library_seed: int = 2026
     shape_cell_range: tuple = (27, 1728)  # cells per voxel shape
+    # kinds of the library's shapes and their draw weights (shapes.SHAPE_KINDS: "blob" the v6 coarse-to-fine shapes,
+    # "plate" a thin slab with optional holes, "ring" a closed loop, "lshape" two boxes at a right angle; 2026-10-07).
+    # A shape draws its kind only when more than one kind has weight, so the default library is the v6 one shape
+    # for shape and the library key stays (size, seed, cell_range); scene records carry non-default weights
+    shape_kind_weights: dict = field(default_factory=lambda: {"blob": 1.0})
     pre_roll_max_steps: int = 150  # at the growth table's last stage a scene first runs U{0..this} inference-only steps
     pre_roll_queries: int = 8  # network queries per pre-roll step
     # Anka, 2026-10-06: the pre-roll stays for every scene (training starts once the scene has settled; a manipulated

@@ -130,13 +130,25 @@ class TestStep(unittest.TestCase):
         E, _gX = physics.energy_and_grad(b, b.x)
         self.assertLess((E - b.E).abs().max().item(), 1e-5 * E.abs().max().item())
 
+    def test_noise_probability_with_per_object_generators(self):
+        """Body mode (one generator per object): `noise_prob` 0 keeps every candidate inertial, 1 perturbs every
+        object; the pinned corners stay at X either way."""
+        for prob, expect in ((0.0, False), (1.0, True)):
+            _g, b, step, _gens = make(O=3)
+            step.noise_prob = prob
+            gens = [torch.Generator().manual_seed(o) for o in range(3)]
+            step.prepare(b, torch.ones(3, dtype=torch.bool), gens)
+            per_obj = physics.seg_sum(((b.x - b.Y) ** 2).sum(-1), b.corner_obj, b.O)
+            self.assertEqual((per_obj > 0).tolist(), [expect] * 3)
+            self.assertTrue((b.x[b.pinned] == b.X[b.pinned]).all())
+
 
 class TestBatchedCandidateNoise(unittest.TestCase):
     """`Step.prepare` with ONE generator for the batch (v5 scenes): the candidate noise of every grid group in one
     call; about half the selected objects perturbed with the configured RMS, free bodies keep the inertial
     centroid, pinned rows stay at X, equal seeds give equal candidates, a different seed different ones."""
 
-    def make(self, seed):
+    def make(self, seed, noise_prob=0.5):
         torch.manual_seed(0)
         grids = [
             Grid.build(s, pins=p)
@@ -168,7 +180,7 @@ class TestBatchedCandidateNoise(unittest.TestCase):
             Net.from_config(TrainConfig(hidden_dim=24, edge_hidden_dim=12, num_heads=2, contact_hidden_dim=8)).double(),
             Fusion(),
             Augmenter("cpu"),
-            noise_prob=0.5,
+            noise_prob=noise_prob,
             noise_range=(0.02, 0.04),
         )
         gen = torch.Generator().manual_seed(seed)
@@ -207,6 +219,32 @@ class TestBatchedCandidateNoise(unittest.TestCase):
         step4.prepare(b4, sel, gen4, perturb=torch.zeros(b.O, dtype=torch.bool))
         self.assertTrue(torch.equal(b4.x[rows], b4.Y[rows]))  # inertial candidates (the unselected object keeps X)
         self.assertTrue(torch.isfinite(b.E).all() and torch.isfinite(b.gX).all())
+
+    def test_noise_probability(self):
+        """`noise_prob` (2026-10-07: `TrainConfig.candidate_noise_prob`) 0 keeps every selected candidate inertial,
+        1 perturbs every selected object, and 0.5, the default of `Step` and of the config, perturbs the objects the
+        code before the key perturbed on the same seed (the mask and the noise sum recorded on 2026-10-07: the use
+        flags are drawn before the RMS values, so the order of the draws is unchanged)."""
+        sel = torch.ones(16, dtype=torch.bool)
+        sel[3] = False
+
+        def prepared(prob):
+            b, step, gen = self.make(1, noise_prob=prob)
+            step.prepare(b, sel, gen)
+            per_obj = physics.seg_sum(((b.x - b.Y) ** 2).sum(-1), b.corner_obj, b.O)
+            return b, (per_obj > 0) & sel
+
+        b0, p0 = prepared(0.0)
+        rows = sel[b0.corner_obj]
+        self.assertFalse(p0.any())
+        self.assertTrue(torch.equal(b0.x[rows], b0.Y[rows]))
+        _b1, p1 = prepared(1.0)
+        self.assertTrue(torch.equal(p1, sel))
+        cfg = TrainConfig()
+        self.assertEqual((cfg.candidate_noise_prob, Step(None).noise_prob), (0.5, 0.5))
+        b5, p5 = prepared(cfg.candidate_noise_prob)
+        self.assertEqual(p5.int().tolist(), [0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 0, 0, 0, 1, 1, 1])
+        self.assertAlmostEqual(float((b5.x - b5.Y)[rows].abs().sum()), 10.469092772417635, places=6)
 
 
 if __name__ == "__main__":

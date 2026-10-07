@@ -1,8 +1,9 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 The Newton Developers
 # SPDX-License-Identifier: Apache-2.0
 
-"""Trainer (design spec 7): fixed-state epochs, one AdamW update per batch, cosine LR by epoch, validation,
-selection and checkpoints at every epoch boundary, report files for the existing dashboard.
+"""Trainer (design spec 7): fixed-state epochs, one AdamW update per batch, cosine LR by epoch (with an optional
+linear warm-up over the run's first updates, `lr_warmup_updates`), validation, selection and checkpoints at every
+epoch boundary, report files for the existing dashboard.
 
     torchrun --nproc_per_node 4 -m experiments.lido.train --config cfg.json --run-dir generated/run
 """
@@ -48,6 +49,20 @@ def cosine_lr(epoch: int, cfg: TrainConfig) -> float:
         return cfg.learning_rate
     t = min(1.0, (epoch - 1) / (horizon - 1))
     return cfg.lr_final + 0.5 * (cfg.learning_rate - cfg.lr_final) * (1 + math.cos(math.pi * t))
+
+
+def warmup_factor(updates_done: int, cfg: TrainConfig) -> float:
+    """Linear warm-up over the run's first `lr_warmup_updates` updates (2026-10-07): 0.1 at update 0, rising to 1 at
+    the end of the warm-up and 1 from then on; 1 everywhere when the key is 0."""
+    warmup = int(getattr(cfg, "lr_warmup_updates", 0) or 0)
+    if warmup <= 0 or updates_done >= warmup:
+        return 1.0
+    return 0.1 + 0.9 * updates_done / warmup
+
+
+def learning_rate(epoch: int, updates_done: int, cfg: TrainConfig) -> float:
+    """The rate of the next update: the epoch's cosine value times the warm-up factor of the updates done so far."""
+    return cosine_lr(epoch, cfg) * warmup_factor(updates_done, cfg)
 
 
 def step_cap(cfg: TrainConfig, advanced_epochs: int) -> float:
@@ -164,6 +179,7 @@ def train(
         model,
         Fusion(batched=v5),  # v5: one padded Kron solve
         aug,
+        noise_prob=getattr(cfg, "candidate_noise_prob", 0.5),
         noise_range=cfg.candidate_noise_range,
         translation="learned" if getattr(cfg, "learned_translation", False) else "implicit_contact",
         translation_step_max=getattr(cfg, "translation_step_max", 1.0),
@@ -171,6 +187,7 @@ def train(
         translation_cap_factor=getattr(cfg, "translation_cap_factor", 4.0),
     )
     runner = make_runner(cfg, step, aug, grids, rank, world, device, cfg.seed)
+    warmup_updates = int(getattr(cfg, "lr_warmup_updates", 0) or 0)  # the first updates of the run, not of an epoch
     report = rep.RunReport(run_dir, cfg, world, git_sha(), initialized_from) if rank == 0 else None
     if report and resume and (run_dir / "report.json").exists():
         old = json.loads((run_dir / "report.json").read_text())  # a resume in the same run dir keeps its history
@@ -185,7 +202,7 @@ def train(
         report.set_status("running", phase="training")
     for epoch in range(start_epoch, cfg.max_epochs + 1):
         t_epoch = time.perf_counter()
-        lr = cosine_lr(epoch, cfg)
+        lr = learning_rate(epoch, updates_done, cfg)
         for g in opt.param_groups:
             g["lr"] = lr
         cap = step_cap(cfg, STEP_CAP_STATE["advanced"])
@@ -198,6 +215,11 @@ def train(
         tick_start = 0  # index into `losses` of the first update after the last tick
         for update in range(n_updates):
             t0 = time.perf_counter()
+            if warmup_updates > 0 and updates_done <= warmup_updates:
+                # warm-up: the rate of this update; the visit at updates_done == warmup restores the cosine value
+                lr = learning_rate(epoch, updates_done, cfg)
+                for g in opt.param_groups:
+                    g["lr"] = lr
             tick_every = int(getattr(cfg, "tick_updates", 0) or 0)
             if v5 and tick_every > 0 and update > 0 and update % tick_every == 0:
                 # a tick (Anka, 2026-10-02): all ranks pause (the update counter is common to the ranks), rank 0

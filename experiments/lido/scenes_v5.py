@@ -89,6 +89,10 @@ on a lattice face; a trimmed shape touches every face of its box with at least o
 faces; `realise` builds the grid with `GridCache.get_voxel` (`Grid.from_voxels` with the pin as the corner mask of the
 clamped lattice face), the rigid pose turns about the lattice centre as before and the load floor counts the exposed
 voxel faces of the shape's largest side (`shapes.face_counts`). With "box" the generator is the one above, bit for bit.
+Shape kinds (2026-10-07; `cfg.shape_kind_weights` over `shapes.SHAPE_KINDS`: blob, plate, ring, lshape): the library
+draws every shape's kind from the weights when more than one kind has weight and nothing otherwise, so the default
+(blob only) is the v6 library shape for shape and its record stays the three numbers; a weighted library's record
+(`ShapeLibrary.record`) carries `kind_weights` too, and `realise` rebuilds the library from the record.
 
 The well (v6, Anka 2026-10-02; `cfg.world_well`): four vertical static quads around the placement footprint grown by
 `well_margin_cells` cells on every side, from the ground to `well_height_m`, so the bodies stay in the pile instead
@@ -258,7 +262,8 @@ class SceneV5:
     contact: dict  # kappa (floored), kappa_drawn, kappa_floor, floor_bound, beta, mu_f, friction_epsilon, floor_scale
     placement: dict = field(default_factory=dict)  # footprint, draws, acceptance_rate, footprint_growths, static_face_*
     static_faces: list = field(default_factory=list)  # [F][4][3] m: corners of the static quads, in order around each
-    shape_library: dict = field(default_factory=dict)  # size, seed, cell_range of the voxel bodies' library; {} = boxes
+    # size, seed, cell_range (and kind_weights unless blob only) of the voxel bodies' library; {} = boxes
+    shape_library: dict = field(default_factory=dict)
 
     @property
     def cells(self) -> int:
@@ -289,13 +294,16 @@ class SceneV5:
                     manipulation=manipulation,
                 )
             )
-        library = dict(d.get("shape_library") or {})
-        if library:
+        recorded = dict(d.get("shape_library") or {})
+        library = {}
+        if recorded:
             library = {
-                "size": int(library["size"]),
-                "seed": int(library["seed"]),
-                "cell_range": tuple(int(v) for v in library["cell_range"]),
+                "size": int(recorded["size"]),
+                "seed": int(recorded["seed"]),
+                "cell_range": tuple(int(v) for v in recorded["cell_range"]),
             }
+            if recorded.get("kind_weights"):  # absent in the records of blob-only libraries
+                library["kind_weights"] = {str(k): float(w) for k, w in recorded["kind_weights"].items()}
         return SceneV5(
             seed=int(d["seed"]),
             validation=bool(d["validation"]),
@@ -904,7 +912,12 @@ def sample_scene(
     if body_shapes not in ("box", "voxel"):
         raise ValueError(f"body_shapes must be 'box' or 'voxel', got {body_shapes!r}")
     library = (
-        shapes.shape_library(cfg.shape_library_size, cfg.shape_library_seed, cfg.shape_cell_range)
+        shapes.shape_library(
+            cfg.shape_library_size,
+            cfg.shape_library_seed,
+            cfg.shape_cell_range,
+            getattr(cfg, "shape_kind_weights", None),  # None: the blob-only library of configs without the key
+        )
         if body_shapes == "voxel"
         else None
     )
@@ -1091,7 +1104,7 @@ def sample_scene(
         contact=contact,
         placement=placement,
         static_faces=[[tuple(float(v) for v in c) for c in f] for f in static_faces],
-        shape_library={} if library is None else dict(zip(("size", "seed", "cell_range"), library.key, strict=True)),
+        shape_library={} if library is None else library.record,
     )
 
 

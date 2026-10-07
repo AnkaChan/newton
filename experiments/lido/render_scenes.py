@@ -244,6 +244,7 @@ def load_step(cfg, checkpoint: Path, device: str):
         net,
         Fusion(batched=True),
         aug,
+        noise_prob=getattr(cfg, "candidate_noise_prob", 0.5),
         noise_range=cfg.candidate_noise_range,
         translation="learned" if getattr(cfg, "learned_translation", False) else "implicit_contact",
         translation_step_max=getattr(cfg, "translation_step_max", 1.0),

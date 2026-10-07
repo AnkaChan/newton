@@ -14,10 +14,18 @@ blobs with notches and bumps; `Grid.from_voxels` turns the occupancy into a solv
 shapes sampled once from one seed with cell counts in `cell_range`, the index of a shape being its stable id across
 scenes, epochs and ranks; `shape_library` builds a library at most once per process (a module-level cache keyed by
 (size, seed, cell_range); the default of 2048 shapes takes about 13 s on one CPU core).
+
+Shape kinds (2026-10-07; `SHAPE_KINDS`): besides the blobs above, `sample_plate` (a thin slab of 1-3 cells with
+optional through-holes), `sample_ring` (a closed elliptical loop, 1-3 cells thick) and `sample_lshape` (two boxes
+joined at a right angle), each one face-connected, trimmed, mirrored and with its axes in a random order, with a cell
+count inside `cell_range`; `sample_shape` dispatches on the kind. A library weights the kinds (`kind_weights`,
+`normalise_kind_weights`): with more than one kind every shape first draws its kind from the library's generator;
+with one kind nothing is drawn for it, so the default (blob only) is the v6 library shape for shape under the v6 key.
 """
 
 from __future__ import annotations
 
+import math
 from collections import deque
 
 import numpy as np
@@ -176,6 +184,135 @@ def sample_voxel_shape(
     raise RuntimeError(f"no shape within {cell_range} cells after {max_tries} tries")
 
 
+def _random_axes(rng: np.random.Generator, occ: np.ndarray) -> np.ndarray:
+    """The occupancy mirrored along a random set of axes and with its axes in a random order."""
+    flips = rng.random(3) < 0.5
+    occ = occ[:: -1 if flips[0] else 1, :: -1 if flips[1] else 1, :: -1 if flips[2] else 1]
+    return np.transpose(occ, rng.permutation(3)).copy()  # a fresh C-ordered array: no negative strides for torch
+
+
+def _side_max(cell_range) -> int:
+    """Longest side of a plate, ring or L shape: twice the side of the cube of `cell_range[1]` cells (24 for 1728)."""
+    return max(3, int(round(2.0 * float(cell_range[1]) ** (1.0 / 3.0))))
+
+
+def enclosed_cells(mask: np.ndarray) -> int:
+    """Empty cells of a 2-D bool mask that no 4-connected path of empty cells joins to the border: the hole of a
+    ring (0 means the loop is open or there is no loop)."""
+    empty = np.pad(~np.asarray(mask, dtype=bool), 1, constant_values=True)
+    outside = np.zeros_like(empty)
+    outside[0, 0] = True
+    while True:
+        grown = outside.copy()
+        grown[1:, :] |= outside[:-1, :]
+        grown[:-1, :] |= outside[1:, :]
+        grown[:, 1:] |= outside[:, :-1]
+        grown[:, :-1] |= outside[:, 1:]
+        grown &= empty
+        if np.array_equal(grown, outside):
+            return int((empty & ~outside).sum())
+        outside = grown
+
+
+def sample_plate(
+    rng: np.random.Generator, cell_range=(27, 1728), thickness=(1, 3), hole_prob: float = 0.5, max_tries: int = 200
+) -> np.ndarray:
+    """A thin slab: a x b cells (U{2..side_max} each) by U{thickness} cells thick, with probability `hole_prob`
+    pierced by U{1..3} rectangular through-holes of at most a third of each side; mirrored and with its axes in a
+    random order. One face-connected component with a cell count inside `cell_range` (drawn again otherwise)."""
+    lo, hi = int(cell_range[0]), int(cell_range[1])
+    side_max = _side_max(cell_range)
+    for _ in range(max_tries):
+        a, b = (int(v) for v in rng.integers(2, side_max + 1, size=2))
+        t = int(rng.integers(thickness[0], thickness[1] + 1))
+        occ = np.ones((a, b, t), dtype=bool)
+        if rng.random() < hole_prob:
+            for _ in range(int(rng.integers(1, 4))):
+                ha, hb = int(rng.integers(1, max(1, a // 3) + 1)), int(rng.integers(1, max(1, b // 3) + 1))
+                ia, ib = int(rng.integers(0, a - ha + 1)), int(rng.integers(0, b - hb + 1))
+                occ[ia : ia + ha, ib : ib + hb, :] = False
+        occ = trim(largest_component(occ))
+        if lo <= int(occ.sum()) <= hi:
+            return _random_axes(rng, occ)
+    raise RuntimeError(f"no plate within {cell_range} cells after {max_tries} tries")
+
+
+def sample_ring(rng: np.random.Generator, cell_range=(27, 1728), thickness=(1, 3), max_tries: int = 200) -> np.ndarray:
+    """A closed loop: the cells between two concentric ellipses (outer semi-axes U(2, side_max / 2) cells, wall
+    U(1, 3) cells wide, the inner ellipse at least one cell across), U{thickness} cells thick along the axis of the
+    loop; mirrored and with its axes in a random order. One face-connected component that encloses a hole
+    (`enclosed_cells`), with a cell count inside `cell_range` (drawn again otherwise)."""
+    lo, hi = int(cell_range[0]), int(cell_range[1])
+    side_max = _side_max(cell_range)
+    for _ in range(max_tries):
+        A, B = (float(v) for v in rng.uniform(2.0, side_max / 2.0, size=2))
+        w = float(rng.uniform(1.0, 3.0))
+        t = int(rng.integers(thickness[0], thickness[1] + 1))
+        if min(A, B) - w < 1.0:
+            continue
+        nx, ny = int(math.ceil(2.0 * A)), int(math.ceil(2.0 * B))
+        x = np.arange(nx) + 0.5 - nx / 2.0
+        y = np.arange(ny) + 0.5 - ny / 2.0
+        X, Y = np.meshgrid(x, y, indexing="ij")
+        outer = (X / A) ** 2 + (Y / B) ** 2 <= 1.0
+        inner = (X / (A - w)) ** 2 + (Y / (B - w)) ** 2 <= 1.0
+        occ = trim(largest_component(np.repeat((outer & ~inner)[:, :, None], t, axis=2)))
+        if occ.size and lo <= int(occ.sum()) <= hi and enclosed_cells(occ[:, :, 0]) > 0:
+            return _random_axes(rng, occ)
+    raise RuntimeError(f"no ring within {cell_range} cells after {max_tries} tries")
+
+
+def sample_lshape(rng: np.random.Generator, cell_range=(27, 1728), max_tries: int = 200) -> np.ndarray:
+    """Two boxes joined at a right angle: an arm of a x w_a x t_a cells along x and an arm of w_b x b x t_b cells
+    along y share the corner block at the origin (lengths U{3..side_max}, widths U{1..half the other arm's length},
+    thicknesses U{1..side_max / 4}); mirrored and with its axes in a random order. Face-connected through the corner
+    block, with a cell count inside `cell_range` (drawn again otherwise)."""
+    lo, hi = int(cell_range[0]), int(cell_range[1])
+    side_max = _side_max(cell_range)
+    for _ in range(max_tries):
+        a, b = (int(v) for v in rng.integers(3, side_max + 1, size=2))
+        w_a, w_b = int(rng.integers(1, max(1, b // 2) + 1)), int(rng.integers(1, max(1, a // 2) + 1))
+        t_a, t_b = (int(v) for v in rng.integers(1, max(1, side_max // 4) + 1, size=2))
+        occ = np.zeros((a, b, max(t_a, t_b)), dtype=bool)
+        occ[:, :w_a, :t_a] = True  # the arm along x
+        occ[:w_b, :, :t_b] = True  # the arm along y
+        if lo <= int(occ.sum()) <= hi:
+            return _random_axes(rng, occ)
+    raise RuntimeError(f"no L shape within {cell_range} cells after {max_tries} tries")
+
+
+SHAPE_KINDS = ("blob", "plate", "ring", "lshape")
+DEFAULT_KIND_WEIGHTS = {"blob": 1.0}
+
+
+def sample_shape(rng: np.random.Generator, kind: str, cell_range=(27, 1728)) -> np.ndarray:
+    """One shape of `kind` (`SHAPE_KINDS`) with a cell count inside `cell_range`: the blob of `sample_voxel_shape`
+    or a plate, ring or L shape."""
+    if kind == "blob":
+        return sample_voxel_shape(rng, cell_range=cell_range)
+    if kind == "plate":
+        return sample_plate(rng, cell_range)
+    if kind == "ring":
+        return sample_ring(rng, cell_range)
+    if kind == "lshape":
+        return sample_lshape(rng, cell_range)
+    raise ValueError(f"shape kind must be one of {SHAPE_KINDS}, got {kind!r}")
+
+
+def normalise_kind_weights(weights: dict | None) -> dict:
+    """The kinds with positive weight in `SHAPE_KINDS` order, weights scaled to sum to one; None or {} is the
+    default blob-only library. An unknown kind, a negative weight or an all-zero set raises."""
+    weights = dict(weights or DEFAULT_KIND_WEIGHTS)
+    unknown = sorted(set(weights) - set(SHAPE_KINDS))
+    if unknown:
+        raise ValueError(f"unknown shape kinds {unknown}; the kinds are {SHAPE_KINDS}")
+    values = {k: float(weights.get(k, 0.0)) for k in SHAPE_KINDS}
+    total = sum(values.values())
+    if any(v < 0.0 for v in values.values()) or not total > 0.0:
+        raise ValueError(f"shape kind weights must be non-negative with a positive sum, got {weights}")
+    return {k: v / total for k, v in values.items() if v > 0.0}
+
+
 def exposed_faces(occ: np.ndarray) -> list:
     """Quads [4,3] (lattice units) of the exposed voxel faces, for drawing."""
     occ = np.asarray(occ, dtype=bool)
@@ -215,23 +352,43 @@ def face_counts(occ: np.ndarray) -> np.ndarray:
 
 class ShapeLibrary:
     """The fixed shapes of a run (module docstring): `shapes[i]` is a bool occupancy [nx, ny, nz] with id i, drawn in
-    order from `np.random.default_rng(seed)` by `sample_voxel_shape(cell_range=cell_range)`, so equal (size, seed,
-    cell_range) give equal libraries on every process; `cells[i]` is the occupied count."""
+    order from `np.random.default_rng(seed)` by `sample_shape(kinds[i], cell_range=cell_range)`, so equal (size,
+    seed, cell_range, kind_weights) give equal libraries on every process; `cells[i]` is the occupied count and
+    `kinds[i]` the kind. `kind_weights` (`normalise_kind_weights`; default blob only): with more than one kind every
+    shape first draws its kind from the same generator; with one kind nothing is drawn for it."""
 
-    def __init__(self, size: int, seed: int, cell_range=(27, 1728)):
+    def __init__(self, size: int, seed: int, cell_range=(27, 1728), kind_weights: dict | None = None):
         self.size = int(size)
         self.seed = int(seed)
         self.cell_range = (int(cell_range[0]), int(cell_range[1]))
+        self.kind_weights = normalise_kind_weights(kind_weights)
         if self.size <= 0:
             raise ValueError(f"shape library size must be positive, got {size}")
         rng = np.random.default_rng(self.seed)
-        self.shapes = [sample_voxel_shape(rng, cell_range=self.cell_range) for _ in range(self.size)]
+        kinds = tuple(self.kind_weights)
+        p = np.array([self.kind_weights[k] for k in kinds], dtype=float)
+        self.kinds: list[str] = []
+        self.shapes: list[np.ndarray] = []
+        for _ in range(self.size):
+            kind = kinds[0] if len(kinds) == 1 else kinds[int(rng.choice(len(kinds), p=p))]
+            self.kinds.append(kind)
+            self.shapes.append(sample_shape(rng, kind, self.cell_range))
         self.cells = np.array([int(occ.sum()) for occ in self.shapes], dtype=np.int64)
 
     @property
     def key(self) -> tuple:
-        """(size, seed, cell_range): what names the library (`SceneV5.shape_library` records the same three)."""
-        return (self.size, self.seed, self.cell_range)
+        """What names the library: (size, seed, cell_range) for the blob-only library (the v6 key, which the existing
+        records carry); any other weighting adds its (kind, weight) pairs as a fourth entry."""
+        return _library_key(self.size, self.seed, self.cell_range, self.kind_weights)
+
+    @property
+    def record(self) -> dict:
+        """The JSON-ready dict that names the library (`SceneV5.shape_library`): size, seed, cell_range and, unless
+        blob only, kind_weights; `shape_library(**record)` rebuilds it."""
+        record = {"size": self.size, "seed": self.seed, "cell_range": self.cell_range}
+        if self.kind_weights != DEFAULT_KIND_WEIGHTS:
+            record["kind_weights"] = dict(self.kind_weights)
+        return record
 
     def __len__(self) -> int:
         return self.size
@@ -243,9 +400,15 @@ class ShapeLibrary:
 _LIBRARIES: dict[tuple, ShapeLibrary] = {}
 
 
-def shape_library(size: int, seed: int, cell_range=(27, 1728)) -> ShapeLibrary:
-    """The process's library for (size, seed, cell_range), built on the first call and cached."""
-    key = (int(size), int(seed), (int(cell_range[0]), int(cell_range[1])))
+def _library_key(size: int, seed: int, cell_range, kind_weights: dict) -> tuple:
+    """(size, seed, cell_range), plus the normalised (kind, weight) pairs unless the weights are blob only."""
+    base = (int(size), int(seed), (int(cell_range[0]), int(cell_range[1])))
+    return base if kind_weights == DEFAULT_KIND_WEIGHTS else (*base, tuple(kind_weights.items()))
+
+
+def shape_library(size: int, seed: int, cell_range=(27, 1728), kind_weights: dict | None = None) -> ShapeLibrary:
+    """The process's library for (size, seed, cell_range, kind_weights), built on the first call and cached."""
+    key = _library_key(size, seed, cell_range, normalise_kind_weights(kind_weights))
     if key not in _LIBRARIES:
-        _LIBRARIES[key] = ShapeLibrary(*key)
+        _LIBRARIES[key] = ShapeLibrary(size, seed, cell_range, kind_weights)
     return _LIBRARIES[key]
