@@ -442,39 +442,83 @@ def _residual_caption(learned: dict, vbd: dict, before, window: int) -> str:
     return " ".join(parts)
 
 
+# references of the four headline metrics for the "average error" column (Anka, 2026-10-07): the analytic tip of the
+# extension; the converged VBD (100 iterations) for the other three
+ERROR_REFERENCES = {
+    "extension": ("tip_displacement_final", 0.00981),
+    "stretch": ("lateral_contraction", 0.770),
+    "twist": ("min_centre_jacobian_ratio_peak", 0.862),
+    "compression_release": ("length_recovery_ratio", 0.981),
+}
+
+
+def average_error(variant_dir) -> float | None:
+    """Mean over the four scenarios of |value - reference| / |reference| from ``<variant_dir>/<scenario>/metrics.json``
+    (``ERROR_REFERENCES``); None when the directory is missing or any scenario lacks its metric."""
+    if variant_dir is None:
+        return None
+    errors = []
+    for scenario, (key, reference) in ERROR_REFERENCES.items():
+        metrics = report._read_json(Path(variant_dir) / scenario / "metrics.json")
+        value = (metrics or {}).get(key)
+        if value is None:
+            return None
+        errors.append(abs(float(value) - reference) / abs(reference))
+    return float(sum(errors) / len(errors))
+
+
 def load_timing(
-    timing_dir: Path | None, vbd_timing: Path | None, *, learned_iterations=LEARNED_ITERATIONS
+    timing_dir: Path | None,
+    vbd_timing: Path | None,
+    *,
+    learned_iterations=LEARNED_ITERATIONS,
+    accuracy_roots: dict | None = None,
+    vbd_roots: dict | None = None,
 ) -> dict | None:
     """Return the timing table data, or ``None`` when ``timing_dir`` is absent or holds no benchmark.
 
-    Learned rows read ``<timing_dir>[/parity]/lido_K<K>/extension/run.json`` (``timing`` dict); VBD rows read
-    the ``vbd<N>_clamp_only`` (or ``vbd<N>``) entries of ``vbd_timing`` for N in 10, 20, 100, 400 when present in that file.
+    Learned rows read ``<timing_dir>/lido_K<K>/extension/run.json`` and every sub-directory of ``timing_dir`` with
+    such runs (one network each, named by the sub-directory, the run's ``solver`` label in the row); VBD rows read
+    the ``vbd<N>_clamp_only`` (or ``vbd<N>``) entries of ``vbd_timing`` for N in 10, 20, 100, 400 when present.
+    ``accuracy_roots`` maps a sub-directory name to a directory of ``lido_K<K>/<scenario>/metrics.json`` runs and
+    ``vbd_roots`` an iteration count to a ``<scenario>/metrics.json`` directory: they fill the average-error column.
     """
     if timing_dir is None:
         return None
     timing_dir = Path(timing_dir)
     if not timing_dir.is_dir():
         return None
-    base = next((d for d in (timing_dir, timing_dir / "parity") if any(d.glob("lido_K*/extension/run.json"))), None)
-    if base is None:
+    bases = [
+        d
+        for d in (timing_dir, *sorted(c for c in timing_dir.iterdir() if c.is_dir()))
+        if any(d.glob("lido_K*/extension/run.json"))
+    ]
+    if not bases:
         return None
+    accuracy_roots = accuracy_roots or {}
     rows = []
-    for iterations in learned_iterations:
-        run = report._read_json(base / learned_key(iterations) / "extension" / "run.json")
-        timing = (run or {}).get("timing") or {}
-        if timing.get("step_ms_median") is None:
-            continue
-        rows.append(
-            {
-                "variant": learned_key(iterations),
-                "label": f"Learned intrinsic solver, K = {iterations}",
-                "step_ms": float(timing["step_ms_median"]),
-                "per_query_ms": (
-                    None if timing.get("per_query_ms_median") is None else float(timing["per_query_ms_median"])
-                ),
-                "substeps_timed": timing.get("substeps_timed"),
-            }
-        )
+    for base in bases:
+        name = base.name if base != timing_dir else "parity"
+        solver = None
+        for iterations in learned_iterations:
+            run = report._read_json(base / learned_key(iterations) / "extension" / "run.json")
+            timing = (run or {}).get("timing") or {}
+            if timing.get("step_ms_median") is None:
+                continue
+            solver = solver or str((run or {}).get("solver") or "Learned intrinsic solver")
+            acc_root = accuracy_roots.get(name)
+            rows.append(
+                {
+                    "variant": learned_key(iterations) if name == "parity" else f"{name}:{learned_key(iterations)}",
+                    "label": f"{solver}, K = {iterations}",
+                    "average_error": average_error(Path(acc_root) / learned_key(iterations)) if acc_root else None,
+                    "step_ms": float(timing["step_ms_median"]),
+                    "per_query_ms": (
+                        None if timing.get("per_query_ms_median") is None else float(timing["per_query_ms_median"])
+                    ),
+                    "substeps_timed": timing.get("substeps_timed"),
+                }
+            )
     if not rows:
         return None
     vbd_source = None
@@ -487,13 +531,14 @@ def load_timing(
                     {
                         "variant": vbd_key(iterations),
                         "label": f"Newton VBD, {iterations} iterations",
+                        "average_error": average_error((vbd_roots or {}).get(iterations)),
                         "step_ms": float(entry["step_ms_median"]),
                         "per_query_ms": None,
                         "substeps_timed": entry.get("substeps_timed"),
                     }
                 )
                 vbd_source = str(vbd_timing)
-    return {"rows": rows, "learned_source": str(base), "vbd_source": vbd_source}
+    return {"rows": rows, "learned_source": ", ".join(str(b) for b in bases), "vbd_source": vbd_source}
 
 
 def timing_html(timing: dict | None) -> str:
@@ -503,15 +548,22 @@ def timing_html(timing: dict | None) -> str:
     body = []
     for row in timing["rows"]:
         per_query = MISSING if row["per_query_ms"] is None else f"{row['per_query_ms']:.2f} ms"
+        error = row.get("average_error")
+        error_text = MISSING if error is None else f"{100 * error:.1f} %"
         body.append(
-            f"<tr><td>{html.escape(row['label'])}</td><td>{row['step_ms']:.2f} ms</td><td>{html.escape(per_query)}</td></tr>"
+            f"<tr><td>{html.escape(row['label'])}</td><td>{row['step_ms']:.2f} ms</td><td>{html.escape(per_query)}</td>"
+            f"<td>{html.escape(error_text)}</td></tr>"
         )
     return (
         '<article class="card timing" id="timing"><h2>Step timing on an idle GPU</h2>'
         "<p>Median wall time of one substep of the extension scenario (dt = 1/300 s, 4961 corners), measured on an "
         "otherwise idle GPU after warm-up. The learned solver's per-query time is the step time divided by K; "
-        "Newton VBD rows come from its own benchmark of the same beam with the clamp only.</p>"
-        "<table><thead><tr><th>Variant</th><th>Step time (median)</th><th>Per query (median)</th></tr></thead>"
+        "Newton VBD rows come from its own benchmark of the same beam with the clamp only. The average error is the "
+        "mean over the four tests of |value - reference| / |reference| for the headline metric of each test: tip "
+        "displacement against the analytic 9.81 mm, lateral contraction against 0.770, min centre Jacobian at the "
+        "twist peak against 0.862, length recovery against 0.981 (the last three from VBD with 100 iterations).</p>"
+        "<table><thead><tr><th>Variant</th><th>Step time (median)</th><th>Per query (median)</th>"
+        "<th>Average error over the four tests</th></tr></thead>"
         f"<tbody>{''.join(body)}</tbody></table></article>"
     )
 
@@ -641,6 +693,7 @@ def build_site(
     window: int = 10,
     learned_iterations=LEARNED_ITERATIONS,
     vbd_iterations=VBD_ITERATIONS,
+    accuracy_roots: dict | None = None,
 ) -> dict:
     """Write ``index.html``, ``report.json`` and ``plots/residual_<scenario>.png`` into ``site``; return the report."""
     root = Path(root)
@@ -797,7 +850,13 @@ def build_site(
             }
         )
         verdict_items.append((scenario, verdict))
-    timing_data = load_timing(timing, vbd_timing, learned_iterations=learned_iterations)
+    vbd_roots = {10: root / "vbd_iter10", 20: root / "vbd_iter20", 100: root / "vbd", 400: root / "vbd_iter400"}
+    accuracy = dict(accuracy_roots or {})
+    if variants_root is not None:
+        accuracy.setdefault("parity", Path(variants_root))
+    timing_data = load_timing(
+        timing, vbd_timing, learned_iterations=learned_iterations, accuracy_roots=accuracy, vbd_roots=vbd_roots
+    )
     counts = {}
     for _, verdict in verdict_items:
         counts[verdict["status"]] = counts.get(verdict["status"], 0) + 1
@@ -819,9 +878,13 @@ def build_site(
         "scenarios": report_scenarios,
         "verdict_counts": counts,
     }
-    page_sections = [_variants_note(present, learned_iterations, vbd_iterations), *sections, timing_html(timing_data)]
+    page_sections = [_variants_note(present, learned_iterations, vbd_iterations), *sections]
     page = report._page_html(page_sections, verdict_items, checkpoint, vbd_settings, references)
     page = page.replace("</style>", _EXTRA_STYLE + "</style>", 1)
+    # the speed and average-error table is the last thing on the page (Anka, 2026-10-07)
+    tail = '<p><a href="report.json">'
+    card = timing_html(timing_data)
+    page = page.replace(tail, card + tail, 1) if tail in page else page.replace("</body>", card + "</body>", 1)
     temporary = site / "report.json.tmp"
     temporary.write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n")
     temporary.replace(site / "report.json")
@@ -842,6 +905,13 @@ def main(argv=None) -> int:
         "--timing", type=Path, help="idle-GPU timing benchmark root (omit to leave out the timing table)"
     )
     parser.add_argument("--vbd-timing", type=Path, help="vbd_timing.json of the VBD step benchmark")
+    parser.add_argument(
+        "--accuracy",
+        action="append",
+        default=[],
+        metavar="NAME=DIR",
+        help="accuracy runs (lido_K<K>/<scenario>/metrics.json) of a timing sub-directory NAME, for the average-error column",
+    )
     parser.add_argument("--out", type=Path, help="site output directory (default <root>/site)")
     parser.add_argument(
         "--scenarios", nargs="+", choices=sorted(scenarios.SCENARIOS), help="scenario subset in page order"
@@ -863,6 +933,7 @@ def main(argv=None) -> int:
         window=args.window,
         learned_iterations=args.learned_iterations,
         vbd_iterations=args.vbd_iterations,
+        accuracy_roots={a.split("=", 1)[0]: Path(a.split("=", 1)[1]) for a in args.accuracy if "=" in a},
     )
     site = args.root / "site" if args.out is None else args.out
     print(
