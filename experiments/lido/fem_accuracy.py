@@ -36,7 +36,7 @@ import numpy as np
 import torch
 
 from . import hex as hx
-from . import physics, scenes
+from . import physics, rollout, scenes
 from .batch import Batch
 from .capture import CapturedQuery
 from .fusion import Fusion
@@ -480,8 +480,9 @@ def main(argv=None) -> int:
     p.add_argument(
         "--deterministic",
         action="store_true",
-        help="physics.DETERMINISTIC: object sums as float64 cumulative sums and the gathered corner gradient "
-        "instead of atomic adds (2026-10-07); with the Kronecker beam the runs are then bitwise reproducible",
+        help="bitwise reproducible runs (2026-10-07): physics.DETERMINISTIC (object sums as float64 cumulative sums, "
+        "the corner gradient gathered in a fixed order) and torch.compile mode 'default' instead of max-autotune; "
+        "about 1.40 instead of 1.11 ms per query on the beam",
     )
     p.add_argument("--no-compile", action="store_true")
     p.add_argument("--frames", type=int, default=0, help="override the frame count (smoke tests)")
@@ -498,6 +499,7 @@ def main(argv=None) -> int:
     device = torch.device(args.device)
     if args.deterministic:
         physics.DETERMINISTIC = True
+        rollout.COMPILE_MODE = "default"  # max-autotune picks kernels per process and so differs between runs
     net, cfg = load_network(args.checkpoint, device=device)
     CONTACT_CONDITIONING.update(kappa=args.kappa, beta=args.beta, mu_f=args.mu_f)
     ck = torch.load(args.checkpoint, map_location="cpu", weights_only=False)
@@ -508,6 +510,7 @@ def main(argv=None) -> int:
         solver=args.solver_label,
         step_cap=float(net.step_cap),
         deterministic=bool(args.deterministic),
+        compile_mode=None if args.no_compile else rollout.COMPILE_MODE,
     )
     del ck
     out = Path(args.out)
@@ -515,6 +518,7 @@ def main(argv=None) -> int:
         "checkpoint": args.checkpoint,
         "step_cap": float(net.step_cap),
         "deterministic": bool(args.deterministic),
+        "compile_mode": None if args.no_compile else rollout.COMPILE_MODE,
         "runs": [],
     }
     for K in args.iterations:

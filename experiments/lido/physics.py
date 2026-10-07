@@ -41,10 +41,17 @@ def seg_sum_sorted(values: Tensor, offsets: Tensor) -> Tensor:
     """Sum of `values` [n] or [n,k] over the contiguous segments `offsets` [S+1] (corners and cells are grouped by
     object: `Batch.corner_off`, `Batch.cell_off`) as differences of a float64 cumulative sum. No atomics, so bitwise
     reproducible; CUDA-graph safe; the error is about 1e-7 of each segment's own sum (float64 partial sums)."""
-    cs = torch.cumsum(values.to(torch.float64), 0)
-    zero = torch.zeros((1, *values.shape[1:]), dtype=torch.float64, device=values.device)
-    cs = torch.cat([zero, cs])
-    return (cs[offsets[1:]] - cs[offsets[:-1]]).to(values.dtype)
+    v = values.to(torch.float64)
+    if v.dim() == 1:
+        cs = torch.cumsum(v, 0)
+        cs = torch.cat([cs.new_zeros(1), cs])
+        return (cs[offsets[1:]] - cs[offsets[:-1]]).to(values.dtype)
+    # the scan runs along the contiguous axis: a [n,3] scan along dim 0 is 50x slower (3.5 ms at n = 32000)
+    vt = v.reshape(v.shape[0], -1).T.contiguous()  # [k, n]
+    cs = torch.cumsum(vt, 1)
+    cs = torch.cat([cs.new_zeros(cs.shape[0], 1), cs], 1)
+    out = (cs[:, offsets[1:]] - cs[:, offsets[:-1]]).T  # [S, k]
+    return out.reshape(-1, *values.shape[1:]).to(values.dtype)
 
 
 def _seg(values: Tensor, seg: Tensor, offsets: Tensor | None, count: int) -> Tensor:
