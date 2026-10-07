@@ -231,7 +231,10 @@ def build_scene(seq: Sequence, cfg):
 # ----------------------------------------------------------------------------------------------- simulation
 
 
-def load_step(cfg, checkpoint: Path, device: str):
+def load_step(cfg, checkpoint: Path, device: str, translation: str | None = None):
+    """`translation` overrides the run's centroid update for the free bodies: "learned" or "implicit_contact"
+    (2026-10-07: the learned head of v7/v8 drives resting bodies along the floor; the implicit-contact Newton step
+    lets friction stop them). None keeps the run's configuration."""
     from .augment import Augmenter
     from .fusion import Fusion
     from .grid import GridCache
@@ -246,7 +249,7 @@ def load_step(cfg, checkpoint: Path, device: str):
         aug,
         noise_prob=getattr(cfg, "candidate_noise_prob", 0.5),
         noise_range=cfg.candidate_noise_range,
-        translation="learned" if getattr(cfg, "learned_translation", False) else "implicit_contact",
+        translation=translation or ("learned" if getattr(cfg, "learned_translation", False) else "implicit_contact"),
         translation_step_max=getattr(cfg, "translation_step_max", 1.0),
         translation_step_factor=getattr(cfg, "translation_step_factor", 2.0),
         translation_cap_factor=getattr(cfg, "translation_cap_factor", 4.0),
@@ -523,14 +526,14 @@ def run_label(name: str) -> str:
     return name
 
 
-def render_epoch(run: Path, epoch: int, checkpoint: Path, device: str) -> dict:
+def render_epoch(run: Path, epoch: int, checkpoint: Path, device: str, translation: str | None = None) -> dict:
     """Render every sequence of `SEQUENCES` with the checkpoint into <run>/renders/epoch_XXXX/ and write its manifest."""
     from .config import TrainConfig
 
     out = run / "renders" / f"epoch_{epoch:04d}"
     out.mkdir(parents=True, exist_ok=True)
     cfg = TrainConfig.load(str(run / "config.json"))
-    step, grids, aug = load_step(cfg, checkpoint, device)
+    step, grids, aug = load_step(cfg, checkpoint, device, translation)
     title = f"{run_label(run.name)} epoch {epoch}"
     sequences = [render_sequence(seq, cfg, step, grids, aug, device, out, title) for seq in SEQUENCES]
     manifest = {
@@ -720,6 +723,12 @@ def main(argv=None) -> int:
     p.add_argument("--watch", action="store_true", help="keep polling report.json for new epochs to render")
     p.add_argument("--interval", type=float, default=600.0, help="seconds between polls in --watch mode")
     p.add_argument("--publish-slug", default=None, help="publish <run>/renders as this artifact after each render")
+    p.add_argument(
+        "--translation",
+        choices=("learned", "implicit_contact"),
+        default=None,
+        help="override the run's centroid update of the free bodies (default: the run's configuration)",
+    )
     args = p.parse_args(argv)
     run = Path(args.run)
     renders = run / "renders"
@@ -735,7 +744,7 @@ def main(argv=None) -> int:
                 print(f"epoch {epoch}: no checkpoint {checkpoint.name}, skipped", flush=True)
                 continue
             print(f"rendering epoch {epoch} from {checkpoint.name} on {args.device}", flush=True)
-            render_epoch(run, epoch, checkpoint, args.device)
+            render_epoch(run, epoch, checkpoint, args.device, translation=args.translation)
             write_index(run, args.publish_slug, args.every)
             if args.publish_slug:
                 publish(renders, args.publish_slug)
