@@ -224,7 +224,7 @@ Written atomically by `mixed_report.write_progress` on rank 0 at phase changes a
 | `latest_batch_loss` | float or null | – | `updates[-1].loss` | pass | – |
 | `available_K` | list[int] | iterations | headline "K = [...]" | opt, fallback latest epoch row, then `[1]` | R, M |
 | `available_H` | list[int] | steps | headline "H = [...]" | opt, fallback latest epoch row, then `[8]` | R, M |
-| `regime` | dict | – | present only in the `fixed_states` regime: `name`, `stage`, `k_max`, `h_max`, `queries`, `filler_queries` (list[int]), `updates`, plus the trainer's later pass-through keys `step_cap`, `pinned_fraction`, `resting_fraction`, `pre_roll_steps_mean`; preferred over `epochs[-1].regime` for the budget line | opt | R |
+| `regime` | dict | – | present only in the `fixed_states` regime: `name`, `stage`, `k_max`, `h_max`, `queries`, `filler_queries` (list[int]), `updates`, plus the trainer's later pass-through keys `step_cap`, `pinned_fraction`, `resting_fraction`, `pre_roll_steps_mean`, `device_memory_gb`, and the v5 diagnostics `stale_sample_fraction_mean`, `stale_sample_fraction_max`, `pair_overflow_samples` (2026-10-07; also top-level epoch keys next to `scene_regime`); preferred over `epochs[-1].regime` for the budget line | opt | R |
 
 Both example files (`generated/training_v4_20260928/progress.json` and the served 2026-09-27 copy) contain
 exactly these keys; the served copy predates the `regime` block.

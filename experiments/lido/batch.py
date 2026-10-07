@@ -119,6 +119,7 @@ class Batch:
         None  # fusion.BatchedKron | BatchedSparse | False per dtype (the multi-group solve), reset by relayout
     )
     noise_cache: object = None  # augment.Augmenter's padded-lattice tables of the whole batch, reset by relayout
+    lattice_edges: Tensor = None  # [2,L] unique axis edges of the hex cells (physics.lattice_edges), reset by relayout
     # job-constant network cache
     film: tuple = None
     # pinned manipulation (pinning.py, 2026-10-06): per body the pinned corners' rest positions in the body lattice
@@ -286,6 +287,7 @@ class Batch:
         self.static_mesh = None
         self.release_fusion()
         self.noise_cache = None
+        self.lattice_edges = None
         self.film = None
         self._reset_pinning([o for o in range(self.O) if o not in keep])
 

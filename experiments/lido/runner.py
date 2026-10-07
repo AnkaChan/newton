@@ -254,6 +254,12 @@ class SceneRunner:
     its sum of K H), so DDP ranks keep the same number of updates; its forward passes run without gradients, which
     under DDP means no collective. Per scene the summary carries "pre_roll" {steps run, drawn, seconds};
     `epoch_summary` adds pre_roll_steps_mean and pre_roll_seconds.
+
+    Diagnostics (2026-10-07), one host sync each, once per physical step of the training window: `stale_history`
+    holds the fraction of contact samples that left their detection margin by the end of the step
+    (`contact.stale_fraction` at the step's last committed candidate, before `advance`), `overflow_history` the
+    number of samples whose detection dropped candidates (`contact.overflow_count`, at every detection like
+    `pair_history`). `epoch_summary` carries their epoch mean / max / sum.
     """
 
     def __init__(self, cfg, step, aug, grids: GridCache, rank: int, world: int, device, master_seed: int):
@@ -277,6 +283,9 @@ class SceneRunner:
         self.idle_updates = 0  # updates after the rank's queue ran dry
         self.pairs = dict.fromkeys(PAIR_KINDS, 0)  # valid pairs of the current step
         self.pair_history: list = []  # pair counts at every detection of the epoch (the training window's)
+        self.stale_fraction = 0.0  # stale contact samples / contact samples at the end of the last step
+        self.stale_history: list = []  # one fraction per completed physical step of the epoch's training window
+        self.overflow_history: list = []  # samples with dropped candidates at every detection (as pair_history)
         self.scene_summaries: list = []  # scenes_v5.scene_summary of every loaded scene plus its job and pre-roll
         self.pre_roll_max = 0  # the epoch's pre-roll bound: cfg.pre_roll_max_steps at the last growth stage, else 0
         self.pre_roll_seconds = 0.0  # wall time of the epoch's pre-rolls
@@ -299,6 +308,7 @@ class SceneRunner:
         self.pre_roll_truncated = 0
         self.refills = 0
         self.pair_history, self.scene_summaries = [], []
+        self.stale_fraction, self.stale_history, self.overflow_history = 0.0, [], []
         self.pre_rolled: dict = {}
         if self.pre_roll_max > 0:
             self._pre_roll_epoch()
@@ -528,6 +538,12 @@ class SceneRunner:
     def _record_pairs(self) -> None:
         self.pairs = pair_counts(self.batch)
         self.pair_history.append(self.pairs)
+        self.overflow_history.append(contact.overflow_count(self.batch.pairs))
+
+    def _record_stale(self) -> None:
+        """The step's stale-sample fraction at the committed candidate (one host sync; before `advance`)."""
+        self.stale_fraction = float(contact.stale_fraction(self.batch, self.batch.x))
+        self.stale_history.append(self.stale_fraction)
 
     # ----------------------------------------------------------------- commit
     def commit(self, out) -> None:
@@ -547,6 +563,7 @@ class SceneRunner:
             self.load()
             return
         if self.k >= self.job.K:
+            self._record_stale()
             X_p, V_p = b.advance_prescribed(b.active)  # the manipulated pins' next positions (pinning.py)
             self.step.advance(b, b.active, self.gens, prescribed=X_p, prescribed_velocity=V_p)
             self.k = 0
@@ -593,6 +610,13 @@ class SceneRunner:
             "pre_roll_seconds": self.pre_roll_seconds,
             "pre_roll_truncated": self.pre_roll_truncated,
             "refill_scenes": self.refills,
+            # diagnostics (class docstring): stale contact samples per step, samples with dropped candidates
+            "stale_steps": len(self.stale_history),
+            "stale_fraction_mean": float(np.mean(self.stale_history)) if self.stale_history else 0.0,
+            "stale_fraction_max": max(self.stale_history, default=0.0),
+            "pair_overflow_sum": int(sum(self.overflow_history)),
+            "pair_overflow_max": max(self.overflow_history, default=0),
+            "pair_overflow_per_step": list(self.overflow_history),
             "scenes_served": self.scene_summaries,
         }
 

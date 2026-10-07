@@ -9,7 +9,9 @@ v5 scenes (`validate_cheap_v5`, `validate_full_horizon_v5`, design spec section 
 (residual_n: mean of the bodies' free-corner residual norms, energy_joule: sum, penetration_r: max,
 inverted_cells: sum), plus `interbody_penetration_r` (max over the body pairs of relu(r - gap) / r),
 `plane_penetration_r` (the same over the STATIC partners: the plane, the discs and the scene's static faces; the key
-keeps its name for the dashboard), `contact_pairs` counts by kind (static faces included), and in the full horizon the
+keeps its name for the dashboard), `contact_pairs` counts by kind (static faces included), the per-body lattice
+edge-length ratios `edge_ratio_p99` and `edge_ratio_max` (`physics.edge_ratio_stats`: current over rest length of
+the cells' axis edges; 1 at rest, far from 1 where cells stretch or collapse), and in the full horizon the
 `momentum_drift` of a contact-free copy of the first scene (`momentum_drift_check`: plane removed, bodies spread
 far apart; |sum m_i v_i(t) - sum m_i v_i(0) - t M g| / |M g t| over the FREE bodies after the horizon, SI; a pinned
 body hands its momentum to its pins and is left out of the sums).
@@ -137,6 +139,7 @@ def validate_full_horizon(
             en = batch.E * es
             pen = contact.penetration(batch, batch.x)
             inv = physics.inverted_cells(physics.modes_and_center(batch.x, batch)[1], batch)
+            edge_p99, edge_max = physics.edge_ratio_stats(batch, batch.x)
             alive &= torch.isfinite(res) & torch.isfinite(en)
             for o in range(len(chunk)):
                 rows[o].append(
@@ -145,6 +148,8 @@ def validate_full_horizon(
                         "energy_joule": float(en[o]),
                         "penetration_r": float(pen[o]),
                         "inverted_cells": float(inv[o]),
+                        "edge_ratio_p99": float(edge_p99[o]),
+                        "edge_ratio_max": float(edge_max[o]),
                     }
                 )
             if not bool(alive.any()):
@@ -191,13 +196,15 @@ def _release(batch) -> None:
 
 
 def scene_metrics(batch) -> dict:
-    """The scene's metrics at the batch's candidate, aggregated over its bodies in SI (module docstring)."""
+    """The scene's metrics at the batch's candidate, aggregated over its bodies in SI (module docstring); the edge
+    ratios stay per body ([O] lists)."""
     es, fs = energy_scale(batch.material), force_scale(batch.material)
     res = physics.residual(batch.gX, batch) * fs
     en = batch.E * es
     pen = contact.penetration(batch, batch.x)
     inv = physics.inverted_cells(physics.modes_and_center(batch.x, batch)[1], batch)
     by_kind = contact.kind_penetration(batch, batch.x)
+    edge_p99, edge_max = physics.edge_ratio_stats(batch, batch.x)
     finite = bool(torch.isfinite(res).all()) and bool(torch.isfinite(en).all())
     return {
         "residual_n": float(res.mean()),
@@ -207,6 +214,8 @@ def scene_metrics(batch) -> dict:
         "interbody_penetration_r": float(by_kind[contact.KIND_BODY]),
         "plane_penetration_r": float(max(by_kind[0], by_kind[contact.KIND_STATIC])),  # plane, discs, static faces
         "contact_pairs": pair_counts(batch),
+        "edge_ratio_p99": _to_list(edge_p99),
+        "edge_ratio_max": _to_list(edge_max),
         "finite": finite,
     }
 

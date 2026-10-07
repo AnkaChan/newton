@@ -83,6 +83,10 @@ _REGIME_KEYS = (
     "resting_fraction",
     "pre_roll_steps_mean",  # mean inference-only pre-roll steps per scene (v6, 2026-10-02; None in body mode)
     "device_memory_gb",  # rank 0's device memory in use at the end of the epoch (2026-10-03)
+    # diagnostics (2026-10-07; None in body mode): the epoch's stale-sample fraction and dropped-candidate count
+    "stale_sample_fraction_mean",
+    "stale_sample_fraction_max",
+    "pair_overflow_samples",
 )
 
 
@@ -190,13 +194,18 @@ def build_epoch_record(
     full_horizon_validation: dict | None = None,
     rank_diagnostics: list | None = None,
     scene_regime: dict | None = None,
+    stale_sample_fraction_mean: float | None = None,
+    stale_sample_fraction_max: float | None = None,
+    pair_overflow_samples: int | None = None,
 ) -> dict:
     """One row of ``report["epochs"]`` with the dashboard's key names (regime named ``fixed_states``).
 
     ``failures`` may hold FailureRecord dataclasses or dicts; ``updates``, ``resets``, ``failures``,
     ``material_histograms`` and ``rank_diagnostics`` are carried through, the dashboard does not read them.
     ``scene_regime`` (the v5 scene statistics of ``SceneRunner.epoch_summary``) is added as an extra key when given;
-    the dashboard tolerates extra keys.
+    the dashboard tolerates extra keys. The three diagnostics (2026-10-07) sit next to it: the epoch mean and max
+    of the per-step fraction of contact samples that left their detection margin, and the epoch sum of samples
+    whose detection dropped candidates (``SceneRunner``); None when not measured.
     """
     regime = plain(regime) or {}
     record = {
@@ -228,12 +237,24 @@ def build_epoch_record(
     }
     if scene_regime is not None:
         record["scene_regime"] = scene_regime
+    record["stale_sample_fraction_mean"] = stale_sample_fraction_mean
+    record["stale_sample_fraction_max"] = stale_sample_fraction_max
+    record["pair_overflow_samples"] = pair_overflow_samples
     return plain(record)
 
 
 # v5 scene records (validation.py): per-iteration curves summarised like the penetration, and final values.
 SCENE_CURVE_KEYS = ("interbody_penetration_r", "plane_penetration_r")
 PAIR_KEYS = ("total", "plane", "static", "body")  # the summarised pair counts (static = the scene's static faces)
+EDGE_RATIO_KEYS = ("edge_ratio_p99", "edge_ratio_max")  # per-body lattice edge-length ratios (validation.py)
+
+
+def _worst_body(value):
+    """The largest per-body value of a v5 record (a list over the bodies) or the scalar of a body-mode record."""
+    if isinstance(value, list):
+        finite = [float(v) for v in value if _finite(v)]
+        return max(finite) if finite else None
+    return value
 
 
 def _scene_curves(samples: list, iterations: int) -> dict:
@@ -315,7 +336,9 @@ def summarize_full_horizon(samples: list, iterations: int, physical_steps: int, 
     Each sample: ``{seed, physical_records: [H x {residual_n, energy_joule, penetration_r, inverted_cells}],
     survived}``. Final statistics are taken over the survivors' last physical record. v5 scene samples
     (validation.py) add ``interbody_penetration_r``, ``plane_penetration_r`` and ``contact_pairs`` to the records
-    and ``momentum_drift`` to the sample; their final statistics are added when present.
+    and ``momentum_drift`` to the sample; their final statistics are added when present. The lattice edge-length
+    ratios (``edge_ratio_p99``, ``edge_ratio_max``: per body in v5 records, one value in body-mode records) are
+    summarised by their worst body per survivor as ``final_edge_ratio_p99`` / ``final_edge_ratio_max``.
     """
     samples = [plain(s) for s in samples]
     survivors = [s for s in samples if s.get("survived")]
@@ -338,6 +361,9 @@ def summarize_full_horizon(samples: list, iterations: int, physical_steps: int, 
     pairs = [r.get("contact_pairs") for r in finals if isinstance(r.get("contact_pairs"), dict)]
     if pairs:
         out["final_contact_pairs"] = {k: _mean([p.get(k) for p in pairs]) for k in PAIR_KEYS}
+    for key in EDGE_RATIO_KEYS:
+        if any(key in r for r in finals):
+            out[f"final_{key}"] = _stats([_worst_body(r.get(key)) for r in finals], ("mean", "max"))
     if any("momentum_drift" in s for s in samples):
         out["momentum_drift"] = _mean([s.get("momentum_drift") for s in samples])
     out["samples"] = samples

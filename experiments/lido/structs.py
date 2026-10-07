@@ -163,6 +163,9 @@ class Pairs:
     padded: bool = False
     attn_pairs: Tensor | None = None  # [2,P] within-cell token pairs (src, dst) sorted by dst
     attn_offsets: Tensor | None = None  # [Q+1]
+    # diagnostics (2026-10-07): per SAMPLE, whether more candidates passed the keep rule than the k slots kept
+    # (`contact.detect`); None for an empty pair list
+    overflow: Tensor | None = None  # [S] bool
 
     @property
     def count(self) -> int:

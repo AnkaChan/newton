@@ -270,7 +270,8 @@ def surface_quads(batch):
 def simulate(step, batch, steps: int, h: float):
     """Roll `steps` physical steps of `QUERIES_PER_STEP` queries each without noise or gradients. Returns the frames
     (positions in metres every `FRAME_EVERY` steps), per-frame stats (step, max penetration r, inverted cells,
-    contact pairs, body-body pairs), the steps completed and the first step with a non-finite energy (or None)."""
+    contact pairs, body-body pairs, the worst body's P99 and max lattice edge-length ratio:
+    `physics.edge_ratio_stats`), the steps completed and the first step with a non-finite energy (or None)."""
     import torch
 
     from . import contact, physics
@@ -288,6 +289,7 @@ def simulate(step, batch, steps: int, h: float):
                 frames.append((batch.x.detach().cpu().numpy() * h).copy())
                 _, F_center = physics.modes_and_center(batch.x, batch)
                 pairs = batch.pairs
+                edge_p99, edge_max = physics.edge_ratio_stats(batch, batch.x)
                 stats.append(
                     (
                         i,
@@ -295,6 +297,8 @@ def simulate(step, batch, steps: int, h: float):
                         int(physics.inverted_cells(F_center, batch).sum()),
                         int(pairs.count) if pairs is not None else 0,
                         int((pairs.kind == 2).sum()) if pairs is not None and pairs.count else 0,
+                        float(edge_p99.max()),
+                        float(edge_max.max()),
                     )
                 )
             X_p, V_p = batch.advance_prescribed(batch.active)  # manipulated pins of a training-mix scene
@@ -470,6 +474,11 @@ def render_sequence(seq: Sequence, cfg, step, grids, aug, device: str, out: Path
         "final_penetration_r": stats[-1][1] if stats else None,
         "max_inverted_cells": max((s[2] for s in stats), default=None),
         "final_inverted_cells": stats[-1][2] if stats else None,
+        # lattice edge-length ratio of the worst body (current / rest length; 1 at rest), over the frames and at the end
+        "max_edge_ratio_p99": max((s[5] for s in stats), default=None),
+        "max_edge_ratio": max((s[6] for s in stats), default=None),
+        "final_edge_ratio_p99": stats[-1][5] if stats else None,
+        "final_edge_ratio": stats[-1][6] if stats else None,
         "simulate_seconds": round(sim_seconds, 1),
     }
     if frames:
@@ -597,6 +606,9 @@ def sequence_caption(s: dict) -> str:
     pen = s.get("max_penetration_r")
     text += f", max penetration {pen:.2f} r" if isinstance(pen, (int, float)) else ", max penetration —"
     text += f", inverted cells at the end {_esc(s.get('final_inverted_cells'))}"
+    ratio, p99 = s.get("max_edge_ratio"), s.get("max_edge_ratio_p99")
+    if isinstance(ratio, (int, float)) and isinstance(p99, (int, float)):
+        text += f", edge length ratio P99 {p99:.2f} / max {ratio:.2f}"
     return text
 
 

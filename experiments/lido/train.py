@@ -358,6 +358,10 @@ def train(
                             "pinned_fraction": runner.mix.pinned_fraction,
                             "resting_fraction": runner.mix.resting_fraction,
                             "pre_roll_steps_mean": scene_regime["pre_roll_steps_mean"],
+                            # diagnostics (2026-10-07), also in progress.json through the regime block
+                            "stale_sample_fraction_mean": scene_regime["stale_fraction_mean"],
+                            "stale_sample_fraction_max": scene_regime["stale_fraction_max"],
+                            "pair_overflow_samples": scene_regime["pair_overflow_sum"],
                         }
                         if v5
                         else {}
@@ -373,6 +377,9 @@ def train(
                 full_horizon_validation=full,
                 rank_diagnostics=None,
                 scene_regime=scene_regime,
+                stale_sample_fraction_mean=scene_regime["stale_fraction_mean"] if v5 else None,
+                stale_sample_fraction_max=scene_regime["stale_fraction_max"] if v5 else None,
+                pair_overflow_samples=scene_regime["pair_overflow_sum"] if v5 else None,
             )
             report.log_epoch(record)
             save_checkpoint(run_dir / "checkpoints" / "latest.pt", net, opt, epoch, updates_done, best, cfg)

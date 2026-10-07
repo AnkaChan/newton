@@ -342,6 +342,24 @@ def _best_text(best, source):
     return text + "."
 
 
+STEP_MINIMUM_RATIO = 1e-3  # `_step_minimum_warning`: step_size_min below this fraction of the step cap warns
+
+
+def _step_minimum_warning(latest) -> str:
+    """A visible warning line when the latest epoch's smallest per-cell step size (``epochs[-1].step_size_min``)
+    fell below STEP_MINIMUM_RATIO x its step cap (``epochs[-1].regime.step_cap``): the network then holds some
+    cells still. Empty when either value is missing, the cap is not positive, or the ratio holds."""
+    step_min = latest.get("step_size_min")
+    cap = (latest.get("regime") or {}).get("step_cap")
+    if not (_finite(step_min) and _finite(cap)) or cap <= 0 or step_min >= STEP_MINIMUM_RATIO * cap:
+        return ""
+    return (
+        f'<p class="warning">Warning: the step-size minimum of epoch {_text(latest.get("epoch"))} is '
+        f"{step_min:.3g}, below {STEP_MINIMUM_RATIO:g} x the step cap {cap:.3g} (ratio {step_min / cap:.2g}). "
+        f"Some cells receive almost no update.</p>\n"
+    )
+
+
 def _pre_roll_text(config, latest) -> str:
     """One status line on the pre-roll (v6, 2026-10-03, asked for by Anka): the sampling range and the queries per
     step from the config, the latest epoch's mean steps actually run, truncations and refills from its records."""
@@ -695,6 +713,7 @@ def write_mixed_report(output, report, *, updated_at=None):
     counts_k = progress.get("available_K", latest.get("available_K", [1]))
     counts_h = progress.get("available_H", latest.get("available_H", [8]))
     pre_roll_text = _pre_roll_text(config, latest)
+    step_warning_html = _step_minimum_warning(latest)
     loss_plot = _epoch_plot(rows, selection_source=selection_source)
     tick_loss_plot, tick_metric_plot = _tick_plots(report)
     validation_plot = _curve_plot("Validation relative physical energy", relative)
@@ -866,7 +885,8 @@ def write_mixed_report(output, report, *, updated_at=None):
 a{{color:#087c91}}img,svg{{display:block;width:100%;height:auto;background:white;border-radius:12px}}pre{{white-space:pre-wrap;word-break:break-word;font-size:13px}}
 .status{{background:#e6f2f4;padding:18px;border-radius:10px}}h1{{line-height:1.2}}h2{{font-size:22px}}.muted{{color:#526174;font-size:14px}}
 .grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}}.grid.wide{{grid-template-columns:repeat(auto-fill,minmax(480px,1fr))}}figure{{margin:0}}figcaption{{font-size:13px;color:#526174}}#renders img{{border:1px solid #e5eaf2}}
-.legend span{{margin-right:20px}}.failure{{padding:18px;border:1px solid #c63645;border-radius:10px;background:#fff5f5}}code{{font-size:13px}}table{{border-collapse:collapse;width:100%}}td,th{{padding:7px;border-bottom:1px solid #e5eaf2;text-align:left}}details{{margin:18px 0}}summary{{cursor:pointer}}section{{margin:28px 0}}
+.legend span{{margin-right:20px}}.failure{{padding:18px;border:1px solid #c63645;border-radius:10px;background:#fff5f5}}code{{font-size:13px}}
+.warning{{padding:12px 18px;border:2px solid #c63645;border-radius:10px;background:#fff5f5;color:#8a1c27;font-weight:600}}table{{border-collapse:collapse;width:100%}}td,th{{padding:7px;border-bottom:1px solid #e5eaf2;text-align:left}}details{{margin:18px 0}}summary{{cursor:pointer}}section{{margin:28px 0}}
 @media(max-width:600px){{table{{table-layout:fixed;font-size:14px}}td,th{{padding:6px 4px;overflow-wrap:anywhere}}}}
 </style></head><body><main>
 <a href="/artifacts/learned-intrinsic-solver/index.html">← All solver experiments</a>
@@ -875,7 +895,7 @@ a{{color:#087c91}}img,svg{{display:block;width:100%;height:auto;background:white
 {budget_text} and {escape(config.get("validation_count", validation.get("sample_count", "—")))} fixed validation states.{interval_text} {escape(batch_text)}<br>
 Available solver iterations: K = {escape(counts_k)} · Physical timesteps: H = {escape(counts_h)}<br>
 {pre_roll_text}{schedule_text}{origin_text}</p>
-<p>{selection_text}<br>
+{step_warning_html}<p>{selection_text}<br>
 Validation energy: {_number(validation.get("mean_before_joule"))} → {_number(validation.get("mean_after_joule"))} J after one update. Descent: {descent_text}; first-update failures: {escape(validation.get("first_update_failed_count", "Not evaluated"))}; all validation failures: {escape(validation.get("failed_count", "Not evaluated"))}.</p>
 {board_html}
 {renders_html}

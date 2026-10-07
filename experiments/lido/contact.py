@@ -312,6 +312,7 @@ def detect(batch, X: Tensor, V: Tensor, capacity: bool = False) -> Pairs:
             padded=True,
             attn_pairs=layout[2],
             attn_offsets=layout[3],
+            overflow=cand["overflow"],
             **fields,
         )
     sel = ok_all.reshape(-1)  # row-major (sample, partner): samples are sorted by cell, so rows are too
@@ -326,6 +327,7 @@ def detect(batch, X: Tensor, V: Tensor, capacity: bool = False) -> Pairs:
         obj=batch.sample_obj[sample],
         anchor=cand["xs"][sample],
         valid=torch.ones(sample.shape[0], dtype=torch.bool, device=dev),
+        overflow=cand["overflow"],
         **{k: v[sel] for k, v in fields.items()},
     )
 
@@ -471,7 +473,8 @@ def _candidates(batch, X: Tensor, V: Tensor) -> dict:
 
     Returns a dict: ok [S,cols] bool, sample [S,cols], point [S,cols,3], normal [S,cols,3], radius [S,cols], kind
     [S,cols], body [S,cols] (partner object, -2 for a static face, -1 otherwise), face [S,cols] (partner face sample
-    id, static face index, -1) and the sample positions xs [S,3].
+    id, static face index, -1), the sample positions xs [S,3] and overflow [S] bool: more candidates passed the
+    keep rule than the k slots kept, so the detection dropped some (a diagnostic, `Pairs.overflow`; no host sync).
     """
     scene = batch.scene
     dev, dtype = X.device, X.dtype
@@ -530,8 +533,10 @@ def _candidates(batch, X: Tensor, V: Tensor) -> dict:
     total = npts + nstatic + nbody  # candidate columns (a body's own column never fires)
     k = min(M_PAIR, npts + nstatic + max(nbody - 1, 0))
     full = lambda value, dt=dtype: torch.full((S, k), value, dtype=dt, device=dev)  # noqa: E731
+    overflow = torch.zeros(S, dtype=torch.bool, device=dev)
     if k > 0:
         ok = torch.cat([ok_pt, ok_f, ok_b], 1)
+        overflow = ok.sum(1) > k
         dist = torch.cat([dist_pt, dist_f, dist_b], 1).masked_fill(~ok, float("inf"))
         dist_k, idx_k = dist.topk(k, dim=1, largest=False)  # [S,k]
         idx_k = idx_k.masked_fill(~torch.isfinite(dist_k), total).sort(dim=1).values  # by candidate id, dropped last
@@ -588,7 +593,41 @@ def _candidates(batch, X: Tensor, V: Tensor) -> dict:
         "body": body_t,
         "face": face_t,
         "xs": xs,
+        "overflow": overflow,
     }
+
+
+# ------------------------------------------------------------------------------------------------ diagnostics
+def overflow_count(pairs: Pairs | None) -> int:
+    """Number of samples whose detection dropped candidates (`Pairs.overflow`); 0 without pairs. One host sync."""
+    if pairs is None or pairs.overflow is None:
+        return 0
+    return int(pairs.overflow.sum())
+
+
+def stale_samples(batch, x: Tensor) -> tuple[Tensor, Tensor]:
+    """(stale [S] bool, contact [S] bool) at the candidate x for the step's frozen pairs. A contact sample is one
+    with a valid pair. It is stale when it moved further from its position at detection (the sample position at
+    the step-start shape X, `Pairs.anchor`) than the detection margin r + |v_s| of the static partners (`detect`):
+    the frozen pair list may then miss a partner the sample reached, or hold one it left. Both masks are all False
+    without pairs. Tensor ops only, no host sync."""
+    pairs = batch.pairs
+    S, dev = batch.S, x.device
+    contact = torch.zeros(S, dtype=torch.bool, device=dev)
+    if pairs is None or pairs.count == 0:
+        return torch.zeros(S, dtype=torch.bool, device=dev), contact
+    hits = torch.zeros(S, dtype=x.dtype, device=dev).index_add_(0, pairs.sample, pairs.valid.to(x.dtype))
+    contact = hits > 0
+    corners = batch.sample_corners
+    moved = (x.detach()[corners].mean(1) - batch.X[corners].mean(1)).norm(dim=-1)
+    margin = R_SAMPLE + batch.V[corners].mean(1).norm(dim=-1)
+    return contact & (moved > margin), contact
+
+
+def stale_fraction(batch, x: Tensor) -> Tensor:
+    """Fraction [] of the contact samples that are stale at x (`stale_samples`); 0 without contact samples."""
+    stale, contact = stale_samples(batch, x)
+    return stale.sum().to(x.dtype) / contact.sum().to(x.dtype).clamp_min(1.0)
 
 
 # ---------------------------------------------------------------------------------------------- pair geometry

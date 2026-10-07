@@ -161,3 +161,53 @@ def centroid(batch, x: Tensor) -> Tensor:
 
 def inverted_cells(F_center: Tensor, batch) -> Tensor:
     return seg_sum((torch.linalg.det(F_center) <= 0).to(F_center.dtype), batch.cell_obj, batch.O)
+
+
+# ------------------------------------------------------------------------------------------- lattice edge ratio
+# the 12 edges of the unit hex as local corner pairs: corner k = 4 i + 2 j + l, so the x edge is (k, k + 4), the y
+# edge (k, k + 2) and the z edge (k, k + 1)
+HEX_EDGES = torch.tensor(
+    [(k, k + 4) for k in (0, 1, 2, 3)] + [(k, k + 2) for k in (0, 1, 4, 5)] + [(k, k + 1) for k in (0, 2, 4, 6)],
+    dtype=torch.int64,
+)  # [12,2]
+EDGE_RATIO_QUANTILE = 0.99
+
+
+def lattice_edges(batch) -> Tensor:
+    """The unique lattice edges of the batch's hex cells as global corner pairs [2,L] (lower id first, sorted):
+    the 12 axis edges of every cell (`HEX_EDGES`) with the shared ones counted once. Cached on the batch
+    (`Batch.lattice_edges`, reset by `relayout`). One host sync when built (`torch.unique`)."""
+    if batch.lattice_edges is None:
+        pairs = batch.cells[:, HEX_EDGES.to(batch.cells.device)]  # [C,12,2]
+        lo, hi = pairs.min(-1).values.reshape(-1), pairs.max(-1).values.reshape(-1)
+        key = torch.unique(lo * int(batch.N) + hi)
+        batch.lattice_edges = torch.stack([key // int(batch.N), key % int(batch.N)])
+    return batch.lattice_edges
+
+
+def edge_length_ratio(batch, x: Tensor) -> tuple[Tensor, Tensor]:
+    """(ratio [L], body [L]) over the lattice edges at x: the current edge length over the rest length
+    (`batch.rest`; 1 cell on the lattice) and the owning body of every edge."""
+    a, b = lattice_edges(batch)
+    rest = (batch.rest[a] - batch.rest[b]).to(x.dtype).norm(dim=-1)
+    now = (x[a] - x[b]).norm(dim=-1)
+    return now / rest.clamp_min(1e-12), batch.corner_obj[a]
+
+
+def edge_ratio_stats(batch, x: Tensor, quantile: float = EDGE_RATIO_QUANTILE) -> tuple[Tensor, Tensor]:
+    """(P99 [O], max [O]) of the edge-length ratio per body (`edge_length_ratio`). The quantile is the nearest
+    rank round(q (n - 1)) of the body's sorted ratios (n edges). Detached; zeros for a body without edges."""
+    ratio, body = edge_length_ratio(batch, x.detach())
+    O = batch.O
+    zeros = torch.zeros(O, dtype=ratio.dtype, device=x.device)
+    if ratio.numel() == 0:
+        return zeros, zeros.clone()
+    counts = torch.bincount(body, minlength=O)
+    by_ratio = ratio.argsort()  # ascending, then grouped by body with the order kept (stable)
+    order = by_ratio[body[by_ratio].argsort(stable=True)]
+    start = counts.cumsum(0) - counts
+    rank = ((counts - 1).clamp_min(0).to(ratio.dtype) * quantile).round().to(torch.int64)
+    idx = (start + rank).clamp_max(int(ratio.shape[0]) - 1)
+    p99 = torch.where(counts > 0, ratio[order][idx], zeros)
+    mx = zeros.scatter_reduce(0, body, ratio, "amax", include_self=True)
+    return p99, mx
