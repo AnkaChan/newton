@@ -568,28 +568,38 @@ def load_timing(
 TIMING_LAYOUTS = ("rows", "combined")
 
 
-def combined_timing_rows(rows: list) -> tuple[dict, list]:
-    """Per iteration count K, the best step time, the best per-query time and the best average error over every
-    learned network of the timing rows (Anka, 2026-10-07: one "learned solver" in the table), and the VBD rows."""
+def combined_timing_rows(rows: list, error_from: str | None = None) -> tuple[dict, list]:
+    """Per iteration count K, the best step time and the best per-query time over every learned network of the
+    timing rows (Anka, 2026-10-07: one "learned solver" in the table), and the VBD rows. The average error comes
+    from the network `error_from` ("parity" for the rows without a prefix, else the timing sub-directory name);
+    without it, the best error over the networks."""
     learned: dict = {}
     vbd = []
     for row in rows:
-        m = re.search(r"lido_K(\d+)$", row["variant"])
+        m = re.search(r"^(?:([^:]+):)?lido_K(\d+)$", row["variant"])
         if m is None:
             vbd.append(row)
             continue
-        k = int(m.group(1))
+        network, k = m.group(1) or "parity", int(m.group(2))
         best = learned.setdefault(k, {"step_ms": None, "per_query_ms": None, "average_error": None})
-        for key in ("step_ms", "per_query_ms", "average_error"):
+        for key in ("step_ms", "per_query_ms"):
             value = row.get(key)
             if value is not None and (best[key] is None or value < best[key]):
                 best[key] = value
+        error = row.get("average_error")
+        if error is not None:
+            if error_from is None:
+                if best["average_error"] is None or error < best["average_error"]:
+                    best["average_error"] = error
+            elif network == error_from:
+                best["average_error"] = error
     return dict(sorted(learned.items())), vbd
 
 
-def _combined_timing_table(rows: list) -> str:
-    """Metrics as rows, solvers as columns: the learned solver per K (best of the measured networks), then VBD."""
-    learned, vbd = combined_timing_rows(rows)
+def _combined_timing_table(rows: list, error_from: str | None = None) -> str:
+    """Metrics as rows, solvers as columns: the learned solver per K (best time of the measured networks, the error
+    of `error_from` or the best), then VBD."""
+    learned, vbd = combined_timing_rows(rows, error_from)
     head = ['<th class="metric"></th>']
     head += [_cell("th", f"K = {k}", ["divider"] if i == 0 else []) for i, k in enumerate(learned)]
     head += [
@@ -620,7 +630,7 @@ def _combined_timing_table(rows: list) -> str:
     return f'<table class="variants timing-combined"><thead>{groups}<tr>{"".join(head)}</tr></thead><tbody>{"".join(lines)}</tbody></table>'
 
 
-def timing_html(timing: dict | None, layout: str = "rows") -> str:
+def timing_html(timing: dict | None, layout: str = "rows", error_from: str | None = None) -> str:
     """Return the timing card, or an empty string without timing data. `layout` "rows": one row per measured
     network and K; "combined" (Anka, 2026-10-07): metrics as rows and one learned-solver column per K that shows
     the best step time and the best average error over the measured networks, then the VBD columns."""
@@ -635,8 +645,12 @@ def timing_html(timing: dict | None, layout: str = "rows") -> str:
             "mean over the four tests of |value - reference| / |reference| for the headline metric of each test: tip "
             "displacement against the analytic 9.81 mm, lateral contraction against 0.770, min centre Jacobian at the "
             "twist peak against 0.862, length recovery against 0.981 (the last three from VBD with 100 iterations). "
-            "Each learned-solver column shows the best time and the best error measured at that iteration count.</p>"
-            f"{_combined_timing_table(timing['rows'])}</article>"
+            + (
+                "Each learned-solver column shows the best time measured at that iteration count."
+                if error_from
+                else "Each learned-solver column shows the best time and the best error measured at that iteration count."
+            )
+            + f"</p>{_combined_timing_table(timing['rows'], error_from)}</article>"
         )
     body = []
     for row in timing["rows"]:
@@ -788,6 +802,7 @@ def build_site(
     vbd_iterations=VBD_ITERATIONS,
     accuracy_roots: dict | None = None,
     timing_layout: str = "rows",
+    timing_error_from: str | None = None,
 ) -> dict:
     """Write ``index.html``, ``report.json`` and ``plots/residual_<scenario>.png`` into ``site``; return the report."""
     root = Path(root)
@@ -979,7 +994,7 @@ def build_site(
     page = page.replace("</style>", _EXTRA_STYLE + "</style>", 1)
     # the speed and average-error table is the last thing on the page (Anka, 2026-10-07)
     tail = '<p><a href="report.json">'
-    card = timing_html(timing_data, timing_layout)
+    card = timing_html(timing_data, timing_layout, timing_error_from)
     page = page.replace(tail, card + tail, 1) if tail in page else page.replace("</body>", card + "</body>", 1)
     temporary = site / "report.json.tmp"
     temporary.write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n")
@@ -1007,6 +1022,13 @@ def main(argv=None) -> int:
         help="'rows': one row per network and K; 'combined': metrics as rows, one learned-solver column per K with "
         "the best time and error over the measured networks, then VBD (Anka, 2026-10-07)",
     )
+    parser.add_argument(
+        "--timing-error-from",
+        default=None,
+        metavar="NAME",
+        help="combined layout: take the average-error row from this network ('parity' or a timing sub-directory "
+        "name) instead of the best over the networks",
+    )
     parser.add_argument("--vbd-timing", type=Path, help="vbd_timing.json of the VBD step benchmark")
     parser.add_argument(
         "--accuracy",
@@ -1031,6 +1053,7 @@ def main(argv=None) -> int:
         timing=args.timing,
         vbd_timing=args.vbd_timing,
         timing_layout=args.timing_layout,
+        timing_error_from=args.timing_error_from,
         site=args.out,
         names=args.scenarios,
         campaign=args.campaign,

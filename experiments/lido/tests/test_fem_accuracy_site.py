@@ -97,6 +97,15 @@ class TestRows(unittest.TestCase):
         for text in ("parity", "v8"):
             self.assertNotIn(text, page)
         self.assertIn("<td", site.timing_html({"rows": rows}))  # the row layout still works
+        parity_errors, _ = site.combined_timing_rows(rows, error_from="parity")
+        self.assertEqual(parity_errors[2]["average_error"], 0.095)
+        self.assertEqual(parity_errors[8]["average_error"], 0.004)
+        self.assertEqual(parity_errors[2]["step_ms"], 4.7)  # the times stay the best over the networks
+        page_parity = site.timing_html({"rows": rows}, "combined", error_from="parity")
+        self.assertIn("9.5 %", page_parity)
+        self.assertNotIn("11.4 %", page_parity)
+        self.assertIn("best time measured", page_parity)
+        self.assertNotIn("best error", page_parity)
 
     def test_missing_variants_show_a_dash_and_never_crash(self):
         variants = {
