@@ -33,6 +33,7 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -564,10 +565,79 @@ def load_timing(
     return {"rows": rows, "learned_source": ", ".join(str(b) for b in bases), "vbd_source": vbd_source}
 
 
-def timing_html(timing: dict | None) -> str:
-    """Return the timing card, or an empty string without timing data."""
+TIMING_LAYOUTS = ("rows", "combined")
+
+
+def combined_timing_rows(rows: list) -> tuple[dict, list]:
+    """Per iteration count K, the best step time, the best per-query time and the best average error over every
+    learned network of the timing rows (Anka, 2026-10-07: one "learned solver" in the table), and the VBD rows."""
+    learned: dict = {}
+    vbd = []
+    for row in rows:
+        m = re.search(r"lido_K(\d+)$", row["variant"])
+        if m is None:
+            vbd.append(row)
+            continue
+        k = int(m.group(1))
+        best = learned.setdefault(k, {"step_ms": None, "per_query_ms": None, "average_error": None})
+        for key in ("step_ms", "per_query_ms", "average_error"):
+            value = row.get(key)
+            if value is not None and (best[key] is None or value < best[key]):
+                best[key] = value
+    return dict(sorted(learned.items())), vbd
+
+
+def _combined_timing_table(rows: list) -> str:
+    """Metrics as rows, solvers as columns: the learned solver per K (best of the measured networks), then VBD."""
+    learned, vbd = combined_timing_rows(rows)
+    head = ['<th class="metric"></th>']
+    head += [_cell("th", f"K = {k}", ["divider"] if i == 0 else []) for i, k in enumerate(learned)]
+    head += [
+        _cell("th", f"{html.escape(r['label']).replace('Newton VBD, ', '')}", ["divider"] if i == 0 else [])
+        for i, r in enumerate(vbd)
+    ]
+    groups = (
+        f'<tr><th class="metric"></th><th colspan="{len(learned)}" class="group divider">Learned solver, iterations per substep</th>'
+        + (f'<th colspan="{len(vbd)}" class="group divider">Newton VBD, iterations per substep</th>' if vbd else "")
+        + "</tr>"
+    )
+
+    def fmt(value, kind):
+        if value is None:
+            return MISSING
+        return f"{100 * value:.1f} %" if kind == "error" else f"{value:.2f} ms"
+
+    lines = []
+    for label, key, kind in (
+        ("Step time per substep (median)", "step_ms", "ms"),
+        ("Time per iteration (median)", "per_query_ms", "ms"),
+        ("Average error over the four tests", "average_error", "error"),
+    ):
+        cells = [f'<th class="metric">{label}</th>']
+        cells += [_cell("td", fmt(b[key], kind), ["divider"] if i == 0 else []) for i, b in enumerate(learned.values())]
+        cells += [_cell("td", fmt(r.get(key), kind), ["divider"] if i == 0 else []) for i, r in enumerate(vbd)]
+        lines.append("<tr>" + "".join(cells) + "</tr>")
+    return f'<table class="variants timing-combined"><thead>{groups}<tr>{"".join(head)}</tr></thead><tbody>{"".join(lines)}</tbody></table>'
+
+
+def timing_html(timing: dict | None, layout: str = "rows") -> str:
+    """Return the timing card, or an empty string without timing data. `layout` "rows": one row per measured
+    network and K; "combined" (Anka, 2026-10-07): metrics as rows and one learned-solver column per K that shows
+    the best step time and the best average error over the measured networks, then the VBD columns."""
     if not timing or not timing.get("rows"):
         return ""
+    if layout == "combined":
+        return (
+            '<article class="card timing" id="timing"><h2>Step timing on an idle GPU</h2>'
+            "<p>Median wall time of one substep of the extension scenario (dt = 1/300 s, 4961 corners), measured on an "
+            "otherwise idle GPU after warm-up. The learned solver's time per iteration is the step time divided by K; "
+            "Newton VBD comes from its own benchmark of the same beam with the clamp only. The average error is the "
+            "mean over the four tests of |value - reference| / |reference| for the headline metric of each test: tip "
+            "displacement against the analytic 9.81 mm, lateral contraction against 0.770, min centre Jacobian at the "
+            "twist peak against 0.862, length recovery against 0.981 (the last three from VBD with 100 iterations). "
+            "Each learned-solver column shows the best time and the best error measured at that iteration count.</p>"
+            f"{_combined_timing_table(timing['rows'])}</article>"
+        )
     body = []
     for row in timing["rows"]:
         per_query = MISSING if row["per_query_ms"] is None else f"{row['per_query_ms']:.2f} ms"
@@ -717,6 +787,7 @@ def build_site(
     learned_iterations=LEARNED_ITERATIONS,
     vbd_iterations=VBD_ITERATIONS,
     accuracy_roots: dict | None = None,
+    timing_layout: str = "rows",
 ) -> dict:
     """Write ``index.html``, ``report.json`` and ``plots/residual_<scenario>.png`` into ``site``; return the report."""
     root = Path(root)
@@ -908,7 +979,7 @@ def build_site(
     page = page.replace("</style>", _EXTRA_STYLE + "</style>", 1)
     # the speed and average-error table is the last thing on the page (Anka, 2026-10-07)
     tail = '<p><a href="report.json">'
-    card = timing_html(timing_data)
+    card = timing_html(timing_data, timing_layout)
     page = page.replace(tail, card + tail, 1) if tail in page else page.replace("</body>", card + "</body>", 1)
     temporary = site / "report.json.tmp"
     temporary.write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n")
@@ -928,6 +999,13 @@ def main(argv=None) -> int:
     parser.add_argument("--vbd-residuals", type=Path, help="directory with vbd_iter<N>/<scenario>/residuals.npz")
     parser.add_argument(
         "--timing", type=Path, help="idle-GPU timing benchmark root (omit to leave out the timing table)"
+    )
+    parser.add_argument(
+        "--timing-layout",
+        choices=TIMING_LAYOUTS,
+        default="rows",
+        help="'rows': one row per network and K; 'combined': metrics as rows, one learned-solver column per K with "
+        "the best time and error over the measured networks, then VBD (Anka, 2026-10-07)",
     )
     parser.add_argument("--vbd-timing", type=Path, help="vbd_timing.json of the VBD step benchmark")
     parser.add_argument(
@@ -952,6 +1030,7 @@ def main(argv=None) -> int:
         vbd_residuals=args.vbd_residuals,
         timing=args.timing,
         vbd_timing=args.vbd_timing,
+        timing_layout=args.timing_layout,
         site=args.out,
         names=args.scenarios,
         campaign=args.campaign,

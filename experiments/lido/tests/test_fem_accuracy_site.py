@@ -37,6 +37,67 @@ def _extension_metrics(tip: float, volume: float = 1.004, jacobian: float = 1.0)
 
 
 class TestRows(unittest.TestCase):
+    def test_combined_timing_table(self):
+        """The combined layout (Anka, 2026-10-07) rotates the table and shows one learned solver per K with the best
+        time and the best error over the measured networks; no network name appears."""
+        rows = [
+            {
+                "variant": "lido_K2",
+                "label": "parity, K = 2",
+                "average_error": 0.095,
+                "step_ms": 5.1,
+                "per_query_ms": 1.7,
+            },
+            {
+                "variant": "v8:lido_K2",
+                "label": "v8, K = 2",
+                "average_error": 0.114,
+                "step_ms": 4.7,
+                "per_query_ms": 1.47,
+            },
+            {
+                "variant": "lido_K8",
+                "label": "parity, K = 8",
+                "average_error": 0.004,
+                "step_ms": 15.3,
+                "per_query_ms": 1.63,
+            },
+            {
+                "variant": "v8:lido_K8",
+                "label": "v8, K = 8",
+                "average_error": 0.014,
+                "step_ms": 13.5,
+                "per_query_ms": 1.40,
+            },
+            {
+                "variant": "vbd_iter10",
+                "label": "Newton VBD, 10 iterations",
+                "average_error": 0.379,
+                "step_ms": 3.17,
+                "per_query_ms": None,
+            },
+        ]
+        learned, vbd = site.combined_timing_rows(rows)
+        self.assertEqual(list(learned), [2, 8])
+        self.assertEqual(learned[2], {"step_ms": 4.7, "per_query_ms": 1.47, "average_error": 0.095})
+        self.assertEqual(learned[8], {"step_ms": 13.5, "per_query_ms": 1.40, "average_error": 0.004})
+        self.assertEqual([r["variant"] for r in vbd], ["vbd_iter10"])
+        page = site.timing_html({"rows": rows}, "combined")
+        for text in (
+            "Learned solver, iterations per substep",
+            "K = 2",
+            "K = 8",
+            "10 iterations",
+            "4.70 ms",
+            "13.50 ms",
+        ):
+            self.assertIn(text, page)
+        for text in ("1.40 ms", "0.4 %", "9.5 %", "37.9 %", "Step time per substep"):
+            self.assertIn(text, page)
+        for text in ("parity", "v8"):
+            self.assertNotIn(text, page)
+        self.assertIn("<td", site.timing_html({"rows": rows}))  # the row layout still works
+
     def test_missing_variants_show_a_dash_and_never_crash(self):
         variants = {
             "lido_K2": None,
