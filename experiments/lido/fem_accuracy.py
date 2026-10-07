@@ -496,10 +496,11 @@ def main(argv=None) -> int:
         checkpoint_epoch=ck.get("epoch"),
         checkpoint_sha256=hashlib.sha256(Path(args.checkpoint).read_bytes()).hexdigest(),
         solver=args.solver_label,
+        step_cap=float(net.step_cap),
     )
     del ck
     out = Path(args.out)
-    summary = {"checkpoint": args.checkpoint, "runs": []}
+    summary = {"checkpoint": args.checkpoint, "step_cap": float(net.step_cap), "runs": []}
     for K in args.iterations:
         for name in args.scenarios:
             sc = SCENARIOS[name]

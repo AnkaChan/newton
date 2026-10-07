@@ -3,9 +3,11 @@
 
 """rollout(): documented keys and shapes, npz round trip with the renderer's keys, fresh net = free fall."""
 
+import json
 import os
 import tempfile
 import unittest
+from pathlib import Path
 
 import numpy as np
 import torch
@@ -100,6 +102,52 @@ class TestRollout(unittest.TestCase):
         self.assertEqual(cfg2.to_dict(), cfg.to_dict())
         for a, b in zip(net.state_dict().values(), net2.state_dict().values(), strict=True):
             self.assertTrue(torch.equal(a, b))
+
+    def test_load_network_restores_the_trained_step_cap(self):
+        """`Net.step_cap` is a non-persistent buffer: the loader takes the saved float, else the epoch record of the
+        run's report.json, else the ramp formula at the saved state, else the full cap (pre-ramp checkpoints)."""
+        from experiments.lido.train import step_cap
+
+        net, cfg = load_network(None, overrides=SMALL)
+        base = {"network_state": net.state_dict(), "config": cfg.to_dict(), "epoch": 3}
+        net2, _ = load_network({**base, "step_cap": 0.02, "step_cap_state": {"advanced": 1, "last_metric": None}})
+        self.assertAlmostEqual(float(net2.step_cap), 0.02)
+        net3, _ = load_network(base)
+        self.assertAlmostEqual(float(net3.step_cap), cfg.max_step_size)
+        net4, _ = load_network({**base, "step_cap_state": {"advanced": 2, "last_metric": None}})
+        self.assertAlmostEqual(float(net4.step_cap), step_cap(cfg, 2))
+        self.assertLess(step_cap(cfg, 2), cfg.max_step_size)
+        with tempfile.TemporaryDirectory() as d:
+            run = Path(d)
+            (run / "checkpoints").mkdir()
+            path = run / "checkpoints" / "epoch_0003.pt"
+            torch.save({**base, "step_cap_state": {"advanced": 2, "last_metric": None}}, path)
+            (run / "report.json").write_text(
+                json.dumps(
+                    {
+                        "epochs": [
+                            {"epoch": 2, "regime": {"step_cap": 0.5}},
+                            {"epoch": 3, "regime": {"step_cap": 0.0123}},
+                        ]
+                    }
+                )
+            )
+            net5, _ = load_network(str(path))
+            self.assertAlmostEqual(float(net5.step_cap), 0.0123)
+
+    def test_save_checkpoint_records_the_step_cap(self):
+        from experiments.lido.train import save_checkpoint
+
+        net, cfg = load_network(None, overrides=SMALL)
+        net.step_cap.fill_(0.0175)
+        opt = torch.optim.AdamW(net.parameters(), lr=1e-4)
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "epoch_0001.pt"
+            save_checkpoint(path, net, opt, 1, 10, None, cfg)
+            ck = torch.load(path, map_location="cpu", weights_only=False)
+            self.assertAlmostEqual(ck["step_cap"], 0.0175)
+            net2, _ = load_network(str(path))
+            self.assertAlmostEqual(float(net2.step_cap), 0.0175)
 
 
 if __name__ == "__main__":

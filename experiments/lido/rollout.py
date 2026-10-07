@@ -13,8 +13,10 @@ object's origin. The npz written by `save_npz` carries the keys the old `render_
 from __future__ import annotations
 
 import argparse
+import json
 import time
 import warnings
+from pathlib import Path
 
 import numpy as np
 import torch
@@ -77,6 +79,36 @@ def load_checkpoint(checkpoint: str | dict | None) -> dict | None:
     return torch.load(checkpoint, map_location="cpu", weights_only=False)
 
 
+def checkpoint_step_cap(ck: dict, cfg: TrainConfig, path: str | None = None) -> float:
+    """The per-cell step cap the checkpoint's weights trained with.
+
+    `Net.step_cap` is a non-persistent buffer that the trainer ramps per epoch (config `step_cap_start`,
+    `step_cap_ramp_epochs`, gated on the selection metric), so `load_state_dict` leaves it at `max_step_size`.
+    Order of the sources: the checkpoint's own `step_cap` (saved since 2026-10-07); the `step_cap` of the epoch's
+    record in the run's report.json next to the checkpoints directory; the ramp formula at the saved
+    `step_cap_state` (at most one gate ahead of the trained value); `cfg.max_step_size` for checkpoints from
+    before the ramp existed (no `step_cap_state`), which trained with the full cap.
+    """
+    if ck.get("step_cap") is not None:
+        return float(ck["step_cap"])
+    state = ck.get("step_cap_state")
+    if state is None:
+        return float(cfg.max_step_size)
+    if path is not None and ck.get("epoch") is not None:
+        report = Path(path).resolve().parent.parent / "report.json"
+        if report.is_file():
+            try:
+                for e in json.loads(report.read_text()).get("epochs", []):
+                    cap = (e.get("regime") or {}).get("step_cap", e.get("step_cap"))  # report.py: regime.step_cap
+                    if e.get("epoch") == ck["epoch"] and cap is not None:
+                        return float(cap)
+            except (OSError, ValueError):
+                pass
+    from .train import step_cap  # lazy: train imports the whole training stack
+
+    return float(step_cap(cfg, int(state.get("advanced", cfg.step_cap_ramp_epochs))))
+
+
 def load_network(
     checkpoint: str | dict | None, cfg: TrainConfig | None = None, overrides: dict | None = None, device="cpu"
 ) -> tuple[Net, TrainConfig]:
@@ -84,7 +116,7 @@ def load_network(
 
     `cfg` replaces the checkpoint's config; `overrides` are applied on top of whichever config is used. The saved
     state goes through `network.adapt_state_dict` (pre-v7 token width, parameters the checkpoint lacks; a warning
-    names the latter).
+    names the latter). `Net.step_cap` is set to the cap the weights trained with (`checkpoint_step_cap`).
     """
     ck = load_checkpoint(checkpoint)
     if cfg is None:
@@ -104,6 +136,7 @@ def load_network(
                 f"checkpoint lacks {len(missing)} parameter(s), kept at their fresh init: {missing}", stacklevel=2
             )
         net.load_state_dict(state)
+        net.step_cap.fill_(checkpoint_step_cap(ck, cfg, checkpoint if isinstance(checkpoint, str) else None))
     return net.to(device).eval(), cfg
 
 

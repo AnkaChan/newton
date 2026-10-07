@@ -232,18 +232,13 @@ def build_scene(seq: Sequence, cfg):
 
 
 def load_step(cfg, checkpoint: Path, device: str):
-    import torch
-
     from .augment import Augmenter
     from .fusion import Fusion
     from .grid import GridCache
-    from .network import Net
+    from .rollout import load_network
     from .step import Step
 
-    state = torch.load(checkpoint, map_location=device, weights_only=False)
-    net = Net.from_config(cfg).to(device)
-    net.load_state_dict(state["network_state"])
-    net.eval()
+    net, _cfg = load_network(str(checkpoint), cfg=cfg, device=device)  # restores the trained step cap
     grids, aug = GridCache(device), Augmenter(device)
     step = Step(
         net,

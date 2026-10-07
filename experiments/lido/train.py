@@ -82,6 +82,9 @@ def save_checkpoint(path: Path, net, opt, epoch: int, updates: int, best: dict |
             "feature_schema_version": cfg.feature_schema_version,
             "git_sha": git_sha(),
             "step_cap_state": dict(STEP_CAP_STATE),
+            # the ramped per-cell cap the weights trained with: a non-persistent buffer, so load_state_dict
+            # cannot restore it (rollout.load_network does, 2026-10-07)
+            "step_cap": float(unwrap(net).step_cap),
         },
         tmp,
     )
