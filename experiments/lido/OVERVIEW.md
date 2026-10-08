@@ -547,8 +547,9 @@ uses `translation_mode scaled`.
   the head cannot move it. `render_scenes --translation implicit_contact` shows the floor behaviour without the head.
 - Pre-roll cost. Every scene of the rank's queue is pre-rolled at the epoch start with the epoch-start weights,
   `runner.py:325`. On rank 0 this took 29 to 49 percent of the epoch wall time over epochs 7 to 16, see the table.
-  Component profile of 2026-10-08: `generated/profile_iteration_20261008/README.md` (one pre-roll query 80 ms on a
-  128k-cell scene, 104 s per scene, 90 scenes per rank per epoch). `pre_roll_exempt_manipulated` is off, so every scene pays it.
+  Component profile of 2026-10-08: `experiments/lido/docs/profile_20261008.md` (one pre-roll query 80 ms on a
+  128k-cell scene, 104 s per scene, 90 scenes per rank per epoch; one training update 150 ms, the edge chain 43 %
+  of it). `pre_roll_exempt_manipulated` is off, so every scene pays it.
 - Frozen pairs. The pair list is frozen per step; a translation larger than the detection margin can leave a sample
   without its partner, spec section 13. `stale_sample_fraction_mean` measures it; it reads about 1e-6 in v8.
 - Epochs 10 and 11 lost a goal scene; epoch 14's metric jumped to 1830 N; both are visible in the table and not yet
