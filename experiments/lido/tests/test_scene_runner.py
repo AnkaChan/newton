@@ -568,3 +568,112 @@ class TestRefill(unittest.TestCase):
         for _ in range(again.U):
             again.commit(step.query(again.batch))
         self.assertEqual([s["seed"] for s in again.scene_summaries], [s["seed"] for s in runner.scene_summaries])
+
+
+class TestContinueFailedJobs(unittest.TestCase):
+    """`continue_failed_jobs` (2026-10-08): a failed scene's job continues on a replacement scene, a spare pre-rolled
+    at the epoch start (`spare_scene_count`) or a fresh scene pre-rolled inline; k and h carry on, the queue ends
+    exactly at U, nothing refills. `scene_cfg` has two growth stages of one epoch each: epoch 2 pre-rolls."""
+
+    def _cfg(self, **kw):
+        return scene_cfg(**{"continue_failed_jobs": True, "pre_roll_max_steps": 3, "pre_roll_queries": 2, **kw})
+
+    @staticmethod
+    def _fail(runner, step):
+        out = step.query(runner.batch)
+        out.E_after = out.E_after.clone()
+        out.E_after[0] = float("nan")
+        runner.commit(out)
+
+    @staticmethod
+    def _serve_rest(runner, step):
+        served = 0
+        while runner.update < runner.U:
+            served += int(runner.job is not None)
+            runner.commit(step.query(runner.batch))
+        return served
+
+    def test_spare_replaces_the_failed_scene_and_the_job_continues(self):
+        cfg = self._cfg(spare_scene_count=1)
+        runner, step = make_runner_cpu(cfg)
+        runner.start_epoch(2)
+        spare = runner._spare_seed(0)
+        self.assertEqual((runner.spares_warmed, list(runner.spares)), (1, [spare]))
+        self.assertIn(spare, runner.pre_rolled)
+        first, U, failed_scene = runner.job, runner.U, runner.scene.seed
+        self._fail(runner, step)
+        self.assertEqual([f.kind for f in runner.failures], ["non_finite"])
+        self.assertEqual(runner.job, J.Job(spare, first.K, first.H))  # the same job on the spare scene
+        self.assertEqual(runner.scene.seed, S.epoch_scene_seed(2, spare))
+        self.assertEqual((runner.k, runner.h), (1, 0) if first.K > 1 else (0, 1))  # k, h carry on
+        self.assertEqual((runner.replacements, runner.replacements_inline, len(runner.spares)), (1, 0, 0))
+        self.assertTrue(torch.isfinite(runner.batch.E).all())
+        last = runner.scene_summaries[-1]
+        self.assertEqual((last["replacement_for"], last["spare"], last["refill"]), (failed_scene, True, False))
+        self.assertEqual(last["pre_roll"]["steps"], last["pre_roll"]["drawn"])  # the spare's epoch-start pre-roll
+        served = 1 + self._serve_rest(runner, step)
+        self.assertEqual((served, runner.update), (U, U))  # every update trains: the queue ends exactly at U
+        self.assertIsNone(runner.job)
+        self.assertEqual((runner.idle_updates, runner.refills), (0, 0))
+        summary = runner.epoch_summary()
+        self.assertEqual(
+            (summary["replacement_scenes"], summary["replacement_scenes_inline"], summary["spare_scenes_unused"]),
+            (1, 0, 0),
+        )
+        self.assertEqual(summary["scenes"], cfg.scene_count + 1)
+
+    def test_without_a_spare_the_replacement_pre_rolls_inline(self):
+        cfg = self._cfg(spare_scene_count=0)
+        runner, step = make_runner_cpu(cfg)
+        runner.start_epoch(2)
+        self.assertEqual(runner.spares_warmed, 0)
+        first, U, failed_scene = runner.job, runner.U, runner.scene.seed
+        self._fail(runner, step)
+        self.assertEqual(runner.job, J.Job(cfg.scene_count + 1, first.K, first.H))  # the first fresh seed
+        self.assertEqual((runner.replacements, runner.replacements_inline), (1, 1))
+        last = runner.scene_summaries[-1]
+        self.assertEqual((last["replacement_for"], last["spare"], last["refill"]), (failed_scene, False, False))
+        self.assertEqual(last["pre_roll"]["steps"], last["pre_roll"]["drawn"])  # pre-rolled inline, fully
+        served = 1 + self._serve_rest(runner, step)
+        self.assertEqual(served, U)
+        self.assertIsNone(runner.job)
+        self.assertEqual((runner.idle_updates, runner.refills, runner.fresh_draws), (0, 0, 1))
+
+    def test_replacement_in_a_stage_without_pre_roll(self):
+        cfg = self._cfg(spare_scene_count=1)
+        runner, step = make_runner_cpu(cfg)
+        runner.start_epoch(1)  # first stage: no pre-roll, so no spares; a replacement is a fresh scene, no pre-roll
+        self.assertEqual((runner.pre_roll_max, runner.spares_warmed), (0, 0))
+        first, U = runner.job, runner.U
+        self._fail(runner, step)
+        self.assertEqual((runner.job.K, runner.job.H), (first.K, first.H))
+        self.assertEqual(runner.scene_summaries[-1]["pre_roll"]["steps"], 0)
+        self.assertEqual(1 + self._serve_rest(runner, step), U)
+        self.assertEqual(runner.idle_updates, 0)
+
+    def test_pre_roll_failure_at_the_epoch_start_takes_a_spare(self):
+        cfg = self._cfg(spare_scene_count=1)
+        jobs = J.sample_epoch_jobs(MASTER, 2, cfg)
+        target = J.assign(jobs, 1, 1)[0][0][0]  # the first queued job
+        runner, step = make_runner_cpu(cfg)
+        original = runner._warm_up
+
+        def failing_warm_up(job, scene=None):
+            return "non_finite" if job.seed == target.seed else original(job, scene)
+
+        runner._warm_up = failing_warm_up
+        runner.start_epoch(2)
+        spare = runner._spare_seed(0)
+        self.assertEqual((runner.substitutions, list(runner.spares)), (1, []))
+        queued = [runner.job, *runner.queue]
+        self.assertIn(J.Job(spare, target.K, target.H), queued)
+        self.assertNotIn(target, queued)
+        self.assertEqual(runner.U, sum(j.K * j.H for j in jobs))  # the slot kept its updates
+        self.assertEqual(self._serve_rest(runner, step), runner.U)
+        self.assertEqual(runner.idle_updates, 0)
+
+    def test_spares_need_the_continuation(self):
+        cfg = scene_cfg(continue_failed_jobs=False, spare_scene_count=2, pre_roll_max_steps=3, pre_roll_queries=2)
+        runner, _step = make_runner_cpu(cfg)
+        runner.start_epoch(2)
+        self.assertEqual((runner.spares_warmed, list(runner.spares)), (0, []))

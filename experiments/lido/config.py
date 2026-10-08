@@ -172,6 +172,14 @@ class TrainConfig:
     # body's motion clock starts at the first training step anyway). True skips the pre-roll of scenes that hold a
     # hanging or manipulated body (the first v8 epochs ran so; with ~110 clamped bodies per scene that exempted all).
     pre_roll_exempt_manipulated: bool = False
+    # a scene that fails (non-finite energy, deep penetration) is replaced by a fresh scene that continues the same
+    # job: the same K and the remaining physical steps, so the GPU process keeps its update count U and never
+    # refills; off: the job is forfeited and the next queued scene loads (the v8 behaviour) (2026-10-08)
+    continue_failed_jobs: bool = False
+    # scenes pre-rolled per GPU process at the epoch start, beyond the queue, as ready replacements for failed
+    # scenes (continue_failed_jobs): a replacement from a spare costs a scene build, not a pre-roll while the other
+    # GPU processes wait; past the spares a replacement pre-rolls inline (2026-10-08)
+    spare_scene_count: int = 0
     world_well: bool = True  # four static walls around the placement footprint; the ground plane stays the floor
     well_margin_cells: float = 2.0  # the walls stand this many cells outside the footprint
     well_height_m: float = 1.5
