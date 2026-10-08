@@ -87,7 +87,13 @@ _REGIME_KEYS = (
     "stale_sample_fraction_mean",
     "stale_sample_fraction_max",
     "pair_overflow_samples",
+    # diagnostic (2026-10-08; None without the learned translation or a resting floor body): the epoch's mean and max
+    # horizontal shift the learned translation gave the resting floor bodies, cells per query
+    "translation_rest_bias_mean",
+    "translation_rest_bias_max",
 )
+# the full-horizon records' keys of the same diagnostic (validation.scene_metrics, per physical step)
+REST_BIAS_KEYS = ("translation_rest_bias_mean", "translation_rest_bias_max")
 
 
 # ----------------------------------------------------------------------------- plain values and files
@@ -197,6 +203,8 @@ def build_epoch_record(
     stale_sample_fraction_mean: float | None = None,
     stale_sample_fraction_max: float | None = None,
     pair_overflow_samples: int | None = None,
+    translation_rest_bias_mean: float | None = None,
+    translation_rest_bias_max: float | None = None,
 ) -> dict:
     """One row of ``report["epochs"]`` with the dashboard's key names (regime named ``fixed_states``).
 
@@ -205,7 +213,10 @@ def build_epoch_record(
     ``scene_regime`` (the v5 scene statistics of ``SceneRunner.epoch_summary``) is added as an extra key when given;
     the dashboard tolerates extra keys. The three diagnostics (2026-10-07) sit next to it: the epoch mean and max
     of the per-step fraction of contact samples that left their detection margin, and the epoch sum of samples
-    whose detection dropped candidates (``SceneRunner``); None when not measured.
+    whose detection dropped candidates (``SceneRunner``); None when not measured. ``translation_rest_bias_mean`` /
+    ``translation_rest_bias_max`` (2026-10-08) are the epoch's mean and max horizontal shift the learned translation
+    gave the resting floor bodies, cells per query (``SceneRunner``); None without the learned translation or a
+    resting body.
     """
     regime = plain(regime) or {}
     record = {
@@ -240,6 +251,8 @@ def build_epoch_record(
     record["stale_sample_fraction_mean"] = stale_sample_fraction_mean
     record["stale_sample_fraction_max"] = stale_sample_fraction_max
     record["pair_overflow_samples"] = pair_overflow_samples
+    record["translation_rest_bias_mean"] = translation_rest_bias_mean
+    record["translation_rest_bias_max"] = translation_rest_bias_max
     return plain(record)
 
 
@@ -338,7 +351,11 @@ def summarize_full_horizon(samples: list, iterations: int, physical_steps: int, 
     (validation.py) add ``interbody_penetration_r``, ``plane_penetration_r`` and ``contact_pairs`` to the records
     and ``momentum_drift`` to the sample; their final statistics are added when present. The lattice edge-length
     ratios (``edge_ratio_p99``, ``edge_ratio_max``: per body in v5 records, one value in body-mode records) are
-    summarised by their worst body per survivor as ``final_edge_ratio_p99`` / ``final_edge_ratio_max``.
+    summarised by their worst body per survivor as ``final_edge_ratio_p99`` / ``final_edge_ratio_max``. The learned
+    translation's shift of the resting floor bodies (``translation_rest_bias_mean`` / ``translation_rest_bias_max``
+    per record, cells per query, 2026-10-08) is summarised over ALL records of all samples: the mean of the per-step
+    means and the max of the per-step maxes, both None when no record carries a value (no learned translation, or no
+    resting floor body at any step).
     """
     samples = [plain(s) for s in samples]
     survivors = [s for s in samples if s.get("survived")]
@@ -366,6 +383,10 @@ def summarize_full_horizon(samples: list, iterations: int, physical_steps: int, 
             out[f"final_{key}"] = _stats([_worst_body(r.get(key)) for r in finals], ("mean", "max"))
     if any("momentum_drift" in s for s in samples):
         out["momentum_drift"] = _mean([s.get("momentum_drift") for s in samples])
+    records = [r for s in samples for r in (s.get("physical_records") or [])]
+    mean_key, max_key = REST_BIAS_KEYS
+    out[mean_key] = _mean([r.get(mean_key) for r in records])
+    out[max_key] = _stats([r.get(max_key) for r in records], ("max",))["max"]
     out["samples"] = samples
     return out
 

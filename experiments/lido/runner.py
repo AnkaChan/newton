@@ -17,7 +17,7 @@ from collections import deque
 import numpy as np
 import torch
 
-from . import contact, scenes, scenes_v5
+from . import contact, physics, scenes, scenes_v5
 from .batch import Batch
 from .grid import GridCache
 from .jobs import assign, growth_stage, sample_epoch_jobs, sample_scene_spec, sample_scene_specs
@@ -259,7 +259,11 @@ class SceneRunner:
     holds the fraction of contact samples that left their detection margin by the end of the step
     (`contact.stale_fraction` at the step's last committed candidate, before `advance`), `overflow_history` the
     number of samples whose detection dropped candidates (`contact.overflow_count`, at every detection like
-    `pair_history`). `epoch_summary` carries their epoch mean / max / sum.
+    `pair_history`). `epoch_summary` carries their epoch mean / max / sum. `translation_rest_history` (2026-10-08,
+    learned translation only) holds per step the (sum, count, max) over the resting floor bodies of the horizontal
+    shift the learned translation gave them at the step's last query (`physics.resting_translation_totals`, one
+    host sync, before `advance`); `epoch_summary` turns it into `translation_rest_bias_mean` (the mean over all
+    resting bodies of all steps) and `translation_rest_bias_max`, cells per query, None without a resting body.
     """
 
     def __init__(self, cfg, step, aug, grids: GridCache, rank: int, world: int, device, master_seed: int):
@@ -286,6 +290,9 @@ class SceneRunner:
         self.stale_fraction = 0.0  # stale contact samples / contact samples at the end of the last step
         self.stale_history: list = []  # one fraction per completed physical step of the epoch's training window
         self.overflow_history: list = []  # samples with dropped candidates at every detection (as pair_history)
+        # (sum, count, max) per completed physical step of the learned translation's horizontal shift of the resting
+        # floor bodies (class docstring); stays empty with the Newton centroid targets
+        self.translation_rest_history: list = []
         self.scene_summaries: list = []  # scenes_v5.scene_summary of every loaded scene plus its job and pre-roll
         self.pre_roll_max = 0  # the epoch's pre-roll bound: cfg.pre_roll_max_steps at the last growth stage, else 0
         self.pre_roll_seconds = 0.0  # wall time of the epoch's pre-rolls
@@ -309,6 +316,7 @@ class SceneRunner:
         self.refills = 0
         self.pair_history, self.scene_summaries = [], []
         self.stale_fraction, self.stale_history, self.overflow_history = 0.0, [], []
+        self.translation_rest_history = []
         self.pre_rolled: dict = {}
         if self.pre_roll_max > 0:
             self._pre_roll_epoch()
@@ -545,6 +553,16 @@ class SceneRunner:
         self.stale_fraction = float(contact.stale_fraction(self.batch, self.batch.x))
         self.stale_history.append(self.stale_fraction)
 
+    def _record_translation_rest(self) -> None:
+        """The step's (sum, count, max) of the learned translation's horizontal shift over the resting floor bodies
+        at the committed candidate (`physics.resting_translation_totals`; one host sync; before `advance`). Nothing
+        is recorded when the batch holds no learned shift (the Newton centroid targets)."""
+        b = self.batch
+        if b.last_translation is None:
+            return
+        total, count, peak = physics.resting_translation_totals(b, b.x).tolist()
+        self.translation_rest_history.append((float(total), int(round(count)), float(peak)))
+
     # ----------------------------------------------------------------- commit
     def commit(self, out) -> None:
         b = self.batch
@@ -564,6 +582,7 @@ class SceneRunner:
             return
         if self.k >= self.job.K:
             self._record_stale()
+            self._record_translation_rest()
             X_p, V_p = b.advance_prescribed(b.active)  # the manipulated pins' next positions (pinning.py)
             self.step.advance(b, b.active, self.gens, prescribed=X_p, prescribed_velocity=V_p)
             self.k = 0
@@ -580,6 +599,8 @@ class SceneRunner:
         """The epoch's scene statistics for the run record."""
         hist = self.pair_history
         n = max(1, len(hist))
+        rest = self.translation_rest_history
+        rest_bodies = sum(count for _, count, _ in rest)
         return {
             "scenes": self.loaded_jobs,
             "pinned_fraction": self.mix.pinned_fraction,
@@ -617,6 +638,12 @@ class SceneRunner:
             "pair_overflow_sum": int(sum(self.overflow_history)),
             "pair_overflow_max": max(self.overflow_history, default=0),
             "pair_overflow_per_step": list(self.overflow_history),
+            # the learned translation's horizontal shift of the resting floor bodies (class docstring), cells per
+            # query: the mean over all resting bodies of all steps and the max; None without a resting body
+            "translation_rest_steps": len(rest),
+            "translation_rest_bodies": rest_bodies,
+            "translation_rest_bias_mean": sum(total for total, _, _ in rest) / rest_bodies if rest_bodies else None,
+            "translation_rest_bias_max": max((peak for _, count, peak in rest if count), default=None),
             "scenes_served": self.scene_summaries,
         }
 

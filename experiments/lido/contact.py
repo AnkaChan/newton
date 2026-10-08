@@ -74,6 +74,7 @@ RADIUS_CHANNEL_CAP = 10.0  # cap of the r_p / r token channel
 BODY_SIGN_RAYS = 3  # rays of the sign-parity classification per mesh query (odd; Warp's default is 1)
 KIND_BODY = 2  # the reserved slot of the kind one-hot
 KIND_STATIC = 1  # the static-partner slot of the kind one-hot: discs and static faces
+KIND_PLANE = 0  # the plane slot of the kind one-hot (the scene's floor)
 PARTNER_STATIC = -2  # `Pairs.partner_body` of a static-face pair (-1: plane or disc, >= 0: the partner body)
 STATIC_RADIUS = R_SAMPLE * RADIUS_CHANNEL_CAP  # `Pairs.radius` of a static face: the token channel r_p / r at its cap
 FACE_TIE_TOL = 1e-5  # faces whose closest points are this close (relative) count as ties in the detection

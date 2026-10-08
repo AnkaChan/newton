@@ -243,3 +243,47 @@ def edge_ratio_stats(batch, x: Tensor, quantile: float = EDGE_RATIO_QUANTILE) ->
     p99 = torch.where(counts > 0, ratio[order][idx], zeros)
     mx = zeros.scatter_reduce(0, body, ratio, "amax", include_self=True)
     return p99, mx
+
+
+# ------------------------------------------------------------------------------------ learned translation at rest
+# `resting_translation_bias`: a free body whose centroid moved less than this many cells in the last physical step
+# (|c(X) - c(X_prev)|) counts as resting
+REST_SPEED_THRESHOLD = 1e-3
+UP_AXIS = 1  # y is up: the horizontal components of a world vector are x and z
+
+
+def resting_translation_bias(batch, x: Tensor, speed_threshold: float = REST_SPEED_THRESHOLD) -> tuple[Tensor, Tensor]:
+    """(horizontal [O], resting [O] bool): the horizontal norm of the learned translation's last shift per body and
+    the mask of the resting floor bodies (diagnostic of 2026-10-08).
+
+    `horizontal` is the norm of the x and z components (y is up, `UP_AXIS`) of `batch.last_translation`, the shift
+    t = c_t - c(x) in world cells that `Step.learned_centroid_target` kept at the last query; zeros when the batch
+    holds no shift (no learned translation, or no query yet). A body is a resting floor body when it is free, owns
+    at least one valid plane pair (`Pairs.kind == contact.KIND_PLANE`) and its step-start centroid moved less than
+    `speed_threshold` cells in the last step, |c(X) - c(X_prev)| by `centroid`. A learned shift on such a body has
+    no physical cause: it makes the body slide. `x` is the candidate the shift belongs to; it sets the dtype and
+    the device of the result. Tensor ops only, no host synchronisation."""
+    O, dev, dtype = batch.O, x.device, x.dtype
+    t = batch.last_translation
+    if t is None:
+        horizontal = torch.zeros(O, dtype=dtype, device=dev)
+    else:
+        planar = [a for a in range(3) if a != UP_AXIS]
+        horizontal = t.detach()[:, planar].to(dtype).norm(dim=-1)
+    on_plane = torch.zeros(O, dtype=torch.bool, device=dev)
+    pairs = batch.pairs
+    if pairs is not None and pairs.count > 0:
+        plane = (pairs.valid & (pairs.kind == _contact.KIND_PLANE)).to(torch.int64)
+        on_plane = torch.zeros(O, dtype=torch.int64, device=dev).index_add_(0, pairs.obj, plane) > 0
+    speed = (centroid(batch, batch.X) - centroid(batch, batch.X_prev)).norm(dim=-1)
+    resting = batch.free_objects & on_plane & (speed < speed_threshold)
+    return horizontal, resting
+
+
+def resting_translation_totals(batch, x: Tensor, speed_threshold: float = REST_SPEED_THRESHOLD) -> Tensor:
+    """[3] = (sum, count, max) of `resting_translation_bias`'s horizontal shift over the resting floor bodies, one
+    tensor so a caller reads the three numbers with one host transfer (`SceneRunner`). The max is 0 when no body
+    rests (the count is then 0 too)."""
+    horizontal, resting = resting_translation_bias(batch, x, speed_threshold)
+    masked = horizontal.masked_fill(~resting, 0.0)
+    return torch.stack([masked.sum(), resting.sum().to(masked.dtype), masked.max()])

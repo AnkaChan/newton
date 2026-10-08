@@ -360,6 +360,37 @@ def _step_minimum_warning(latest) -> str:
     )
 
 
+TRANSLATION_REST_BIAS_LIMIT = 1e-3  # `_translation_rest_bias_line`: a mean shift above this (cells per query) warns
+
+
+def _translation_rest_bias_line(latest) -> str:
+    """One line on the learned translation's shift of the resting floor bodies in the latest epoch (2026-10-08):
+    the training window's ``translation_rest_bias_mean`` / ``translation_rest_bias_max`` of the epoch record and,
+    when present, the same keys of its ``full_horizon_validation``, in cells per query. A warning line when the
+    training mean or the validation mean exceeds TRANSLATION_REST_BIAS_LIMIT: bodies that rest on the floor then
+    slide. Empty when the epoch carries no value (no learned translation, or no resting body)."""
+    full = latest.get("full_horizon_validation") or {}
+    train_mean, train_max = latest.get("translation_rest_bias_mean"), latest.get("translation_rest_bias_max")
+    full_mean, full_max = full.get("translation_rest_bias_mean"), full.get("translation_rest_bias_max")
+    if not any(_finite(v) for v in (train_mean, train_max, full_mean, full_max)):
+        return ""
+    parts = []
+    if _finite(train_mean) or _finite(train_max):
+        parts.append(f"training mean {_number(train_mean)} / max {_number(train_max)}")
+    if _finite(full_mean) or _finite(full_max):
+        parts.append(f"full-horizon validation mean {_number(full_mean)} / max {_number(full_max)}")
+    text = (
+        f"Learned translation at rest, epoch {_text(latest.get('epoch'))}: horizontal shift of the resting floor "
+        f"bodies {'; '.join(parts)} cells per query."
+    )
+    if any(_finite(v) and v > TRANSLATION_REST_BIAS_LIMIT for v in (train_mean, full_mean)):
+        return (
+            f'<p class="warning">Warning: {text} The mean is above {TRANSLATION_REST_BIAS_LIMIT:g} cells per '
+            f"query: resting bodies slide.</p>\n"
+        )
+    return f'<p class="muted">{text}</p>\n'
+
+
 def _pre_roll_text(config, latest) -> str:
     """One status line on the pre-roll (v6, 2026-10-03, asked for by Anka): the sampling range and the queries per
     step from the config, the latest epoch's mean steps actually run, truncations and refills from its records."""
@@ -713,7 +744,7 @@ def write_mixed_report(output, report, *, updated_at=None):
     counts_k = progress.get("available_K", latest.get("available_K", [1]))
     counts_h = progress.get("available_H", latest.get("available_H", [8]))
     pre_roll_text = _pre_roll_text(config, latest)
-    step_warning_html = _step_minimum_warning(latest)
+    step_warning_html = _step_minimum_warning(latest) + _translation_rest_bias_line(latest)
     loss_plot = _epoch_plot(rows, selection_source=selection_source)
     tick_loss_plot, tick_metric_plot = _tick_plots(report)
     validation_plot = _curve_plot("Validation relative physical energy", relative)

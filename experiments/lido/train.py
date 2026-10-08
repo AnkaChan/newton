@@ -387,6 +387,9 @@ def train(
                             "stale_sample_fraction_mean": scene_regime["stale_fraction_mean"],
                             "stale_sample_fraction_max": scene_regime["stale_fraction_max"],
                             "pair_overflow_samples": scene_regime["pair_overflow_sum"],
+                            # the learned translation's shift of the resting floor bodies (2026-10-08)
+                            "translation_rest_bias_mean": scene_regime["translation_rest_bias_mean"],
+                            "translation_rest_bias_max": scene_regime["translation_rest_bias_max"],
                         }
                         if v5
                         else {}
@@ -405,6 +408,8 @@ def train(
                 stale_sample_fraction_mean=scene_regime["stale_fraction_mean"] if v5 else None,
                 stale_sample_fraction_max=scene_regime["stale_fraction_max"] if v5 else None,
                 pair_overflow_samples=scene_regime["pair_overflow_sum"] if v5 else None,
+                translation_rest_bias_mean=scene_regime["translation_rest_bias_mean"] if v5 else None,
+                translation_rest_bias_max=scene_regime["translation_rest_bias_max"] if v5 else None,
             )
             report.log_epoch(record)
             save_checkpoint(run_dir / "checkpoints" / "latest.pt", net, opt, epoch, updates_done, best, cfg)

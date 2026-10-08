@@ -126,6 +126,7 @@ All 74 config keys present in the example are dumped verbatim; the remainder are
 | `epochs[].regime.filler_queries` | list[int] or int | queries | per-rank fillers; summed if a list | opt | R |
 | `epochs[].regime.updates` | int | updates/rank | Adam updates per rank | opt | R, C |
 | `epochs[].regime.pre_roll_steps_mean` | float or null | physical steps | mean inference-only pre-roll steps per scene of the epoch (v5 scenes at the growth table's last stage, Anka 2026-10-02; null in body mode) | pass | – |
+| `epochs[].translation_rest_bias_mean` / `_max` (also `epochs[].regime.*`) | float or null | cells per query | the epoch's mean and max horizontal shift the learned translation gave the resting floor bodies in the training window (`SceneRunner`, 2026-10-08); null without the learned translation or a resting body. The latest row feeds the "Learned translation at rest" line; a mean above `TRANSLATION_REST_BIAS_LIMIT` (0.001) renders it as a warning | opt (no line) | R |
 | `epochs[].validation` | dict or null | – | cheap validation summary; `null` = skipped epoch (gap in plots, blank CSV cells). The most recent non-null row feeds the "Latest validation" section. | opt | R, C |
 | `epochs[].validation.mean_normalized_loss` | float | – | first-update objective on fixed seeds | opt | R |
 | `epochs[].validation.descent_rate` | float | fraction 0–1 | share of validation queries whose energy fell after one update (plotted x100) | opt | R |
@@ -156,6 +157,7 @@ All 74 config keys present in the example are dumped verbatim; the remainder are
 | `epochs[].full_horizon_validation.final_free_force_residual_norm_n.mean` / `.median` / `.max` | float | N | residual after the last physical step; `.mean` is the square marker in the selection panel | opt | R |
 | `epochs[].full_horizon_validation.final_energy_joule.mean` | float | J | final energy | opt | R |
 | `epochs[].full_horizon_validation.final_max_penetration_r.mean` / `.max` | float | multiples of r | final deepest penetration | opt | R |
+| `epochs[].full_horizon_validation.translation_rest_bias_mean` / `_max` | float or null | cells per query | the learned translation's horizontal shift of the resting floor bodies over all physical steps of all held-out scenes (mean of the per-step means, max of the per-step maxes; `validation.scene_metrics`, 2026-10-08); null without the learned translation or a resting body. Shown in the "Learned translation at rest" line of the latest epoch and part of its warning rule | opt | R |
 | `epochs[].full_horizon_validation.selection.metric` | float | N | full-horizon selection metric | opt | R, C (`full_horizon_selection_metric`) |
 | `epochs[].full_horizon_validation.selection.eligible` | bool | – | eligibility | opt | R, C (`full_horizon_selection_eligible`) |
 
@@ -224,7 +226,7 @@ Written atomically by `mixed_report.write_progress` on rank 0 at phase changes a
 | `latest_batch_loss` | float or null | – | `updates[-1].loss` | pass | – |
 | `available_K` | list[int] | iterations | headline "K = [...]" | opt, fallback latest epoch row, then `[1]` | R, M |
 | `available_H` | list[int] | steps | headline "H = [...]" | opt, fallback latest epoch row, then `[8]` | R, M |
-| `regime` | dict | – | present only in the `fixed_states` regime: `name`, `stage`, `k_max`, `h_max`, `queries`, `filler_queries` (list[int]), `updates`, plus the trainer's later pass-through keys `step_cap`, `pinned_fraction`, `resting_fraction`, `pre_roll_steps_mean`, `device_memory_gb`, and the v5 diagnostics `stale_sample_fraction_mean`, `stale_sample_fraction_max`, `pair_overflow_samples` (2026-10-07; also top-level epoch keys next to `scene_regime`); preferred over `epochs[-1].regime` for the budget line | opt | R |
+| `regime` | dict | – | present only in the `fixed_states` regime: `name`, `stage`, `k_max`, `h_max`, `queries`, `filler_queries` (list[int]), `updates`, plus the trainer's later pass-through keys `step_cap`, `pinned_fraction`, `resting_fraction`, `pre_roll_steps_mean`, `device_memory_gb`, and the v5 diagnostics `stale_sample_fraction_mean`, `stale_sample_fraction_max`, `pair_overflow_samples` (2026-10-07) and `translation_rest_bias_mean`, `translation_rest_bias_max` (2026-10-08; all also top-level epoch keys next to `scene_regime`); preferred over `epochs[-1].regime` for the budget line | opt | R |
 
 Both example files (`generated/training_v4_20260928/progress.json` and the served 2026-09-27 copy) contain
 exactly these keys; the served copy predates the `regime` block.

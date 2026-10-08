@@ -120,6 +120,11 @@ class Batch:
     )
     noise_cache: object = None  # augment.Augmenter's padded-lattice tables of the whole batch, reset by relayout
     lattice_edges: Tensor = None  # [2,L] unique axis edges of the hex cells (physics.lattice_edges), reset by relayout
+    # diagnostics (2026-10-08): the learned translation's shift t = c_t - c(x) of the last query [O,3], world cells,
+    # detached; zero for pinned bodies and for bodies without contact cells (Step.learned_centroid_target). None
+    # before the first query and with the Newton centroid targets; rebound every query, not a static buffer of the
+    # captured query (capture.py); reset by relayout. Read by physics.resting_translation_bias
+    last_translation: Tensor = None
     # (offsets [N+1], order [8C]): the corner -> cell-slot incidence of the hex cells, sorted by corner
     # (energy_kernel.corner_incidence, the deterministic gradient assembly), reset by relayout
     corner_incidence: tuple = None
@@ -291,6 +296,7 @@ class Batch:
         self.release_fusion()
         self.noise_cache = None
         self.lattice_edges = None
+        self.last_translation = None
         self.corner_incidence = None
         self.film = None
         self._reset_pinning([o for o in range(self.O) if o not in keep])

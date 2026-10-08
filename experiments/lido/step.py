@@ -177,7 +177,8 @@ class Step:
         out = self.net(feats, batch.edges, batch.edge_offsets, batch.cell_obj)
         dm_world = torch.einsum("cab,cvb->cva", R, out.step[:, None, None] * out.corr)
         if self.translation == "learned":
-            c_t, picard = self.learned_centroid_target(batch, x, out)  # always called: DDP needs its parameters used
+            # always called: DDP needs its parameters used; keeps the shift c_t - c(x) in `batch.last_translation`
+            c_t, picard = self.learned_centroid_target(batch, x, out)
         else:
             c_t, picard = self.centroid_target(batch, x) if batch.any_free else (None, None)
         d = self.fusion.fuse(batch, hx.modes_to_gauss(dm_world, batch.hc), centroid_target=c_t)
@@ -202,7 +203,11 @@ class Step:
         `global_translation.GlobalTranslation` from the embeddings of the cells that hold contact tokens and from
         their kinematics in the body frame; bodies without contact cells (and pinned bodies) get t = 0, so a body
         in free flight keeps the inertial target exactly. Differentiable in the module's parameters through the
-        fusion's centroid completion (the features are detached). The Picard constant is still recorded."""
+        fusion's centroid completion (the features are detached). The Picard constant is still recorded.
+
+        Diagnostic (2026-10-08): the shift t = c_t - c(x_k) [O,3] (world cells; zero for the bodies that get t = 0)
+        is kept detached as `batch.last_translation` (a tensor rebind, no host synchronisation), the source of
+        `physics.resting_translation_bias`."""
         from .global_translation import contact_cells  # local import: the module is optional (v7)
 
         net = _unwrap(self.net)
@@ -223,7 +228,9 @@ class Step:
         cap = self.translation_cap_factor * net.step_cap.to(raw.dtype)
         t_body = raw / torch.sqrt(1.0 + (raw * raw).sum(-1, keepdim=True)) * cap
         t_world = torch.einsum("oab,ob->oa", batch.R_ref.to(raw.dtype), t_body)
-        c_t = c_x + t_world.masked_fill(~batch.free_objects[:, None], 0.0)
+        shift = t_world.masked_fill(~batch.free_objects[:, None], 0.0)
+        c_t = c_x + shift
+        batch.last_translation = shift.detach()
         return c_t, picard
 
     @torch.no_grad()

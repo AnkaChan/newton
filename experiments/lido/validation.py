@@ -198,9 +198,24 @@ def _release(batch) -> None:
         torch.cuda.empty_cache()
 
 
+def resting_translation_record(batch) -> dict:
+    """`translation_rest_bias_mean` / `translation_rest_bias_max`: the mean and the max over the batch's resting
+    floor bodies (`physics.resting_translation_bias`) of the horizontal shift the learned translation gave them at
+    the last query, in cells per query; both None without a learned translation (`batch.last_translation` is None)
+    or without a resting floor body."""
+    if batch.last_translation is None:
+        return {"translation_rest_bias_mean": None, "translation_rest_bias_max": None}
+    horizontal, resting = physics.resting_translation_bias(batch, batch.x)
+    bias = horizontal[resting]
+    if bias.numel() == 0:
+        return {"translation_rest_bias_mean": None, "translation_rest_bias_max": None}
+    return {"translation_rest_bias_mean": float(bias.mean()), "translation_rest_bias_max": float(bias.max())}
+
+
 def scene_metrics(batch) -> dict:
     """The scene's metrics at the batch's candidate, aggregated over its bodies in SI (module docstring); the edge
-    ratios stay per body ([O] lists)."""
+    ratios stay per body ([O] lists); the learned translation's shift of the resting floor bodies
+    (`resting_translation_record`, cells per query) is None without a learned translation or a resting body."""
     es, fs = energy_scale(batch.material), force_scale(batch.material)
     res = physics.residual(batch.gX, batch) * fs
     en = batch.E * es
@@ -210,6 +225,7 @@ def scene_metrics(batch) -> dict:
     edge_p99, edge_max = physics.edge_ratio_stats(batch, batch.x)
     finite = bool(torch.isfinite(res).all()) and bool(torch.isfinite(en).all())
     return {
+        **resting_translation_record(batch),
         "residual_n": float(res.mean()),
         "energy_joule": float(en.sum()),
         "penetration_r": float(pen.max()),
