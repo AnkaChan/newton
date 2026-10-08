@@ -31,7 +31,7 @@ from .grid import GridCache
 from .jobs import growth_stage
 from .network import Net, adapt_state_dict
 from .runner import make_runner
-from .step import Step
+from .step import Step, translation_options
 from .units import force_scale
 from .validation import (
     local_objective,
@@ -113,6 +113,34 @@ def unwrap(net):
     return net.module if hasattr(net, "module") else net
 
 
+def reset_readout_on_mode_switch(net, saved_config: dict | None, cfg: TrainConfig, opt=None, rank: int = 0) -> bool:
+    """Restart the learned translation's read-out when the loaded checkpoint trained in another `translation_mode`
+    (2026-10-08). The read-out's weights mean the whole translation in "absolute" mode and the scale of the Newton
+    step in "scaled" mode, so a run that switches mode starts the read-out from zero: s = 1, the exact Newton
+    step, in "scaled" mode, t = 0 in "absolute" (`GlobalTranslation.reset_readout`). `adapt_state_dict` already
+    dropped the other mode's head (its width differs), so the reset makes the restart explicit and, with `opt`
+    given (a resume), also drops the optimizer moments of the read-out, which belong to the dropped head.
+    `saved_config` is the checkpoint's config dict; None or a dict without the key counts as "absolute", the mode
+    of the v7/v8 checkpoints. Nothing happens without a translation head or with the same mode. Returns whether the
+    read-out was reset; rank 0 prints one line when it was."""
+    saved_mode = (saved_config or {}).get("translation_mode", "absolute")
+    mode = getattr(cfg, "translation_mode", "absolute")
+    head = getattr(unwrap(net), "translation", None)
+    if head is None or saved_mode == mode:
+        return False
+    head.reset_readout()
+    if opt is not None:
+        for p in head.head.parameters():
+            opt.state.pop(p, None)
+    if rank == 0:
+        print(
+            f"translation_mode {saved_mode!r} -> {mode!r}: the translation read-out restarts from zero "
+            f"({'s = 1, the exact Newton step' if mode == 'scaled' else 't = 0'})",
+            flush=True,
+        )
+    return True
+
+
 def train(
     cfg: TrainConfig,
     run_dir: str,
@@ -146,10 +174,12 @@ def train(
         net.load_state_dict(state)
         if missing and rank == 0:
             print(f"init-from {init_from}: {len(missing)} parameters keep their fresh init (v7 additions)", flush=True)
+        readout_reset = reset_readout_on_mode_switch(net, ck.get("config"), cfg, rank=rank)
         initialized_from = {
             "checkpoint": str(init_from),
             "weights_only": True,
             "missing_keys": missing,
+            "translation_readout_reset": readout_reset,
         }
         del ck
     if resume:
@@ -157,9 +187,15 @@ def train(
         state, _missing = adapt_state_dict(ck["network_state"], net)
         net.load_state_dict(state)
         opt.load_state_dict(ck["optimizer_state"])
+        readout_reset = reset_readout_on_mode_switch(net, ck.get("config"), cfg, opt, rank)
         start_epoch, updates_done, best = ck["epoch"] + 1, ck["updates_done"], ck.get("best_selection")
         STEP_CAP_STATE.update(ck.get("step_cap_state", {"advanced": cfg.step_cap_ramp_epochs, "last_metric": None}))
-        initialized_from = {"checkpoint": str(resume), "completed_epochs": ck["epoch"], "best_selection": best}
+        initialized_from = {
+            "checkpoint": str(resume),
+            "completed_epochs": ck["epoch"],
+            "best_selection": best,
+            "translation_readout_reset": readout_reset,
+        }
     model = net
     if world > 1:
         torch.distributed.init_process_group(
@@ -184,10 +220,7 @@ def train(
         aug,
         noise_prob=getattr(cfg, "candidate_noise_prob", 0.5),
         noise_range=cfg.candidate_noise_range,
-        translation="learned" if getattr(cfg, "learned_translation", False) else "implicit_contact",
-        translation_step_max=getattr(cfg, "translation_step_max", 1.0),
-        translation_step_factor=getattr(cfg, "translation_step_factor", 2.0),
-        translation_cap_factor=getattr(cfg, "translation_cap_factor", 4.0),
+        **translation_options(cfg),
     )
     runner = make_runner(cfg, step, aug, grids, rank, world, device, cfg.seed)
     warmup_updates = int(getattr(cfg, "lr_warmup_updates", 0) or 0)  # the first updates of the run, not of an epoch
@@ -373,6 +406,8 @@ def train(
                     "filler_queries": runner.idle_updates if v5 else 0,
                     "updates": n_updates,
                     "step_cap": cap,
+                    # the learned translation's mode (2026-10-08): None when the Newton step alone moves the bodies
+                    "translation_mode": step.translation_mode if step.translation == "learned" else None,
                     "device_memory_gb": (
                         round((torch.cuda.mem_get_info()[1] - torch.cuda.mem_get_info()[0]) / 2**30, 2)
                         if torch.device(device).type == "cuda"

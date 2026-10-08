@@ -47,8 +47,12 @@ the dense attention runs over the O M slots, a few thousand at most):
      scalar bias b_same added where two slots belong to the same body, so a slot can tell its own body from the
      others: the coupling that the 3O x 3O solve provided explicitly becomes learned.
   4. Read-out: one query per body (a shared learned vector plus a linear map of body_kin) cross-attends to all
-     slots with the same same-body bias; a zero-initialised Linear(W, 3) on the LayerNormed result emits the raw
-     increment, so a fresh module leaves the fusion exactly as it was.
+     slots with the same same-body bias; a zero-initialised Linear on the LayerNormed result emits the raw output
+     of the mode (`READOUT_WIDTHS`): in "absolute" mode Linear(W, 3), the raw increment, so a fresh module leaves
+     the fusion exactly as it was; in "scaled" mode (Anka, 2026-10-08) Linear(W, 1), the logit of the scalar that
+     the integrator turns into the scale s of the exact Newton displacement (`Step.learned_centroid_target`), so a
+     fresh module is the Newton step. `reset_readout` returns the read-out to that zero state (a run that switches
+     mode calls it after it loads its checkpoint).
 Bodies without contact cells are compacted away before the slot pooling, so they are keys of no attention and
 their outputs are zero; non-free bodies' outputs are zeroed at the end. With no contact cell at all the module
 returns zeros plus 0 x the parameter sum, as `network.ContactEncoder` does (DDP needs every parameter used).
@@ -70,6 +74,9 @@ Tensor = torch.Tensor
 KIN_WIDTH = 18  # the kin layout of the module docstring
 BODY_KIN_WIDTH = 9  # the body_kin layout of the module docstring
 NEG = -1e30  # masked attention score (the package's convention, network.py)
+# width of the read-out per translation mode (step 4 of the module docstring): the raw body-frame increment of the
+# "absolute" mode, the scale logit of the "scaled" mode; the keys are the values of config.translation_mode
+READOUT_WIDTHS = {"absolute": 3, "scaled": 1}
 
 
 def contact_cells(pairs: Pairs, cell_obj_all: Tensor) -> tuple[Tensor, Tensor, Tensor]:
@@ -137,14 +144,16 @@ class SlotLayer(nn.Module):
 
 
 class GlobalTranslation(nn.Module):
-    """Raw body-frame translation increment [O, 3] of every body from the contact cells' embeddings (section 13).
+    """Raw read-out per body from the contact cells' embeddings (section 13): the body-frame translation increment
+    [O, 3] in `mode="absolute"`, the scale logit [O, 1] in `mode="scaled"` (`READOUT_WIDTHS`).
 
     Inputs of `forward` (one device, the network dtype): `hidden` [Cc, W] the cell transformer's final embeddings
     of the contact cells (the rows `cells` of `contact_cells` taken from the output of the last layer), `kin`
     [Cc, kin_width] and `body_kin` [O, body_kin_width] in the layouts of the module docstring, `cell_obj` [Cc] the
     body of every contact cell, `free` [O] bool the bodies whose translation is predicted. Bodies without contact
-    cells and non-free bodies return exactly zero. The caller rotates the output to world axes with R_ref and
-    applies the per-query step cap.
+    cells and non-free bodies return exactly zero. The caller (`Step.learned_centroid_target`) turns the raw output
+    into the centroid target: in "absolute" mode it rotates it to world axes with R_ref and applies the per-query
+    step cap, in "scaled" mode it maps it to the scale of the Newton displacement.
     """
 
     def __init__(
@@ -155,12 +164,16 @@ class GlobalTranslation(nn.Module):
         layers: int = 2,
         kin_width: int = KIN_WIDTH,
         body_kin_width: int = BODY_KIN_WIDTH,
+        mode: str = "absolute",
     ):
         super().__init__()
         assert width % heads == 0
+        if mode not in READOUT_WIDTHS:
+            raise ValueError(f"mode must be one of {tuple(READOUT_WIDTHS)}, got {mode!r}")
         self.width = width
         self.heads = heads
         self.slots_per_body = slots_per_body
+        self.mode = mode
         # 1. tokens
         self.hidden_projection = nn.Linear(width, width)
         self.kin_projection = nn.Linear(kin_width, width)
@@ -180,16 +193,25 @@ class GlobalTranslation(nn.Module):
         self.read_out = nn.Linear(width, width)
         self.read_same_bias = nn.Parameter(torch.zeros(()))
         self.output_norm = nn.LayerNorm(width)
-        self.head = zero_init(nn.Linear(width, 3))
+        self.head = zero_init(nn.Linear(width, READOUT_WIDTHS[mode]))
+
+    def reset_readout(self) -> None:
+        """Set the read-out `head` (the final Linear) back to zero, its state at construction, and leave every other
+        parameter: the module returns exactly zero again until it is trained further. A run that switches
+        `translation_mode` calls this after it loads its checkpoint (train.py), so "scaled" restarts at s = 1, the
+        exact Newton step, and "absolute" at t = 0."""
+        with torch.no_grad():
+            zero_init(self.head)
 
     def forward(self, hidden: Tensor, kin: Tensor, cell_obj: Tensor, body_kin: Tensor, free: Tensor) -> Tensor:
         O = body_kin.shape[0]
         Cc = hidden.shape[0]
         dtype, dev = hidden.dtype, hidden.device
+        R = self.head.out_features  # 3 or 1 (READOUT_WIDTHS)
         if Cc == 0:
             # no contact in this query: keep every parameter in the graph (DDP requires a gradient for each one)
             unused = sum(p.sum() for p in self.parameters()) * 0.0
-            return torch.zeros(O, 3, dtype=dtype, device=dev) + unused
+            return torch.zeros(O, R, dtype=dtype, device=dev) + unused
         M, H, W = self.slots_per_body, self.heads, self.width
         # bodies with contact cells, compacted: the only tokens of every attention below
         has_contact = torch.zeros(O, dtype=torch.bool, device=dev)
@@ -218,6 +240,6 @@ class GlobalTranslation(nn.Module):
         same_read = torch.arange(A, device=dev)[:, None] == slot_body[None, :]  # [A, A M]
         msg = dense_attention(read_q.view(A, H, -1), k, v, self.read_same_bias * same_read.to(x.dtype))
         r = read_q + self.read_out(msg.reshape(A, W))
-        raw = self.head(self.output_norm(r))  # [A, 3]
-        out = torch.zeros(O, 3, dtype=dtype, device=dev).index_copy(0, active, raw)
+        raw = self.head(self.output_norm(r))  # [A, R]
+        out = torch.zeros(O, R, dtype=dtype, device=dev).index_copy(0, active, raw)
         return torch.where(free[:, None], out, torch.zeros_like(out))

@@ -42,7 +42,7 @@ from .config import TrainConfig
 from .fusion import Fusion
 from .grid import Grid, GridCache
 from .rollout import compile_inference, load_network
-from .step import Step
+from .step import Step, translation_options
 from .structs import ContactScene, Material
 from .units import material_from_si
 
@@ -201,7 +201,7 @@ class SolverLIDO(SolverBase):
         self.net, self.cfg = load_network(checkpoint, cfg, device=self.torch_device)
         self.capture = (self.torch_device.type == "cuda") if capture is None else bool(capture)
         self.captured: CapturedQuery | None = None
-        self.lido = Step(self.net, Fusion(), pair_capacity=self.capture, translation=translation)
+        self.lido = Step(self.net, Fusion(), pair_capacity=self.capture, **translation_options(self.cfg, translation))
         if compile_network:
             compile_inference(self.net, self.lido)
         self.grid_cache = GridCache(self.torch_device)

@@ -262,6 +262,7 @@ class Net(nn.Module):
         learned_translation: bool = False,
         translation_slots: int = 8,
         translation_layers: int = 2,
+        translation_mode: str = "absolute",
     ):
         super().__init__()
         if edge_module not in EDGE_MODULES:
@@ -302,7 +303,9 @@ class Net(nn.Module):
         if learned_translation:
             from .global_translation import GlobalTranslation  # imports mlp2 / zero_init from here: local import
 
-            self.translation = GlobalTranslation(width, heads, translation_slots, translation_layers)
+            self.translation = GlobalTranslation(
+                width, heads, translation_slots, translation_layers, mode=translation_mode
+            )
         self._compiled_layers = None
         self._compiled_edge_encoder = None  # one-element list: a bare OptimizedModule would register as a submodule
 
@@ -372,6 +375,7 @@ class Net(nn.Module):
             learned_translation=bool(getattr(cfg, "learned_translation", False)),
             translation_slots=int(getattr(cfg, "translation_slots", 8)),
             translation_layers=int(getattr(cfg, "translation_layers", 2)),
+            translation_mode=str(getattr(cfg, "translation_mode", "absolute")),
         )
 
 
@@ -381,6 +385,15 @@ TOKEN_ENCODER_WEIGHT = "contact_encoder.token_encoder.0.weight"  # [contact_widt
 def _edge_path(key: str) -> bool:
     """Parameters of the edge path: the pair module, the a02 geometry encoder and the a02 refinement MLP."""
     return key.startswith(("pair_edge.", "edge_encoder.")) or ".edge_update." in key
+
+
+TRANSLATION_READOUT = "translation.head."  # the learned translation's read-out: Linear(W, 3) or (W, 1) by mode
+
+
+def _replaceable(key: str) -> bool:
+    """Parameters a checkpoint may hold in another shape than the model: the edge path (module switch, encoder depth,
+    refinement width) and the translation read-out (its width follows config.translation_mode, 2026-10-08)."""
+    return _edge_path(key) or key.startswith(TRANSLATION_READOUT)
 
 
 def adapt_state_dict(state_dict: dict, net: nn.Module) -> tuple[dict, list[str]]:
@@ -394,6 +407,9 @@ def adapt_state_dict(state_dict: dict, net: nn.Module) -> tuple[dict, list[str]]
     - Missing keys: parameters and buffers of `net` that the checkpoint does not have (a submodule added after the
       save, the global translation read-out) keep the model's current values, its fresh init, and are returned
       so that the caller can report them.
+    - Translation read-out: its width follows the translation mode (3 in "absolute", 1 in "scaled"), so a checkpoint
+      of the other mode holds a head of another shape; it is dropped like the edge path's and the model's zero
+      init stays (reported as missing), which is the exact Newton step in "scaled" mode and t = 0 in "absolute".
 
     Returns (a shallow copy of the state dict with those changes, the sorted missing keys); the copy loads with the
     default strict `load_state_dict`. Keys the model does not have are left in place, so strict loading still
@@ -402,9 +418,10 @@ def adapt_state_dict(state_dict: dict, net: nn.Module) -> tuple[dict, list[str]]
     state = dict(state_dict)
     model_state = net.state_dict()
     # the edge path (pair module, a02 geometry encoder, a02 refinement MLP) may differ between the checkpoint and the
-    # model (edge module switch, encoder depth, refinement width; Anka, 2026-10-06): its saved parameters that the
-    # model lacks or that have another shape are dropped and the model's fresh init stays (reported as missing)
-    dropped = [k for k in state if _edge_path(k) and (k not in model_state or state[k].shape != model_state[k].shape)]
+    # model (edge module switch, encoder depth, refinement width; Anka, 2026-10-06), and so may the translation
+    # read-out (mode switch, 2026-10-08): their saved parameters that the model lacks or that have another shape
+    # are dropped and the model's fresh init stays (reported as missing)
+    dropped = [k for k in state if _replaceable(k) and (k not in model_state or state[k].shape != model_state[k].shape)]
     for k in dropped:
         del state[k]
     saved = state.get(TOKEN_ENCODER_WEIGHT)

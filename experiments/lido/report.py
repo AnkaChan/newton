@@ -91,6 +91,8 @@ _REGIME_KEYS = (
     # horizontal shift the learned translation gave the resting floor bodies, cells per query
     "translation_rest_bias_mean",
     "translation_rest_bias_max",
+    # the learned translation's mode of the epoch, "absolute" or "scaled" (2026-10-08; None without the learned head)
+    "translation_mode",
 )
 # the full-horizon records' keys of the same diagnostic (validation.scene_metrics, per physical step)
 REST_BIAS_KEYS = ("translation_rest_bias_mean", "translation_rest_bias_max")

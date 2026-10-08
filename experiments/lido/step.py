@@ -19,6 +19,12 @@ no contraction condition). With dt = 1 and the corner masses rho m_i:
 c_rig = c_n + cdot_n + g + F_con(x_k) / M_tot. `prepare` stores c_n and cdot_n for the step, checks the Picard
 constant (7.13) at the step's candidate and warns once per object when it exceeds 1; `query` writes the constant of
 its candidate into `batch.picard_constant`.
+
+v7 (`translation="learned"`, spec section 13): the centroid target of the free bodies comes from the learned head
+`global_translation.GlobalTranslation` (`learned_centroid_target`). In `translation_mode="absolute"` (the v7/v8
+campaigns) the head emits a bounded increment t and c_t = c(x_k) + t; in `"scaled"` (Anka, 2026-10-08) it emits one
+scalar s per body and c_t = c(x_k) + s dc, dc the Newton displacement of `centroid_target`, so a zero read-out (s = 1)
+is the exact Newton step and a resting body (dc = 0) is never moved.
 """
 
 from __future__ import annotations
@@ -32,6 +38,7 @@ from . import hex as hx
 from .features import edge_features, features, node_features
 from .frames import frames
 from .fusion import Fusion
+from .global_translation import READOUT_WIDTHS, contact_cells
 from .grid import reference_rotation
 from .structs import QueryOutput
 
@@ -39,6 +46,7 @@ Tensor = torch.Tensor
 
 
 TRANSLATIONS = ("picard", "implicit_contact", "learned")
+TRANSLATION_MODES = tuple(READOUT_WIDTHS)  # of the learned translation: "absolute" (increment t), "scaled" (scalar s)
 
 
 def _unwrap(net):
@@ -112,6 +120,21 @@ def translation_features(
     return kin, body_kin
 
 
+def translation_options(cfg, translation: str | None = None) -> dict:
+    """Keyword arguments of `Step` for the free bodies' centroid target, read from a `TrainConfig`: `translation`
+    ("learned" when cfg.learned_translation, else "implicit_contact"; a given `translation` overrides it), the trust
+    region of the Newton step, and the learned head's cap, mode and scale range. One place lists the keys for
+    train.py, render_scenes.load_step, rollout.rollout and newton_solver.SolverLIDO."""
+    return {
+        "translation": translation or ("learned" if getattr(cfg, "learned_translation", False) else "implicit_contact"),
+        "translation_step_max": getattr(cfg, "translation_step_max", 1.0),
+        "translation_step_factor": getattr(cfg, "translation_step_factor", 2.0),
+        "translation_cap_factor": getattr(cfg, "translation_cap_factor", 4.0),
+        "translation_mode": getattr(cfg, "translation_mode", "absolute"),
+        "translation_scale_max": getattr(cfg, "translation_scale_max", 2.0),
+    }
+
+
 class Step:
     def __init__(
         self,
@@ -125,9 +148,15 @@ class Step:
         translation_step_max: float = 1.0,
         translation_step_factor: float = 2.0,
         translation_cap_factor: float = 4.0,
+        translation_mode: str = "absolute",
+        translation_scale_max: float = 2.0,
     ):
         if translation not in TRANSLATIONS:
             raise ValueError(f"translation must be one of {TRANSLATIONS}, got {translation!r}")
+        if translation_mode not in TRANSLATION_MODES:
+            raise ValueError(f"translation_mode must be one of {TRANSLATION_MODES}, got {translation_mode!r}")
+        if translation_scale_max <= 0.0:
+            raise ValueError(f"translation_scale_max must be > 0, got {translation_scale_max}")
         if translation_step_max < 0.0:
             raise ValueError(f"translation_step_max must be >= 0 (0 = unbounded), got {translation_step_max}")
         if translation_step_factor < 0.0:
@@ -155,6 +184,15 @@ class Step:
         # v7 learned translation (spec section 13): per-query increment of the centroid target bounded by this many
         # per-cell step caps (the same bounding device as the cell corrections, ramped by the same curriculum)
         self.translation_cap_factor = float(translation_cap_factor)
+        # what the learned head produces (Anka, 2026-10-08). "absolute": the increment t above, c_t = c(x_k) + t (the
+        # v7/v8 campaigns; finding of 2026-10-07: the head kept a residual horizontal t of 0.002-0.004 cells per
+        # query on bodies resting on the floor, the fusion enforced it and the inertial target carried it over, so
+        # resting bodies slid). "scaled": one scalar s = translation_scale_max x sigmoid(raw) per body and
+        # c_t = c(x_k) + s dc, dc the Newton displacement of `centroid_target` (exact at rest, so dc = 0 there and no
+        # value of s moves a resting body): s in (0, translation_scale_max) is a damped or over-relaxed Newton step,
+        # and the zero read-out (s = translation_scale_max / 2, 1 at the default) is the Newton step exactly
+        self.translation_mode = translation_mode
+        self.translation_scale_max = float(translation_scale_max)
         self.node_features = node_features
         self.edge_features = edge_features
         # the "pair" edge module reads the per-edge sender block; the a02 module does not need it built
@@ -199,32 +237,59 @@ class Step:
         )
 
     def learned_centroid_target(self, batch, x: Tensor, out) -> tuple[Tensor, Tensor]:
-        """v7 (spec section 13): c_t = c(x_k) + R_ref t for the free objects, t the bounded increment predicted by
-        `global_translation.GlobalTranslation` from the embeddings of the cells that hold contact tokens and from
-        their kinematics in the body frame; bodies without contact cells (and pinned bodies) get t = 0, so a body
-        in free flight keeps the inertial target exactly. Differentiable in the module's parameters through the
-        fusion's centroid completion (the features are detached). The Picard constant is still recorded.
+        """(c_t [O,3], Picard constant [O]) of the free objects from the learned head (v7, spec section 13).
 
-        Diagnostic (2026-10-08): the shift t = c_t - c(x_k) [O,3] (world cells; zero for the bodies that get t = 0)
-        is kept detached as `batch.last_translation` (a tensor rebind, no host synchronisation), the source of
-        `physics.resting_translation_bias`."""
-        from .global_translation import contact_cells  # local import: the module is optional (v7)
+        `global_translation.GlobalTranslation` reads the embeddings of the cells that hold contact tokens
+        (`contact_cells`) and their kinematics in the body frame (`translation_features`) and emits one raw vector
+        per body; bodies without contact cells and pinned bodies get raw = 0 exactly. The meaning of raw follows
+        `translation_mode`:
+          "absolute": raw [O,3] in the body frame; the bounded increment t = R_ref raw / sqrt(1 + |raw|^2) x cap,
+                      cap = translation_cap_factor x the per-cell step cap, and c_t = c(x_k) + t. A body in free
+                      flight keeps the inertial target exactly (the fusion completed c(x_k) to it). The Picard
+                      constant is that of `contact.active_stiffness` at x_k.
+          "scaled":   raw [O,1]; s = translation_scale_max x sigmoid(raw) in (0, translation_scale_max) scales the
+                      Newton displacement dc = c_newton - c(x_k) of `centroid_target` (implicit contact, trust
+                      region, coupled body pairs): c_t = c(x_k) + s dc, written as c_newton + (s - 1) dc so that
+                      s = 1 (the zero read-out at the default range) is the Newton step bitwise. dc = 0 for pinned
+                      bodies and at rest, so no value of s moves them. The Picard constant is the Newton step's.
+        Differentiable in the head's parameters through the fusion's centroid completion (the kinematics and the
+        Newton step are detached). Writes the Picard constant into `batch.picard_constant`. The contact-cell set has
+        a data-dependent shape, so this path synchronises with the host (no CUDA-graph capture, as before).
 
+        Diagnostic (2026-10-08): the applied shift c_t - c(x_k) [O,3] (world cells; t in "absolute" mode, s dc in
+        "scaled" mode; zero for pinned bodies, and in "absolute" mode for bodies without contact cells) is kept
+        detached as `batch.last_translation` (a tensor rebind, no host synchronisation), the source of
+        `physics.resting_translation_bias`, so the resting-body diagnostic measures both modes."""
         net = _unwrap(self.net)
         module = net.translation
+        scaled = self.translation_mode == "scaled"
         with torch.no_grad():
             xd = x.detach()
             F_con = contact.contact_force(batch, xd)
-            ke_sum, _ = contact.active_stiffness(batch, xd)
             M_tot = physics.total_mass(batch)
             c_x = physics.centroid(batch, xd)
             c_rig = batch.c_n + batch.cdot_n + batch.material.g + F_con / M_tot[:, None]
-            picard = (ke_sum / M_tot).masked_fill(~batch.free_objects, 0.0)
+            if scaled:
+                c_newton, picard = self._newton_centroid_target(batch, xd, c_x, c_rig, M_tot)
+                dc = c_newton - c_x  # zero on the pinned objects (their target is c_x) and for a body at rest
+            else:
+                ke_sum, _ = contact.active_stiffness(batch, xd)
+                picard = (ke_sum / M_tot).masked_fill(~batch.free_objects, 0.0)
             cells, cell_body, counts = contact_cells(batch.pairs, batch.cell_obj)
             kin, body_kin = translation_features(batch, xd, cells, cell_body, counts, c_x, c_rig, picard, M_tot)
             batch.picard_constant.copy_(picard)
         hidden = out.hidden[cells]
-        raw = module(hidden, kin, cell_body, body_kin, batch.free_objects)  # [O,3] in the body frame
+        raw = module(hidden, kin, cell_body, body_kin, batch.free_objects)  # [O,3] body frame, or [O,1] (scaled)
+        if raw.shape[-1] != READOUT_WIDTHS[self.translation_mode]:
+            raise ValueError(
+                f"the translation head's read-out has width {raw.shape[-1]} but translation_mode "
+                f"{self.translation_mode!r} needs {READOUT_WIDTHS[self.translation_mode]}: build the network with "
+                "the same translation_mode (network.Net.from_config)"
+            )
+        if scaled:
+            s = self.translation_scale_max * torch.sigmoid(raw)  # [O,1], in (0, translation_scale_max)
+            batch.last_translation = (s * dc).detach().masked_fill(~batch.free_objects[:, None], 0.0)
+            return c_newton + (s - 1.0) * dc, picard
         cap = self.translation_cap_factor * net.step_cap.to(raw.dtype)
         t_body = raw / torch.sqrt(1.0 + (raw * raw).sum(-1, keepdim=True)) * cap
         t_world = torch.einsum("oab,ob->oa", batch.R_ref.to(raw.dtype), t_body)
@@ -242,16 +307,26 @@ class Step:
         translational contact Hessian (a 3O x 3O dense solve; `contact.translation_hessian`). Detached; the
         Picard constant sum_active ke / M_tot (7.13) is also written into `batch.picard_constant`."""
         x = x.detach()
-        free = batch.free_objects
         F_con = contact.contact_force(batch, x)
+        M_tot = physics.total_mass(batch)
+        c_x = physics.centroid(batch, x)
+        c_rig = batch.c_n + batch.cdot_n + batch.material.g + F_con / M_tot[:, None]
+        return self._newton_centroid_target(batch, x, c_x, c_rig, M_tot)
+
+    @torch.no_grad()
+    def _newton_centroid_target(
+        self, batch, x: Tensor, c_x: Tensor, c_rig: Tensor, M_tot: Tensor
+    ) -> tuple[Tensor, Tensor]:
+        """The step of `centroid_target` from the centroid c_x, the rigid target c_rig (7.11) and the total masses at
+        the detached candidate x: the Picard target or the Newton step with its trust region, pinned objects at
+        c_x, the Picard constant written into `batch.picard_constant`. Shared with `learned_centroid_target`, which
+        computes the contact force once for the head's kinematics and for this step."""
+        free = batch.free_objects
         coupled_bodies = batch.body_contact and batch.O > 1
         if coupled_bodies:
             ke_sum, J = contact.translation_hessian(batch, x)
         else:
             ke_sum, H = contact.active_stiffness(batch, x)
-        M_tot = physics.total_mass(batch)
-        c_x = physics.centroid(batch, x)
-        c_rig = batch.c_n + batch.cdot_n + batch.material.g + F_con / M_tot[:, None]
         if self.translation == "picard":
             c_t = c_rig
         elif coupled_bodies:

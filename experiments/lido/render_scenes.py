@@ -234,12 +234,13 @@ def build_scene(seq: Sequence, cfg):
 def load_step(cfg, checkpoint: Path, device: str, translation: str | None = None):
     """`translation` overrides the run's centroid update for the free bodies: "learned" or "implicit_contact"
     (2026-10-07: the learned head of v7/v8 drives resting bodies along the floor; the implicit-contact Newton step
-    lets friction stop them). None keeps the run's configuration."""
+    lets friction stop them). None keeps the run's configuration; the head's mode (`translation_mode`) and the trust
+    region always come from the run's config (`step.translation_options`)."""
     from .augment import Augmenter
     from .fusion import Fusion
     from .grid import GridCache
     from .rollout import load_network
-    from .step import Step
+    from .step import Step, translation_options
 
     net, _cfg = load_network(str(checkpoint), cfg=cfg, device=device)  # restores the trained step cap
     grids, aug = GridCache(device), Augmenter(device)
@@ -249,10 +250,7 @@ def load_step(cfg, checkpoint: Path, device: str, translation: str | None = None
         aug,
         noise_prob=getattr(cfg, "candidate_noise_prob", 0.5),
         noise_range=cfg.candidate_noise_range,
-        translation=translation or ("learned" if getattr(cfg, "learned_translation", False) else "implicit_contact"),
-        translation_step_max=getattr(cfg, "translation_step_max", 1.0),
-        translation_step_factor=getattr(cfg, "translation_step_factor", 2.0),
-        translation_cap_factor=getattr(cfg, "translation_cap_factor", 4.0),
+        **translation_options(cfg, translation),
     )
     return step, grids, aug
 

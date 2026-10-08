@@ -140,6 +140,18 @@ class TrainConfig:
     translation_slots: int = 8
     translation_layers: int = 2
     translation_cap_factor: float = 4.0
+    # what the learned head produces (Step.learned_centroid_target; Anka, 2026-10-08). "absolute": a bounded increment
+    # t per body and c_t = c(x) + t, the head carries the whole translation (the v7/v8 campaigns; finding of
+    # 2026-10-07: a residual t of 0.002-0.004 cells per query made resting bodies slide, since the fusion completes
+    # the centroid exactly). "scaled": one scalar s per body and c_t = c(x) + s dc with dc the implicit-contact Newton
+    # displacement of Step.centroid_target (exact at rest, so a resting body gets no shift whatever the head says;
+    # the coupled contact Hessian for body pairs): s in (0, translation_scale_max) is a damped (s < 1) or
+    # over-relaxed (s > 1) Newton step. The read-out is Linear(W, 3) or Linear(W, 1), so a run that switches mode
+    # starts the read-out from zero when it loads its checkpoint (train.py; "scaled" then is the Newton step exactly)
+    translation_mode: str = "absolute"
+    # "scaled": s = translation_scale_max x sigmoid(raw); the zero-initialised read-out gives s = this / 2, so the
+    # default 2.0 starts (and restarts after a mode switch) at the exact Newton step s = 1
+    translation_scale_max: float = 2.0
     # inverted quadrature points (J <= 0) use lambda = factor x max(mu, lambda_0) in the elastic energy (Anka,
     # 2026-10-02; physics.effective_lambda): the stable Neo-Hookean energy is finite at J = 0 and piles under stiff
     # contact shrank and inverted their surface cells; 0 = off

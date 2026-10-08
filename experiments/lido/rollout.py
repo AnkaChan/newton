@@ -29,7 +29,7 @@ from .config import TrainConfig
 from .fusion import Fusion
 from .grid import Grid
 from .network import Net, adapt_state_dict
-from .step import Step
+from .step import Step, translation_options
 from .units import energy_scale, force_scale, material_from_si
 
 DEFAULT_SCENARIO = {
@@ -171,7 +171,9 @@ def rollout(
     `capture`: record one query + commit as a CUDA graph after the first prepare and replay it K times per step
     (pairs in the capacity layout; falls back to eager with a warning if the capture fails). `compile_network`:
     torch.compile the cell-graph layer for the static shapes (fuses the per-edge elementwise chains).
-    `translation`: centroid target of an unpinned body (`pins="none"`), "picard" or "implicit_contact" (step.py).
+    `translation`: centroid target of an unpinned body (`pins="none"`), "picard", "implicit_contact" or "learned"
+    (step.py); the learned head's mode and the trust region come from the checkpoint's config
+    (`step.translation_options`).
     """
     sc = {**DEFAULT_SCENARIO, **(scenario or {})}
     device = torch.device(device)
@@ -207,7 +209,7 @@ def rollout(
     capture = bool(capture) and device.type == "cuda"
     if translation == "learned" and capture:
         raise ValueError("the learned translation gathers a data-dependent set of contact cells: run without --capture")
-    step = Step(net, Fusion(), pair_capacity=capture, translation=translation)
+    step = Step(net, Fusion(), pair_capacity=capture, **translation_options(cfg, translation))
     if compile_network:
         compile_inference(net, step)
     sel = torch.ones(1, dtype=torch.bool, device=device)
