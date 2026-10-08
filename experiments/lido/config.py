@@ -23,6 +23,13 @@ class TrainConfig:
     hidden_dim: int = 192
     edge_hidden_dim: int = 96
     num_heads: int = 6
+    # A04 (2026-10-08): attention layers of the cell-graph transformer; each layer refines the edge code and passes
+    # it to the next (network.Layer returns (x, e)); a one-layer checkpoint starts a deeper network with fresh
+    # upper layers (network.adapt_state_dict keeps the missing parameters at their init)
+    num_layers: int = 1
+    # A05 (2026-10-08): the cell-graph context window (grid.NEIGHBOURHOODS): "face" the six face neighbours (7 edges
+    # per interior cell), "ring1" the 3x3x3 block (27; every run up to v8), "ring2" the 5x5x5 block (125)
+    context_window: str = "ring1"
     contact_hidden_dim: int = 64
     target_modes: int = 7
     max_step_size: float = 0.05

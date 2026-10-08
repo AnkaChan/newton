@@ -39,7 +39,7 @@ def per_edge_layer_forward(self: Layer, x, e, edges, offsets, cond):
     msg = csr_attention(q, k, v, edges, offsets, self.edge_bias(e), self.edge_val(e).view(-1, self.heads, q.shape[-1]))
     x = x + self.out_projection(msg.reshape(C, -1))
     n = self.ffn_norm(x) * (1 + g2) + b2
-    return x + self.ffn(n)
+    return x + self.ffn(n), e  # as Layer.forward: the edge code goes to the next layer
 
 
 class TestNetwork(unittest.TestCase):

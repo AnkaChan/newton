@@ -204,7 +204,7 @@ class SolverLIDO(SolverBase):
         self.lido = Step(self.net, Fusion(), pair_capacity=self.capture, **translation_options(self.cfg, translation))
         if compile_network:
             compile_inference(self.net, self.lido)
-        self.grid_cache = GridCache(self.torch_device)
+        self.grid_cache = GridCache(self.torch_device, getattr(self.cfg, "context_window", "ring1"))
         grids = [self.grid_cache.get(b.cell_counts, b.pins) for b in self.bodies]
         self.batch = Batch.build(grids, self.torch_device)
         dev = self.torch_device

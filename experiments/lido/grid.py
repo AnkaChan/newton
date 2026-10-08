@@ -63,6 +63,47 @@ def lattice_face_mask(cell_counts, pins: str) -> Tensor:
     return mask
 
 
+NEIGHBOURHOODS = ("face", "ring1", "ring2")  # cell-graph context windows (A05): 7, 27 or 125 edges per interior cell
+
+
+def neighbourhood_offsets(name: str) -> Tensor:
+    """[n,3] int64 lattice offsets of the cell-graph neighbourhood `name`, the cell itself included, in lexicographic
+    order: "face" the six face neighbours (7 edges per interior cell), "ring1" the 3x3x3 block (27 edges; the graph
+    of every run up to v8) and "ring2" the 5x5x5 block (125 edges)."""
+    if name == "face":
+        offsets = [
+            (a, b, c) for a in (-1, 0, 1) for b in (-1, 0, 1) for c in (-1, 0, 1) if abs(a) + abs(b) + abs(c) <= 1
+        ]
+    elif name in ("ring1", "ring2"):
+        rng = range(-1, 2) if name == "ring1" else range(-2, 3)
+        offsets = [(a, b, c) for a in rng for b in rng for c in rng]
+    else:
+        raise ValueError(f"neighbourhood must be one of {NEIGHBOURHOODS}, got {name!r}")
+    return torch.tensor(offsets, dtype=torch.int64)
+
+
+def cell_graph(cbase: Tensor, counts, neighbourhood: str) -> tuple[Tensor, Tensor, Tensor]:
+    """Directed edges (src -> dst) of the cell graph over the cells at lattice positions `cbase` [C,3] of a lattice of
+    `counts` cells: every present cell within the `neighbourhood` offsets, self edges included, grouped by
+    destination in increasing order (sorted by dst, as the CSR attention needs). Returns (edges [2,E], edge_offsets
+    [C+1], edge_rest [E,3] float32: the rest centre offset src - dst in cell units)."""
+    offsets = neighbourhood_offsets(neighbourhood)
+    pad = int(offsets.abs().max())
+    nx, ny, nz = (int(v) for v in counts)
+    C = int(cbase.shape[0])
+    cell_id = torch.full((nx + 2 * pad, ny + 2 * pad, nz + 2 * pad), -1, dtype=torch.int64)
+    cell_id[cbase[:, 0] + pad, cbase[:, 1] + pad, cbase[:, 2] + pad] = torch.arange(C)
+    nb = cbase[:, None, :] + pad + offsets[None, :, :]  # [C,n,3] padded indices
+    src = cell_id[nb[..., 0], nb[..., 1], nb[..., 2]]  # [C,n], -1 where absent
+    dst = torch.arange(C)[:, None].expand(C, offsets.shape[0])
+    keep = src >= 0
+    edges = torch.stack([src[keep], dst[keep]])  # sorted by dst because rows are dst-major
+    edge_offsets = torch.zeros(C + 1, dtype=torch.int64)
+    edge_offsets[1:] = keep.sum(1).cumsum(0)
+    edge_rest = (cbase[edges[0]] - cbase[edges[1]]).to(torch.float32)
+    return edges, edge_offsets, edge_rest
+
+
 def corner_index(ix: Tensor, iy: Tensor, iz: Tensor, counts) -> Tensor:
     _nx, ny, nz = counts
     return (ix * (ny + 1) + iy) * (nz + 1) + iz
@@ -88,6 +129,7 @@ class Grid:
     device: torch.device
     voxel_index: Tensor = None  # [C,3] int64 lattice coordinates of each cell
     corner_lattice: Tensor = None  # [P,3] int64 lattice coordinates of each corner
+    neighbourhood: str = "ring1"  # the cell-graph context window the edges were built with (NEIGHBOURHOODS)
 
     @property
     def P(self) -> int:
@@ -121,10 +163,11 @@ class Grid:
         return self.key[2] if self.kind == "voxel" else self.key[3]
 
     @staticmethod
-    def build(cell_counts, pins: str = "zmin_face", device="cpu") -> Grid:
+    def build(cell_counts, pins: str = "zmin_face", device="cpu", neighbourhood: str = "ring1") -> Grid:
         """Full box of nx x ny x nz cells with `pins` one of `BOX_PINS`: "none" (a free body), one of the six
         lattice faces clamped ("xmin_face", ..., "zmax_face"; the corners with that coordinate at 0 or n_axis) or
-        both faces of one axis ("x_faces", "y_faces", "z_faces")."""
+        both faces of one axis ("x_faces", "y_faces", "z_faces"). `neighbourhood`: the cell-graph context window
+        (`NEIGHBOURHOODS`; "ring1", the 3x3x3 block, is the graph of every run up to v8)."""
         nx, ny, nz = (int(v) for v in cell_counts)
         device = torch.device(device)
         ix, iy, iz = torch.meshgrid(torch.arange(nx + 1), torch.arange(ny + 1), torch.arange(nz + 1), indexing="ij")
@@ -143,20 +186,10 @@ class Grid:
         pinned = pinned_mask.nonzero().flatten()
         free = (~pinned_mask).nonzero().flatten()
 
-        # radius-one directed edges (src -> dst), grouped by dst in increasing order => sorted by dst
-        cell_id = torch.full((nx + 2, ny + 2, nz + 2), -1, dtype=torch.int64)
+        # directed cell-graph edges (src -> dst) within the neighbourhood, grouped by dst => sorted by dst
+        edges, edge_offsets, edge_rest = cell_graph(cbase, (nx, ny, nz), neighbourhood)
+        cell_id = torch.full((nx + 2, ny + 2, nz + 2), -1, dtype=torch.int64)  # pad 1: the exposed faces
         cell_id[1:-1, 1:-1, 1:-1] = torch.arange(C).reshape(nx, ny, nz)
-        offsets = torch.tensor([(a, b, c) for a in (-1, 0, 1) for b in (-1, 0, 1) for c in (-1, 0, 1)])  # [27,3]
-        nb = cbase[:, None, :] + 1 + offsets[None, :, :]  # [C,27,3] padded indices
-        src = cell_id[nb[..., 0], nb[..., 1], nb[..., 2]]  # [C,27], -1 where absent
-        dst = torch.arange(C)[:, None].expand(C, 27)
-        keep = src >= 0
-        edges = torch.stack([src[keep], dst[keep]])  # sorted by dst because rows are dst-major
-        counts = keep.sum(1)
-        edge_offsets = torch.zeros(C + 1, dtype=torch.int64)
-        edge_offsets[1:] = counts.cumsum(0)
-        edge_rest = (cbase[edges[0]] - cbase[edges[1]]).to(torch.float32)
-
         face_nb = cbase[:, None, :] + 1 + (hx.FACE_NORMALS.to(torch.int64))[None, :, :]  # [C,6,3]
         exposed = cell_id[face_nb[..., 0], face_nb[..., 1], face_nb[..., 2]] < 0
         fixed_flags = pinned_mask[cells]
@@ -196,18 +229,20 @@ class Grid:
             device=device,
             voxel_index=cbase.to(device),
             corner_lattice=rest.to(device),
+            neighbourhood=neighbourhood,
         )
 
     @staticmethod
-    def from_voxels(occupancy: Tensor, pins="zmin_face", device="cpu") -> Grid:
+    def from_voxels(occupancy: Tensor, pins="zmin_face", device="cpu", neighbourhood: str = "ring1") -> Grid:
         """Grid of the occupied voxels of a lattice.
 
         occupancy [nx, ny, nz] bool: the cells are the occupied voxels (unit cubes) in lattice order; the corners are the
         lattice corners touched by at least one occupied voxel, numbered in lattice order (x slowest, z fastest).
         pins: "zmin_face" (present corners with iz == 0; error if there are none), a bool mask over the lattice corners
         [nx+1, ny+1, nz+1] (restricted to the present corners), or None / "none" for no pins.
-        Edges join present cells at Chebyshev distance <= 1 (self edges included), sorted by destination; a face is
-        exposed when its neighbour voxel is absent. On full occupancy every field equals `Grid.build`'s.
+        Edges join present cells within `neighbourhood` (`NEIGHBOURHOODS`; the default "ring1" is Chebyshev
+        distance <= 1; self edges included), sorted by destination; a face is exposed when its neighbour voxel is
+        absent. On full occupancy every field equals `Grid.build`'s.
         """
         occ = occupancy.detach().to("cpu", torch.bool)
         if occ.dim() != 3:
@@ -252,18 +287,9 @@ class Grid:
         pinned = pinned_mask.nonzero().flatten()
         free = (~pinned_mask).nonzero().flatten()
 
-        cell_id = torch.full((nx + 2, ny + 2, nz + 2), -1, dtype=torch.int64)
+        edges, edge_offsets, edge_rest = cell_graph(cbase, (nx, ny, nz), neighbourhood)
+        cell_id = torch.full((nx + 2, ny + 2, nz + 2), -1, dtype=torch.int64)  # pad 1: the exposed faces
         cell_id[cbase[:, 0] + 1, cbase[:, 1] + 1, cbase[:, 2] + 1] = torch.arange(C)
-        offsets = torch.tensor([(a, b, c) for a in (-1, 0, 1) for b in (-1, 0, 1) for c in (-1, 0, 1)])  # [27,3]
-        nb = cbase[:, None, :] + 1 + offsets[None, :, :]
-        src = cell_id[nb[..., 0], nb[..., 1], nb[..., 2]]  # [C,27], -1 where absent
-        dst = torch.arange(C)[:, None].expand(C, 27)
-        keep = src >= 0
-        edges = torch.stack([src[keep], dst[keep]])  # sorted by dst (rows are dst-major)
-        edge_offsets = torch.zeros(C + 1, dtype=torch.int64)
-        edge_offsets[1:] = keep.sum(1).cumsum(0)
-        edge_rest = (cbase[edges[0]] - cbase[edges[1]]).to(torch.float32)
-
         face_nb = cbase[:, None, :] + 1 + (hx.FACE_NORMALS.to(torch.int64))[None, :, :]
         exposed = cell_id[face_nb[..., 0], face_nb[..., 1], face_nb[..., 2]] < 0
         fixed_flags = pinned_mask[cells]
@@ -298,6 +324,7 @@ class Grid:
             device=device,
             voxel_index=cbase.to(device),
             corner_lattice=corner_lattice.to(device),
+            neighbourhood=neighbourhood,
         )
 
 
@@ -347,8 +374,13 @@ class GridCache:
     spec dict of `pinning` (`resolve_pins`: a face spec is its face name, another spec keys by `pinning.pin_key`
     and clamps the corners of `pinning.pin_mask`)."""
 
-    def __init__(self, device):
+    def __init__(self, device, neighbourhood: str = "ring1"):
+        if neighbourhood not in NEIGHBOURHOODS:
+            raise ValueError(f"neighbourhood must be one of {NEIGHBOURHOODS}, got {neighbourhood!r}")
         self.device = torch.device(device)
+        self.neighbourhood = (
+            neighbourhood  # the cell-graph context window of every grid built here (cfg.context_window)
+        )
         self.grids: dict[tuple, Grid] = {}
 
     def get(self, cell_counts, pins="zmin_face") -> Grid:
@@ -358,13 +390,15 @@ class GridCache:
         builds (the reference frame falls back to the first cell's corners, with the warning of `reference_corners`)."""
         counts = tuple(int(v) for v in cell_counts)
         name, spec = resolve_pins(pins)
-        key = (*counts, name)
+        key = (*counts, name, self.neighbourhood)
         if key not in self.grids:
             if spec is None:
-                self.grids[key] = Grid.build(counts, name, self.device)
+                self.grids[key] = Grid.build(counts, name, self.device, neighbourhood=self.neighbourhood)
             else:
                 mask = pinning.pin_mask(spec, counts)[0]
-                self.grids[key] = Grid.from_voxels(torch.ones(counts, dtype=torch.bool), mask, self.device)
+                self.grids[key] = Grid.from_voxels(
+                    torch.ones(counts, dtype=torch.bool), mask, self.device, neighbourhood=self.neighbourhood
+                )
         return self.grids[key]
 
     def get_voxel(self, shape_id: int, occupancy, pins="none") -> Grid:
@@ -376,14 +410,14 @@ class GridCache:
         Keyed by (shape_id, pins name): the ids of a run's shape library (`shapes.ShapeLibrary`) are stable, so a
         cache serves one library; a hit whose lattice or cell count disagrees with the occupancy raises."""
         name, spec = resolve_pins(pins)
-        key = (int(shape_id), name)
+        key = (int(shape_id), name, self.neighbourhood)
         occ = torch.as_tensor(occupancy).to("cpu", torch.bool)
         if key not in self.grids:
             if spec is not None:
                 mask = pinning.pin_mask(spec, occ.shape, occ)[0]
             else:
                 mask = None if name == "none" else lattice_face_mask(occ.shape, name)
-            self.grids[key] = Grid.from_voxels(occ, mask, self.device)
+            self.grids[key] = Grid.from_voxels(occ, mask, self.device, neighbourhood=self.neighbourhood)
         grid = self.grids[key]
         if grid.cell_counts != tuple(int(v) for v in occ.shape) or grid.C != int(occ.sum()):
             raise ValueError(f"GridCache: shape {shape_id} with pins {name!r} was cached from a different occupancy")

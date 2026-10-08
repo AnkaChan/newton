@@ -242,7 +242,7 @@ class Layer(nn.Module):
         msg = msg + torch.bmm(agg.transpose(0, 1), U.transpose(1, 2)).transpose(0, 1) + self.edge_val.bias.view(H, D)
         x = x + self.out_projection(msg.reshape(C, -1))
         n = self.ffn_norm(x) * (1 + g2) + b2
-        return x + self.ffn(n)
+        return x + self.ffn(n), e  # the refined edge code goes to the next layer (A04); unused after the last
 
 
 class Net(nn.Module):
@@ -259,6 +259,7 @@ class Net(nn.Module):
         edge_module: str = "a02",
         edge_encoder_layers: int = 2,
         edge_update_hidden: int = 0,
+        num_layers: int = 1,
         learned_translation: bool = False,
         translation_slots: int = 8,
         translation_layers: int = 2,
@@ -269,6 +270,8 @@ class Net(nn.Module):
             raise ValueError(f"edge_module must be one of {EDGE_MODULES}, got {edge_module!r}")
         if edge_encoder_layers not in (1, 2):
             raise ValueError(f"edge_encoder_layers must be 1 or 2, got {edge_encoder_layers}")
+        if int(num_layers) < 1:
+            raise ValueError(f"num_layers must be at least 1, got {num_layers}")
         self.max_step = max_step
         # per-cell step cap applied to the step head; the trainer ramps it from a fraction of max_step to max_step
         # (Anka's curriculum of 2026-10-02); a non-persistent buffer so compiled graphs do not bake it in
@@ -291,8 +294,11 @@ class Net(nn.Module):
             self.edge_encoder = None
         self.pair_edge = PairEdge(edge_hidden) if edge_module == "pair" else None
         self.condition_encoder = mlp2(cond_width, width, width)
-        self.layers = nn.ModuleList(
-            [Layer(width, heads, edge_hidden, edge_network and edge_module == "a02", edge_update_hidden)]
+        self.layers = nn.ModuleList(  # A04: num_layers identical layers; the edge code is refined layer by layer
+            [
+                Layer(width, heads, edge_hidden, edge_network and edge_module == "a02", edge_update_hidden)
+                for _ in range(int(num_layers))
+            ]
         )
         self.output_norm = nn.LayerNorm(width)
         self.correction_head = zero_init(nn.Linear(width, 3 * MODE_COUNT))
@@ -332,7 +338,7 @@ class Net(nn.Module):
         e = self.edge_code(f, edges)
         cond = self.condition_encoder(f.cond)[cell_obj]
         for layer in getattr(self, "_compiled_layers", None) or self.layers:
-            x = layer(x, e, edges, edge_offsets, cond)
+            x, e = layer(x, e, edges, edge_offsets, cond)
         y = self.output_norm(x)
         raw = self.correction_head(y)
         corr = raw / torch.sqrt(1.0 + (raw * raw).sum(-1, keepdim=True))  # bounded 21-vector, old layout [3,7]
@@ -372,6 +378,7 @@ class Net(nn.Module):
             edge_module=cfg.edge_module,
             edge_encoder_layers=int(getattr(cfg, "edge_encoder_layers", 2)),
             edge_update_hidden=int(getattr(cfg, "edge_update_hidden", 0)),
+            num_layers=int(getattr(cfg, "num_layers", 1)),
             learned_translation=bool(getattr(cfg, "learned_translation", False)),
             translation_slots=int(getattr(cfg, "translation_slots", 8)),
             translation_layers=int(getattr(cfg, "translation_layers", 2)),

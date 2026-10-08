@@ -35,10 +35,11 @@ def beam_with_hole(cell_counts, radius: float) -> torch.Tensor:
 
 
 def make_batch(cfg: TrainConfig, device, plane: bool, points: bool, hole: float = 0.0) -> Batch:
+    window = getattr(cfg, "context_window", "ring1")
     if hole > 0:
-        grid = Grid.from_voxels(beam_with_hole(cfg.cell_counts, hole), cfg.pins, device)
+        grid = Grid.from_voxels(beam_with_hole(cfg.cell_counts, hole), cfg.pins, device, neighbourhood=window)
     else:
-        grid = Grid.build(cfg.cell_counts, cfg.pins, device)
+        grid = Grid.build(cfg.cell_counts, cfg.pins, device, neighbourhood=window)
     b = Batch.build([grid], device)
     b.material = material_from_si(
         E=1e5,

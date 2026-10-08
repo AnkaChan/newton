@@ -243,7 +243,7 @@ def load_step(cfg, checkpoint: Path, device: str, translation: str | None = None
     from .step import Step, translation_options
 
     net, _cfg = load_network(str(checkpoint), cfg=cfg, device=device)  # restores the trained step cap
-    grids, aug = GridCache(device), Augmenter(device)
+    grids, aug = GridCache(device, getattr(cfg, "context_window", "ring1")), Augmenter(device)
     step = Step(
         net,
         Fusion(batched=True),

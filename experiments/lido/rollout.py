@@ -180,7 +180,7 @@ def rollout(
     net, cfg = load_network(checkpoint, overrides=cfg_overrides, device=device)
     h, dt, K = float(sc["h"]), float(sc["dt"]), int(iterations)
     contact_spec = dict(sc.get("contact") or {})
-    grid = Grid.build(sc["cell_counts"], sc["pins"], device)
+    grid = Grid.build(sc["cell_counts"], sc["pins"], device, neighbourhood=getattr(cfg, "context_window", "ring1"))
     batch = Batch.build([grid], device)
     batch.material = material_from_si(
         E=sc["E"],

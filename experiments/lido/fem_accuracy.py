@@ -244,7 +244,12 @@ def build_beam(device, both_faces: bool, cfg) -> tuple[Grid, Batch]:
     (the "z_faces" pattern), so the fusion runs on the Kronecker solve: exact and bitwise reproducible, where the
     sparse direct solve of the voxel grid used until 2026-10-07 gave different bits on every call. The corner
     numbering is the lattice order either way (`pin_mask` is the same clamp as a lattice mask)."""
-    grid = Grid.build(CELL_COUNTS, "z_faces" if both_faces else "zmin_face", device=device)
+    grid = Grid.build(
+        CELL_COUNTS,
+        "z_faces" if both_faces else "zmin_face",
+        device=device,
+        neighbourhood=getattr(cfg, "context_window", "ring1"),
+    )
     batch = Batch.build([grid], device)
     return grid, batch
 

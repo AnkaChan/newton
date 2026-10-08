@@ -205,7 +205,7 @@ def train(
             timeout=datetime.timedelta(seconds=int(os.environ.get("LIDO_COLLECTIVE_TIMEOUT_S", "10800"))),
         )
         model = torch.nn.parallel.DistributedDataParallel(net, device_ids=[device.index], broadcast_buffers=False)
-    grids = GridCache(device)
+    grids = GridCache(device, getattr(cfg, "context_window", "ring1"))
     grid = grids.get(cfg.cell_counts, cfg.pins) if not v5 else None
     aug = Augmenter(device)
     physics.INVERSION_LAMBDA_FACTOR = float(getattr(cfg, "inversion_lambda_factor", 10.0))  # energy kernels

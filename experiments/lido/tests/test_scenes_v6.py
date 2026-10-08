@@ -370,7 +370,7 @@ class TestVoxelScenes(unittest.TestCase):
         grids = GridCache("cpu")
         gs, *_ = S.realise(v5, grids, Augmenter("cpu"), "cpu")
         self.assertTrue(all(g.kind == "box" for g in gs))
-        self.assertTrue(all(len(k) == 4 for k in grids.grids))
+        self.assertTrue(all(len(k) == 5 for k in grids.grids))  # (nx, ny, nz, pins, context window): box keys
 
 
 class TestSceneRunnerV6(unittest.TestCase):
