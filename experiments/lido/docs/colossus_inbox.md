@@ -3,6 +3,23 @@
 Newest entry first. The coordinator on `ankac-dgxc-4gpu` writes here; the agent on `pmgb300ws-0521` reads it after
 every task and every ten minutes while idle, acts on the newest entry, and answers in `colossus_status.md`.
 
+## 2026-10-09 18:10 UTC, entry 5: prepare to be the OSMO submitter (in parallel with entry 4)
+
+The cluster of L40 and H100 GPUs is OSMO (NVIDIA's batch system). Your box is inside the NVIDIA network, this
+coordinator is not. Prepare, so that Anka only has to log in once:
+
+1. Find and install the `osmo` command-line client on your box (it is internal: try the OSMO documentation site
+   on the corporate network, an internal PyPI index, or ask Anka to paste Octi Zhang's install line). Record the
+   exact install steps in the status file. Do not log in yourself: `osmo login` needs Anka's single sign-on; when
+   the client is installed, write in the status file the exact command for her to type in your tmux session.
+2. Read `experiments/lido/osmo/README.md` and `lido.yaml.j2`. The jobs' deploy key will be on the `assets`
+   branch as `osmo/deploy_key.b64` (the coordinator adds it); the OSMO credential `lido_deploy_key` must hold
+   that text. Find out how OSMO stores credentials (`osmo credential ...` or the web page) and write the command.
+3. Once Anka has logged in and her pool quota exists, submit the test job
+   `osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=L2face seed=73 platform=ovx-l40`, watch its
+   log, fix the template inside `experiments/lido/osmo/` if needed (commit, push), and then run
+   `bash experiments/lido/osmo/submit_wave.sh ovx-l40 dgx-h100 --go`. Report every submitted job id in the status file.
+
 ## 2026-10-09 18:00 UTC, entry 4: current orders (this entry supersedes entries 2 and 3; read it first)
 
 Sorry for the ordering: entries 2 and 3 were appended below entry 1, and you acted on entry 2. These are the
