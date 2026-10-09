@@ -291,6 +291,9 @@ class TestRecords(unittest.TestCase):
         self.assertTrue(states.skip_state(1e-4, 10.0, 0.0, 0.01, settings))  # too close to x*
         self.assertTrue(states.skip_state(0.1, 0.5, 0.0, 0.01, settings))  # 50 floors of energy left: below 100
         self.assertFalse(states.skip_state(0.1, 10.0, 0.0, 0.01, settings))
+        # the floor the rule multiplies is the largest body's, not the sum (2026-10-09)
+        material = {"floor": torch.tensor([0.5, 2.0, 1.0])}
+        self.assertEqual(states.scene_floor(material), 2.0)
 
 
 class TestHarvest(unittest.TestCase):
@@ -338,7 +341,7 @@ class TestHarvest(unittest.TestCase):
         reuses the files."""
         out = self.tmp / "set_a"
         manifest = self.harvest(out)
-        self.assertEqual(manifest.set_version, "v1")
+        self.assertEqual(manifest.set_version, "v2")  # the settings change of 2026-10-09 bumped the set version
         self.assertEqual(manifest.seed, scene_sets.BENCH_SEED)
         self.assertEqual(manifest.device, "cpu")
         self.assertEqual(manifest.torch_version, str(torch.__version__))

@@ -562,7 +562,8 @@ def lagged_load_rounds(
     The chain starts from the frictionless solve (`load = 0` in the first round). A `solve` that accepts a
     `tolerance` keyword (relative residual) gets loose tolerances while the load still moves
     (`LOOSE_ROUND_TOLERANCE`, then a tenth of the last change) and the full one for the round that counts. Returns
-    `(x, load, rounds, status)` with status "converged" or "reference_b" (load frozen at the frictionless
+    `(x, load, rounds, status)` with status "converged", "converged_loose" (the rounds ran out but the last refresh
+    moved `|g|` by at most `load_accept_tolerance`; the solution is kept) or "reference_b" (load frozen at the frictionless
     solution). Without pairs, or without friction on them, one round is the answer."""
     if solve is None:
         solve = _default_solve(settings, residual_start)
@@ -615,6 +616,9 @@ def lagged_load_rounds(
         else:
             load = load + w * F
         load = load.clamp_min(0.0)
+    if change <= settings.load_accept_tolerance:  # settled to the realistic scale: keep it, labelled loose
+        x = run(x, load, full)
+        return x, load, settings.load_rounds_max, "converged_loose"
     # reference B: the frictionless solution, then its own load frozen once
     x = run(x, torch.zeros_like(load), full)
     load = contact_load(twin, x)

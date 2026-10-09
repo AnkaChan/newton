@@ -430,12 +430,18 @@ class TestTwoBody(unittest.TestCase):
         self.assertEqual(cert.status, "converged")
         self.assertGreater(cert.load_rounds, 1)
         self.assertLess(cert.load_rounds, ReferenceSettings().load_rounds_max)
+        self.assertIn(cert.status, ("converged", "converged_loose"))
+        self.assertLessEqual(ReferenceSettings().load_tolerance, 1e-6)
+        self.assertGreaterEqual(ReferenceSettings().load_accept_tolerance, ReferenceSettings().load_tolerance)
         self.assertEqual(cert.preconditioner_builds, 2)  # after stage A, and again for the first non-zero load
         twin = R.build_twin(b)
         fresh = R.contact_load(twin, sol.x_star)
         _, g_frozen = R.frozen_load_energy_and_grad(twin, sol.x_star, sol.load)
         _, g_fresh = R.frozen_load_energy_and_grad(twin, sol.x_star, fresh)
-        self.assertLess(float((g_fresh - g_frozen).norm()), 1e-10 * cert.residual_start)
+        # the lagged load settled to the setting's tolerance (relative to the start residual)
+        self.assertLess(
+            float((g_fresh - g_frozen).norm()), 2 * ReferenceSettings().load_tolerance * cert.residual_start
+        )
         R.release_twin(twin)
 
     def test_redetect_fraction_drops_for_moved_pairs(self):

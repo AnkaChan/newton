@@ -51,7 +51,7 @@ PASSES = {"A1": "cleared history", "A2": "driver history"}
 HEADLINE_PASS = "A1"
 CLIP_MAX = 10.0
 """Upper clip of `rho_K` and `r_K`; a non-finite candidate maps here and sets `failed` (design section 2)."""
-REFERENCE_STATUSES = ("converged", "stalled", "cycling", "reference_b")
+REFERENCE_STATUSES = ("converged", "converged_loose", "stalled", "cycling", "reference_b")
 """`ReferenceCertificate.status`: "reference_b" is the frictionless-load fallback of design section 3."""
 FAILURE_KINDS = ("nonfinite", "blowup_energy", "penetration")
 """`TierBSceneResult.failure_kind`: the training guards (`blowup_energy_factor`, `reset_penetration_r`) and NaN."""
@@ -171,10 +171,16 @@ class ReferenceSettings(JsonRecord):
     """Anderson mixing depth of the load rounds."""
     anderson_start_round: int = 3
     """First load round that uses Anderson mixing."""
-    load_tolerance: float = 1e-10
+    load_tolerance: float = 1e-6
     """Stop the load rounds when a refresh changes `|g|` by less than this, relative."""
-    load_rounds_max: int = 20
+    load_rounds_max: int = 30
     """Maximum load rounds; beyond it the state becomes "reference_b" (frozen frictionless load)."""
+    load_accept_tolerance: float = 1e-4
+    """When the load rounds run out, a last refresh that changed `|g|` by at most this relative amount still counts:
+    the state keeps the final solution with status "converged_loose" instead of falling back to "reference_b"
+    (2026-10-09: the pilot on frictional body-contact states never reached 1e-10 in 20 rounds, so every such state
+    would have been excluded; the LIDO fixed point itself is a float32 quantity, so 1e-6 and 1e-4 are the realistic
+    scales)."""
     lbfgs_history: int = 50
     lbfgs_iterations: int = 600
     """Stage A: L-BFGS with strong Wolfe line search on the frozen-load energy."""
@@ -202,7 +208,7 @@ class ReferenceSettings(JsonRecord):
     """The pilot must bring the flagged fraction per regime to at most this before the set is frozen."""
     skip_rms_cells: float = 1e-3
     """A harvested state is skipped when `RMS|Y - x*|` is below this (cells)."""
-    skip_energy_floors: float = 100.0
+    skip_energy_floors: float = 100.0  # times the scene's LARGEST per-body loss floor (states.scene_floor)
     """... or when `Phi(Y) - Phi*` is below this many loss floors."""
     body_skip_rms_cells: float = 1e-3
     """A body leaves the per-body table when `RMS_b|x_0 - x*|` is below this (cells)."""

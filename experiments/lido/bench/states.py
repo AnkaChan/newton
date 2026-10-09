@@ -405,9 +405,17 @@ def driver_info(path: str | Path, label: str | None = None, device="cpu") -> Che
     )
 
 
+def scene_floor(material: dict) -> float:
+    """The loss floor the skip rule multiplies: the LARGEST per-body loss floor of the scene (2026-10-09). The sum
+    over the bodies, used before, made 100 floors as large as the whole energy descent of an 8k-cell scene with 20
+    bodies, and the pilot on the GB300 skipped every state; the largest body's floor keeps the rule's meaning,
+    "nothing left to measure", for one settled body."""
+    return float(material["floor"].to(torch.float64).max())
+
+
 def skip_state(rms_Y_star: float, Phi_Y: float, Phi_star: float, floor: float, settings: ReferenceSettings) -> bool:
     """The skip rule of design section 4: `RMS|Y - x*| < skip_rms_cells` or `Phi(Y) - Phi* < skip_energy_floors x
-    floor` (the scene's loss floor summed over its bodies). `Phi_Y` must be the frozen-load energy at `Y` under
+    floor` (`scene_floor`: the largest per-body loss floor). `Phi_Y` must be the frozen-load energy at `Y` under
     the load of `Phi_star` (`ReferenceSolution.Phi_Y`), the same energy tier A's `r_K` divides by; the stored
     float32 `Phi(Y)` carries the friction load at `Y` and differs on frictional states."""
     if rms_Y_star < settings.skip_rms_cells:
@@ -924,7 +932,7 @@ def _reference_worker(payload: dict) -> list[dict]:
                     del batch
                 attach_reference(record, solution, settings)
                 record.extra["pair_mismatch"] = bool(mismatch)
-                floor = float(record.material["floor"].to(torch.float64).sum())
+                floor = scene_floor(record.material)
                 # the frozen-load energy at Y (the base of tier A's r_K), not the stored float32 Phi(Y)
                 skip = skip_state(record.meta.rms_Y_star, solution.Phi_Y, solution.Phi_star, floor, settings)
                 print(
@@ -1046,7 +1054,7 @@ def harvest(
     scene_indices: list[int] | None = None,
     steps: tuple[int, ...] | None = None,
     two_start_fraction: float | None = None,
-    set_version: str = "v1",
+    set_version: str = "v2",
     references: bool = True,
     cells: int | None = None,
     queries_per_step: int | None = None,
