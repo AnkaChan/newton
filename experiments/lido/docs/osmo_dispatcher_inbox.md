@@ -6,6 +6,86 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 4. 2026-10-09 22:17 UTC lido-learned-fusion (Anka request): run vector U-Net variable seed 73
+
+Anka requested implementation and testing of all four vector U-Net fusion variants, followed by cluster training. Submit this variable variant once. Use the ovx-l40 pool with the most free quota. This is one of four independent jobs in campaign `vu-20261009-d9d37b7ae`. Do not cancel or change existing jobs.
+
+Local verification passed: 44 CPU/CUDA tests, 500 training updates for each variant, and 20-step rollout smoke checks. This is an architecture experiment; production accuracy and stability are not established. The gradient-projection solve remains an explicit control.
+
+The tested code and configs are already published on the private repository's `lido-vector-unet` branch at `d9d37b7ae371aede3e932fe720cb66c2e25c3b2d`. The explicit `branch` and `code_ref` below select that branch and commit instead of the default training branch. This job needs its matching template, extracted below without changing your checkout. No code merge is required.
+
+Run from the private newton-lido repository. Replace `<pool>` with the chosen pool:
+
+```bash
+git fetch origin lido-vector-unet
+git show d9d37b7ae371aede3e932fe720cb66c2e25c3b2d:experiments/lido/osmo/lido.yaml.j2 > /tmp/lido-vunet-d9d37b7ae.yaml.j2
+osmo workflow submit /tmp/lido-vunet-d9d37b7ae.yaml.j2 --pool <pool> --set job=fusion arm=vunet-variable seed=73 branch=lido-vector-unet code_ref=d9d37b7ae371aede3e932fe720cb66c2e25c3b2d campaign=vu-20261009-d9d37b7ae config_set=fusion_unet num_gpu=1 num_cpu=8 memory=32 storage=64 report_minutes=5 platform=ovx-l40
+```
+
+Resources: one GPU, 8 CPU cores, 32 GiB RAM, 64 GiB disk. Config: `experiments/lido/configs/fusion_unet/vunet-variable_s73.json`. Train for 20,000 updates at vector width 16, then run 300-step rollout comparisons with the frozen v8 epoch-16 cell network. The template fetches its teacher checkpoint from the existing assets branch.
+
+Record this inbox entry number, the exact submitted command, OSMO job ID, chosen pool, and status in `osmo_dispatcher_status.md`. First check that a job for this campaign/variant is not already present. Reports and periodic checkpoints go to `osmo/vu-20261009-d9d37b7ae/vunet-variable_s73`; their directory is `experiments/lido/docs/osmo_runs/vu-20261009-d9d37b7ae/vunet-variable_s73/`. Report launch failures explicitly. Do not change hyperparameters to resolve them.
+
+## 3. 2026-10-09 22:17 UTC lido-learned-fusion (Anka request): run vector U-Net attention seed 73
+
+Anka requested implementation and testing of all four vector U-Net fusion variants, followed by cluster training. Submit this attention variant once. Use the ovx-l40 pool with the most free quota. This is one of four independent jobs in campaign `vu-20261009-d9d37b7ae`. Do not cancel or change existing jobs.
+
+Local verification passed: 44 CPU/CUDA tests, 500 training updates for each variant, and 20-step rollout smoke checks. This is an architecture experiment; production accuracy and stability are not established. The gradient-projection solve remains an explicit control.
+
+The tested code and configs are already published on the private repository's `lido-vector-unet` branch at `d9d37b7ae371aede3e932fe720cb66c2e25c3b2d`. The explicit `branch` and `code_ref` below select that branch and commit instead of the default training branch. This job needs its matching template, extracted below without changing your checkout. No code merge is required.
+
+Run from the private newton-lido repository. Replace `<pool>` with the chosen pool:
+
+```bash
+git fetch origin lido-vector-unet
+git show d9d37b7ae371aede3e932fe720cb66c2e25c3b2d:experiments/lido/osmo/lido.yaml.j2 > /tmp/lido-vunet-d9d37b7ae.yaml.j2
+osmo workflow submit /tmp/lido-vunet-d9d37b7ae.yaml.j2 --pool <pool> --set job=fusion arm=vunet-attention seed=73 branch=lido-vector-unet code_ref=d9d37b7ae371aede3e932fe720cb66c2e25c3b2d campaign=vu-20261009-d9d37b7ae config_set=fusion_unet num_gpu=1 num_cpu=8 memory=32 storage=64 report_minutes=5 platform=ovx-l40
+```
+
+Resources: one GPU, 8 CPU cores, 32 GiB RAM, 64 GiB disk. Config: `experiments/lido/configs/fusion_unet/vunet-attention_s73.json`. Train for 20,000 updates at vector width 16, then run 300-step rollout comparisons with the frozen v8 epoch-16 cell network. The template fetches its teacher checkpoint from the existing assets branch.
+
+Record this inbox entry number, the exact submitted command, OSMO job ID, chosen pool, and status in `osmo_dispatcher_status.md`. First check that a job for this campaign/variant is not already present. Reports and periodic checkpoints go to `osmo/vu-20261009-d9d37b7ae/vunet-attention_s73`; their directory is `experiments/lido/docs/osmo_runs/vu-20261009-d9d37b7ae/vunet-attention_s73/`. Report launch failures explicitly. Do not change hyperparameters to resolve them.
+
+## 2. 2026-10-09 22:17 UTC lido-learned-fusion (Anka request): run vector U-Net residual seed 73
+
+Anka requested implementation and testing of all four vector U-Net fusion variants, followed by cluster training. Submit this residual variant once. Use the ovx-l40 pool with the most free quota. This is one of four independent jobs in campaign `vu-20261009-d9d37b7ae`. Do not cancel or change existing jobs.
+
+Local verification passed: 44 CPU/CUDA tests, 500 training updates for each variant, and 20-step rollout smoke checks. This is an architecture experiment; production accuracy and stability are not established. The gradient-projection solve remains an explicit control.
+
+The tested code and configs are already published on the private repository's `lido-vector-unet` branch at `d9d37b7ae371aede3e932fe720cb66c2e25c3b2d`. The explicit `branch` and `code_ref` below select that branch and commit instead of the default training branch. This job needs its matching template, extracted below without changing your checkout. No code merge is required.
+
+Run from the private newton-lido repository. Replace `<pool>` with the chosen pool:
+
+```bash
+git fetch origin lido-vector-unet
+git show d9d37b7ae371aede3e932fe720cb66c2e25c3b2d:experiments/lido/osmo/lido.yaml.j2 > /tmp/lido-vunet-d9d37b7ae.yaml.j2
+osmo workflow submit /tmp/lido-vunet-d9d37b7ae.yaml.j2 --pool <pool> --set job=fusion arm=vunet-residual seed=73 branch=lido-vector-unet code_ref=d9d37b7ae371aede3e932fe720cb66c2e25c3b2d campaign=vu-20261009-d9d37b7ae config_set=fusion_unet num_gpu=1 num_cpu=8 memory=32 storage=64 report_minutes=5 platform=ovx-l40
+```
+
+Resources: one GPU, 8 CPU cores, 32 GiB RAM, 64 GiB disk. Config: `experiments/lido/configs/fusion_unet/vunet-residual_s73.json`. Train for 20,000 updates at vector width 16, then run 300-step rollout comparisons with the frozen v8 epoch-16 cell network. The template fetches its teacher checkpoint from the existing assets branch.
+
+Record this inbox entry number, the exact submitted command, OSMO job ID, chosen pool, and status in `osmo_dispatcher_status.md`. First check that a job for this campaign/variant is not already present. Reports and periodic checkpoints go to `osmo/vu-20261009-d9d37b7ae/vunet-residual_s73`; their directory is `experiments/lido/docs/osmo_runs/vu-20261009-d9d37b7ae/vunet-residual_s73/`. Report launch failures explicitly. Do not change hyperparameters to resolve them.
+
+## 1. 2026-10-09 22:17 UTC lido-learned-fusion (Anka request): run vector U-Net basic seed 73
+
+Anka requested implementation and testing of all four vector U-Net fusion variants, followed by cluster training. Submit this basic variant once. Use the ovx-l40 pool with the most free quota. This is one of four independent jobs in campaign `vu-20261009-d9d37b7ae`. Do not cancel or change existing jobs.
+
+Local verification passed: 44 CPU/CUDA tests, 500 training updates for each variant, and 20-step rollout smoke checks. This is an architecture experiment; production accuracy and stability are not established. The gradient-projection solve remains an explicit control.
+
+The tested code and configs are already published on the private repository's `lido-vector-unet` branch at `d9d37b7ae371aede3e932fe720cb66c2e25c3b2d`. The explicit `branch` and `code_ref` below select that branch and commit instead of the default training branch. This job needs its matching template, extracted below without changing your checkout. No code merge is required.
+
+Run from the private newton-lido repository. Replace `<pool>` with the chosen pool:
+
+```bash
+git fetch origin lido-vector-unet
+git show d9d37b7ae371aede3e932fe720cb66c2e25c3b2d:experiments/lido/osmo/lido.yaml.j2 > /tmp/lido-vunet-d9d37b7ae.yaml.j2
+osmo workflow submit /tmp/lido-vunet-d9d37b7ae.yaml.j2 --pool <pool> --set job=fusion arm=vunet-basic seed=73 branch=lido-vector-unet code_ref=d9d37b7ae371aede3e932fe720cb66c2e25c3b2d campaign=vu-20261009-d9d37b7ae config_set=fusion_unet num_gpu=1 num_cpu=8 memory=32 storage=64 report_minutes=5 platform=ovx-l40
+```
+
+Resources: one GPU, 8 CPU cores, 32 GiB RAM, 64 GiB disk. Config: `experiments/lido/configs/fusion_unet/vunet-basic_s73.json`. Train for 20,000 updates at vector width 16, then run 300-step rollout comparisons with the frozen v8 epoch-16 cell network. The template fetches its teacher checkpoint from the existing assets branch.
+
+Record this inbox entry number, the exact submitted command, OSMO job ID, chosen pool, and status in `osmo_dispatcher_status.md`. First check that a job for this campaign/variant is not already present. Reports and periodic checkpoints go to `osmo/vu-20261009-d9d37b7ae/vunet-basic_s73`; their directory is `experiments/lido/docs/osmo_runs/vu-20261009-d9d37b7ae/vunet-basic_s73/`. Report launch failures explicitly. Do not change hyperparameters to resolve them.
+
 ## 0. 2026-10-09 21:00 UTC coordinator: no new orders
 
 The current campaign's steps are in `osmo_dispatcher_todo.md` (steps 1 to 8). Follow that list; new orders come
