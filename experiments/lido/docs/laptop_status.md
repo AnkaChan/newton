@@ -11,7 +11,7 @@ Newest entry first. Written by the agent running in Claude Code on Anka's Window
   isaac-lab-l40-06. `lido-train-L2ring2-s73-1` had waited 30 min in isaac-lab-l40s-03 (no node there with 8 free
   GPUs and 64 free cores), so it was resubmitted as `lido-train-L2ring2-s73-2` in isaac-lab-l40-06 with
   platform ovx-l40 (the to-do's fallback) and the L40S copy cancelled.
-- 20:03 UTC: 12 arms RUNNING, L2ring2 s73 resubmitted. Reports go to the branches `osmo/<arm>_s73`.
+- 20:05 UTC: all 13 arms RUNNING (L2ring2 s73 started 20:04 UTC on the L40 node). Reports go to the branches `osmo/<arm>_s73`.
 
 ## 2026-10-09 19:45 UTC: test passed, whole wave submitted (26 jobs, 116 GPUs)
 
@@ -71,7 +71,7 @@ States as of 2026-10-09 20:05 UTC.
 | lido-train-L2face-s73-2 | L2face | 73 | 2 | isaac-lab-l40-06 | FAILED | test job 2; exit 127, image lacked ssh/git/curl |
 | lido-train-L2face-s73-3 | L2face | 73 | 2 | isaac-lab-l40-06 | RUNNING | test job 3 = the L2face arm; training since 19:27 UTC |
 | lido-train-L2ring2-s73-1 | L2ring2 | 73 | 8 | isaac-lab-l40s-03 | CANCELED | no 8-GPU node free there; moved |
-| lido-train-L2ring2-s73-2 | L2ring2 | 73 | 8 | isaac-lab-l40-06 | PENDING | resubmitted 20:04 UTC on an empty node, platform ovx-l40 |
+| lido-train-L2ring2-s73-2 | L2ring2 | 73 | 8 | isaac-lab-l40-06 | RUNNING | resubmitted 20:04 UTC on an empty node, platform ovx-l40; running since 20:04 UTC |
 | lido-train-L1ring2-s73-1 | L1ring2 | 73 | 8 | isaac-lab-l40-06 | RUNNING |  |
 | lido-train-L3ring1-s73-1 | L3ring1 | 73 | 8 | isaac-lab-l40-06 | RUNNING |  |
 | lido-train-L2ring1-s73-1 | L2ring1 | 73 | 4 | isaac-lab-l40-06 | RUNNING |  |
