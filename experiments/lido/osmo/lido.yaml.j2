@@ -58,8 +58,8 @@ workflow:
         {% endif %}
         GLOO_SOCKET_IFNAME: eth0
       credentials:
-        github:
-          LIDO_DEPLOY_KEY_B64: lido_deploy_key
+        lido_deploy_key:
+          LIDO_DEPLOY_KEY_B64: key_b64
       files:
       - path: /tmp/run.sh
         contents: |

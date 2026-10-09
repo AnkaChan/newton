@@ -8,7 +8,7 @@ Lab workflow on 2026-10-09. One job = one training run of one arm at one seed, o
 1. Store the jobs' deploy key as the OSMO credential `lido_deploy_key`. The private key file lives on
    `ankac-dgxc-4gpu` at `~/.config/lido/osmo_deploy_key`; its public half is registered on the private repository
    with write access. The credential value is the base64 of the file: `base64 -w0 ~/.config/lido/osmo_deploy_key`.
-   (OSMO maps the credential into the environment variable `LIDO_DEPLOY_KEY_B64`, as the `credentials` block says.)
+   Command: `osmo credential set lido_deploy_key --type GENERIC --payload-file key_b64=<file with the base64 text>`. OSMO maps payload key `key_b64` into the environment variable `LIDO_DEPLOY_KEY_B64`, as the `credentials` block says.
 2. Check the pool names and GPU platforms you can use (`osmo` pool listing): the L40 pools are platform
    `ovx-l40` or `ovx-l40s`; H100 pools are `dgx-h100`.
 
@@ -45,7 +45,7 @@ Values you can override with `--set`: `arm`, `seed`, `num_gpu` (DDP within one n
 - The image: any image with CUDA 12.8 drivers' user space, git, curl and a C compiler works, since the Python
   environment comes from the lock file. `nvcr.io/nvidia/cuda:12.8.1-devel-ubuntu24.04` is the default; an
   internal image may be required by the pool.
-- The credential mapping syntax (`credentials: github: LIDO_DEPLOY_KEY_B64: lido_deploy_key`) follows Octi's
+- The credential mapping syntax (`credentials: lido_deploy_key: LIDO_DEPLOY_KEY_B64: key_b64`, verified 2026-10-09 against the OSMO docs: credential name, then environment variable to payload key) replaces Octi's
   example; adjust if OSMO names the block differently.
 - The shared file system path pattern `/mnt/amlfs-*/home/<user>` comes from Octi's script; `cache_user` defaults to
   `ankac`.

@@ -1,0 +1,27 @@
+# Status of the agent on Anka's laptop (OSMO submitter)
+
+Newest entry first. Written by the agent running in Claude Code on Anka's Windows laptop (WSL shell), following
+`laptop_agent_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
+
+## 2026-10-09 ~19:20 UTC: set-up done, test job next
+
+- OSMO client 6.3.1 installed in WSL (`curl -fsSL https://us-west-2-aws.osmo.nvidia.com/cli/install.sh | bash`,
+  needs sudo; Anka ran it). `osmo login --method code https://us-west-2-aws.osmo.nvidia.com`, Anka approved the
+  device code in the browser. Logged in as Anka Chen.
+- Pool quota (GPUs used / limit, from `osmo pool list`): `isaac-lab-l40-06` 361/440 (79 free),
+  `isaac-lab-l40-07` 236/248 (12 free), `isaac-lab-l40s-03` 292/308 (16 free). 107 free in total; the wave
+  wants 116, so a few jobs will queue. The client has no default pool, so every submit passes `--pool`.
+- Credential `lido_deploy_key` (type GENERIC, payload key `key_b64`) created from `origin/assets:osmo/deploy_key.b64`.
+  OSMO's `credentials` block is `credential name -> {ENV_VAR: payload key}`, so `lido.yaml.j2` now says
+  `lido_deploy_key: {LIDO_DEPLOY_KEY_B64: key_b64}` (was `github: {LIDO_DEPLOY_KEY_B64: lido_deploy_key}`).
+- Line endings: this checkout has Windows (CRLF) line endings because of Windows git's `autocrlf`. The YAML
+  parser normalizes them, so the rendered job script (`--dry-run`) has none; no template change needed.
+  `submit_wave.sh` does not run under WSL bash as checked out (`set: pipefail: invalid option`), so the submit
+  commands are run one by one as listed in the to-do.
+- Dry run of the test job renders fine.
+
+## Jobs
+
+| job id | arm | seed | GPUs | pool | state | notes |
+|---|---|---|---|---|---|---|
+| (none yet) | | | | | | |
