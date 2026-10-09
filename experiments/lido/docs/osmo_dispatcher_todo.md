@@ -48,44 +48,32 @@ Fix, commit, push, resubmit. Record the job id in the status file. A job uses 2,
 ## Step 3. The wave, first-fit by cost (Anka's rule of 2026-10-09)
 
 Nodes with 8 free GPUs are scarce. Give them to the most expensive arms, the middle arms get 4 GPUs, the cheap ones 2;
-8 CPU cores and 32 GiB of memory per GPU. Submit the 8-GPU jobs first, then the 4-GPU, then the 2-GPU ones. Both
-seeds can go in one wave: 116 GPUs in total, which fits the 141 free under Anka's quota.
+8 CPU cores and 32 GiB of memory per GPU. Submit the 8-GPU jobs first, then the 4-GPU, then the 2-GPU ones. One
+seed per arm (73): 58 GPUs in total, which fits the 141 free under Anka's quota. Seed 74 was removed by Anka on
+2026-10-09: its jobs are cancelled, its report branches are deleted and its configs are gone.
 
-| GPUs per job | Arms | GPUs for both seeds |
+| GPUs per job | Arms | GPUs (seed 73) |
 |---|---|---|
-| 8 | L2ring2, L1ring2 (platform `ovx-l40s`), L3ring1 | 48 |
-| 4 | L2ring1, L3face, heads12, base, scaled, nopenalty, no_head | 56 |
-| 2 | L2face, edge48, L1face | 12 |
+| 8 | L2ring2, L1ring2 (platform `ovx-l40s`), L3ring1 | 24 |
+| 4 | L2ring1, L3face, heads12, base, scaled, nopenalty, no_head | 28 |
+| 2 | L2face, edge48, L1face | 6 |
 
 The commands, in this order (`bash experiments/lido/osmo/submit_wave.sh ovx-l40 ovx-l40s` prints the same list;
-with `--go` it runs them; a fourth argument such as `"73"` limits the seeds):
+with `--go` it runs them; the seed defaults to 73):
 
     osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=L2ring2 seed=73 platform=ovx-l40s num_gpu=8 num_cpu=64 memory=256
-    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=L2ring2 seed=74 platform=ovx-l40s num_gpu=8 num_cpu=64 memory=256
     osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=L1ring2 seed=73 platform=ovx-l40s num_gpu=8 num_cpu=64 memory=256
-    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=L1ring2 seed=74 platform=ovx-l40s num_gpu=8 num_cpu=64 memory=256
     osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=L3ring1 seed=73 platform=ovx-l40 num_gpu=8 num_cpu=64 memory=256
-    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=L3ring1 seed=74 platform=ovx-l40 num_gpu=8 num_cpu=64 memory=256
     osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=L2ring1 seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128
-    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=L2ring1 seed=74 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128
     osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=L3face seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128
-    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=L3face seed=74 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128
     osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=heads12 seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128
-    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=heads12 seed=74 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128
     osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=base seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128
-    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=base seed=74 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128
     osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=scaled seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128
-    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=scaled seed=74 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128
     osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=nopenalty seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128
-    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=nopenalty seed=74 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128
     osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=no_head seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128
-    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=no_head seed=74 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128
     osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=L2face seed=73 platform=ovx-l40 num_gpu=2 num_cpu=16 memory=64
-    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=L2face seed=74 platform=ovx-l40 num_gpu=2 num_cpu=16 memory=64
     osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=edge48 seed=73 platform=ovx-l40 num_gpu=2 num_cpu=16 memory=64
-    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=edge48 seed=74 platform=ovx-l40 num_gpu=2 num_cpu=16 memory=64
     osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=L1face seed=73 platform=ovx-l40 num_gpu=2 num_cpu=16 memory=64
-    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=L1face seed=74 platform=ovx-l40 num_gpu=2 num_cpu=16 memory=64
 
 Pools are separate; a job waits in its pool if the pool is full. The L40S pool has 10 free GPUs of quota, so only
 one 8-GPU two-ring job fits there at a time; submit the other three two-ring jobs to the L40 pools with

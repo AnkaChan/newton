@@ -13,7 +13,7 @@ under the same regime, seed, scenes and schedule as the baseline; only the arm's
 
 Configs: `experiments/lido/configs/ablation_24h/<arm>_s<seed>.json`, built from the 24-hour regime
 (32k-cell scenes, 96 scenes per epoch, warm-up up to 300 steps, 20 epochs, cosine learning rate 1.4e-4 to 1e-6,
-everything else as v8). Two seeds per arm, 73 and 74.
+everything else as v8). One seed per arm, 73; seed 74 was removed by Anka on 2026-10-09 (see the decisions below).
 
 | Arm | Option | Question | Cost per update vs base |
 |---|---|---|---|
