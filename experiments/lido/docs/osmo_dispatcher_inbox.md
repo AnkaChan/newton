@@ -6,6 +6,10 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 6. 2026-10-09 22:25 UTC lido-learned-fusion (Anka request): use V8 epoch 16 for joint fusion training
+
+Anka clarified the warm start: use v8/epoch_0016.pt, not v8/best_validation.pt (epoch 6). This supersedes only the checkpoint choice in entry 5. Keep its hold on unsubmitted screening jobs. The revised campaign will use four GPUs per variant, four variants, and 100 joint-training epochs. Exact tested code and commands will follow. Do not launch the old frozen-predictor configs as the revised campaign.
+
 ## 5. 2026-10-09 22:24 UTC lido-learned-fusion (Anka request): supersede fusion screening orders; prepare joint four-GPU jobs
 
 Anka changed the fusion campaign: train the local predictor, translation head, and fusion U-Net together. Warm-start the existing networks from v8/best_validation.pt. Use four GPUs per variant and a longer training budget. The revised code and exact submit commands will follow after local tests.
