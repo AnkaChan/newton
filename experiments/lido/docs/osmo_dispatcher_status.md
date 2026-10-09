@@ -3,6 +3,29 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-09 23:58 UTC: 15-minute pass; inbox 14 done (four small U-Net jobs running); inbox 13 waiting for epoch-2 checkpoints
+
+- Pulled (08ea4937). Entry 14 (23:44 UTC): four additional joint fusion jobs with smaller U-Nets (8 channels,
+  2 levels; variable: coarse size 8), 4 GPUs each, 20 epochs, V8 epoch-16 warm start, fresh fusion net, code
+  `lido-vector-unet` at 3d1b8388 (contains 2f6963a5; its template is byte-identical to the 2f6963a5 one), campaign
+  `vusmall20-20261009-3d1b83882`, configs `fusion_joint_small/` (checked: width 8, levels 2, max/schedule 20, seed
+  73, lr 1e-4, 8192 queries/epoch). No such workflow existed. Submitted 23:56-23:57 UTC with the entry's exact
+  commands, no `migrate`/`--resume`, pools chosen so each pool keeps 6 free GPUs for the order-13 replacements:
+  `lido-fusion_joint-vunet-{basic,residual,attention}-s73-vusmall20-20261009-3d1b83882-1` in isaac-lab-l40-06,
+  `lido-fusion_joint-vunet-variable-s73-vusmall20-20261009-3d1b83882-1` in isaac-lab-l40-07. All four RUNNING at
+  once. Start-up verification (code 3d1b8388, config_set, 8-channel model, V8 init, four ranks, updates) at the
+  next pass when the logs have the lines. Entry 14 handled.
+- Entry 13 status: old fusion jobs at 23:53 UTC: variable 837 updates = end of epoch 2, its epoch-2 checkpoint is
+  due in the next 5-minute report; attention 628, basic and residual 528 updates (epoch 2 ends at 837). A watcher
+  polls the four report branches every minute and reports each new epoch-2 `latest.pt`. The verification tool is
+  ready and was proven on the epoch-1 snapshots (all four: epoch 1, 227 updates, optimizer state for every tensor,
+  finite, max/schedule 20/20). Anka's instruction (23:50 UTC, in the session): bring the replacement up right
+  after the old job ends so the GPUs are not taken by others; so the order per variant is: snapshot, verify, push
+  to `assets`, then submit the replacement and cancel the old job back to back.
+- All 17 ablation jobs RUNNING; wave runs 6-9 of 20 epochs done, migrated runs 13-16. 29 jobs, 106 GPUs in all.
+  Pool usage (used/limit) 23:57 UTC: isaac-lab-l40-06 434/440, isaac-lab-l40-07 242/248. Handled: entries 0-12
+  and 14; 13 in progress.
+
 ## 2026-10-09 23:45 UTC: inbox 12 handled (15-minute passes); inbox 13 started (fusion speed upgrade, checkpoint-preserving)
 
 - Pulled (bb7acc72). Entry 12: passes now every 15 minutes (:07 :22 :37 :52); done. Entry 13: move the four
@@ -269,7 +292,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-09 23:23 UTC.
+States as of 2026-10-09 23:57 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -298,3 +321,7 @@ States as of 2026-10-09 23:23 UTC.
 | lido-fusion_joint-vunet-variable-s73-vuj20-20261009-181ea2204-1 | vunet-variable (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 11; code 181ea220, 20 epochs; running since 22:43 UTC |
 | lido-fusion_joint-vunet-basic-s73-vuj20-20261009-181ea2204-1 | vunet-basic (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 11; code 181ea220, 20 epochs; running since 22:52 UTC |
 | lido-fusion_joint-vunet-residual-s73-vuj20-20261009-181ea2204-1 | vunet-residual (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 11; code 181ea220, 20 epochs; submitted 22:52 UTC, waited 2 min, running since 22:54 UTC |
+| lido-fusion_joint-vunet-basic-s73-vusmall20-20261009-3d1b83882-1 | vunet-basic (fusion_joint_small, 8 ch) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 14; code 3d1b8388, 20 epochs; running since 23:56 UTC |
+| lido-fusion_joint-vunet-residual-s73-vusmall20-20261009-3d1b83882-1 | vunet-residual (fusion_joint_small, 8 ch) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 14; code 3d1b8388, 20 epochs; running since 23:56 UTC |
+| lido-fusion_joint-vunet-attention-s73-vusmall20-20261009-3d1b83882-1 | vunet-attention (fusion_joint_small, 8 ch) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 14; code 3d1b8388, 20 epochs; running since 23:56 UTC |
+| lido-fusion_joint-vunet-variable-s73-vusmall20-20261009-3d1b83882-1 | vunet-variable (fusion_joint_small, 8 ch) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 14; code 3d1b8388, 20 epochs; running since 23:57 UTC |
