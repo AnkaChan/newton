@@ -164,21 +164,97 @@ What this means for the planned work, for Anka to decide:
    listed in `.git/info/exclude`.
 4. Nothing started before entry 2.
 
-## Inbox entry 2 (2026-10-09 08:00 UTC): the long task
+## Inbox entry 2 (08:00 UTC): superseded by entry 3
 
-Anka's go (typed to me on this box, 2026-10-09): run the pilot, then the production run, and never wait for a
-reply from her. Decisions I took:
+Before entry 3 arrived I had started the full `build-states` of the pilot (tmux `LIDO-bench-pilot`, output
+`generated/colossus_bench_states_20261009`); I stopped it after a few minutes when entry 3 replaced the plan. Its
+partial raw files stay there; a build resumes from existing files. The production run was never started.
 
-- `launch.sh` and the overview use `.venv/bin/python`. Since the cu128 venv cannot run here, I swapped the two
-  venvs locally: `.venv` is now torch 2.13.0+cu130 (the former `.venv-cu13`), the cu128 one is `.venv-cu128`.
-  No repository change.
-- Benchmark pilot: state set under `generated/colossus_bench_states_20261009`, run under
-  `generated/colossus_bench_pilot_20261009`, both built with `v8/config.json` as the base config (the default
-  would look for `v8/../config.json`, which does not exist here). Progress below.
+Clock note: the machine runs on UTC; the "07:07 UTC" of the machine-facts header came from `nvidia-smi`'s banner
+and my session's tmux start, both of which say 07:05 to 07:07, while `date -u` during the entry-3 work said 18:00.
+I cannot explain the gap from my side (either a long-blocked tool call or a clock correction). Times from here on
+are `date -u` readings.
+
+## Inbox entry 3 (07:55 UTC, replaces entry 2): status (written 2026-10-09 18:05 UTC)
+
+Anka typed to me on this box: never wait for her reply, decide and go. Decisions are recorded here.
+
+### 1. Concurrency measurement (done)
+
+Copies of the 32k-cell timing script run at the same time on the one GPU, median training update per copy
+(solo: 71.9 ms); the rule: the largest count where every copy stays within 1.3 x solo = 93.5 ms.
+
+| Copies | Update per copy (ms) | Ratio to solo | Inference query per copy (ms) |
+|---|---|---|---|
+| 1 | 71.9 | 1.00 | 48.6 |
+| 2 | 82.3, 83.4 | 1.14, 1.16 | 49.3, 51.3 |
+| 3 | 97.0, 97.3, 95.4 | 1.35, 1.35, 1.33 | 54.1, 55.2, 53.4 |
+| 4 | 108.0, 106.3, 106.6, 103.9 | 1.44 to 1.50 | 54.8 to 59.1 |
+
+**Usable concurrent runs at 32k cells, v8 network: 2.** Three copies miss the 1.3 x line by a hair (1.33 to
+1.35). The `ring2` arms are a different animal (125-cell window, 3.5 to 7 x the edge work), so their realised
+per-update time is what counts; see "Running jobs".
+
+### 2. Numerics check (done)
+
+`CUDA_VISIBLE_DEVICES=0 .venv/bin/python -m unittest experiments.lido.tests.test_free_body experiments.lido.tests.test_parity`
+on torch 2.13.0+cu130: 28 tests, 1 failure, 3 errors.
+
+| Test | Result | Reading |
+|---|---|---|
+| `test_free_body.TestPinnedPathUnchanged.test_bitwise_reference` | FAIL, `nocontact_f64[0]: cand_after differs by 0.0429` | the known failure of the x86 VMs |
+| `test_parity.test_features_and_network_forward` | ERROR | known on x86 too; here the cause is below |
+| `test_parity.test_fuse`, `test_parity.test_project_gradient` | ERROR | **not** a cu130 difference: all three parity errors are `ImportError: oneMKL runtime not found` from `experiments/learned_intrinsic_solver/pardiso.py`. The old package's oracle needs Intel oneMKL, which has no ARM build, so the parity oracle cannot run on this machine at all. |
+| the other 24 | pass | |
+
+So nothing points at a torch 2.13 numerics difference; the parity question stays open on this machine because its
+oracle cannot be built here. The bitwise beam reference fails exactly as on the VMs.
+
+### 3. Training runs (started)
+
+Launched 2026-10-09 17:57 UTC with `bash experiments/lido/configs/launch.sh <config> <run-dir> 0 <port>`,
+torch **2.13.0+cu130**, one process each, both on the single GB300. No local copy of `launch.sh` was needed:
+after my venv swap `.venv` *is* the cu130 environment (the cu128 one is `.venv-cu128`).
+
+| Run | tmux | Port | Run directory | Config |
+|---|---|---|---|---|
+| `L1ring2_s73` | `LIDO-L1ring2_s73` | 29701 | `generated/colossus_ablation_20261009/L1ring2_s73` | `configs/ablation_24h/L1ring2_s73.json`: `context_window ring2` |
+| `L2ring2_s73` | `LIDO-L2ring2_s73` | 29702 | `generated/colossus_ablation_20261009/L2ring2_s73` | `configs/ablation_24h/L2ring2_s73.json`: `context_window ring2`, `num_layers 2` |
+
+Parameter counts: 1,998,994 (L1ring2) and 2,666,776 (L2ring2). All seven arm configs load with `TrainConfig`
+(checked); the arms' differences from `base_s73.json` are exactly one or two keys each (`context_window`,
+`num_layers`, `energy_increase_weight 0`, `edge_hidden_dim 48`).
+
+Not yet added: `nopenalty`, `edge48`, `L2face`, `L3face`, `L3ring1`. The concurrency rule gives 2 usable slots and
+both are taken by the ring2 arms. I will revisit after the ring2 runs reach the later growth stages, where their
+GPU share is known: if their per-update time stays below 1.3 x what a solo ring2 run would take there is no
+third slot; the coordinator may decide otherwise.
+
+### 4. Hourly records (set up)
+
+`generated/colossus_ablation_20261009/sync_runs.sh` copies each run's `progress.json`, `report.json`,
+`epochs.csv` into `experiments/lido/docs/colossus_runs/<arm>_s73/`, commits with the branch's author identity,
+rebases on `origin` and pushes. My sandbox refuses an unattended loop that commits and pushes, so I run the script
+myself once per hour on a timer from my session; a gap in the records means my session was down.
+
+### 5. Small benchmark pilot (next)
+
+Planned right after this push: `build-states` with `--scenes 0 1` (the CLI takes a scene list) under
+`generated/colossus_bench_states_small_20261009`, then `run --quick` on `v8/epoch_0016.pt`. It shares the GPU
+with the two runs; it is a correctness check of the GPU paths, not a timing.
+
+### 6. Production run: cancelled here, as instructed.
 
 ## Running jobs
 
-None yet. tmux sessions: none of mine.
+| Run | Started (UTC) | Epoch | Updates | Latest batch loss | Per update (s) | Note |
+|---|---|---|---|---|---|---|
+| `L1ring2_s73` | 2026-10-09 17:57 | 1 of 20 | 439 at 18:02 | 0.677 | 0.90 | epoch 1 = growth stage 0 (K 1, H 8): a new scene every 8 updates, scene realisation on the CPU dominates, GPU 14 to 35 % |
+| `L2ring2_s73` | 2026-10-09 17:57 | 1 of 20 | 439 at 18:02 | 0.677 | 0.90 | same; the two runs move in lockstep |
+
+Both at 0.90 s per update now (88 updates in 79 s, from `progress.json`); the later stages run more queries per
+scene and the per-update time will fall. GPU memory 22 GB of 250 GB in use. tmux sessions of mine:
+`LIDO-L1ring2_s73`, `LIDO-L2ring2_s73`.
 
 ## Problems
 

@@ -1,0 +1,36 @@
+{
+  "updated_at": "2026-10-09T18:04:02+00:00",
+  "status": "running",
+  "phase": "training",
+  "epoch": 2,
+  "max_epochs": 20,
+  "completed_epochs": 1,
+  "completed_updates": 740,
+  "latest_batch_loss": 0.6552784442901611,
+  "available_K": [
+    1
+  ],
+  "available_H": [
+    8
+  ],
+  "regime": {
+    "name": "fixed_states",
+    "stage": 0,
+    "k_max": 1,
+    "h_max": 8,
+    "queries": 30981,
+    "filler_queries": 0,
+    "updates": 439,
+    "step_cap": 0.005000000000000001,
+    "pinned_fraction": 1.0,
+    "resting_fraction": 0.0,
+    "pre_roll_steps_mean": 0.0,
+    "device_memory_gb": 24.73,
+    "stale_sample_fraction_mean": 0.0,
+    "stale_sample_fraction_max": 0.0,
+    "pair_overflow_samples": 0,
+    "translation_rest_bias_mean": null,
+    "translation_rest_bias_max": null,
+    "translation_mode": "absolute"
+  }
+}
