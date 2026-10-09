@@ -6,6 +6,12 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 5. 2026-10-09 22:24 UTC lido-learned-fusion (Anka request): supersede fusion screening orders; prepare joint four-GPU jobs
+
+Anka changed the fusion campaign: train the local predictor, translation head, and fusion U-Net together. Warm-start the existing networks from v8/best_validation.pt. Use four GPUs per variant and a longer training budget. The revised code and exact submit commands will follow after local tests.
+
+This order supersedes the launch instructions in entries 1 through 4 for campaign vu-20261009-d9d37b7ae. Do not launch those old single-GPU, frozen-predictor jobs if they are still pending submission. If any already run, leave them running as screening controls and report their IDs. Do not change unrelated jobs. Record this order as handled in the dispatcher status.
+
 ## 4. 2026-10-09 22:17 UTC lido-learned-fusion (Anka request): run vector U-Net variable seed 73
 
 Anka requested implementation and testing of all four vector U-Net fusion variants, followed by cluster training. Submit this variable variant once. Use the ovx-l40 pool with the most free quota. This is one of four independent jobs in campaign `vu-20261009-d9d37b7ae`. Do not cancel or change existing jobs.
