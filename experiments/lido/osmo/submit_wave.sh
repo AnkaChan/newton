@@ -6,8 +6,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 L40=${1:-ovx-l40}; RING2=${2:-ovx-l40s}; GO=${3:-}; SEEDS=${4:-73}  # one seed only (Anka, 2026-10-09)
-declare -A GPUS=( [L2ring2]=8 [L1ring2]=8 [L3ring1]=8 [L2ring1]=4 [L3face]=4 [heads12]=4 [base]=4 [scaled]=4 [nopenalty]=4 [no_head]=4 [L2face]=2 [edge48]=2 [L1face]=2 )
-ORDER="L2ring2 L1ring2 L3ring1 L2ring1 L3face heads12 base scaled nopenalty no_head L2face edge48 L1face"
+declare -A GPUS=( [L2ring2]=8 [L1ring2]=8 [L3ring1]=8 [w256]=8 [L2ring1]=4 [L3face]=4 [heads12]=4 [base]=4 [scaled]=4 [nopenalty]=4 [no_head]=4 [w128]=4 [contact_add]=4 [L2face]=2 [edge48]=2 [L1face]=2 )
+ORDER="L2ring2 L1ring2 L3ring1 w256 L2ring1 L3face heads12 base scaled nopenalty no_head w128 contact_add L2face edge48 L1face"
+# w256, w128 and contact_add were added on 2026-10-09 23:50 UTC (Anka); submit them one by one through the inbox
 for arm in $ORDER; do
   for seed in $SEEDS; do
     cfg=experiments/lido/configs/ablation_8gpu/${arm}_s${seed}.json; [ -f "$cfg" ] || { echo "missing $cfg" >&2; continue; }

@@ -31,6 +31,7 @@ USE_WARP = (
     True  # CUDA tensors go through the Warp kernels of csr_attention.py; the torch path below stays the reference
 )
 EDGE_MODULES = ("a02", "pair")
+CONTACT_FUSIONS = ("concat", "add")  # how the pooled collision vector joins the node features (Anka, 2026-10-09)
 
 
 def zero_init(layer: nn.Linear) -> nn.Linear:
@@ -264,8 +265,11 @@ class Net(nn.Module):
         translation_slots: int = 8,
         translation_layers: int = 2,
         translation_mode: str = "absolute",
+        contact_fusion: str = "concat",
     ):
         super().__init__()
+        if contact_fusion not in CONTACT_FUSIONS:
+            raise ValueError(f"contact_fusion must be one of {CONTACT_FUSIONS}, got {contact_fusion!r}")
         if edge_module not in EDGE_MODULES:
             raise ValueError(f"edge_module must be one of {EDGE_MODULES}, got {edge_module!r}")
         if edge_encoder_layers not in (1, 2):
@@ -280,7 +284,15 @@ class Net(nn.Module):
         )  # exact in double, cast with the module
         self.edge_module = edge_module
         self.contact_encoder = ContactEncoder(contact_width, 2, tokens_per_cell)
-        self.node_encoder = mlp2(NODE_WIDTH + CONTACT_WIDTH, width, width)
+        # the pooled collision vector enters the cell embedding either appended to the node features ("concat", every
+        # run up to v8) or projected to the width and added to the node encoder's output ("add"; Anka, 2026-10-09)
+        self.contact_fusion = contact_fusion
+        if contact_fusion == "add":
+            self.node_encoder = mlp2(NODE_WIDTH, width, width)
+            self.contact_projection = nn.Linear(CONTACT_WIDTH, width)
+        else:
+            self.node_encoder = mlp2(NODE_WIDTH + CONTACT_WIDTH, width, width)
+            self.contact_projection = None
         # "a02": geometry encoder here, the A02 update (edge_network) inside the layer; "pair": PairEdge, no update
         # a02 geometry encoder: the two-layer MLP of the v4 checkpoints, or one linear (Anka, 2026-10-06: the
         # refinement MLP in the layer supplies the nonlinearity; saves 9k multiply-adds per edge)
@@ -334,7 +346,10 @@ class Net(nn.Module):
 
     def _forward(self, f: Features, edges: Tensor, edge_offsets: Tensor, cell_obj: Tensor) -> NetOutput:
         contact = self.contact_encoder(f.tokens, f.token_offsets, f.token_valid, f.token_cell, f.token_attn)
-        x = self.node_encoder(torch.cat([f.node, contact], -1))
+        if self.contact_projection is not None:
+            x = self.node_encoder(f.node) + self.contact_projection(contact)
+        else:
+            x = self.node_encoder(torch.cat([f.node, contact], -1))
         e = self.edge_code(f, edges)
         cond = self.condition_encoder(f.cond)[cell_obj]
         for layer in getattr(self, "_compiled_layers", None) or self.layers:
@@ -383,6 +398,7 @@ class Net(nn.Module):
             translation_slots=int(getattr(cfg, "translation_slots", 8)),
             translation_layers=int(getattr(cfg, "translation_layers", 2)),
             translation_mode=str(getattr(cfg, "translation_mode", "absolute")),
+            contact_fusion=str(getattr(cfg, "contact_fusion", "concat")),
         )
 
 

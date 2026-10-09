@@ -27,6 +27,13 @@ everything else as v8). One seed per arm, 73; seed 74 was removed by Anka on 202
 | `nopenalty` | energy-increase penalty weight 0 | is the penalty needed | 1.0 |
 | `no_head` | no learned translation; the free bodies move by the implicit-contact Newton step on the centre of mass | does the learned head help at all | 0.95 |
 | `edge48` | edge code width 48 instead of 96 | the cheap edge-cost test | about 0.75 |
+| `w128` | width 128, 4 heads of 32 (957,520 parameters with the translation head; base 1,998,994) | does half the parameters lose accuracy | about 0.6 |
+| `w256` | width 256, 8 heads of 32 (3,441,876 parameters) | does more capacity help | about 1.7 (8 GPUs) |
+| `contact_add` | the pooled collision vector projected to the width and added to the node embedding (`contact_fusion` "add") instead of appended before the node encoder | is addition a better way in for the collision information | 1.0 |
+
+The arms `w128`, `w256` and `contact_add` were added on 2026-10-09 23:50 UTC (Anka: sweep the parameter size, and test
+adding the collision vector to the node value instead of appending it). The parameter counts are those of the full
+configs, translation head included (`contact_add` has 1,999,186).
 
 The cost factors come from the profile of 2026-10-08 (`docs/profile_20261008.md`): the edge chain is 43 % of an
 update and scales with the edge count and the edge width; a layer adds about 90 % of an update.

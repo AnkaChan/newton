@@ -31,6 +31,9 @@ class TrainConfig:
     # per interior cell), "ring1" the 3x3x3 block (27; every run up to v8), "ring2" the 5x5x5 block (125)
     context_window: str = "ring1"
     contact_hidden_dim: int = 64
+    # how the pooled collision vector joins the cell's node features: "concat" appends it before the node encoder
+    # (every run up to v8); "add" projects it to hidden_dim and adds it to the node encoder's output (Anka, 2026-10-09)
+    contact_fusion: str = "concat"
     target_modes: int = 7
     max_step_size: float = 0.05
     step_cap_start: float = 0.1  # the step cap starts at this fraction of max_step_size (Anka, 2026-10-02)
