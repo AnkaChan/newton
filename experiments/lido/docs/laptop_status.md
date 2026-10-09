@@ -3,7 +3,15 @@
 Newest entry first. Written by the agent running in Claude Code on Anka's Windows laptop (WSL shell), following
 `laptop_agent_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
-## 2026-10-09 ~19:20 UTC: set-up done, test job next
+## 2026-10-09 19:20 UTC: test job submitted
+
+- First submit was rejected by OSMO's resource check: a job may use only its GPU share of the node disk (nodes have
+  787 GiB, 127 cores, 989 GiB memory, 8 GPUs), so 512 GiB storage is too much for a 2-GPU job. `lido.yaml.j2` now
+  defaults storage to 64 GiB per GPU (`storage=` still overrides). Pushed as 656b0c9e.
+- Test job `lido-train-L2face-s73-2` (L2face, seed 73, 2 GPUs, pool isaac-lab-l40-06) accepted at 12:18 PDT,
+  state PENDING. Overview: https://us-west-2-aws.osmo.nvidia.com/workflows/lido-train-L2face-s73-2
+
+## 2026-10-09 19:05 UTC: set-up done
 
 - OSMO client 6.3.1 installed in WSL (`curl -fsSL https://us-west-2-aws.osmo.nvidia.com/cli/install.sh | bash`,
   needs sudo; Anka ran it). `osmo login --method code https://us-west-2-aws.osmo.nvidia.com`, Anka approved the
@@ -24,4 +32,4 @@ Newest entry first. Written by the agent running in Claude Code on Anka's Window
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
-| (none yet) | | | | | | |
+| lido-train-L2face-s73-2 | L2face | 73 | 2 | isaac-lab-l40-06 | PENDING | test job |
