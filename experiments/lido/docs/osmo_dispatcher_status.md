@@ -3,6 +3,21 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-09 21:20 UTC: the four migrated runs verified, their -migrated branches are up
+
+- Logs of `lido-train-{base,L2ring1,L1face,no_head}-s73-3`: `[INFO] migrating <arm>_s73 from the assets branch`
+  and `[INFO] resuming from latest.pt` at 21:04 UTC for all four; the processes are alive (solver messages keep
+  coming). The per-epoch lines go to `train.log` inside the job, not to the OSMO log, so the epoch is read from
+  the report branches.
+- 21:19 UTC: first reports pushed to `osmo/{base,L2ring1,L1face,no_head}_s73-migrated`
+  (`docs/osmo_runs/<arm>_s73-migrated/`). `progress.json`: completed_epochs base 11, L2ring1 10, L1face 11,
+  no_head 12, i.e. the saved epochs were kept. no_head is in epoch 13 (progress updated 21:19 UTC, batch loss 0.24).
+  base, L2ring1 and L1face still show the start-up record written at the resume (21:04 UTC: epoch 0, no loss yet):
+  the loop has not written progress again, presumably still in the state pre-roll before the first resumed epoch.
+  To confirm at the 21:37 check that their epoch counter moves (12, 11, 12); if one is still at the 21:04 record then,
+  read its log for errors.
+- The cluster runs' own branches `osmo/<arm>_s73` are no longer touched by the migrated jobs.
+
 ## 2026-10-09 21:10 UTC: 30-minute check, all 17 live jobs running
 
 - No new step in the to-do after step 8. `osmo workflow list` at 21:10 UTC: the 13 wave jobs and the four
@@ -122,7 +137,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-09 21:10 UTC.
+States as of 2026-10-09 21:20 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -142,8 +157,8 @@ States as of 2026-10-09 21:10 UTC.
 | lido-train-edge48-s73-1 | edge48 | 73 | 2 | isaac-lab-l40-06 | RUNNING | started 20:02 UTC after the seed-74 cancels |
 | lido-train-L1face-s73-1 | L1face | 73 | 2 | isaac-lab-l40-06 | RUNNING | started 20:02 UTC after the seed-74 cancels |
 | lido-train-{base,L2ring1,L1face,no_head}-s73-2 (4 jobs) | 4 arms | 73 | 16 | l40-06 / l40-07 | FAILED_CANCELED | step 7 migrated jobs, reported to the shared branch; cancelled 21:01 UTC (step 8) |
-| lido-train-base-s73-3 | base | 73 | 4 | isaac-lab-l40-06 | RUNNING | migrated from dgxc-4gpu, branch -migrated (resumes after epoch 11); running since 21:02 UTC |
-| lido-train-L2ring1-s73-3 | L2ring1 | 73 | 4 | isaac-lab-l40-06 | RUNNING | migrated from dgxc-4gpu, branch -migrated (resumes after epoch 10); running since 21:02 UTC |
-| lido-train-L1face-s73-3 | L1face | 73 | 4 | isaac-lab-l40-07 | RUNNING | migrated from dgxc-4gpu, branch -migrated (resumes after epoch 11); running since 21:02 UTC |
-| lido-train-no_head-s73-3 | no_head | 73 | 4 | isaac-lab-l40-07 | RUNNING | migrated from dgxc-4gpu, branch -migrated (resumes after epoch 12); running since 21:02 UTC |
+| lido-train-base-s73-3 | base | 73 | 4 | isaac-lab-l40-06 | RUNNING | migrated from dgxc-4gpu, branch -migrated; resumed 21:04 UTC with 11 epochs kept, first report 21:19 UTC |
+| lido-train-L2ring1-s73-3 | L2ring1 | 73 | 4 | isaac-lab-l40-06 | RUNNING | migrated from dgxc-4gpu, branch -migrated; resumed 21:04 UTC with 10 epochs kept, first report 21:19 UTC |
+| lido-train-L1face-s73-3 | L1face | 73 | 4 | isaac-lab-l40-07 | RUNNING | migrated from dgxc-4gpu, branch -migrated; resumed 21:04 UTC with 11 epochs kept, first report 21:19 UTC |
+| lido-train-no_head-s73-3 | no_head | 73 | 4 | isaac-lab-l40-07 | RUNNING | migrated from dgxc-4gpu, branch -migrated; resumed 21:04 UTC with 12 epochs kept, in epoch 13 at 21:19 UTC |
 | lido-train-<arm>-s74-1 (13 jobs) | all arms | 73 | 58 | l40-06 / l40-07 / l40s-03 | FAILED_CANCELED | cancelled 20:01 UTC, Anka: one seed only |
