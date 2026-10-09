@@ -8,7 +8,7 @@
 #   osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=L2face seed=73 platform=ovx-l40
 #   osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set job=bench num_gpu=1 platform=ovx-l40
 #
-# Defaults (2026-10-09, Anka: 8 GPUs per job): num_gpu 8, num_cpu 64, memory 256 GiB, storage 512 GiB, configs from
+# Defaults (2026-10-09, Anka: 8 GPUs per job): num_gpu 8, num_cpu 64, memory 256 GiB, storage 64 GiB per GPU (OSMO allows a job only its GPU share of the node disk; override with storage=), configs from
 # experiments/lido/configs/ablation_8gpu (the 24-hour regime plus continue_failed_jobs and 16 spare scenes).
 # The job clones the private repository with the deploy key stored as the OSMO credential `lido_deploy_key`
 # (the base64 of the private key file; see README.md), builds the Python environment from uv.lock, trains, and
@@ -22,7 +22,7 @@ workflow:
       gpu: {{ num_gpu }}
       cpu: {{ num_cpu }}
       memory: {{ memory }}Gi
-      storage: {{ storage }}Gi
+      storage: {{ storage if storage else num_gpu * 64 }}Gi
       platform: {{ platform }}
 
   groups:
@@ -148,7 +148,7 @@ default-values:
   num_gpu: 8
   num_cpu: 64
   memory: 256
-  storage: 512
+  storage: 0
   platform: ovx-l40
   image: nvcr.io/nvidia/cuda:12.8.1-devel-ubuntu24.04
   master_port: 29500
