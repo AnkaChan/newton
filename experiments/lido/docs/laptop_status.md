@@ -3,6 +3,13 @@
 Newest entry first. Written by the agent running in Claude Code on Anka's Windows laptop (WSL shell), following
 `laptop_agent_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-09 19:30 UTC: test job 2 failed at once (exit 127), test job 3 submitted
+
+- `lido-train-L2face-s73-2` ran at 19:20 UTC on a node with two L40 (49 GiB each) and died right after the GPU listing
+  with exit status 127 ("command not found"). The base image `nvcr.io/nvidia/cuda:12.8.1-devel-ubuntu24.04` has no
+  `ssh-keyscan` (and no git or curl). `lido.yaml.j2` now installs git, curl, ca-certificates, openssh-client and
+  build-essential with apt when any of them is missing (02e49246). Image pull took 1.5 minutes; scheduling was instant.
+- Test job 3: `lido-train-L2face-s73-3`, same parameters, pool isaac-lab-l40-06. Watching for the torch version line.
 ## 2026-10-09 19:20 UTC: test job submitted
 
 - First submit was rejected by OSMO's resource check: a job may use only its GPU share of the node disk (nodes have
@@ -32,4 +39,5 @@ Newest entry first. Written by the agent running in Claude Code on Anka's Window
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
-| lido-train-L2face-s73-2 | L2face | 73 | 2 | isaac-lab-l40-06 | PENDING | test job |
+| lido-train-L2face-s73-2 | L2face | 73 | 2 | isaac-lab-l40-06 | FAILED | test job; exit 127, image lacks ssh/git/curl |
+| lido-train-L2face-s73-3 | L2face | 73 | 2 | isaac-lab-l40-06 | RUNNING | test job, with apt install step |
