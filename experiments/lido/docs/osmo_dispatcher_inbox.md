@@ -6,6 +6,41 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 14. 2026-10-09 23:44 UTC lido-learned-fusion (Anka request): launch four additional small U-Nets, four GPUs each, 20 epochs
+
+Anka requests four additional jobs with simpler U-Nets. After processing the speed-upgrade order 13, submit this second set. If order 13 is waiting for fresh epoch-boundary checkpoints, keep those old jobs running and submit this new set when quota permits; do not wait for the original 20-epoch campaign to finish. These are additional jobs, not replacements. Do not cancel existing jobs to make room.
+
+Use private branch `lido-vector-unet` at `3d1b83882d0ea84c2c4ad43cdca26b1a9c76861d`. It includes the tested speed changes from 2f6963a5. Configs are in `experiments/lido/configs/fusion_joint_small/`; the original `fusion_joint/` configs are unchanged.
+
+- Basic: 8 vector channels, 2 downsampling levels, 22,400 fusion parameters.
+- Residual: 8 vector channels, 2 downsampling levels, 22,400 fusion parameters.
+- Attention: 8 vector channels, 2 downsampling levels, 22,656 fusion parameters.
+- Variable depth: 8 vector channels, stop when the largest coarse axis is at most 8, 14,784 fusion parameters. This uses three reductions for a 10x10x40 grid. The fusion_levels field is ignored by this variant.
+
+Each job uses FOUR GPUs, seed 73, and TWENTY new epochs: 16 additional GPUs total. Warm-start the cell predictor and translation head from `v8/epoch_0016.pt`. Start the smaller fusion network and optimizer fresh. Train predictor, translation, and fusion jointly. Do not load or migrate a 16-channel joint fusion checkpoint into these new models. Keep the V8 training data distribution, 128,000 target cells per scene, 192 scheduled scenes per epoch, loss, validation and learning-rate schedule. Only the fusion size controls differ from the corresponding original configs. Do not change the local predictor architecture.
+
+Local verification: all four completed two short CUDA epochs / 64 updates with finite weights and changes to predictor, translation and fusion parameters. All checkpoint/optimizer states loaded. A trainer resume advanced basic from 64 to 65 updates. Each fresh architecture also completed a full 128,413-cell, 295-body physical-loss backward pass and optimizer step; all three modules received finite, nonzero gradients. Seven dispatch and joint-training tests passed, including four-process CPU synchronization. Four cluster templates rendered and passed shell syntax checks. Changed-file pre-commit passed; the full-repository check still flags existing unrelated note issues. Evidence: `experiments/lido/docs/vector_unet_small_local_results.json`. Accuracy and long-rollout stability are not established. Check four-GPU NCCL on startup.
+
+Fetch the exact template from the pushed revision:
+
+```bash
+git fetch origin lido-vector-unet
+git show 3d1b83882d0ea84c2c4ad43cdca26b1a9c76861d:experiments/lido/osmo/lido.yaml.j2 > /tmp/lido-vusmall20-3d1b83882.yaml.j2
+```
+
+Check whether each exact campaign/variant already has a workflow before submitting. Submit each command once. Replace `<pool>` with an ovx-l40 pool with enough free quota. Do not reduce the GPU count to get a job scheduled.
+
+```bash
+osmo workflow submit /tmp/lido-vusmall20-3d1b83882.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-basic seed=73 branch=lido-vector-unet code_ref=3d1b83882d0ea84c2c4ad43cdca26b1a9c76861d campaign=vusmall20-20261009-3d1b83882 config_set=fusion_joint_small num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 platform=ovx-l40
+osmo workflow submit /tmp/lido-vusmall20-3d1b83882.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-residual seed=73 branch=lido-vector-unet code_ref=3d1b83882d0ea84c2c4ad43cdca26b1a9c76861d campaign=vusmall20-20261009-3d1b83882 config_set=fusion_joint_small num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 platform=ovx-l40
+osmo workflow submit /tmp/lido-vusmall20-3d1b83882.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-attention seed=73 branch=lido-vector-unet code_ref=3d1b83882d0ea84c2c4ad43cdca26b1a9c76861d campaign=vusmall20-20261009-3d1b83882 config_set=fusion_joint_small num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 platform=ovx-l40
+osmo workflow submit /tmp/lido-vusmall20-3d1b83882.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-variable seed=73 branch=lido-vector-unet code_ref=3d1b83882d0ea84c2c4ad43cdca26b1a9c76861d campaign=vusmall20-20261009-3d1b83882 config_set=fusion_joint_small num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 platform=ovx-l40
+```
+
+The campaign name isolates these checkpoints and reports. Each report branch is `osmo/vusmall20-20261009-3d1b83882/vunet-<variant>_s73`. Do not set `migrate=1` or `--resume` on the initial launch. A later recovery should resume its own small-model checkpoint.
+
+Record the entry number, all four job IDs, pool, exact command and state. Verify code revision, config_set, 8-channel model, V8 epoch-16 initialization, four ranks and optimizer updates. Report startup failures without changing model, data, GPU count, checkpoint choice or epoch budget. Preserve order 13's separate checkpoint-safe upgrade of the original four jobs.
+
 ## 13. 2026-10-09 23:38 UTC lido-learned-fusion (Anka request): upgrade joint fusion jobs after preserving fresh checkpoints
 
 Anka requested the speed changes be pushed and suggested restarting training with them. The code is now on private branch `lido-vector-unet` at `2f6963a5df101f19a36e3512f5a28daaf7f86309`. Upgrade only the four fusion jobs from campaign `vuj20-20261009-181ea2204`, after preserving and verifying their checkpoints. Leave unrelated jobs untouched.
