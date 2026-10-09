@@ -3,6 +3,28 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-09 23:25 UTC: 30-minute pass, all 21 jobs running; the four fusion jobs verified
+
+- Pulled (87da2661). No inbox entry after 11, no to-do step after 9. `osmo workflow list` 23:23 UTC: 17 ablation
+  jobs and 4 fusion jobs all RUNNING; nothing failed or waiting. Pool usage (used/limit): isaac-lab-l40-06 422/440,
+  isaac-lab-l40-07 238/248, isaac-lab-l40s-03 307/308 (none of ours). Our 90 GPUs: 58 wave + 16 migrated + 16 fusion.
+- Fusion jobs (entry 11), verified from the OSMO logs at 23:20 UTC: each shows `torch 2.11.0+cu128 ... cuda True`,
+  `init-from v8/epoch_0016.pt: N parameters keep their fresh init (added modules)` (attention 51, basic 47,
+  residual 47, variable 21), `NCCL version 2.28.9+cuda12.9` (the four processes talking), then steady training
+  updates. `vunet-residual` left PENDING on its own at about 22:54 UTC, so no pool move was needed. All four report
+  branches `osmo/vuj20-20261009-181ea2204/vunet-<variant>_s73` exist (reports every 5 minutes).
+- Fusion progress (`progress.json`, 23:09-23:18 UTC): variable epoch 2 (1 done, 328 updates, loss 0.79); attention,
+  basic, residual in epoch 1 at 227 updates (losses 0.70, 0.74, 0.72). variable's first epoch: 227 updates in
+  27 minutes, mean loss 0.83, validation max penetration 1.44 r, 8/8 physical survivors, first `latest.pt` and
+  `best_validation.pt` on its branch. At this pace 20 epochs take about 9 hours (done around 08:00 UTC 2026-10-10).
+- Ablation progress (23:03-23:20 UTC): wave runs 6-8 of 20 epochs done (L1ring2, L3ring1, scaled, no_head at 8;
+  the 2-GPU arms edge48, L1face and L2face at 6); migrated runs base 14, L2ring1 12, L1face 14, no_head 15 done.
+- Permission note: Anka asked for standing permission rules for the osmo and git commands of this loop; the session
+  does not let the agent edit its own permission file, so the proposed `.claude/settings.local.json` was written to
+  the agent's scratch directory for Anka to install. Until then the classifier may still block a submit or cancel;
+  if that happens the status file says so and Anka is asked.
+- Next pass 23:37 UTC.
+
 ## 2026-10-09 22:53 UTC: inbox entry 11 complete: all four joint fusion jobs submitted
 
 - Anka asked in the session to run the two blocked submits; on her direct request the session's permission
@@ -225,7 +247,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-09 22:52 UTC.
+States as of 2026-10-09 23:23 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -253,4 +275,4 @@ States as of 2026-10-09 22:52 UTC.
 | lido-fusion_joint-vunet-attention-s73-vuj20-20261009-181ea2204-1 | vunet-attention (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 11; code 181ea220, 20 epochs; running since 22:42 UTC |
 | lido-fusion_joint-vunet-variable-s73-vuj20-20261009-181ea2204-1 | vunet-variable (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 11; code 181ea220, 20 epochs; running since 22:43 UTC |
 | lido-fusion_joint-vunet-basic-s73-vuj20-20261009-181ea2204-1 | vunet-basic (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 11; code 181ea220, 20 epochs; running since 22:52 UTC |
-| lido-fusion_joint-vunet-residual-s73-vuj20-20261009-181ea2204-1 | vunet-residual (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | PENDING | inbox 11; code 181ea220, 20 epochs; submitted 22:52 UTC, waiting for a node with 4 free GPUs |
+| lido-fusion_joint-vunet-residual-s73-vuj20-20261009-181ea2204-1 | vunet-residual (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 11; code 181ea220, 20 epochs; submitted 22:52 UTC, waited 2 min, running since 22:54 UTC |
