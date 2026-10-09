@@ -272,8 +272,28 @@ Findings:
 4. The cuDSS warning "No multithreading interface library was specified" is printed at every factorisation; the
    planning runs single-threaded. Harmless, noisy, possibly a few seconds per state.
 
-Next: let the build finish, then `run --quick` on `v8/epoch_0016.pt` (tier A and the 8k rollouts) if the set holds
-at least one state; otherwise report the all-skipped set and stop there.
+Update 19:50 UTC, after slot 1 (scene 0, step 5) ran through all three candidates (876, 1091, 1788 s, all
+`reference_b`, all skipped):
+
+5. **The skip of the contact states is legitimate, the skip of state 0 is marginal.** Slot 1's primary record:
+   36 contact pairs, `RMS|Y - x*|` = 0.011 cells, `Phi(Y) - Phi*` = 1.38 against the 3017 threshold: the drivers
+   had settled the scene by step 5, the state is close to equilibrium and carries little information. State 0
+   (step 0, 2857 against 3017) is the marginal one. So the rule does what it says on settled scenes; the question
+   for the design is only whether an 8k scene after 5 driver steps is meant to be this settled.
+6. **`reference_b` = the lagged friction load does not settle.** Slot 1's certificate: stage A 102 iterations,
+   stage B 50 iterations converged (projected residual 3.4e-10), but `load_rounds` = 20 = `load_rounds_max`, so
+   the status fell back to `reference_b` (frozen frictionless load) and the state would be excluded even without
+   the skip. Each load round is a full stage-B solve, hence 843 s for this one state. The load tolerance is
+   1e-10 relative (`ReferenceSettings.load_tolerance`); on frictional body-contact states that is not reached in
+   20 rounds. Four body-contact states out of four ended this way. If the full set behaves alike, every
+   frictional contact state is excluded and the benchmark scores only frictionless or settled states. A design
+   decision (`load_tolerance`, `load_rounds_max`, or accepting a looser last round), not mine to make.
+7. Resume fix committed and pushed: `0d568559` "Keep skipped reference candidates across a resumed state build"
+   (`bench/states.py`, test `test_resume_keeps_skipped_candidates`; the test fails without the fix). The running
+   pilot still uses the old code it imported; it applies from the next start.
+
+The build continues on slot 2 (step 20) of scene 0; at 15 to 30 minutes per candidate it can take until the
+morning. It costs one CPU core and little GPU, so I let it run. `run --quick` follows only if the set keeps a state.
 
 ### 6. Production run: cancelled here, as instructed.
 
@@ -281,12 +301,15 @@ at least one state; otherwise report the all-skipped set and stop there.
 
 | Run | Started (UTC) | Epoch | Updates | Latest batch loss | Per update (s) | Note |
 |---|---|---|---|---|---|---|
-| `L1ring2_s73` | 2026-10-09 17:57 | 4 of 20 | 14,589 at 18:55 | 0.52 | 0.19 (18:45 to 18:55) | 0.90 s/update in epoch 1 (stage 0, K 1 H 8, scene loading on the CPU dominated); torch 2.13.0+cu130 |
-| `L2ring2_s73` | 2026-10-09 17:57 | 4 of 20 | 14,639 at 18:55 | 0.61 | 0.19 (18:45 to 18:55) | same; torch 2.13.0+cu130 |
+| `L1ring2_s73` | 2026-10-09 17:57 | 5 of 20 | 36,791 at 20:00 | 0.39 | 0.19 (18:45 to 18:55); epoch 4 took 2447 s | epoch 4: loss 0.400, cheap metric 1430 N, full-horizon metric 120 N, eligible, 8 of 8 survivors; 0.90 s/update in epoch 1 (stage 0, scene loading on the CPU); torch 2.13.0+cu130 |
+| `L2ring2_s73` | 2026-10-09 17:57 | 5 of 20 | 36,941 at 20:00 | 0.42 | 0.19 (18:45 to 18:55); epoch 4 took 2434 s | epoch 4: loss 0.395, cheap metric 530 N, full-horizon metric 192 N, eligible, 8 of 8 survivors; torch 2.13.0+cu130 |
 
 Per-update times are differences of `progress.json` counters over ten minutes while both runs and the pilot
-share the GPU (GPU at 100 %, 57 GB in use at 18:14). The two runs report nearly the same counters because both
-follow the same job table. tmux sessions of mine: `LIDO-L1ring2_s73`, `LIDO-L2ring2_s73`, `LIDO-bench-pilot`.
+share the GPU (GPU at 100 %, 84 GB in use at 20:00). Epochs 1 to 4 took 0.5, 0.9, 1.0 (approx.) and 2.4 thousand
+seconds; the later growth stages run more queries per scene. At 2.4 to 3 thousand seconds per epoch the 20 epochs
+end around 2026-10-10 noon UTC, earlier than the 24-hour budget. The two runs report nearly the same counters
+because both follow the same job table. tmux sessions of mine: `LIDO-L1ring2_s73`, `LIDO-L2ring2_s73`,
+`LIDO-bench-pilot`.
 
 ## Problems
 
