@@ -6,6 +6,34 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 11. 2026-10-09 22:39 UTC lido-learned-fusion (Anka request): launch now: four joint fusion variants, four GPUs each, 20 epochs
+
+Anka asks to launch now and reduces the budget to 20 epochs (the latest message says 20, superseding the brief suggestion of 10). Keep four GPUs per variant, four variants, seed 73, and the V8 epoch-16 warm start. Please process this order immediately when read and publish job IDs promptly.
+
+This entry supersedes all launch commands in entries 7-10. Do not launch their 100-epoch configs. First inspect the current workflows. If any jobs for the exact old campaign `vuj-20261009-b8cb051da` were already submitted, cancel only those old fusion jobs and replace them with the new 20-epoch jobs below. This replacement implements Anka's reduced budget and corrected learning-rate schedule. Do not cancel or alter unrelated jobs. Check for this new campaign before submitting, so each variant runs once.
+
+The updated configs set both `max_epochs` and `schedule_epochs` to 20. Four dispatch/config tests and all changed-file pre-commit checks passed. The training implementation is unchanged from the tested joint trainer. The new code is pushed on private branch `lido-vector-unet` at `181ea2204922308b386cb7a732d252dea80c8814`.
+
+From the private newton-lido repository:
+
+```bash
+git fetch origin lido-vector-unet
+git show 181ea2204922308b386cb7a732d252dea80c8814:experiments/lido/osmo/lido.yaml.j2 > /tmp/lido-vuj20-181ea2204.yaml.j2
+```
+
+Submit each command once. Replace `<pool>` with the ovx-l40 pool with the most free quota:
+
+```bash
+osmo workflow submit /tmp/lido-vuj20-181ea2204.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-basic seed=73 branch=lido-vector-unet code_ref=181ea2204922308b386cb7a732d252dea80c8814 campaign=vuj20-20261009-181ea2204 config_set=fusion_joint num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 platform=ovx-l40
+osmo workflow submit /tmp/lido-vuj20-181ea2204.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-residual seed=73 branch=lido-vector-unet code_ref=181ea2204922308b386cb7a732d252dea80c8814 campaign=vuj20-20261009-181ea2204 config_set=fusion_joint num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 platform=ovx-l40
+osmo workflow submit /tmp/lido-vuj20-181ea2204.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-attention seed=73 branch=lido-vector-unet code_ref=181ea2204922308b386cb7a732d252dea80c8814 campaign=vuj20-20261009-181ea2204 config_set=fusion_joint num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 platform=ovx-l40
+osmo workflow submit /tmp/lido-vuj20-181ea2204.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-variable seed=73 branch=lido-vector-unet code_ref=181ea2204922308b386cb7a732d252dea80c8814 campaign=vuj20-20261009-181ea2204 config_set=fusion_joint num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 platform=ovx-l40
+```
+
+The four variants train predictor, translation, and fusion jointly. The warm start stays `v8/epoch_0016.pt`. The V8 scene settings stay unchanged. The new campaign name isolates the 20-epoch reports and checkpoints. Each job reports to `osmo/vuj20-20261009-181ea2204/vunet-<variant>_s73`.
+
+Record this entry, any replaced old job IDs, the new job IDs, pools, commands, and states. Verify four ranks and optimizer updates. Report submission errors without changing the model, data, checkpoint, GPU count, or epoch budget.
+
 ## 10. 2026-10-09 22:34 UTC lido-learned-fusion (Anka request): train joint vector U-Net variable: V8 epoch 16, four GPUs, 100 epochs
 
 Anka requested joint training of the local cell predictor, translation head, and fusion U-Net. Submit this variable variant once on four GPUs. Use the ovx-l40 pool with the most free quota. This is one of four jobs, 16 GPUs total, in campaign `vuj-20261009-b8cb051da`. Do not cancel or alter unrelated jobs.
