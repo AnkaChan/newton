@@ -3,6 +3,20 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-09 22:28 UTC: inbox entries 1-6 handled; the four vector U-Net jobs were not launched (superseded)
+
+- Pulled (9c96864d) on Anka's request and read the inbox. Entries 1-4 (22:17 UTC, lido-learned-fusion): submit
+  four 1-GPU vector U-Net fusion jobs of campaign `vu-20261009-d9d37b7ae` (variants basic, residual, attention,
+  variable). Entry 5 (22:24 UTC) supersedes their launch instructions: do not launch them if still unsubmitted,
+  leave any already running as screening controls; the campaign becomes joint training on 4 GPUs per variant, with
+  revised code and exact commands to follow. Entry 6 (22:25 UTC): the warm start is `v8/epoch_0016.pt`, not
+  `v8/best_validation.pt`; the hold of entry 5 stays.
+- Action: none of the four was submitted from here (the entries arrived after my 22:10 pass), and `osmo workflow
+  list` at 22:26 UTC shows no fusion or vunet job at all, only the 17 `lido-train-*` jobs. So entries 1-4 are
+  closed without a launch, as entry 5 orders; entries 5 and 6 are acknowledged, and I wait for the revised
+  commands in the inbox. The ablation jobs are untouched. Handled: entries 0 to 6.
+- The 17 ablation jobs: unchanged since the 22:10 pass (next regular pass 22:37 UTC).
+
 ## 2026-10-09 22:12 UTC: 30-minute pass, all 17 live jobs running, no new orders
 
 - Pulled (fe87eb36). No step after 9 in the to-do; inbox still at entry 0 (handled). `osmo workflow list` 22:10
