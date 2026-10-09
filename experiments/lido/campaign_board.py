@@ -57,6 +57,8 @@ def run_row(spec: dict) -> dict:
     cfg = _load(run / "config.json") or {}
     max_epochs = int(progress.get("max_epochs") or cfg.get("max_epochs") or 0)
     done = int(progress.get("completed_epochs") or 0)
+    # a resumed run writes epoch 0 until its first new epoch ends; the completed count is the honest number
+    epoch_now = max(int(progress.get("epoch") or 0), done)
     seconds_last = float(last.get("seconds") or 0.0)
     eta = ""
     if seconds_last and max_epochs and done:
@@ -75,7 +77,7 @@ def run_row(spec: dict) -> dict:
         "name": spec["name"],
         "machine": spec.get("machine", ""),
         "status": progress.get("status", "no files yet") + (f" ({stale})" if stale else ""),
-        "epoch": f"{progress.get('epoch', '')}/{max_epochs}" if max_epochs else str(progress.get("epoch", "")),
+        "epoch": f"{epoch_now}/{max_epochs}" if max_epochs else str(progress.get("epoch", "")),
         "updates": progress.get("completed_updates"),
         "loss": progress.get("latest_batch_loss"),
         "epoch_loss": last.get("loss"),
