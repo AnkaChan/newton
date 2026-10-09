@@ -3,6 +3,18 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-09 22:12 UTC: 30-minute pass, all 17 live jobs running, no new orders
+
+- Pulled (fe87eb36). No step after 9 in the to-do; inbox still at entry 0 (handled). `osmo workflow list` 22:10
+  UTC: all 17 RUNNING, nothing failed or waiting. Pool usage (used/limit): isaac-lab-l40-06 423/440,
+  isaac-lab-l40-07 222/248, isaac-lab-l40s-03 287/308.
+- Progress from the report branches (`progress.json`, 21:47-22:05 UTC): the wave runs have 5 to 7 of 20 epochs done
+  (no_head and scaled ahead with 7; edge48 and L1face, the 2-GPU arms, at 5). The migrated runs: base 12 done,
+  L2ring1 11, L1face 12 (in epoch 13), no_head 13 (in epoch 14); a resumed epoch takes 15-30 minutes on 4 GPUs.
+  base-migrated and L2ring1-migrated last wrote progress at 21:47 and 21:51 UTC, inside that range; if either is
+  still at the same record at the next pass, I read its log.
+- Next pass 22:37 UTC.
+
 ## 2026-10-09 21:45 UTC: 30-minute pass; step 9 read and followed; all 17 live jobs running
 
 - Pulled (ca66022f). Step 9: read `osmo_dispatcher_brief.md`, `osmo_dispatcher_inbox.md` and
@@ -159,7 +171,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-09 21:40 UTC.
+States as of 2026-10-09 22:10 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
