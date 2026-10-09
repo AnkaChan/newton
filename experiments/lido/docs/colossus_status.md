@@ -317,12 +317,25 @@ drivers, default two-start fraction, code at `ff2915d4`. Then `run`, `compare`, 
 into `docs/benchmark_runs/pilot_gb300_20261009/`, and the per-state table. The old `v1` directory stays for
 comparison. The two training runs continue unchanged.
 
+Pilot v2 progress at 21:01 UTC (harvest: scene 0 in 215 s, scene 1 in 190 s; then per reference solve):
+
+| Slot | Candidate step | Status | Seconds | Kept? |
+|---|---|---|---|---|
+| 0 | 0 | converged | 111 | **kept** |
+| 1 | 5, 6, 7 | stalled, converged, stalled | 126, 99, 148 | all skipped, slot excluded |
+| 2 | 20, 21, 22 | stalled, stalled, stalled | 316, 319, 397 | all skipped, slot excluded |
+| 3 | 60 | stalled | 668 | skipped, candidates 61 and 62 next |
+
+The solves are 5 to 10 times faster than under `v1` (the load rounds stop at 1e-6), but the settled scene-0
+states still fall under the skip rule even with the largest-body floor; the training-regime scene is nearly at
+rest after 5 driver steps. Scene 1 (collision regime) is the more informative half and comes next.
+
 ## Running jobs
 
 | Run | Started (UTC) | Epoch | Updates | Latest batch loss | Per update (s) | Note |
 |---|---|---|---|---|---|---|
-| `L1ring2_s73` | 2026-10-09 17:57 | 5 of 20 | 36,791 at 20:00 | 0.39 | 0.19 (18:45 to 18:55); epoch 4 took 2447 s | epoch 4: loss 0.400, cheap metric 1430 N, full-horizon metric 120 N, eligible, 8 of 8 survivors; 0.90 s/update in epoch 1 (stage 0, scene loading on the CPU); torch 2.13.0+cu130 |
-| `L2ring2_s73` | 2026-10-09 17:57 | 5 of 20 | 36,941 at 20:00 | 0.42 | 0.19 (18:45 to 18:55); epoch 4 took 2434 s | epoch 4: loss 0.395, cheap metric 530 N, full-horizon metric 192 N, eligible, 8 of 8 survivors; torch 2.13.0+cu130 |
+| `L1ring2_s73` | 2026-10-09 17:57 | 5 of 20 | 57,441 at 21:01 | 0.37 | 0.17 (20:00 to 21:01); epoch 4 took 2447 s; epoch 5 running since about 19:02 | epoch 4: loss 0.400, cheap metric 1430 N, full-horizon metric 120 N, eligible, 8 of 8 survivors; 0.90 s/update in epoch 1 (stage 0, scene loading on the CPU); torch 2.13.0+cu130 |
+| `L2ring2_s73` | 2026-10-09 17:57 | 5 of 20 | 57,491 at 21:01 | 0.38 | 0.17 (20:00 to 21:01); epoch 4 took 2434 s; epoch 5 running since about 19:02 | epoch 4: loss 0.395, cheap metric 530 N, full-horizon metric 192 N, eligible, 8 of 8 survivors; torch 2.13.0+cu130 |
 
 Per-update times are differences of `progress.json` counters over ten minutes while both runs and the pilot
 share the GPU (GPU at 100 %, 84 GB in use at 20:00). Epochs 1 to 4 took 0.5, 0.9, 1.0 (approx.) and 2.4 thousand
