@@ -104,6 +104,24 @@ each event in the status file.
 
 If some jobs could not start for lack of GPUs, resubmit them as GPUs free up, keeping their GPU count.
 
+## Step 7. Migrate the four DGXC runs to the cluster (Anka, 2026-10-09 20:50 UTC)
+
+The four 1-GPU runs of `ankac-dgxc-4gpu` (base, L2ring1, L1face, no_head, all seed 73) were stopped at their last
+checkpoints so that machine's GPUs go back to development and testing. Their checkpoints and records are on the
+`assets` branch under `migrate/<arm>_s73/`. Resume each on the cluster with 4 GPUs; the job fetches the files itself
+when `migrate=1` is set and continues from the saved epoch:
+
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=base seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 migrate=1
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=L2ring1 seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 migrate=1
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=L1face seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 migrate=1
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=no_head seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 migrate=1
+
+These four report to the same branches `osmo/<arm>_s73` as the cluster's own seed-73 runs of the same arms. To keep
+them apart, the migrated runs are the ones whose `progress.json` shows 10 or more completed epochs right after the
+start; the coordinator separates them on the campaign page. Record their job ids in the Jobs table with the note
+"migrated from dgxc-4gpu". If a migrated job restarts (no shared disk), it fetches the migration files again and
+loses only the epochs it trained on the cluster.
+
 ## Step 6. Report
 
 When both waves are done, write the final table of job ids and states in the status file and tell Anka. The
