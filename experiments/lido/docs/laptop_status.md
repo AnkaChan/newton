@@ -3,6 +3,16 @@
 Newest entry first. Written by the agent running in Claude Code on Anka's Windows laptop (WSL shell), following
 `laptop_agent_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-09 20:05 UTC: Anka's decision: one seed only (73); seed 74 cancelled; L2ring2 moved to the L40 pool
+
+- Anka (in person, 20:00 UTC): run each arm once, seed 73. The 13 seed-74 jobs were cancelled at 20:01 UTC
+  (state FAILED_CANCELED). The wave is now 13 jobs, 58 GPUs.
+- The freed GPUs started the four waiting 2-GPU jobs (edge48 s73, L1face s73) at once and emptied one whole node in
+  isaac-lab-l40-06. `lido-train-L2ring2-s73-1` had waited 30 min in isaac-lab-l40s-03 (no node there with 8 free
+  GPUs and 64 free cores), so it was resubmitted as `lido-train-L2ring2-s73-2` in isaac-lab-l40-06 with
+  platform ovx-l40 (the to-do's fallback) and the L40S copy cancelled.
+- 20:03 UTC: 12 arms RUNNING, L2ring2 s73 resubmitted. Reports go to the branches `osmo/<arm>_s73`.
+
 ## 2026-10-09 19:45 UTC: test passed, whole wave submitted (26 jobs, 116 GPUs)
 
 - `lido-train-L2face-s73-3` passed every start-up step: apt install of git/curl/ssh/compiler (1 min), clone with the
@@ -54,34 +64,23 @@ Newest entry first. Written by the agent running in Claude Code on Anka's Window
 
 ## Jobs
 
-States as of 2026-10-09 19:31 UTC (`osmo workflow list`).
+States as of 2026-10-09 20:05 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
-| lido-train-L2face-s73-2 | L2face | 73 | 2 | isaac-lab-l40-06 | FAILED | test job; exit 127, image lacks ssh/git/curl |
-| lido-train-L2face-s73-3 | L2face | 73 | 2 | isaac-lab-l40-06 | RUNNING | test job = the wave's L2face s73; training since 19:27 UTC |
-| lido-train-L2ring2-s73-1 | L2ring2 | 73 | 8 | isaac-lab-l40s-03 | PENDING | wave |
-| lido-train-L2ring2-s74-1 | L2ring2 | 74 | 8 | isaac-lab-l40s-03 | PENDING | wave |
-| lido-train-L1ring2-s73-1 | L1ring2 | 73 | 8 | isaac-lab-l40-06 | RUNNING | wave |
-| lido-train-L1ring2-s74-1 | L1ring2 | 74 | 8 | isaac-lab-l40-06 | RUNNING | wave |
-| lido-train-L3ring1-s73-1 | L3ring1 | 73 | 8 | isaac-lab-l40-06 | RUNNING | wave |
-| lido-train-L3ring1-s74-1 | L3ring1 | 74 | 8 | isaac-lab-l40-06 | RUNNING | wave |
-| lido-train-L2ring1-s73-1 | L2ring1 | 73 | 4 | isaac-lab-l40-06 | RUNNING | wave |
-| lido-train-L2ring1-s74-1 | L2ring1 | 74 | 4 | isaac-lab-l40-06 | RUNNING | wave |
-| lido-train-L3face-s73-1 | L3face | 73 | 4 | isaac-lab-l40-06 | RUNNING | wave |
-| lido-train-L3face-s74-1 | L3face | 74 | 4 | isaac-lab-l40-06 | RUNNING | wave |
-| lido-train-heads12-s73-1 | heads12 | 73 | 4 | isaac-lab-l40-06 | RUNNING | wave |
-| lido-train-heads12-s74-1 | heads12 | 74 | 4 | isaac-lab-l40-06 | RUNNING | wave |
-| lido-train-base-s73-1 | base | 73 | 4 | isaac-lab-l40-06 | RUNNING | wave |
-| lido-train-base-s74-1 | base | 74 | 4 | isaac-lab-l40-06 | PENDING | wave |
-| lido-train-scaled-s73-1 | scaled | 73 | 4 | isaac-lab-l40-06 | PENDING | wave |
-| lido-train-scaled-s74-1 | scaled | 74 | 4 | isaac-lab-l40-06 | PENDING | wave |
-| lido-train-nopenalty-s73-1 | nopenalty | 73 | 4 | isaac-lab-l40-06 | PENDING | wave |
-| lido-train-nopenalty-s74-1 | nopenalty | 74 | 4 | isaac-lab-l40-07 | RUNNING | wave |
-| lido-train-no_head-s73-1 | no_head | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave |
-| lido-train-no_head-s74-1 | no_head | 74 | 4 | isaac-lab-l40-07 | RUNNING | wave |
-| lido-train-L2face-s74-1 | L2face | 74 | 2 | isaac-lab-l40-06 | RUNNING | wave |
-| lido-train-edge48-s73-1 | edge48 | 73 | 2 | isaac-lab-l40-06 | PENDING | wave |
-| lido-train-edge48-s74-1 | edge48 | 74 | 2 | isaac-lab-l40-06 | PENDING | wave |
-| lido-train-L1face-s73-1 | L1face | 73 | 2 | isaac-lab-l40-06 | PENDING | wave |
-| lido-train-L1face-s74-1 | L1face | 74 | 2 | isaac-lab-l40-06 | PENDING | wave |
+| lido-train-L2face-s73-2 | L2face | 73 | 2 | isaac-lab-l40-06 | FAILED | test job 2; exit 127, image lacked ssh/git/curl |
+| lido-train-L2face-s73-3 | L2face | 73 | 2 | isaac-lab-l40-06 | RUNNING | test job 3 = the L2face arm; training since 19:27 UTC |
+| lido-train-L2ring2-s73-1 | L2ring2 | 73 | 8 | isaac-lab-l40s-03 | CANCELED | no 8-GPU node free there; moved |
+| lido-train-L2ring2-s73-2 | L2ring2 | 73 | 8 | isaac-lab-l40-06 | PENDING | resubmitted 20:04 UTC on an empty node, platform ovx-l40 |
+| lido-train-L1ring2-s73-1 | L1ring2 | 73 | 8 | isaac-lab-l40-06 | RUNNING |  |
+| lido-train-L3ring1-s73-1 | L3ring1 | 73 | 8 | isaac-lab-l40-06 | RUNNING |  |
+| lido-train-L2ring1-s73-1 | L2ring1 | 73 | 4 | isaac-lab-l40-06 | RUNNING |  |
+| lido-train-L3face-s73-1 | L3face | 73 | 4 | isaac-lab-l40-06 | RUNNING |  |
+| lido-train-heads12-s73-1 | heads12 | 73 | 4 | isaac-lab-l40-06 | RUNNING |  |
+| lido-train-base-s73-1 | base | 73 | 4 | isaac-lab-l40-06 | RUNNING |  |
+| lido-train-scaled-s73-1 | scaled | 73 | 4 | isaac-lab-l40-06 | RUNNING |  |
+| lido-train-nopenalty-s73-1 | nopenalty | 73 | 4 | isaac-lab-l40-06 | RUNNING |  |
+| lido-train-no_head-s73-1 | no_head | 73 | 4 | isaac-lab-l40-07 | RUNNING |  |
+| lido-train-edge48-s73-1 | edge48 | 73 | 2 | isaac-lab-l40-06 | RUNNING | started 20:02 UTC after the seed-74 cancels |
+| lido-train-L1face-s73-1 | L1face | 73 | 2 | isaac-lab-l40-06 | RUNNING | started 20:02 UTC after the seed-74 cancels |
+| lido-train-<arm>-s74-1 (13 jobs) | all arms | 73 | 58 | l40-06 / l40-07 / l40s-03 | FAILED_CANCELED | cancelled 20:01 UTC, Anka: one seed only |
