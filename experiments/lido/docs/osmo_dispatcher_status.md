@@ -3,6 +3,29 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-09 22:45 UTC: inbox entry 11: two of the four joint fusion jobs launched; two blocked on this machine
+
+- Pulled (9e20803a). Inbox entries 7-10 (22:34 UTC): four joint fusion jobs, 100 epochs, campaign
+  `vuj-20261009-b8cb051da`. Entry 11 (22:39 UTC) supersedes them: same four variants, 4 GPUs each, 20 epochs,
+  campaign `vuj20-20261009-181ea2204`, code `lido-vector-unet` at 181ea220, warm start `v8/epoch_0016.pt`. Handled:
+  7-10 closed without a launch (superseded; `osmo workflow list` at 22:40 UTC showed no job of either campaign, so
+  nothing to cancel); 11 in progress.
+- Template extracted with `git show 181ea220...:experiments/lido/osmo/lido.yaml.j2` into this agent's scratch
+  directory (not `/tmp` as the entry says; same file). Dry run renders `LIDO_JOB=fusion_joint`, campaign, code ref
+  and `config_set=fusion_joint`. Pool: isaac-lab-l40-07, the ovx-l40 pool with the most free quota (26 free vs 18).
+- Submitted 22:42-22:43 UTC, both RUNNING at once:
+  `lido-fusion_joint-vunet-attention-s73-vuj20-20261009-181ea2204-1` and
+  `lido-fusion_joint-vunet-variable-s73-vuj20-20261009-181ea2204-1` (commands exactly as in entry 11 with
+  `--pool isaac-lab-l40-07`).
+- NOT submitted: vunet-basic and vunet-residual. Their identical submit commands were blocked by the permission
+  system of the Claude Code session on this machine (its classifier flags them as "modify shared resources"; the two
+  that passed were judged differently). Not an OSMO error. Anka can run the two commands herself in the session
+  (prefix `!`) or add a permission rule for `osmo workflow submit`; the exact lines are in the agent's reply and in
+  `submit_vuj20.sh` in the scratch directory. The 17 ablation jobs: all RUNNING, untouched (22:40 UTC; pool usage
+  l40-06 422/440, l40-07 222/248 before the fusion jobs, +8 GPUs now).
+- Still to verify for entry 11 (next pass): four ranks start and optimizer updates begin in each fusion job; the
+  report branches `osmo/vuj20-20261009-181ea2204/vunet-<variant>_s73` appear (reports every 5 minutes).
+
 ## 2026-10-09 22:28 UTC: inbox entries 1-6 handled; the four vector U-Net jobs were not launched (superseded)
 
 - Pulled (9c96864d) on Anka's request and read the inbox. Entries 1-4 (22:17 UTC, lido-learned-fusion): submit
@@ -185,7 +208,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-09 22:10 UTC.
+States as of 2026-10-09 22:43 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -210,3 +233,6 @@ States as of 2026-10-09 22:10 UTC.
 | lido-train-L1face-s73-3 | L1face | 73 | 4 | isaac-lab-l40-07 | RUNNING | migrated from dgxc-4gpu, branch -migrated; resumed 21:04 UTC with 11 epochs kept, in epoch 12 at 21:34 UTC |
 | lido-train-no_head-s73-3 | no_head | 73 | 4 | isaac-lab-l40-07 | RUNNING | migrated from dgxc-4gpu, branch -migrated; resumed 21:04 UTC with 12 epochs kept, in epoch 13 at 21:19 UTC |
 | lido-train-<arm>-s74-1 (13 jobs) | all arms | 73 | 58 | l40-06 / l40-07 / l40s-03 | FAILED_CANCELED | cancelled 20:01 UTC, Anka: one seed only |
+| lido-fusion_joint-vunet-attention-s73-vuj20-20261009-181ea2204-1 | vunet-attention (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 11; code 181ea220, 20 epochs; running since 22:42 UTC |
+| lido-fusion_joint-vunet-variable-s73-vuj20-20261009-181ea2204-1 | vunet-variable (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 11; code 181ea220, 20 epochs; running since 22:43 UTC |
+| (not submitted) | vunet-basic, vunet-residual (fusion_joint) | 73 | 4 each | isaac-lab-l40-07 | NOT SUBMITTED | inbox 11; submit blocked by the session's permission system on this machine, see 22:45 entry |
