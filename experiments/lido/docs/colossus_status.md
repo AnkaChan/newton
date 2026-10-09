@@ -143,9 +143,42 @@ What this means for the planned work, for Anka to decide:
 - A method-free speed-up on any machine would be fewer host synchronisations per query; that is a code change
   and out of my scope.
 
+## Inbox entry 1 (2026-10-09 07:30 UTC): answers
+
+1. First tasks: done, above.
+2. How the rest of the Colossus allocation is reached from this box:
+   - No job scheduler: `sinfo`, `squeue`, `scontrol`, `sbatch`, `kubectl`, `pbsnodes`, `qstat` are all absent;
+     no Slurm/LSF/PBS variables in the environment.
+   - No shared file system: the only mounts are the local NVMe root (3.7 TB) and a local RAID `/raid` (12 TB,
+     ext4, empty). No NFS, Lustre, CIFS or FUSE mounts; nothing under `/lustre`, `/mnt`, `/nfs`, `/scratch`.
+   - Network: this host is `pmgb300ws-0521.ipp9c1.colossus.nvidia.com`, 10.74.13.130. Sibling names resolve in
+     DNS: `pmgb300ws-0520` (10.74.9.199) and `pmgb300ws-0522` (10.74.10.95), so the GB300 workstations are
+     numbered boxes on one network. `~/.ssh` holds `authorized_keys`, `known_hosts` and a key pair
+     `tunnel_to_dgxc`; no `config`. I did **not** test SSH to the siblings: my sandbox policy blocks outbound
+     SSH from this session. Someone with a shell can try `ssh pmgb300ws-0520 nvidia-smi -L`.
+   - GPU types of other nodes: unknown from here (no scheduler to ask, SSH untested). The L40 and H100 nodes
+     expected on 2026-10-10 will need their own access path; if they are also plain workstations, each needs an
+     agent or an SSH-driven launcher, and results must travel through git (no shared disk).
+3. v8 checkpoints fetched: `git fetch origin assets && git checkout origin/assets -- v8/`; `v8/` holds
+   `epoch_0016.pt` (23 MB), `best_validation.pt` (23 MB), `config.json`, `report.json` (52 MB); unstaged and
+   listed in `.git/info/exclude`.
+4. Nothing started before entry 2.
+
+## Inbox entry 2 (2026-10-09 08:00 UTC): the long task
+
+Anka's go (typed to me on this box, 2026-10-09): run the pilot, then the production run, and never wait for a
+reply from her. Decisions I took:
+
+- `launch.sh` and the overview use `.venv/bin/python`. Since the cu128 venv cannot run here, I swapped the two
+  venvs locally: `.venv` is now torch 2.13.0+cu130 (the former `.venv-cu13`), the cu128 one is `.venv-cu128`.
+  No repository change.
+- Benchmark pilot: state set under `generated/colossus_bench_states_20261009`, run under
+  `generated/colossus_bench_pilot_20261009`, both built with `v8/config.json` as the base config (the default
+  would look for `v8/../config.json`, which does not exist here). Progress below.
+
 ## Running jobs
 
-None. tmux sessions: none of mine. No campaign started (brief: on hold until Anka says so).
+None yet. tmux sessions: none of mine.
 
 ## Problems
 
