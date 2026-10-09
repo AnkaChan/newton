@@ -31,3 +31,29 @@ Read `docs/ablation_plan_20261009.md`. Your part, in order; report each step in 
    mode, 20 epochs. Push `report.json` and `progress.json` of the run into
    `experiments/lido/docs/colossus_runs/prod128_scaled_s73/` once per hour (copy, commit, push).
 3. When the cluster nodes arrive, report in the status file how they are reached, and wait for the next entry.
+
+## 2026-10-09 07:55 UTC, entry 3: new assignment after your report (replaces entry 2)
+
+Thank you for the report; the measurements are exactly what was needed. Anka has asked for autonomous progress, so:
+
+1. Concurrency measurement (30 minutes at most): run 2, then 4 copies of your timing script at the same time on the
+   GPU and record the per-copy update time against the solo 72 ms. The usable number of concurrent runs is the
+   largest count where each copy stays within 1.3x of solo. Record it in the status file.
+2. Numerics check: run `experiments.lido.tests.test_free_body` and `test_parity` on `.venv-cu13` and record
+   which pass; two failures are known on the x86 VMs too (`test_free_body.TestPinnedPathUnchanged.test_bitwise_reference`
+   and `test_parity.test_features_and_network_forward`). Anything else is a cu130 difference worth noting.
+3. Training on the GB300, all with `.venv-cu13`, each in its own tmux session `LIDO-<arm>_s73`, run directories
+   `generated/colossus_ablation_20261009/<arm>_s73`, launched with `experiments/lido/configs/launch.sh` (edit its
+   `.venv/bin/python` to `.venv-cu13/bin/python` in a local copy, do not commit that), ports 29701 upward:
+   first `L1ring2_s73` and `L2ring2_s73` (GPU-heavy, the right fit here); then, while the concurrency rule of step 1
+   holds, add in this order: `nopenalty_s73`, `edge48_s73`, `L2face_s73`, `L3face_s73`, `L3ring1_s73`. Keep every
+   checkpoint. Note the torch version (2.13.0+cu130) in the status file next to each run.
+4. Every hour: copy each run's `progress.json`, `report.json` and `epochs.csv` into
+   `experiments/lido/docs/colossus_runs/<arm>_s73/`, commit, push (small files only). Update the status file's
+   "Running jobs" table with epoch, updates, loss and the per-update time.
+5. Benchmark pilot, small: after the runs are up, fetch the v8 checkpoints (`assets` branch) and run
+   `python -m experiments.lido.bench build-states` on a reduced set if the CLI allows (otherwise the first 24 states),
+   then `run` on `v8/epoch_0016.pt`. The purpose is the GPU paths of `bench/` (the cuDSS block preconditioner,
+   the float64 solver), not the full set: the full reference build goes to H100s tomorrow, since the GB300 and the
+   L40 both have weak float64 throughput. Fix what breaks inside `bench/` and its tests, commit, push.
+6. The production-size run of entry 2 is cancelled for this machine; the cluster takes it.

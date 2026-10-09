@@ -25,11 +25,16 @@ everything else as v8). Two seeds per arm, 73 and 74.
 | `L1ring2`, `L2ring2` | 125-cell window, 1 or 2 layers | does a wider window help | about 3.5, 7 (H100 or GB300 only) |
 | `scaled` | translation head in the scaled mode | the fix for sliding resting bodies | 1.0 |
 | `nopenalty` | energy-increase penalty weight 0 | is the penalty needed | 1.0 |
-| `newton` | no learned translation; the implicit-contact Newton step | does the learned head help at all | 0.95 |
+| `no_head` | no learned translation; the free bodies move by the implicit-contact Newton step on the centre of mass | does the learned head help at all | 0.95 |
 | `edge48` | edge code width 48 instead of 96 | the cheap edge-cost test | about 0.75 |
 
 The cost factors come from the profile of 2026-10-08 (`docs/profile_20261008.md`): the edge chain is 43 % of an
 update and scales with the edge count and the edge width; a layer adds about 90 % of an update.
+
+Naming note: the arm without the learned head was first called `newton`; it is `no_head` from 2026-10-09 07:50 UTC on
+(the running directory `generated/ablation_20261009/newton_s73` keeps its name). The Colossus GB300 is CPU-bound at
+32k cells (one run there is 25 % slower than on an L40, the GPU mostly idle), so it runs several arms at once and
+the GPU-heavy `ring2` arms; see `colossus_status.md` and inbox entry 3.
 
 ## Resources and assignment
 
@@ -37,7 +42,7 @@ update and scales with the edge count and the edge width; a layer adds about 90 
 |---|---|---|
 | `ankac-dgxc-4gpu` (this VM) | 4 L40 | GPUs 0 to 2: three arms at a time; GPU 3 stays free for tests and benchmark runs. |
 | `ankac-dgxc-2gpu` | 2 L40 | GPU 0: `heads12_s73` since 2026-10-08 21:47 UTC; GPU 1: one arm. |
-| Colossus `pmgb300ws-0521` | 1 GB300 | the benchmark pilot (reference build, first benchmark runs), then the production-size run `prod128_scaled_s73` (128k-cell scenes, v8 regime, scaled translation, 20 epochs). |
+| Colossus `pmgb300ws-0521` | 1 GB300 (torch 2.13+cu130) | several arms sharing the GPU: `L1ring2_s73`, `L2ring2_s73` first, then light arms while each run stays within 1.3x of its solo speed; a small benchmark pilot for the GPU paths. The production-size run moves to the cluster (4 GPUs). |
 | Colossus cluster, from 2026-10-10 | a few hundred L40 and H100 | the full wave: every arm, both seeds, one GPU per run, 24 hours; the `ring2` arms on H100s; then the production-size confirmation of the two or three winning arms with 4 GPUs each; then the benchmark on every finished run. |
 
 Started on 2026-10-09 from the DGXC VMs (seed 73): `base` (GPU 0 here), `L2ring1` (GPU 1 here), `L1face` (GPU 2
