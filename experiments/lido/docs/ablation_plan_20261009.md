@@ -48,6 +48,18 @@ the GPU-heavy `ring2` arms; see `colossus_status.md` and inbox entry 3.
 Started on 2026-10-09 from the DGXC VMs (seed 73): `base` (GPU 0 here), `L2ring1` (GPU 1 here), `L1face` (GPU 2
 here), `scaled` (GPU 1 of the 2-GPU VM). These give a one-day head start on the arms that interpret `heads12`.
 
+## Decisions of 2026-10-09 evening
+
+- Cluster jobs use 8, 4 or 2 GPUs by the arm's cost (Anka's first-fit rule): 8 for L2ring2, L1ring2, L3ring1; 4 for
+  L2ring1, L3face, heads12, base, scaled, nopenalty, no_head; 2 for L2face, edge48, L1face. Arms with different GPU
+  counts follow different optimisation paths (more processes average more scenes per update and make fewer updates
+  per epoch); the benchmark table carries the GPU count of every run.
+- One seed only, 73 (Anka, 20:00 UTC): the seed-74 jobs were cancelled. Confidence intervals come from the
+  benchmark's bootstrap over the 32 scenes; the 1-GPU runs of the DGXC VMs give a second measurement of six arms at
+  a different GPU count, not a second seed.
+- The cluster is OSMO (`experiments/lido/osmo/`); the wave of 13 jobs, 58 GPUs, started 2026-10-09 19:27 to 20:04 UTC;
+  no shared file system on its nodes, so a restarted job starts over.
+
 ## Schedule
 
 1. 2026-10-09: the four DGXC runs above start; the Colossus pilot starts; this plan and the configs are in the repository.
