@@ -1,0 +1,156 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 The Newton Developers
+# SPDX-License-Identifier: Apache-2.0
+#
+# OSMO workflow for one LIDO job: a training run of one arm of the ablation plan, or a benchmark job.
+# Adapted 2026-10-09 from Octi Zhang's Isaac Lab workflow (the same resources, groups, environment and
+# credentials blocks). Submit from a machine with the osmo CLI and pool access, for example:
+#
+#   osmo workflow submit experiments/lido/osmo/lido.yaml --set arm=L2face seed=73 platform=ovx-l40
+#   osmo workflow submit experiments/lido/osmo/lido.yaml --set job=bench num_gpu=1 platform=ovx-l40
+#
+# The job clones the private repository with the deploy key stored as the OSMO credential `lido_deploy_key`
+# (the base64 of the private key file; see README.md), builds the Python environment from uv.lock, trains, and
+# every 15 minutes pushes the run's report files to the branch `osmo/<arm>_s<seed>` of the repository. The run
+# directory lives on the shared file system when one is mounted, so a restarted job resumes from its checkpoint.
+
+workflow:
+  name: lido-{{ job }}-{{ arm }}-s{{ seed }}
+  resources:
+    default:
+      gpu: {{ num_gpu }}
+      cpu: {{ num_cpu }}
+      memory: {{ memory }}Gi
+      storage: {{ storage }}Gi
+      platform: {{ platform }}
+
+  groups:
+  - name: training
+    ignoreNonleadStatus: false
+    tasks:
+    - name: master
+      lead: true
+      image: {{ image }}
+      command: ["bash"]
+      args: ["/tmp/run.sh"]
+      environment:
+        LIDO_JOB: "{{ job }}"
+        LIDO_ARM: "{{ arm }}"
+        LIDO_SEED: "{{ seed }}"
+        LIDO_NUM_GPU: "{{ num_gpu }}"
+        LIDO_REPO: "{{ repo }}"
+        LIDO_BRANCH: "{{ branch }}"
+        LIDO_CACHE_USER: "{{ cache_user }}"
+        LIDO_REPORT_MINUTES: "{{ report_minutes }}"
+        LIDO_EXTRA_ARGS: "{{ args }}"
+        NCCL_P2P_DISABLE: "1"
+        NCCL_DEBUG: WARN
+        TORCH_NCCL_ASYNC_ERROR_HANDLING: "1"
+        PYTORCH_CUDA_ALLOC_CONF: expandable_segments:True
+        TORCH_NCCL_HEARTBEAT_TIMEOUT_SEC: "10800"
+        TORCH_NCCL_ENABLE_MONITORING: "0"
+        LIDO_COLLECTIVE_TIMEOUT_S: "10800"
+        {% if platform in ["ovx-l40", "ovx-l40s"] %}
+        NCCL_NET: Socket
+        NCCL_SOCKET_IFNAME: eth0
+        {% endif %}
+        GLOO_SOCKET_IFNAME: eth0
+      credentials:
+        github:
+          LIDO_DEPLOY_KEY_B64: lido_deploy_key
+      files:
+      - path: /tmp/run.sh
+        contents: |
+          set -euo pipefail
+          echo "[INFO] LIDO job=${LIDO_JOB} arm=${LIDO_ARM} seed=${LIDO_SEED} gpus=${LIDO_NUM_GPU} $(date -u)"
+          nvidia-smi --query-gpu=index,name,memory.total --format=csv,noheader || true
+
+          # --- repository access with the deploy key
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s' "${LIDO_DEPLOY_KEY_B64}" | base64 -d > ~/.ssh/lido_deploy && chmod 600 ~/.ssh/lido_deploy
+          ssh-keyscan -t ed25519 github.com >> ~/.ssh/known_hosts 2>/dev/null
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/lido_deploy -o IdentitiesOnly=yes"
+          git config --global user.name "lido osmo job" && git config --global user.email "lido-osmo@nvidia.com"
+
+          # --- persistent root: the shared file system when mounted, else the container disk
+          ROOT=""
+          for candidate in /mnt/amlfs-*/home/${LIDO_CACHE_USER}; do
+            if [ -d "${candidate}" ] && [ -w "${candidate}" ]; then ROOT="${candidate}/lido"; break; fi
+          done
+          [ -n "${ROOT}" ] || ROOT=/workspace/lido
+          mkdir -p "${ROOT}"
+          echo "[INFO] root ${ROOT}"
+          export UV_CACHE_DIR="${ROOT}/.cache/uv" UV_LINK_MODE=copy WARP_CACHE_PATH="${ROOT}/.cache/warp"
+          mkdir -p "${UV_CACHE_DIR}" "${WARP_CACHE_PATH}"
+
+          # --- code
+          if [ ! -d "${ROOT}/repo/.git" ]; then
+            git clone -q -b "${LIDO_BRANCH}" "${LIDO_REPO}" "${ROOT}/repo"
+          fi
+          cd "${ROOT}/repo" && git fetch -q origin && git checkout -q "${LIDO_BRANCH}" && git reset -q --hard "origin/${LIDO_BRANCH}"
+          echo "[INFO] code at $(git rev-parse --short HEAD)"
+
+          # --- environment: the lock file's wheels (CUDA 12.8 torch, warp, nvmath + cuDSS as on the DGXC VMs)
+          command -v uv >/dev/null || (curl -LsSf https://astral.sh/uv/install.sh | sh && export PATH="$HOME/.local/bin:$PATH")
+          export PATH="$HOME/.local/bin:$PATH"
+          export OMP_NUM_THREADS=$(( {{ num_cpu }} / {{ num_gpu }} )); [ "${OMP_NUM_THREADS}" -lt 1 ] && export OMP_NUM_THREADS=1
+          uv sync --locked --no-progress --extra dev --extra torch-cu12
+          uv pip install -q 'nvmath-python[cu12]' nvidia-cudss-cu12 2>/dev/null || uv pip install -q 'nvmath-python[cu12]'
+          .venv/bin/python -c "import torch, warp, nvmath; print('[INFO] torch', torch.__version__, 'warp', warp.__version__, 'nvmath', nvmath.__version__, 'cuda', torch.cuda.is_available())"
+
+          # --- the run
+          RUN="${ROOT}/runs/${LIDO_ARM}_s${LIDO_SEED}"
+          CONFIG="experiments/lido/configs/ablation_24h/${LIDO_ARM}_s${LIDO_SEED}.json"
+          mkdir -p "${RUN}/logs"
+          REPORT_BRANCH="osmo/${LIDO_ARM}_s${LIDO_SEED}"
+          report() {  # copy the small report files into the repository and push them to this job's branch
+            local dst="experiments/lido/docs/osmo_runs/${LIDO_ARM}_s${LIDO_SEED}"
+            mkdir -p "${dst}"
+            for f in progress.json report.json epochs.csv failure.json config.json; do [ -f "${RUN}/$f" ] && cp "${RUN}/$f" "${dst}/"; done
+            tail -n 200 "${RUN}/logs/train.log" > "${dst}/train_tail.log" 2>/dev/null || true
+            if [ "$1" = "final" ]; then for f in latest.pt best_validation.pt; do [ -f "${RUN}/checkpoints/$f" ] && cp "${RUN}/checkpoints/$f" "${dst}/"; done; fi
+            git add -f "${dst}" && git -c commit.gpgsign=false commit -q -m "osmo ${LIDO_ARM}_s${LIDO_SEED}: report $(date -u +%Y-%m-%dT%H:%MZ)" || true
+            git push -q -f origin "HEAD:refs/heads/${REPORT_BRANCH}" || echo "[WARN] report push failed"
+          }
+          if [ "${LIDO_JOB}" = "train" ]; then
+            RESUME=()
+            [ -f "${RUN}/checkpoints/latest.pt" ] && RESUME=(--resume "${RUN}/checkpoints/latest.pt") && echo "[INFO] resuming from latest.pt"
+            cp "${CONFIG}" "${RUN}/config.json"
+            ( while true; do sleep $(( {{ report_minutes }} * 60 )); report periodic; done ) &
+            REPORTER=$!
+            set +e
+            .venv/bin/python -m torch.distributed.run --nnodes 1 --nproc_per_node "${LIDO_NUM_GPU}" --master_addr 127.0.0.1 --master_port {{ master_port }} \
+              -m experiments.lido.train --config "${RUN}/config.json" --run-dir "${RUN}" "${RESUME[@]}" ${LIDO_EXTRA_ARGS} 2>&1 | tee -a "${RUN}/logs/train.log"
+            STATUS=${PIPESTATUS[0]}
+            set -e
+            kill "${REPORTER}" 2>/dev/null || true
+            report final
+            echo "[INFO] training exited with ${STATUS}"
+            exit "${STATUS}"
+          elif [ "${LIDO_JOB}" = "bench" ]; then
+            # the benchmark reference build and runs: see experiments/lido/bench; checkpoints from the assets branch
+            git fetch -q origin assets && git checkout -q origin/assets -- v8/
+            .venv/bin/python -m experiments.lido.bench ${LIDO_EXTRA_ARGS} 2>&1 | tee -a "${RUN}/logs/bench.log"
+            report final
+          else
+            echo "unknown job ${LIDO_JOB}" >&2; exit 2
+          fi
+      - path: /tmp/config.json
+        contents: |
+          { "job": "{{ job }}", "arm": "{{ arm }}", "seed": {{ seed }} }
+
+default-values:
+  job: train
+  arm: base
+  seed: 73
+  num_gpu: 1
+  num_cpu: 16
+  memory: 64
+  storage: 256
+  platform: ovx-l40
+  image: nvcr.io/nvidia/cuda:12.8.1-devel-ubuntu24.04
+  master_port: 29500
+  repo: git@github.com:AnkaChan/newton-lido.git
+  branch: ankac/learned-instrinic-solver
+  cache_user: ankac
+  report_minutes: 15
+  args: ""
