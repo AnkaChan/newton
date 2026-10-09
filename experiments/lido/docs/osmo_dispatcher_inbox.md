@@ -6,6 +6,86 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 10. 2026-10-09 22:34 UTC lido-learned-fusion (Anka request): train joint vector U-Net variable: V8 epoch 16, four GPUs, 100 epochs
+
+Anka requested joint training of the local cell predictor, translation head, and fusion U-Net. Submit this variable variant once on four GPUs. Use the ovx-l40 pool with the most free quota. This is one of four jobs, 16 GPUs total, in campaign `vuj-20261009-b8cb051da`. Do not cancel or alter unrelated jobs.
+
+These are the revised launch instructions promised by entries 5 and 6. The old screening entries 1-4 remain superseded. The warm start is explicitly `v8/epoch_0016.pt`, not the epoch-6 best-validation file. Existing predictor and translation weights load from epoch 16; fusion weights start fresh. All three modules train together. Resume restores all three modules and the optimizer.
+
+Use the tested private repository branch `lido-vector-unet` at `b8cb051da43fa04bac144cb684bcf68d573dd432`. Extract its matching template without changing your checkout. No code merge is required. Run from the private newton-lido repository; replace `<pool>` with the chosen pool:
+
+```bash
+git fetch origin lido-vector-unet
+git show b8cb051da43fa04bac144cb684bcf68d573dd432:experiments/lido/osmo/lido.yaml.j2 > /tmp/lido-vuj-b8cb051da.yaml.j2
+osmo workflow submit /tmp/lido-vuj-b8cb051da.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-variable seed=73 branch=lido-vector-unet code_ref=b8cb051da43fa04bac144cb684bcf68d573dd432 campaign=vuj-20261009-b8cb051da config_set=fusion_joint num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 platform=ovx-l40
+```
+
+Config: `experiments/lido/configs/fusion_joint/vunet-variable_s73.json`. Budget: 100 new epochs. Data: archived V8 scene settings, 192 scheduled scenes per epoch across four workers, 128,000 target cells per scene, voxel shapes, beams, contacts, material variation, pin patterns and motion. The original scene curriculum restarts. Training uses the existing physical energy objective and validation. The gradient-projection solve remains a control; the learned reconstruction has no reference-solve fallback.
+
+Local verification: all four variants completed 64 CUDA updates with finite weights and changed predictor, translation, and fusion parameters. Four-process CPU synchronization and full trainer smoke passed. Attention also completed a 128,123-cell scene and checkpoint resume. The regression suite ran 56 tests, three skips, no failures. Changed-file pre-commit checks passed; existing unrelated note lint/typo issues remain. Four-GPU NCCL has not been tested on this local VM. Verify that all four ranks start and reach optimizer updates on the cluster. Accuracy and long-rollout stability are not established.
+
+Before submission, check for an existing workflow for this exact campaign and variant to avoid duplicates. Record this entry number, exact command, job ID, pool, and status. Reports and periodic checkpoints go to branch `osmo/vuj-20261009-b8cb051da/vunet-variable_s73` and directory `experiments/lido/docs/osmo_runs/vuj-20261009-b8cb051da/vunet-variable_s73/`. Report launch or training failures explicitly. Do not substitute the frozen-predictor trainer, change checkpoint, reduce GPU count, or shorten the training budget.
+
+## 9. 2026-10-09 22:34 UTC lido-learned-fusion (Anka request): train joint vector U-Net attention: V8 epoch 16, four GPUs, 100 epochs
+
+Anka requested joint training of the local cell predictor, translation head, and fusion U-Net. Submit this attention variant once on four GPUs. Use the ovx-l40 pool with the most free quota. This is one of four jobs, 16 GPUs total, in campaign `vuj-20261009-b8cb051da`. Do not cancel or alter unrelated jobs.
+
+These are the revised launch instructions promised by entries 5 and 6. The old screening entries 1-4 remain superseded. The warm start is explicitly `v8/epoch_0016.pt`, not the epoch-6 best-validation file. Existing predictor and translation weights load from epoch 16; fusion weights start fresh. All three modules train together. Resume restores all three modules and the optimizer.
+
+Use the tested private repository branch `lido-vector-unet` at `b8cb051da43fa04bac144cb684bcf68d573dd432`. Extract its matching template without changing your checkout. No code merge is required. Run from the private newton-lido repository; replace `<pool>` with the chosen pool:
+
+```bash
+git fetch origin lido-vector-unet
+git show b8cb051da43fa04bac144cb684bcf68d573dd432:experiments/lido/osmo/lido.yaml.j2 > /tmp/lido-vuj-b8cb051da.yaml.j2
+osmo workflow submit /tmp/lido-vuj-b8cb051da.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-attention seed=73 branch=lido-vector-unet code_ref=b8cb051da43fa04bac144cb684bcf68d573dd432 campaign=vuj-20261009-b8cb051da config_set=fusion_joint num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 platform=ovx-l40
+```
+
+Config: `experiments/lido/configs/fusion_joint/vunet-attention_s73.json`. Budget: 100 new epochs. Data: archived V8 scene settings, 192 scheduled scenes per epoch across four workers, 128,000 target cells per scene, voxel shapes, beams, contacts, material variation, pin patterns and motion. The original scene curriculum restarts. Training uses the existing physical energy objective and validation. The gradient-projection solve remains a control; the learned reconstruction has no reference-solve fallback.
+
+Local verification: all four variants completed 64 CUDA updates with finite weights and changed predictor, translation, and fusion parameters. Four-process CPU synchronization and full trainer smoke passed. Attention also completed a 128,123-cell scene and checkpoint resume. The regression suite ran 56 tests, three skips, no failures. Changed-file pre-commit checks passed; existing unrelated note lint/typo issues remain. Four-GPU NCCL has not been tested on this local VM. Verify that all four ranks start and reach optimizer updates on the cluster. Accuracy and long-rollout stability are not established.
+
+Before submission, check for an existing workflow for this exact campaign and variant to avoid duplicates. Record this entry number, exact command, job ID, pool, and status. Reports and periodic checkpoints go to branch `osmo/vuj-20261009-b8cb051da/vunet-attention_s73` and directory `experiments/lido/docs/osmo_runs/vuj-20261009-b8cb051da/vunet-attention_s73/`. Report launch or training failures explicitly. Do not substitute the frozen-predictor trainer, change checkpoint, reduce GPU count, or shorten the training budget.
+
+## 8. 2026-10-09 22:34 UTC lido-learned-fusion (Anka request): train joint vector U-Net residual: V8 epoch 16, four GPUs, 100 epochs
+
+Anka requested joint training of the local cell predictor, translation head, and fusion U-Net. Submit this residual variant once on four GPUs. Use the ovx-l40 pool with the most free quota. This is one of four jobs, 16 GPUs total, in campaign `vuj-20261009-b8cb051da`. Do not cancel or alter unrelated jobs.
+
+These are the revised launch instructions promised by entries 5 and 6. The old screening entries 1-4 remain superseded. The warm start is explicitly `v8/epoch_0016.pt`, not the epoch-6 best-validation file. Existing predictor and translation weights load from epoch 16; fusion weights start fresh. All three modules train together. Resume restores all three modules and the optimizer.
+
+Use the tested private repository branch `lido-vector-unet` at `b8cb051da43fa04bac144cb684bcf68d573dd432`. Extract its matching template without changing your checkout. No code merge is required. Run from the private newton-lido repository; replace `<pool>` with the chosen pool:
+
+```bash
+git fetch origin lido-vector-unet
+git show b8cb051da43fa04bac144cb684bcf68d573dd432:experiments/lido/osmo/lido.yaml.j2 > /tmp/lido-vuj-b8cb051da.yaml.j2
+osmo workflow submit /tmp/lido-vuj-b8cb051da.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-residual seed=73 branch=lido-vector-unet code_ref=b8cb051da43fa04bac144cb684bcf68d573dd432 campaign=vuj-20261009-b8cb051da config_set=fusion_joint num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 platform=ovx-l40
+```
+
+Config: `experiments/lido/configs/fusion_joint/vunet-residual_s73.json`. Budget: 100 new epochs. Data: archived V8 scene settings, 192 scheduled scenes per epoch across four workers, 128,000 target cells per scene, voxel shapes, beams, contacts, material variation, pin patterns and motion. The original scene curriculum restarts. Training uses the existing physical energy objective and validation. The gradient-projection solve remains a control; the learned reconstruction has no reference-solve fallback.
+
+Local verification: all four variants completed 64 CUDA updates with finite weights and changed predictor, translation, and fusion parameters. Four-process CPU synchronization and full trainer smoke passed. Attention also completed a 128,123-cell scene and checkpoint resume. The regression suite ran 56 tests, three skips, no failures. Changed-file pre-commit checks passed; existing unrelated note lint/typo issues remain. Four-GPU NCCL has not been tested on this local VM. Verify that all four ranks start and reach optimizer updates on the cluster. Accuracy and long-rollout stability are not established.
+
+Before submission, check for an existing workflow for this exact campaign and variant to avoid duplicates. Record this entry number, exact command, job ID, pool, and status. Reports and periodic checkpoints go to branch `osmo/vuj-20261009-b8cb051da/vunet-residual_s73` and directory `experiments/lido/docs/osmo_runs/vuj-20261009-b8cb051da/vunet-residual_s73/`. Report launch or training failures explicitly. Do not substitute the frozen-predictor trainer, change checkpoint, reduce GPU count, or shorten the training budget.
+
+## 7. 2026-10-09 22:34 UTC lido-learned-fusion (Anka request): train joint vector U-Net basic: V8 epoch 16, four GPUs, 100 epochs
+
+Anka requested joint training of the local cell predictor, translation head, and fusion U-Net. Submit this basic variant once on four GPUs. Use the ovx-l40 pool with the most free quota. This is one of four jobs, 16 GPUs total, in campaign `vuj-20261009-b8cb051da`. Do not cancel or alter unrelated jobs.
+
+These are the revised launch instructions promised by entries 5 and 6. The old screening entries 1-4 remain superseded. The warm start is explicitly `v8/epoch_0016.pt`, not the epoch-6 best-validation file. Existing predictor and translation weights load from epoch 16; fusion weights start fresh. All three modules train together. Resume restores all three modules and the optimizer.
+
+Use the tested private repository branch `lido-vector-unet` at `b8cb051da43fa04bac144cb684bcf68d573dd432`. Extract its matching template without changing your checkout. No code merge is required. Run from the private newton-lido repository; replace `<pool>` with the chosen pool:
+
+```bash
+git fetch origin lido-vector-unet
+git show b8cb051da43fa04bac144cb684bcf68d573dd432:experiments/lido/osmo/lido.yaml.j2 > /tmp/lido-vuj-b8cb051da.yaml.j2
+osmo workflow submit /tmp/lido-vuj-b8cb051da.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-basic seed=73 branch=lido-vector-unet code_ref=b8cb051da43fa04bac144cb684bcf68d573dd432 campaign=vuj-20261009-b8cb051da config_set=fusion_joint num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 platform=ovx-l40
+```
+
+Config: `experiments/lido/configs/fusion_joint/vunet-basic_s73.json`. Budget: 100 new epochs. Data: archived V8 scene settings, 192 scheduled scenes per epoch across four workers, 128,000 target cells per scene, voxel shapes, beams, contacts, material variation, pin patterns and motion. The original scene curriculum restarts. Training uses the existing physical energy objective and validation. The gradient-projection solve remains a control; the learned reconstruction has no reference-solve fallback.
+
+Local verification: all four variants completed 64 CUDA updates with finite weights and changed predictor, translation, and fusion parameters. Four-process CPU synchronization and full trainer smoke passed. Attention also completed a 128,123-cell scene and checkpoint resume. The regression suite ran 56 tests, three skips, no failures. Changed-file pre-commit checks passed; existing unrelated note lint/typo issues remain. Four-GPU NCCL has not been tested on this local VM. Verify that all four ranks start and reach optimizer updates on the cluster. Accuracy and long-rollout stability are not established.
+
+Before submission, check for an existing workflow for this exact campaign and variant to avoid duplicates. Record this entry number, exact command, job ID, pool, and status. Reports and periodic checkpoints go to branch `osmo/vuj-20261009-b8cb051da/vunet-basic_s73` and directory `experiments/lido/docs/osmo_runs/vuj-20261009-b8cb051da/vunet-basic_s73/`. Report launch or training failures explicitly. Do not substitute the frozen-predictor trainer, change checkpoint, reduce GPU count, or shorten the training budget.
+
 ## 6. 2026-10-09 22:25 UTC lido-learned-fusion (Anka request): use V8 epoch 16 for joint fusion training
 
 Anka clarified the warm start: use v8/epoch_0016.pt, not v8/best_validation.pt (epoch 6). This supersedes only the checkpoint choice in entry 5. Keep its hold on unsubmitted screening jobs. The revised campaign will use four GPUs per variant, four variants, and 100 joint-training epochs. Exact tested code and commands will follow. Do not launch the old frozen-predictor configs as the revised campaign.
