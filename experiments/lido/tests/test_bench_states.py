@@ -509,6 +509,45 @@ class TestHarvest(unittest.TestCase):
             {"training": 0.5, "collision": 0.0, "pinned": 0.0},  # one flagged of the two training states
         )
 
+    def test_resume_keeps_skipped_candidates(self):
+        """A candidate whose reference was solved and skipped is saved with its reference and a marker; a build
+        resumed after an interruption inside the slot (the final state file missing) keeps it instead of solving it
+        again, and the manifest comes out the same."""
+        out = self.tmp / "set_d"
+        solves = []
+
+        def fake_solve(batch, settings=None, *, two_start=False, two_start_seed=0, device=None):
+            solves.append(two_start_seed)
+            return fake_solution(batch, shift=1e-5 if len(solves) == 1 else 0.01, two_start=two_start)
+
+        with mock.patch.object(reference, "solve_reference", fake_solve):
+            first = self.harvest(out, references=True, spare_steps=1, two_start_fraction=0.0)
+        self.assertEqual(len(solves), 5)
+        raw = states._raw_dir(out)
+        markers = sorted(p.name for p in raw.glob("*" + states.SKIPPED_SUFFIX))
+        self.assertEqual(markers, ["scene_0000_step_000.pt" + states.SKIPPED_SUFFIX])
+        kept = states.load_record(raw / "scene_0000_step_000.pt")
+        self.assertIsNotNone(kept.meta.certificate)  # the skipped capture now carries its reference
+        self.assertEqual(kept.x_star.dtype, torch.float64)
+        # interrupt inside slot 0: its final record and marker are gone, the skipped candidate's marker stays
+        states.record_path(out, 0).unlink()
+        (raw / states.STATE_JSON.format(index=0)).unlink()
+        solves.clear()
+
+        def fake_solve_resumed(batch, settings=None, *, two_start=False, two_start_seed=0, device=None):
+            solves.append(two_start_seed)  # never skips: a re-solve of the kept candidate would be chosen instead
+            return fake_solution(batch, shift=0.01, two_start=two_start)
+
+        with mock.patch.object(reference, "solve_reference", fake_solve_resumed):
+            second = self.harvest(out, references=True, spare_steps=1, two_start_fraction=0.0)
+        self.assertEqual(len(solves), 1)  # only the chosen candidate of slot 0 is solved again
+        self.assertEqual(
+            [(m.scene_index, m.step, m.excluded) for m in second.states],
+            [(m.scene_index, m.step, m.excluded) for m in first.states],
+        )
+        self.assertEqual((second.states[0].scene_index, second.states[0].step), (0, 1))
+        self.assertEqual(states.verify_manifest(out), [])
+
 
 def _batch_of(record):
     """A restored batch of a record for `fake_solution` (released by the caller's garbage collection)."""

@@ -75,6 +75,10 @@ RAW_DIR = "raw"
 RAW_NAME = "scene_{scene_index:04d}_step_{step:03d}.pt"
 SCENE_JSON = "scene_{scene_index:04d}.json"
 STATE_JSON = "state_{index:04d}.json"
+SKIPPED_SUFFIX = ".skipped.json"
+"""Marker next to a raw capture whose reference was solved and skipped; the capture then holds the reference and a
+resumed build keeps it instead of solving it again (2026-10-09: a skipped body-contact state cost 15 to 27 minutes
+per attempt on the Colossus box)."""
 PAIR_FIELDS = (
     "token_offsets",
     "sample",
@@ -893,6 +897,17 @@ def _reference_worker(payload: dict) -> list[dict]:
             chosen = None
             skipped_primary = None
             for position, name in enumerate(slot["candidates"]):
+                skip_marker = raw / (name + SKIPPED_SUFFIX)
+                if references and skip_marker.is_file():
+                    record = load_record(raw / name)  # solved and skipped by an earlier build, reference attached
+                    print(
+                        f"reference: state {index} (scene {record.meta.scene_index}, step {record.meta.step}) "
+                        "skipped in an earlier build, kept",
+                        flush=True,
+                    )
+                    if position == 0:
+                        skipped_primary = record
+                    continue
                 record = load_record(raw / name)
                 if not references:
                     chosen = record
@@ -921,6 +936,17 @@ def _reference_worker(payload: dict) -> list[dict]:
                 if not skip:
                     chosen = record
                     break
+                save_record(record, raw / name)  # keep the reference so a resumed build does not solve it again
+                _write_json(
+                    skip_marker,
+                    {
+                        "index": index,
+                        "scene_index": int(record.meta.scene_index),
+                        "step": int(record.meta.step),
+                        "status": solution.certificate.status,
+                        "seconds": time.perf_counter() - t0,
+                    },
+                )
                 if position == 0:
                     skipped_primary = record
             if chosen is None:
