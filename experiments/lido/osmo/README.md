@@ -15,6 +15,7 @@ a dispatcher agent that records what it did in a status file. This directory hol
 | `submit_wave.sh` | prints or runs the submit commands of a wave in first-fit order (section 3) |
 | `fetch_reports.sh` | copies every job's report branch into a local run directory, for the campaign board and the benchmark (section 4) |
 | `migrate_push.sh` | pushes a local run's checkpoint and records to the `assets` branch so a job can continue it (section 6) |
+| `order.sh` | writes an order for the dispatcher into the inbox, numbered and newest first, and pushes it (section 9) |
 | `../docs/osmo_dispatcher_brief.md` | the standing brief of the dispatcher agent (section 7) |
 | `../docs/osmo_dispatcher_todo.md` | the steps and exact commands of the current campaign |
 | `../docs/osmo_dispatcher_status.md` | the dispatcher's record: what it did, job ids, the Jobs table |
@@ -179,6 +180,35 @@ watches the jobs. Its standing brief is `../docs/osmo_dispatcher_brief.md`; in s
 
 The coordinator on `ankac-dgxc-4gpu` fetches the report branches, builds the campaign board, and runs the
 benchmark on the collected checkpoints; it needs nothing from the dispatcher beyond the pushed files.
+
+## 9. Ordering a job from the development VM
+
+Nobody on this machine can call `osmo`. To start, cancel or move a job, write an order for the dispatcher into
+`../docs/osmo_dispatcher_inbox.md` and push it; the dispatcher reads the inbox at every 30-minute pass, runs the
+order, and records the job id in `../docs/osmo_dispatcher_status.md`. `order.sh` writes the entry in the right
+form (the next number, the UTC time, the author, the title, the body) at the top of the file, and with `--push`
+commits and pushes it:
+
+    bash experiments/lido/osmo/order.sh "run L3face seed 73 with 4 GPUs" \
+      "Submit this in the L40 pool with the most free GPUs (osmo pool list), then record the job id here:
+
+        osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set arm=L3face seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128" --push
+
+An order holds the exact command, so the dispatcher runs it as given and never has to guess. The pieces of a
+training command:
+
+| Piece | Rule |
+|---|---|
+| `arm=<arm> seed=<seed>` | the config `experiments/lido/configs/<config_set>/<arm>_s<seed>.json` must be on the branch `ankac/learned-instrinic-solver` of the private repository before the order: the job clones that branch |
+| `config_set=<set>` | only when the config is not in `ablation_8gpu/`; the job's run is named `<arm>_s<seed>` whatever the set |
+| `num_gpu=<g> num_cpu=<8g> memory=<32g>` | 8 cores and 32 GiB per GPU; 8 GPUs only for the most expensive arms (nodes with 8 free GPUs are scarce) |
+| `platform=ovx-l40` or `ovx-l40s` | the GPU type of the pool; `--pool <pool>` is the pool of that platform with the most free GPUs, so write "<pool>" and let the dispatcher pick, or name it |
+| `migrate=1` | only for a run whose files `migrate_push.sh` put on the `assets` branch (section 6) |
+| `job=bench args="..."` | a benchmark job instead of training |
+
+Other orders: "cancel <job id>", "move <job id> to <pool>" (cancel and resubmit the same command with the new
+`--pool`), "resubmit <job id>" (the dispatcher takes the command from its status file). Write what you want in
+plain words first, then the command. One order per entry; several entries are fine.
 
 ## 8. Facts learned on 2026-10-09
 

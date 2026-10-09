@@ -76,7 +76,10 @@ and tell Anka.
 
 ## Orders
 
-An inbox entry is `## <number>. <UTC time> <who>: <title>` followed by the order in plain words. Act on the newest
+An inbox entry is `## <number>. <UTC time> <who>: <title>` followed by the order in plain words and, for a
+submission, the exact `osmo workflow submit` command (the coordinator writes entries with
+`experiments/lido/osmo/order.sh`; README section 9 says what a command holds). Run a given command as it stands;
+only `--pool <pool>` is yours to fill with the pool of that platform that has the most free GPUs. Act on the newest
 entries first. Orders you can expect:
 
 | Order | What you do |
