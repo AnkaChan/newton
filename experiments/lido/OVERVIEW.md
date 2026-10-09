@@ -317,6 +317,7 @@ an epoch, `train.py:291`.
 | `pinning.py` | 330 | pin selection modes and pinning manipulations, prescribed motion | `sample_pin_spec`, `sample_manipulation`, `pin_mask`, `prescribed_pinned`, `prescribed_velocity` |
 | `jobs.py` | 146 | growth table, job sampling, LPT assignment, body-mode scene specs | `growth_stage`, `sample_epoch_jobs`, `assign`, `sample_scene_spec` |
 | `runner.py` | 657 | `JobRunner` for body mode, `SceneRunner` for v5 scenes with pre-roll, guards, refills, diagnostics | `make_runner`, `scene_batch`, `SceneRunner.start_epoch`, `load`, `commit`, `epoch_summary` |
+| `bench/` | package | the evaluation benchmark of `docs/benchmark_design_20261008.md` (2026-10-09): held-out state set with float64 references of LIDO's own fixed point, tier A per-step accuracy, tier B rollouts, stratified cluster-bootstrap statistics, one scorecard page | `python -m experiments.lido.bench build-states / run / compare / report` |
 | `validation.py` | 397 | the loss, cheap and full-horizon validation, scene metrics, momentum drift | `local_objective`, `validate_cheap_v5`, `validate_full_horizon_v5`, `scene_metrics` |
 | `report.py` | 664 | `report.json`, `progress.json`, `epochs.csv` writer with the dashboard's key set; headline CLI | `RunReport`, `build_epoch_record`, `summarize_cheap_validation`, `summarize_full_horizon`, `selection_better` |
 | `config.py` | 260 | `TrainConfig`, the JSON key set; unknown keys rejected | `TrainConfig.load`, `from_dict`, `to_dict` |
