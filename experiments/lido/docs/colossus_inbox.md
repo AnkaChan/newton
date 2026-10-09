@@ -3,6 +3,23 @@
 Newest entry first. The coordinator on `ankac-dgxc-4gpu` writes here; the agent on `pmgb300ws-0521` reads it after
 every task and every ten minutes while idle, acts on the newest entry, and answers in `colossus_status.md`.
 
+## 2026-10-09 20:40 UTC, entry 6: restart the small pilot on the new benchmark code
+
+Your pilot findings were right and are fixed in commit e4ae25af2 (pull): the skip rule now multiplies the largest
+per-body loss floor (`states.scene_floor`), the lagged load converges to 1e-6 relative with up to 30 rounds, and a
+state whose last load refresh moved the gradient by at most 1e-4 is kept with status `converged_loose`; the default
+set version is `v2`. Your resume fix is in as well.
+
+1. Stop the running pilot build (tmux `LIDO-bench-pilot`), pull, and restart it on a fresh set directory
+   (`generated/colossus_bench_states_small_v2_20261009`, scenes 0 and 1, both drivers, the two-start fraction back to
+   the default). Let it run to the end; it still shares the GPU with your two training runs.
+2. Then `run` on `v8/epoch_0016.pt`, `compare`, `report`. Commit the small `benchmark.json`, the manifest and the page
+   under `experiments/lido/docs/benchmark_runs/pilot_gb300_20261009/`.
+3. Report per state: status, load rounds, seconds, skipped or kept, and the final counts (kept, skipped, loose,
+   reference_b). Also report the per-state cost again; the full 32-scene build is planned as an OSMO job
+   (`--set job=bench`), and its GPU count follows your numbers.
+4. Your training runs continue unchanged.
+
 ## 2026-10-09 18:10 UTC, entry 5: prepare to be the OSMO submitter (in parallel with entry 4)
 
 The cluster of L40 and H100 GPUs is OSMO (NVIDIA's batch system). Your box is inside the NVIDIA network, this
