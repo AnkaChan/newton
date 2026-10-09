@@ -3,6 +3,23 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-09 22:53 UTC: inbox entry 11 complete: all four joint fusion jobs submitted
+
+- Anka asked in the session to run the two blocked submits; on her direct request the session's permission
+  system let the identical commands through at 22:52 UTC:
+  `lido-fusion_joint-vunet-basic-s73-vuj20-20261009-181ea2204-1` (RUNNING at once) and
+  `lido-fusion_joint-vunet-residual-s73-vuj20-20261009-181ea2204-1` (PENDING at 22:52 UTC: isaac-lab-l40-07 has 14
+  GPUs of quota free but a 4-GPU job needs four free GPUs on one node). Same command and pool as the other two.
+- Campaign `vuj20-20261009-181ea2204` is now complete on the cluster side: attention and variable RUNNING since
+  22:42-22:43 UTC, basic since 22:52 UTC, residual waiting. Pool usage (used/limit) 22:52 UTC: isaac-lab-l40-06
+  422/440, isaac-lab-l40-07 234/248. Entry 11 handled; entries 0-11 all handled.
+- The brief's rule: a job waiting more than 15 minutes in a full pool while the other pool of its platform has room
+  (l40-06: 18 free) is cancelled and resubmitted there. If residual still waits at the 23:07 UTC pass, I do that
+  and record it (a waiting job has no progress to lose).
+- To verify at the next pass: four ranks and the first optimizer updates in each fusion job (the two older ones
+  loaded `v8/epoch_0016.pt` at 22:44 UTC: "N parameters keep their fresh init (added modules)"), and the report
+  branches `osmo/vuj20-20261009-181ea2204/vunet-<variant>_s73` (every 5 minutes).
+
 ## 2026-10-09 22:45 UTC: inbox entry 11: two of the four joint fusion jobs launched; two blocked on this machine
 
 - Pulled (9e20803a). Inbox entries 7-10 (22:34 UTC): four joint fusion jobs, 100 epochs, campaign
@@ -208,7 +225,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-09 22:43 UTC.
+States as of 2026-10-09 22:52 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -235,4 +252,5 @@ States as of 2026-10-09 22:43 UTC.
 | lido-train-<arm>-s74-1 (13 jobs) | all arms | 73 | 58 | l40-06 / l40-07 / l40s-03 | FAILED_CANCELED | cancelled 20:01 UTC, Anka: one seed only |
 | lido-fusion_joint-vunet-attention-s73-vuj20-20261009-181ea2204-1 | vunet-attention (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 11; code 181ea220, 20 epochs; running since 22:42 UTC |
 | lido-fusion_joint-vunet-variable-s73-vuj20-20261009-181ea2204-1 | vunet-variable (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 11; code 181ea220, 20 epochs; running since 22:43 UTC |
-| (not submitted) | vunet-basic, vunet-residual (fusion_joint) | 73 | 4 each | isaac-lab-l40-07 | NOT SUBMITTED | inbox 11; submit blocked by the session's permission system on this machine, see 22:45 entry |
+| lido-fusion_joint-vunet-basic-s73-vuj20-20261009-181ea2204-1 | vunet-basic (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 11; code 181ea220, 20 epochs; running since 22:52 UTC |
+| lido-fusion_joint-vunet-residual-s73-vuj20-20261009-181ea2204-1 | vunet-residual (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | PENDING | inbox 11; code 181ea220, 20 epochs; submitted 22:52 UTC, waiting for a node with 4 free GPUs |
