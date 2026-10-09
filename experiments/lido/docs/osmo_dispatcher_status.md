@@ -3,6 +3,28 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-09 23:45 UTC: inbox 12 handled (15-minute passes); inbox 13 started (fusion speed upgrade, checkpoint-preserving)
+
+- Pulled (bb7acc72). Entry 12: passes now every 15 minutes (:07 :22 :37 :52); done. Entry 13: move the four
+  fusion jobs to code 2f6963a5 (21-26 % less time per update) without losing their progress. Steps 1-3 begun:
+  - 23:40 UTC: all four old jobs RUNNING, in epoch 2 (1 epoch done; cumulative updates basic 328, residual 378,
+    attention 428, variable 678). Not nearly finished, so the switch is worthwhile.
+  - Snapshots frozen from the report branches at one commit each (files copied with `git cat-file` from that commit
+    only): basic 69cbbbb2 (23:38:58), residual 03d93341 (23:40:08), attention 9265cc47 (23:39:23), variable
+    0fa9beb4 (23:40:08); each holds `latest.pt`, `best_validation.pt`, report/progress/epochs/config. The fusion
+    config has `checkpoint_interval 1`, so `latest.pt` is written at epoch ends only: these are the epoch-1
+    checkpoints (227 updates). Taking them now would throw away the whole running epoch 2 (up to 600 updates,
+    about half an hour each). Decision, as the entry prefers a completed-epoch checkpoint: wait for each job's
+    epoch-2 checkpoint (expected variable about 00:00, attention/residual 00:15, basic 00:30 UTC), snapshot it the
+    moment the 5-minute report carries it, verify, push to `assets:migrate/vunet-<variant>_s73/`, then cancel and
+    resubmit that variant. The old jobs keep training on the old code until then; nothing is lost.
+  - New template `lido.yaml.j2` at 2f6963a5 extracted and dry-run: renders the campaign, code ref, `migrate=1` and
+    the `--resume` path; its run root is `/workspace/lido/fusion/<campaign>/<arm>_s73/runs/<arm>_s73`, matching the
+    path in the commands. `migrate_push.sh` is byte-identical between the current branch and 2f6963a5.
+  - Checkpoint verification needs a Python with torch on this machine (none in the checkout yet); being set up.
+- All 17 ablation jobs RUNNING (23:28 UTC). Pool usage (used/limit) 23:40: isaac-lab-l40-06 422/440,
+  isaac-lab-l40-07 238/248. Handled: inbox entries 0-12; 13 in progress.
+
 ## 2026-10-09 23:25 UTC: 30-minute pass, all 21 jobs running; the four fusion jobs verified
 
 - Pulled (87da2661). No inbox entry after 11, no to-do step after 9. `osmo workflow list` 23:23 UTC: 17 ablation
