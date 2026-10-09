@@ -63,7 +63,20 @@ Skip the arm of the test job if it is already running.
     osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=nopenalty seed=73 platform=ovx-l40
     osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=edge48 seed=73 platform=ovx-l40
 
-Record every job id and its arm in the status file (a table: arm, seed, job id, pool, submitted at, state).
+Pools are separate; a job runs inside one pool and waits there if it is full. Spread one wave over the pools by
+their free quota (Anka's page on 2026-10-09: `isaac-lab-l40-06` 79 free, `isaac-lab-l40-07` 52 free,
+`isaac-lab-l40s-03` 10 free). If the client has a pool option, use this split; if it places jobs by platform alone,
+submit as above and check that nothing waits in a queue:
+
+| Pool | Jobs (8 GPUs each) |
+|---|---|
+| `isaac-lab-l40-06` | base, heads12, L1face, L2face, L3face, L2ring1, L3ring1, scaled, no_head (72 GPUs) |
+| `isaac-lab-l40-07` | nopenalty, edge48, L2ring2 (platform `ovx-l40` for this one), plus the test job's arm if it was not L2face (24 to 32 GPUs) |
+| `isaac-lab-l40s-03` | L1ring2 (platform `ovx-l40s`, 8 GPUs) |
+
+A job that sits in "pending" or "queued" for more than 15 minutes while another pool has free GPUs: cancel it and
+resubmit to the pool with room. Record every job id and its arm in the status file (a table: arm, seed, job id,
+pool, submitted at, state).
 
 ## Step 4. Watch wave 1
 
