@@ -13,7 +13,11 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
   isaac-lab-l40-07. All four RUNNING at 20:52 UTC (no queueing). They resume from the saved epochs (base 11,
   L2ring1 10, L1face 11, no_head 12 of 20) and report to the same branches `osmo/<arm>_s73` as the cluster's own
   seed-73 runs of these arms; see step 7 for how the coordinator tells them apart. The wave is now 17 jobs, 74 GPUs.
-- Next: confirm in the logs that each job printed `[INFO] migrating ...` and `[INFO] resuming from latest.pt`.
+- 20:58 UTC: all four logs show `[INFO] migrating <arm>_s73 from the assets branch` followed 2 s later by
+  `[INFO] resuming from latest.pt` (20:53-20:55 UTC), so the checkpoint fetch works. Training lines not yet printed
+  at 20:58; the check at 21:04 UTC confirms the epoch they continue from.
+- The to-do and this file were renamed by the coordinator (55d40128) to `osmo_dispatcher_todo.md` and
+  `osmo_dispatcher_status.md`; the old names now hold a pointer.
 
 ## 2026-10-09 20:40 UTC: dispatching taken over by the coordinator's agent (step 4 onward)
 
