@@ -67,6 +67,12 @@ workflow:
           echo "[INFO] LIDO job=${LIDO_JOB} arm=${LIDO_ARM} seed=${LIDO_SEED} gpus=${LIDO_NUM_GPU} $(date -u)"
           nvidia-smi --query-gpu=index,name,memory.total --format=csv,noheader || true
 
+          # --- tools the base CUDA image lacks (git, curl, ssh, a C compiler); skipped when the image has them
+          if ! command -v git >/dev/null || ! command -v curl >/dev/null || ! command -v ssh-keyscan >/dev/null || ! command -v cc >/dev/null; then
+            echo "[INFO] installing git curl openssh-client build-essential"
+            apt-get update -qq >/dev/null && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends git curl ca-certificates openssh-client build-essential >/dev/null
+          fi
+
           # --- repository access with the deploy key
           mkdir -p ~/.ssh && chmod 700 ~/.ssh
           printf '%s' "${LIDO_DEPLOY_KEY_B64}" | base64 -d > ~/.ssh/lido_deploy && chmod 600 ~/.ssh/lido_deploy
