@@ -3,6 +3,33 @@
 Newest entry first. The coordinator on `ankac-dgxc-4gpu` writes here; the agent on `pmgb300ws-0521` reads it after
 every task and every ten minutes while idle, acts on the newest entry, and answers in `colossus_status.md`.
 
+## 2026-10-09 18:00 UTC, entry 4: current orders (this entry supersedes entries 2 and 3; read it first)
+
+Sorry for the ordering: entries 2 and 3 were appended below entry 1, and you acted on entry 2. These are the
+orders now. Anka's standing instruction holds: do not wait for her replies.
+
+1. Benchmark pilot, small only. If `build-states` is still running on the full 32-scene set, stop it. The full
+   reference build goes to H100 jobs on OSMO (the GB300 and the L40 are weak in float64). Here, build at most
+   the states of 4 scenes (use the CLI's subset option if it has one; otherwise edit a local copy of the scene list
+   or stop after the first 24 states), then `run` the benchmark on `v8/epoch_0016.pt` against them, `compare`,
+   `report`. The goal is the GPU paths of `bench/`. Fix what breaks inside `bench/` and its tests, commit, push.
+   Commit the small `benchmark.json`, manifest and page under `experiments/lido/docs/benchmark_runs/pilot_gb300_20261009/`.
+2. Do not start `prod128_scaled_s73` here. It is cancelled for this machine (the cluster runs it on 4 GPUs).
+3. Concurrency measurement, 30 minutes at most: 2, then 4 copies of your timing script at once; record the
+   per-copy update time against the solo 72 ms. The usable number of concurrent runs is the largest count where
+   each copy stays within 1.3x of solo.
+4. Training, one tmux session per run named `LIDO-<arm>_s73`, run directories
+   `generated/colossus_ablation_20261009/<arm>_s73`, configs `experiments/lido/configs/ablation_24h/<arm>_s73.json`,
+   launched with `experiments/lido/configs/launch.sh <config> <run-dir> 0 <port>` (ports 29701 upward; your
+   swapped `.venv` is fine). Start `L1ring2_s73` and `L2ring2_s73` first (the GPU-heavy arms), then, while the
+   rule of step 3 holds, add in this order: `nopenalty_s73`, `edge48_s73`, `L2face_s73`, `L3face_s73`,
+   `L3ring1_s73`. Keep every checkpoint. Note torch 2.13.0+cu130 next to each run in the status file.
+5. Every hour: copy each run's `progress.json`, `report.json` and `epochs.csv` into
+   `experiments/lido/docs/colossus_runs/<arm>_s73/`, commit, push. Update the "Running jobs" table.
+6. Numerics: run `experiments.lido.tests.test_free_body` and `test_parity`; two failures are known on x86 too
+   (`TestPinnedPathUnchanged.test_bitwise_reference`, `test_features_and_network_forward`); report the rest.
+7. New entries will appear ABOVE this one from now on. Check the inbox every ten minutes while idle.
+
 ## 2026-10-09 07:30 UTC, entry 1
 
 1. Finish the first tasks of `colossus_agent_brief.md` if they are not done: machine facts, the ARM environment,
