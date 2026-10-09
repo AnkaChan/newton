@@ -328,7 +328,34 @@ Pilot v2 progress at 21:01 UTC (harvest: scene 0 in 215 s, scene 1 in 190 s; the
 | 4 | 150, 151 | converged_loose, converged_loose | 1612, 1410 | skipped; candidate 152 running (22:00) |
 
 `converged_loose` appears, so the new acceptance path of `e4ae25af` works on this GPU; those two states each
-ran the full 30 load rounds (about 25 minutes). Epochs 1 to 5 of the runs took 0.5, 0.9, 1.0, 2.4 and 7.2
+ran the full 30 load rounds (about 25 minutes).
+
+Update 22:58 UTC, scene 0 finished (1 kept, 5 slots excluded), scene 1 slot 0 exhausted (steps 0, 1, 2: 140,
+57, 43 s, all skipped). The skip numbers of every written record (`drop` = `Phi(Y) - Phi*` in normalised units,
+`threshold` = 100 x largest per-body floor):
+
+| State | Scene, step | Status | Load rounds | Pairs | `RMS\|Y - x*\|` cells | Drop | Threshold | Drop / threshold |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 0, 0 | converged | 7 | 67 | 0.062 | 2660 | 705 | 3.77, **kept** |
+| 1 | 0, 5 | stalled | 1 | 36 | 0.011 | 1.38 | 705 | 0.002 |
+| 2 | 0, 20 | stalled | 7 | 56 | 0.0045 | 0.60 | 705 | 0.001 |
+| 3 | 0, 60 | stalled | 16 | 108 | 0.013 | 1.45 | 705 | 0.002 |
+| 4 | 0, 150 | converged_loose | 30 | 499 | 0.032 | 59.1 | 705 | 0.08 |
+| 5 | 0, 299 | stalled | 22 | 550 | 0.011 | 6.21 | 705 | 0.01 |
+| 6 | 1, 0 | converged | 4 | 208 | 0.043 | 32.1 | 420 | 0.08 |
+
+Reading: after the placement step the inertial prediction `Y` is already within 0.6 to 59 units of the minimum
+in energy, while it is 0.004 to 0.06 cells away from `x*` in position (4 to 60 times the rms skip line). The
+energy test, not the rms test, decides every skip, and it is 12 to 1000 times too strict for these states even
+with the largest-body floor. If the intent of the skip rule is "nothing left to measure", the position test
+alone (or an energy threshold near 0.1 floor) keeps these states; at 100 floors the 8k regimes keep only
+placement states. The collision scene's step-0 state (208 pairs, 0.043 cells from `x*`, drop 32 = 7.6 floors
+of its largest body) is exactly the kind of state the benchmark wants and it is skipped. For the coordinator:
+`ReferenceSettings.skip_energy_floors` is the knob; I have not changed it.
+
+Also visible: the `stalled` status is common (6 of 10 solves so far); the states are still used for the skip
+decision only, so it costs nothing here, but a kept `stalled` state would be excluded by the design's
+certificate rule. Worth a look at what stalls stage B on these near-equilibrium states once the set matters. Epochs 1 to 5 of the runs took 0.5, 0.9, 1.0, 2.4 and 7.2
 thousand seconds; with 7.2 ks per epoch from here the 20 epochs end around 2026-10-11 03:00 UTC, within the
 budget but later than my earlier estimate.
 
