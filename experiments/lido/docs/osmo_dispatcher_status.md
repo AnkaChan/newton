@@ -3,6 +3,15 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-09 21:10 UTC: 30-minute check, all 17 live jobs running
+
+- No new step in the to-do after step 8. `osmo workflow list` at 21:10 UTC: the 13 wave jobs and the four
+  resubmitted migrated jobs (`*-s73-3`) all RUNNING; nothing failed, nothing waiting.
+- Report branches: `osmo/<arm>_s73` exist for all 13 arms; no `osmo/*_s73-migrated` branch yet (the resubmitted
+  jobs started 21:02 UTC and report every 15 minutes, so the first ones are due around 21:17 UTC; the one-shot check
+  at 21:16 UTC looks for them).
+- Next check 21:37 UTC.
+
 ## 2026-10-09 21:05 UTC: step 8, the four migrated runs cancelled and resubmitted on the fixed template
 
 - Pulled 98778725: a job with `migrate=1` now reports to `osmo/<arm>_s73-migrated` (and
@@ -113,7 +122,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-09 21:03 UTC.
+States as of 2026-10-09 21:10 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
