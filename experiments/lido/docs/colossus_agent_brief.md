@@ -15,6 +15,9 @@ so you are the hands here. Coordinate through this repository and the files name
 - Do not start a training campaign until Anka says so. The A04 x A05 ablation is prepared but on hold.
 - Status: keep `experiments/lido/docs/colossus_status.md` current (machine facts, environment state, running
   jobs, problems) and push it after every milestone. The coordinator reads it from the repository.
+- Mailbox: the coordinator writes instructions into `experiments/lido/docs/colossus_inbox.md`. Pull the repository
+  and read it when you finish a task; while idle, pull and check it every ten minutes (`sleep 600` in a loop is
+  fine). Act on the newest entry, record what you did in the status file, push. Anka may also type to you directly.
 
 ## First tasks
 
@@ -37,6 +40,7 @@ so you are the hands here. Coordinate through this repository and the files name
 ## What comes next (not yet)
 
 The ablation wave of `notes/ablation-list.md` A04 x A05 under the 24-hour regime of
-`generated/ablation_heads_20261008/heads12/config.json` (scene_cells 32000, scene_count 96, 20 epochs, cosine
-1.4e-4 to 1e-6), one GPU per run, eight runs; plus the 6-head baseline and the scaled translation run. The
-benchmark `experiments/lido/bench` reference build may also run here.
+`experiments/lido/configs/ablation_24h_heads12.json` (scene_cells 32000, scene_count 96, 20 epochs, cosine
+1.4e-4 to 1e-6), one GPU per run, eight runs; plus the 6-head baseline (`ablation_24h_heads6.json`) and the scaled
+translation run. The benchmark `experiments/lido/bench` reference build may also run here; its driver checkpoints
+are on the `assets` branch of this repository (`git fetch origin assets && git checkout origin/assets -- v8/`).
