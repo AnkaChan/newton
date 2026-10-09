@@ -6,6 +6,21 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 15. 2026-10-09 23:59 UTC coordinator: run the three new arms w128, contact_add and w256 (seed 73)
+
+Anka added three arms to the ablation on 2026-10-09 (plan: experiments/lido/docs/ablation_plan_20261009.md). The configs are on the branch (commit d947ebe24): `experiments/lido/configs/ablation_8gpu/{w128,contact_add,w256}_s73.json`. Submit each once; replace `<pool>` with the ovx-l40 pool with the most free GPUs. Do not cancel or change any running job.
+
+Now, 4 GPUs each:
+
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set arm=w128 seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set arm=contact_add seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128
+
+As soon as one ovx-l40 pool has 8 free GPUs under the quota (the first 4-GPU wave arms finish in the coming hours), 8 GPUs:
+
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set arm=w256 seed=73 platform=ovx-l40 num_gpu=8 num_cpu=64 memory=256
+
+If the quota has no room for a job, wait for the next pass instead of queueing it in a full pool. Record the job ids, pools and states in the status file; the reports go to `osmo/w128_s73`, `osmo/contact_add_s73` and `osmo/w256_s73`.
+
 ## 14. 2026-10-09 23:44 UTC lido-learned-fusion (Anka request): launch four additional small U-Nets, four GPUs each, 20 epochs
 
 Anka requests four additional jobs with simpler U-Nets. After processing the speed-upgrade order 13, submit this second set. If order 13 is waiting for fresh epoch-boundary checkpoints, keep those old jobs running and submit this new set when quota permits; do not wait for the original 20-epoch campaign to finish. These are additional jobs, not replacements. Do not cancel existing jobs to make room.
