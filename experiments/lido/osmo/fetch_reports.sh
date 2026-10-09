@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Mirror the OSMO jobs' report branches into local run directories, one per run, for the campaign board and the
+# benchmark. Each job force-pushes its report files to the branch osmo/<arm>_s<seed> (osmo/<arm>_s<seed>-migrated for
+# a migrated run) under experiments/lido/docs/osmo_runs/<run>/ (see lido.yaml.j2). This script fetches every osmo/*
+# branch of the private repository and writes those files into <out-dir>/<run>/; a run whose branch is gone keeps
+# its local copy.
+# Usage: bash experiments/lido/osmo/fetch_reports.sh <out-dir> [--checkpoints] [repo-url]
+#   --checkpoints  also extract latest.pt and best_validation.pt (a finished job adds them with its final push)
+set -euo pipefail
+OUT=${1:?usage: fetch_reports.sh <out-dir> [--checkpoints] [repo-url]}; shift
+REPO=https://github.com/AnkaChan/newton-lido.git; CKPT=0
+for a in "$@"; do case "$a" in --checkpoints) CKPT=1;; *) REPO=$a;; esac; done
+FILES="progress.json report.json epochs.csv config.json failure.json train_tail.log"
+[ "$CKPT" = 1 ] && FILES="$FILES latest.pt best_validation.pt"
+cd "$(dirname "$0")/../../.."
+git fetch -q --prune "$REPO" '+refs/heads/osmo/*:refs/remotes/osmo/*'
+n=0
+for b in $(git for-each-ref --format='%(refname:short)' refs/remotes/osmo/); do
+  run=${b#osmo/}; mkdir -p "$OUT/$run"
+  for f in $FILES; do
+    path="$b:experiments/lido/docs/osmo_runs/$run/$f"
+    if git cat-file -e "$path" 2>/dev/null; then git show "$path" > "$OUT/$run/$f"; else rm -f "$OUT/$run/$f"; fi
+  done
+  n=$((n + 1))
+done
+echo "fetched $n report branches into $OUT"

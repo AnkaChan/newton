@@ -9,7 +9,9 @@ other machines. Compact tables and links, no media (the dashboard rule of 2026-1
 
 The spec is a JSON file: {"title": ..., "runs": [{"name", "run_dir", "machine", "dashboard"}], "queued": [names],
 "notes": [lines], "status_files": [paths of markdown status files to show]}. `--publish-slug` publishes <dir> with
-the artifact publisher; `--interval` repeats.
+the artifact publisher; `--interval` repeats. `--runs-dir <dir> --runs-label <text>` adds a row for every run
+directory under <dir> that holds a progress.json and is not in the spec yet, named "<directory> (<text>)": the
+local copies of the OSMO jobs' reports that `osmo/fetch_reports.sh` writes.
 """
 
 from __future__ import annotations
@@ -108,6 +110,21 @@ COLUMNS = (
 )
 
 
+def discover_runs(spec: dict, runs_dir: Path, label: str, machine: str = "") -> list[dict]:
+    """Append a run row for every directory of `runs_dir` with a progress.json that the spec does not name yet; the
+    row is named "<directory> (<label>)" and gets `machine` (default: the label). Returns the rows added."""
+    runs = spec.setdefault("runs", [])
+    names = {r["name"] for r in runs}
+    added = []
+    for d in sorted(runs_dir.glob("*")) if runs_dir.is_dir() else []:
+        name = f"{d.name} ({label})"
+        if d.is_dir() and (d / "progress.json").is_file() and name not in names:
+            row = {"name": name, "run_dir": str(d), "machine": machine or label, "dashboard": ""}
+            runs.append(row)
+            added.append(row)
+    return added
+
+
 def build(spec: dict, out: Path) -> None:
     rows = [run_row(r) for r in spec.get("runs", [])]
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
@@ -160,9 +177,13 @@ def main(argv=None) -> int:
     ap.add_argument("--out", required=True)
     ap.add_argument("--publish-slug", default=None)
     ap.add_argument("--interval", type=float, default=0.0, help="seconds between rebuilds (0 = once)")
+    ap.add_argument("--runs-dir", default=None, help="add a row for every run directory under this path")
+    ap.add_argument("--runs-label", default="OSMO", help="suffix and machine label of the rows added from --runs-dir")
     args = ap.parse_args(argv)
     while True:
         spec = _load(Path(args.spec)) or {}
+        if args.runs_dir:
+            discover_runs(spec, Path(args.runs_dir), args.runs_label)
         build(spec, Path(args.out))
         msg = publish(Path(args.out), args.publish_slug) if args.publish_slug else "built"
         print(f"{datetime.now(timezone.utc).strftime('%H:%M:%S')} {msg}", flush=True)
