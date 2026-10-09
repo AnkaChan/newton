@@ -1,36 +1,40 @@
 {
-  "updated_at": "2026-10-09T18:04:06+00:00",
+  "updated_at": "2026-10-09T18:59:00+00:00",
   "status": "running",
   "phase": "training",
-  "epoch": 2,
+  "epoch": 4,
   "max_epochs": 20,
-  "completed_epochs": 1,
-  "completed_updates": 740,
-  "latest_batch_loss": 0.6571996808052063,
+  "completed_epochs": 3,
+  "completed_updates": 15539,
+  "latest_batch_loss": 0.3150959610939026,
   "available_K": [
-    1
+    1,
+    2,
+    4
   ],
   "available_H": [
-    8
+    8,
+    16,
+    32
   ],
   "regime": {
     "name": "fixed_states",
-    "stage": 0,
-    "k_max": 1,
-    "h_max": 8,
-    "queries": 30981,
+    "stage": 2,
+    "k_max": 4,
+    "h_max": 32,
+    "queries": 237629,
     "filler_queries": 0,
-    "updates": 439,
-    "step_cap": 0.005000000000000001,
-    "pinned_fraction": 1.0,
-    "resting_fraction": 0.0,
+    "updates": 3383,
+    "step_cap": 0.010625000000000002,
+    "pinned_fraction": 0.7333333333333333,
+    "resting_fraction": 0.12,
     "pre_roll_steps_mean": 0.0,
-    "device_memory_gb": 30.12,
-    "stale_sample_fraction_mean": 0.0,
-    "stale_sample_fraction_max": 0.0,
+    "device_memory_gb": 64.22,
+    "stale_sample_fraction_mean": 0.0019942214992283254,
+    "stale_sample_fraction_max": 0.2472582310438156,
     "pair_overflow_samples": 0,
-    "translation_rest_bias_mean": null,
-    "translation_rest_bias_max": null,
+    "translation_rest_bias_mean": 0.004172135977872434,
+    "translation_rest_bias_max": 0.01646706648170948,
     "translation_mode": "absolute"
   }
 }

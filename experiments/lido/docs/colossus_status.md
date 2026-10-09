@@ -237,11 +237,43 @@ third slot; the coordinator may decide otherwise.
 rebases on `origin` and pushes. My sandbox refuses an unattended loop that commits and pushes, so I run the script
 myself once per hour on a timer from my session; a gap in the records means my session was down.
 
-### 5. Small benchmark pilot (next)
+### 5. Small benchmark pilot (running; findings so far, 19:00 UTC)
 
-Planned right after this push: `build-states` with `--scenes 0 1` (the CLI takes a scene list) under
-`generated/colossus_bench_states_small_20261009`, then `run --quick` on `v8/epoch_0016.pt`. It shares the GPU
-with the two runs; it is a correctness check of the GPU paths, not a timing.
+`build-states --scenes 0 1 --config v8/config.json --drivers v8/epoch_0016.pt v8/best_validation.pt` under
+`generated/colossus_bench_states_small_20261009`, tmux `LIDO-bench-pilot`, sharing the GPU with the two runs.
+Started 18:10 UTC; restarted 18:42 UTC with `--two-start-fraction 0` (reason below).
+
+What works on the GPU paths: the harvest (scene 0, 8k training regime, driver `epoch_0016`: 18 captures in 210 s;
+scene 1, 8k collision regime, driver `best_validation`: 18 captures in 163 s), the float64 reference solver with
+the `cudss_block` preconditioner (stage A L-BFGS, stage B Newton with PCG; state 0 converged to a projected
+residual of 5e-6 from 2461 in 64 s, 112 + 34 iterations, 15 load rounds, no preconditioner fallback), and the
+record writer (`state_0000.pt`). No crash so far.
+
+Findings:
+
+1. **Every state so far is skipped by the energy rule, by a hair.** State 0 of scene 0: `RMS|Y - x*|` = 0.062
+   cells (the rms rule needs < 0.001, so the drivers do move the states), `Phi(Y) - Phi*` = 2857.6 - 30.7 = 2857
+   normalised units; the scene's loss floor summed over its 20 bodies is 30.17, so the skip threshold
+   `100 x floor` is 3017 and the state is dropped. With the floor summed over the bodies, 100 floors is about the
+   whole energy drop of an 8k scene. Five reference solves (steps 0, 1, 2 and 5 of scene 0, one of them twice)
+   gave five skips. If this holds for the full set, the 8k regimes contribute nothing. This is design section 4's
+   rule, so I did not change it; the coordinator decides whether the threshold should be per body or lower
+   (`ReferenceSettings.skip_energy_floors`). I will report the counts when the two scenes are through.
+2. **Cost per reference on this machine**: 64 to 87 s for the step-0 to step-2 states, 1631 s for the step-5
+   state with the two-start check (876 s without it), the step-5 state being a body-contact state whose stage A
+   runs through `contact.pair_energies` per L-BFGS evaluation. Like everything here it is CPU-launch-bound (one
+   core at 100 %, GPU almost idle). Two scenes x 6 slots x up to 3 candidates can take several hours here. The
+   full 32-scene build must not run on this box; the plan's H100s are right, and they will be launch-bound too
+   unless the reference evaluates on larger batches.
+3. **Resume redoes skipped states.** A skipped candidate writes no file, so a restarted build solves it again
+   (state 1 was solved twice, 1631 s + 876 s). A small fix in `bench/states.py` would persist the skip
+   decision per candidate; I will propose it with a test once the pilot run has finished and I can test against
+   its files.
+4. The cuDSS warning "No multithreading interface library was specified" is printed at every factorisation; the
+   planning runs single-threaded. Harmless, noisy, possibly a few seconds per state.
+
+Next: let the build finish, then `run --quick` on `v8/epoch_0016.pt` (tier A and the 8k rollouts) if the set holds
+at least one state; otherwise report the all-skipped set and stop there.
 
 ### 6. Production run: cancelled here, as instructed.
 
@@ -249,12 +281,12 @@ with the two runs; it is a correctness check of the GPU paths, not a timing.
 
 | Run | Started (UTC) | Epoch | Updates | Latest batch loss | Per update (s) | Note |
 |---|---|---|---|---|---|---|
-| `L1ring2_s73` | 2026-10-09 17:57 | 1 of 20 | 439 at 18:02 | 0.677 | 0.90 | epoch 1 = growth stage 0 (K 1, H 8): a new scene every 8 updates, scene realisation on the CPU dominates, GPU 14 to 35 % |
-| `L2ring2_s73` | 2026-10-09 17:57 | 1 of 20 | 439 at 18:02 | 0.677 | 0.90 | same; the two runs move in lockstep |
+| `L1ring2_s73` | 2026-10-09 17:57 | 4 of 20 | 14,589 at 18:55 | 0.52 | 0.19 (18:45 to 18:55) | 0.90 s/update in epoch 1 (stage 0, K 1 H 8, scene loading on the CPU dominated); torch 2.13.0+cu130 |
+| `L2ring2_s73` | 2026-10-09 17:57 | 4 of 20 | 14,639 at 18:55 | 0.61 | 0.19 (18:45 to 18:55) | same; torch 2.13.0+cu130 |
 
-Both at 0.90 s per update now (88 updates in 79 s, from `progress.json`); the later stages run more queries per
-scene and the per-update time will fall. GPU memory 22 GB of 250 GB in use. tmux sessions of mine:
-`LIDO-L1ring2_s73`, `LIDO-L2ring2_s73`.
+Per-update times are differences of `progress.json` counters over ten minutes while both runs and the pilot
+share the GPU (GPU at 100 %, 57 GB in use at 18:14). The two runs report nearly the same counters because both
+follow the same job table. tmux sessions of mine: `LIDO-L1ring2_s73`, `LIDO-L2ring2_s73`, `LIDO-bench-pilot`.
 
 ## Problems
 
