@@ -1,6 +1,6 @@
 # Running LIDO on OSMO
 
-OSMO runs a job as a container described by a workflow file. `lido.yaml` is ours, adapted from Octi Zhang's Isaac
+OSMO runs a job as a container described by a workflow file. `lido.yaml.j2` is ours (a Jinja template, as OSMO expects; the `.j2` suffix keeps the YAML checker off it), adapted from Octi Zhang's Isaac
 Lab workflow on 2026-10-09. One job = one training run of one arm at one seed, or one benchmark job.
 
 ## One-time setup (Anka, from a machine with the osmo CLI and pool access)
@@ -14,7 +14,7 @@ Lab workflow on 2026-10-09. One job = one training run of one arm at one seed, o
 
 ## Submitting
 
-    osmo workflow submit experiments/lido/osmo/lido.yaml --set arm=L2face seed=73 platform=ovx-l40
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=L2face seed=73 platform=ovx-l40
     bash experiments/lido/osmo/submit_wave.sh ovx-l40 dgx-h100          # prints the 20 commands of the wave
     bash experiments/lido/osmo/submit_wave.sh ovx-l40 dgx-h100 --go     # runs them
 

@@ -5,8 +5,8 @@
 # Adapted 2026-10-09 from Octi Zhang's Isaac Lab workflow (the same resources, groups, environment and
 # credentials blocks). Submit from a machine with the osmo CLI and pool access, for example:
 #
-#   osmo workflow submit experiments/lido/osmo/lido.yaml --set arm=L2face seed=73 platform=ovx-l40
-#   osmo workflow submit experiments/lido/osmo/lido.yaml --set job=bench num_gpu=1 platform=ovx-l40
+#   osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=L2face seed=73 platform=ovx-l40
+#   osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set job=bench num_gpu=1 platform=ovx-l40
 #
 # The job clones the private repository with the deploy key stored as the OSMO credential `lido_deploy_key`
 # (the base64 of the private key file; see README.md), builds the Python environment from uv.lock, trains, and

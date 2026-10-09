@@ -12,6 +12,6 @@ for cfg in experiments/lido/configs/ablation_24h/*.json; do
   case " $SKIP " in *" $name "*) continue;; esac
   platform=$L40
   case "$arm" in L1ring2|L2ring2) [ -n "$H100" ] && platform=$H100;; esac
-  cmd="osmo workflow submit experiments/lido/osmo/lido.yaml --set arm=$arm seed=$seed platform=$platform"
+  cmd="osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=$arm seed=$seed platform=$platform"
   if [ "$GO" = "--go" ]; then echo "+ $cmd"; eval "$cmd"; else echo "$cmd"; fi
 done
