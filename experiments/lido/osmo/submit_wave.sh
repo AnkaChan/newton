@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
-# Print (or run with --go) the osmo submit commands of the ablation wave: every arm of the plan at both seeds,
-# minus the runs already running on the DGXC VMs. The two-ring arms ask for 1 GPU on H100 when a dgx-h100 pool
-# is given as the second argument, else they stay on the L40 pool with the others.
-# Usage: bash experiments/lido/osmo/submit_wave.sh [l40-platform] [ring2-platform] [--go] [seed]
-# Prints the 13 arms of one seed (default 73) at 8 GPUs each; the two-ring arms go to the second platform.
+# Print (or run with --go) the osmo submit commands of the ablation wave with Anka's first-fit rule of 2026-10-09:
+# 8 GPUs for the most expensive arms, 4 for the middle, 2 for the cheap ones (8 CPU cores and 32 GiB per GPU).
+# Order: the 8-GPU jobs first, then 4, then 2, so the scarce 8-GPU nodes go to the arms that need them.
+# Usage: bash experiments/lido/osmo/submit_wave.sh [l40-platform] [ring2-platform] [--go] [seeds, e.g. "73 74"]
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
-L40=${1:-ovx-l40}; H100=${2:-}; GO=${3:-}; SEED=${4:-73}
-for cfg in experiments/lido/configs/ablation_8gpu/*_s${SEED}.json; do
-  name=$(basename "$cfg" .json); arm=${name%_s*}; seed=${name##*_s}
-  platform=$L40
-  case "$arm" in L1ring2|L2ring2) [ -n "$H100" ] && platform=$H100;; esac
-  cmd="osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=$arm seed=$seed platform=$platform"
-  if [ "$GO" = "--go" ]; then echo "+ $cmd"; eval "$cmd"; else echo "$cmd"; fi
+L40=${1:-ovx-l40}; RING2=${2:-ovx-l40s}; GO=${3:-}; SEEDS=${4:-73 74}
+declare -A GPUS=( [L2ring2]=8 [L1ring2]=8 [L3ring1]=8 [L2ring1]=4 [L3face]=4 [heads12]=4 [base]=4 [scaled]=4 [nopenalty]=4 [no_head]=4 [L2face]=2 [edge48]=2 [L1face]=2 )
+ORDER="L2ring2 L1ring2 L3ring1 L2ring1 L3face heads12 base scaled nopenalty no_head L2face edge48 L1face"
+for arm in $ORDER; do
+  for seed in $SEEDS; do
+    cfg=experiments/lido/configs/ablation_8gpu/${arm}_s${seed}.json; [ -f "$cfg" ] || { echo "missing $cfg" >&2; continue; }
+    n=${GPUS[$arm]}; platform=$L40
+    case "$arm" in L1ring2|L2ring2) platform=$RING2;; esac
+    cmd="osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=$arm seed=$seed platform=$platform num_gpu=$n num_cpu=$((8 * n)) memory=$((32 * n))"
+    if [ "$GO" = "--go" ]; then echo "+ $cmd"; eval "$cmd"; else echo "$cmd"; fi
+  done
 done

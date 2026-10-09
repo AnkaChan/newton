@@ -14,7 +14,8 @@ Lab workflow on 2026-10-09. One job = one training run of one arm at one seed, o
 
 ## Submitting
 
-Since 2026-10-09 every job uses 8 GPUs of one node (Anka's decision), 64 CPU cores, 256 GiB memory, and the configs
+Since 2026-10-09 jobs use 8, 4 or 2 GPUs of one node by the arm's cost (Anka's first-fit rule; see `submit_wave.sh`), 8 CPU
+cores and 32 GiB per GPU, and the configs
 of `experiments/lido/configs/ablation_8gpu/` (the 24-hour regime plus `continue_failed_jobs` and 16 spare scenes, so a
 failed scene never stalls the other seven processes). One wave is the 13 arms of one seed, 104 GPUs; run seed 73
 first, seed 74 when GPUs are free again. `--set num_gpu=1 config_set=ablation_24h` gives the old single-GPU job.
