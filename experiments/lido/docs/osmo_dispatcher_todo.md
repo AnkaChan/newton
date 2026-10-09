@@ -122,6 +122,14 @@ start; the coordinator separates them on the campaign page. Record their job ids
 "migrated from dgxc-4gpu". If a migrated job restarts (no shared disk), it fetches the migration files again and
 loses only the epochs it trained on the cluster.
 
+## Step 8. Resubmit the four migrated runs on the fixed template (2026-10-09 21:00 UTC)
+
+The template of step 7 made a migrated run report to the same branch as the cluster's own run of that arm, so the
+two overwrote each other every 15 minutes. Fixed in the template: a job with `migrate=1` now reports to
+`osmo/<arm>_s<seed>-migrated`. Pull, cancel the four migrated jobs of step 7 (`lido-train-*-s73-2`), and submit the
+same four commands again. They fetch the migration files again and lose only the minutes since 20:52 UTC. Record the
+new ids with the note "migrated from dgxc-4gpu, branch -migrated".
+
 ## Step 6. Report
 
 When both waves are done, write the final table of job ids and states in the status file and tell Anka. The

@@ -111,9 +111,9 @@ workflow:
           RUN="${ROOT}/runs/${LIDO_ARM}_s${LIDO_SEED}"
           CONFIG="experiments/lido/configs/${LIDO_CONFIG_SET}/${LIDO_ARM}_s${LIDO_SEED}.json"
           mkdir -p "${RUN}/logs"
-          REPORT_BRANCH="osmo/${LIDO_ARM}_s${LIDO_SEED}"
+          REPORT_BRANCH="osmo/${LIDO_ARM}_s${LIDO_SEED}${LIDO_MIGRATE:+-migrated}"  # a migrated run reports to its own branch
           report() {  # copy the small report files into the repository and push them to this job's branch
-            local dst="experiments/lido/docs/osmo_runs/${LIDO_ARM}_s${LIDO_SEED}"
+            local dst="experiments/lido/docs/osmo_runs/${LIDO_ARM}_s${LIDO_SEED}${LIDO_MIGRATE:+-migrated}"
             mkdir -p "${dst}"
             for f in progress.json report.json epochs.csv failure.json config.json; do [ -f "${RUN}/$f" ] && cp "${RUN}/$f" "${dst}/"; done
             tail -n 200 "${RUN}/logs/train.log" > "${dst}/train_tail.log" 2>/dev/null || true
