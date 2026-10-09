@@ -3,6 +3,17 @@
 Newest entry first. Written by the agent running in Claude Code on Anka's Windows laptop (WSL shell), following
 `laptop_agent_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-09 20:40 UTC: 30-minute check, all 13 arms running, reports arriving
+
+- 20:35 UTC: all 13 seed-73 jobs RUNNING; nothing failed. Pool usage (used/limit): isaac-lab-l40s-03 287/308 (we
+  use none there now), isaac-lab-l40-06 and isaac-lab-l40-07 hold our 58 GPUs.
+- The report branches `osmo/<arm>_s73` exist for all 13 arms, with a commit every 15 minutes (for example
+  `osmo/base_s73`: 20:02, 20:18, 20:33 UTC). `progress.json` of base at 20:33 UTC: epoch 6 of 20, 5 epochs done,
+  22734 updates, latest batch loss 0.535. At this pace the 4-GPU arms finish in a few hours, not 8-20.
+- Ten `osmo/<arm>_s74` branches also exist: partial reports of the seed-74 runs cancelled at 20:01 UTC. Ignore them.
+- Next check in 30 minutes; a failed job gets resubmitted with the same command (it restarts from scratch, since
+  no shared file system is mounted on these nodes).
+
 ## 2026-10-09 20:05 UTC: Anka's decision: one seed only (73); seed 74 cancelled; L2ring2 moved to the L40 pool
 
 - Anka (in person, 20:00 UTC): run each arm once, seed 73. The 13 seed-74 jobs were cancelled at 20:01 UTC
