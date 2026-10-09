@@ -13,7 +13,7 @@ and push it after every step; the coordinator reads it.
 Since 2026-10-09 21:30 UTC the cluster side is project infrastructure: your standing brief is
 `osmo_dispatcher_brief.md`, new orders arrive in `osmo_dispatcher_inbox.md`, and the guide to the template, the
 scripts and the report branches is `experiments/lido/osmo/README.md`. This list holds the steps of the current
-campaign; the brief holds the rules and the 30-minute loop. See step 9.
+campaign; the brief holds the rules and the 15-minute loop. See step 9.
 
 ## Before you start
 
@@ -88,7 +88,7 @@ Record every job id, arm, seed, GPU count, pool and state in the status file.
 
 ## Step 4. Watch the wave
 
-Every 30 minutes, list the jobs' states. A job that failed before training started: read its log, fix the cause
+Every 15-minutes, list the jobs' states. A job that failed before training started: read its log, fix the cause
 if it is in `experiments/lido/osmo/`, resubmit. A job that failed during training: resubmit the same command; the run
 script resumes from its last checkpoint when the shared file system holds the run directory, else it restarts. Note
 each event in the status file.
@@ -128,9 +128,9 @@ new ids with the note "migrated from dgxc-4gpu, branch -migrated".
 The coordinator turned the scheme you run into project infrastructure (commit 26271905 and later). Nothing changes in
 what you do with the jobs. Read these three files once, then confirm in your status file that you follow them:
 
-- `osmo_dispatcher_brief.md`: your standing brief: the rules, the commands, the 30-minute loop, the orders table.
+- `osmo_dispatcher_brief.md`: your standing brief: the rules, the commands, the 15-minute loop, the orders table.
 - `osmo_dispatcher_inbox.md`: orders from Anka or the coordinator, numbered, newest first. From now on read it at
-  every 30-minute pass and record the number of each entry you handled in your status file. Entry 0 says there are
+  every 15-minute pass and record the number of each entry you handled in your status file. Entry 0 says there are
   no new orders.
 - `experiments/lido/osmo/README.md`: the guide; section 3 is the submitting and watching you already do.
 

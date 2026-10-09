@@ -105,7 +105,7 @@ One job by hand, for example a 2-GPU run of the L2face arm with the pool named:
 
 Watching is `osmo workflow list` (states seen so far: `PENDING`, `RUNNING`, `FAILED`, `FAILED_CANCELED`),
 `osmo workflow logs <job id>` (streams while the job runs, so read it with a timeout) and
-`osmo workflow cancel <job id>`. The dispatcher agent does this every 30 minutes and writes job ids, states and
+`osmo workflow cancel <job id>`. The dispatcher agent does this every 15-minutes and writes job ids, states and
 pool usage into `../docs/osmo_dispatcher_status.md`; that file is the record of the campaign. A pool is
 separate from the others: a job waits in a full pool even when another pool has room, so a job that waits more
 than 15 minutes is cancelled and submitted to the other pool of its platform.
@@ -172,7 +172,7 @@ watches the jobs. Its standing brief is `../docs/osmo_dispatcher_brief.md`; in s
 
 - follows the steps and exact commands of `../docs/osmo_dispatcher_todo.md` and the orders of
   `../docs/osmo_dispatcher_inbox.md`;
-- checks `osmo workflow list` every 30 minutes, resubmits a failed job once with its original command, reads the
+- checks `osmo workflow list` every 15-minutes, resubmits a failed job once with its original command, reads the
   log of a failed job and fixes causes that lie in `experiments/lido/osmo/`;
 - records every job id, state and pool usage in `../docs/osmo_dispatcher_status.md` and pushes it;
 - never changes a config under `experiments/lido/configs/`, never commits anything but its status file and
@@ -184,7 +184,7 @@ benchmark on the collected checkpoints; it needs nothing from the dispatcher bey
 ## 9. Ordering a job from the development VM
 
 Nobody on this machine can call `osmo`. To start, cancel or move a job, write an order for the dispatcher into
-`../docs/osmo_dispatcher_inbox.md` and push it; the dispatcher reads the inbox at every 30-minute pass, runs the
+`../docs/osmo_dispatcher_inbox.md` and push it; the dispatcher reads the inbox at every 15-minute pass, runs the
 order, and records the job id in `../docs/osmo_dispatcher_status.md`. `order.sh` writes the entry in the right
 form (the next number, the UTC time, the author, the title, the body) at the top of the file, and with `--push`
 commits and pushes it:

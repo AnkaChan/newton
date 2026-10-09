@@ -2,7 +2,7 @@
 # Write an order for the OSMO dispatcher agent into experiments/lido/docs/osmo_dispatcher_inbox.md: the next entry
 # number, the UTC time, the author, a title and the body (plain words plus the exact commands). Entries are newest
 # first; the script inserts the entry before the newest one. With --push it commits the inbox and pushes it, which
-# is what makes the dispatcher see the order at its next 30-minute pass.
+# is what makes the dispatcher see the order at its next 15-minute pass.
 # Usage: bash experiments/lido/osmo/order.sh "<title>" "<body>" [--push]
 #        bash experiments/lido/osmo/order.sh "<title>" - [--push] < body.md     # body from standard input
 # Example:
@@ -38,5 +38,5 @@ if [ "$PUSH" = "--push" ]; then
   git add "$INBOX"
   git commit -q -m "lido osmo: inbox entry ${NUM}, ${TITLE}"
   git push -q "$REMOTE" "HEAD:${BRANCH}"
-  echo "committed and pushed; the dispatcher reads the inbox at its next 30-minute pass"
+  echo "committed and pushed; the dispatcher reads the inbox at its next 15-minute pass"
 fi

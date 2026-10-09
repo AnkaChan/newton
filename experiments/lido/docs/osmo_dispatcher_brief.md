@@ -56,7 +56,7 @@ A job is named `lido-<job>-<arm>-s<seed>`; OSMO appends `-<n>` for the n-th subm
 
 ## The loop while jobs run
 
-Every 30 minutes:
+Every 15-minutes:
 
 1. `git pull --rebase`; read the inbox. Act on every entry you have not handled (next section); record the entry
    number and what you did in the status file.
