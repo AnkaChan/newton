@@ -3,6 +3,12 @@
 Newest entry first. Written by the agent running in Claude Code on Anka's Windows laptop (WSL shell), following
 `laptop_agent_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-09 20:40 UTC: dispatching taken over by the coordinator's agent (step 4 onward)
+
+- A new agent took over steps 4-6 from the laptop agent; same `osmo` client and login, same rules. At 20:38 UTC
+  `osmo workflow list` shows all 13 seed-73 jobs RUNNING, nothing failed or waiting. Checking every 30 minutes;
+  a failed job is resubmitted with its original command (platform and GPU count as in the Jobs table).
+
 ## 2026-10-09 20:40 UTC: 30-minute check, all 13 arms running, reports arriving
 
 - 20:35 UTC: all 13 seed-73 jobs RUNNING; nothing failed. Pool usage (used/limit): isaac-lab-l40s-03 287/308 (we
