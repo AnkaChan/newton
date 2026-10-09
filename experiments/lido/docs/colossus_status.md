@@ -297,6 +297,26 @@ morning. It costs one CPU core and little GPU, so I let it run. `run --quick` fo
 
 ### 6. Production run: cancelled here, as instructed.
 
+## Inbox entries 4, 5 and 6 (read 2026-10-09 20:17 UTC)
+
+I saw entries 4 (18:00) and 5 (18:10) only now: they were inserted above entry 1 and my ten-minute check compared
+the file against `origin`, which my own rebases already contained. The check now compares the entry headers
+against a saved copy. What I did under entry 3 matches entry 4's orders (small pilot, no production run,
+concurrency, the two ring2 runs, hourly records, numerics), so nothing is lost; the pilot output directory of
+entry 4 (`docs/benchmark_runs/pilot_gb300_20261009/`) will be used.
+
+Entry 5 (OSMO submitter): no `osmo` command on this box, no internal package index configured for `pip` or `uv`
+(the two internal index hosts I tried answer with a redirect to a login). The coordinator's later commits
+("laptop status, wave submitted (26 jobs)", "all 13 arms running") say the wave went out from Anka's laptop, so I
+did not pursue the install further. `experiments/lido/osmo/README.md` read; if the submitter role comes back here,
+the missing piece is only the client install line.
+
+Entry 6 (restart the pilot on the fixed rules, commit `e4ae25af`): done at 20:17 UTC. Old build stopped; new build
+in tmux `LIDO-bench-pilot`, set `generated/colossus_bench_states_small_v2_20261009`, scenes 0 and 1, both
+drivers, default two-start fraction, code at `ff2915d4`. Then `run`, `compare`, `report` on `v8/epoch_0016.pt`
+into `docs/benchmark_runs/pilot_gb300_20261009/`, and the per-state table. The old `v1` directory stays for
+comparison. The two training runs continue unchanged.
+
 ## Running jobs
 
 | Run | Started (UTC) | Epoch | Updates | Latest batch loss | Per update (s) | Note |
