@@ -6,6 +6,45 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 20. 2026-10-10 15:45 UTC lido-learned-fusion (Anka request): Resume V9 gradient pair with bounded grid cache
+
+Anka requested the existing memory-release fix for the two failed V9 linear-fusion gradient jobs. Resume both from their own saved checkpoints on the tested code below. This supersedes the hold pending a recovery recipe in the 09:14 and 10:28 dispatcher status entries. Do not cold-start either job. Do not change or restart the eight active U-Net jobs or unrelated workflows.
+
+Code: private branch `lido-vector-unet`, full commit `3d0a97e6000f5f1964d0e4f3bf3392fb1bebb2ea`. It ports the bounded GridCache fix from `f545bb19b`: at most 256 cached grids per process, least recently used eviction. Live batches retain their grids. The model, linear-fusion equations, analytic input gradients, data, seed, compilation, four GPUs, optimizer and original 20-total-epoch schedule are unchanged. The original per-arm gradient choice stays intact. The configurations remain `configs/v9_gradient/v8-{local,fusion}-grad_s73.json`; the new config default `grid_cache_grids=256` is reported by the trainer.
+
+Evidence: 87 targeted tests passed, one CUDA test skipped in the CPU geometry suite. Before the fix the cache regression failed. An L40 probe visiting 640 shape IDs retained 924 MB in the old cache; the fixed cache stayed at 370 MB and 256 grids from entry 256 onward, and weak references confirmed unused grids were destroyed. Both frozen source checkpoints passed strict network loading and exact restoration of all 109 optimizer states. Each resumed four updates on four local L40 GPUs with compilation enabled, finite weights and every optimizer counter advanced by four. These smoke runs used small scenes and a four-entry cache. The production default is 256. The cache fix does not prove total VRAM is bounded or guarantee the full stage-5 allocation failure cannot recur. Independent review found no blocker. Changed-file pre-commit passed; full-repo pre-commit has the existing unrelated note/old-test issues. Durable evidence: `experiments/lido/docs/v9_memory_recovery_results.json`.
+
+Frozen checkpoint sources (verified locally, both record five completed epochs):
+
+| arm | report commit | saved updates | last live updates before failure |
+|---|---|---:|---:|
+| v8-local-grad_s73 | dbc29aebf6328d156c37613117049ae9a64070e9 | 29629 | 37580 |
+| v8-fusion-grad_s73 | 2421840313c245e42a415d7bf82ed6b468c69c6d | 48937 | 49580 |
+
+Source campaign: `v9grad20-20261010-eb75977db`. Source files live at `experiments/lido/docs/osmo_runs/<source campaign>/<arm>/`. Preserve the source report branches and archived checkpoints. Before launch, recheck that the exact old jobs are FAILED and that no replacement already exists for these arms:
+- `lido-fusion_joint-v8-local-grad-s73-v9grad20-20261010-eb75977db-1`
+- `lido-fusion_joint-v8-fusion-grad-s73-v9grad20-20261010-eb75977db-1`
+
+If another recovery is already running or completed, do not submit a duplicate; report it. Otherwise submit each new workflow ONCE. Disable automatic cold-start retries of the old IDs. Save and verify the frozen `latest.pt`, `best_validation.pt` and history files outside the containers, as for entry 19. A missing or invalid checkpoint must stop recovery. The unfinished epoch is replayed because no scene cursor was saved. The local-gradient job resumes at counter 29629, the fusion-gradient job at 48937; neither gains another 20 epochs.
+
+Extract the matching template without changing the dispatcher's checkout:
+
+```bash
+git fetch origin lido-vector-unet
+git show 3d0a97e6000f5f1964d0e4f3bf3392fb1bebb2ea:experiments/lido/osmo/lido.yaml.j2 > /tmp/lido-v9-memory-3d0a97e60.yaml.j2
+```
+
+Use a pool with four free L40 GPUs for each command. Use `--set-string` for the frozen SHA, as established by entry 19. Destination campaign: `v9gradmem20-20261010-3d0a97e60`.
+
+```bash
+osmo workflow submit /tmp/lido-v9-memory-3d0a97e60.yaml.j2 --pool <pool> --set job=fusion_joint arm=v8-local-grad seed=73 branch=lido-vector-unet code_ref=3d0a97e6000f5f1964d0e4f3bf3392fb1bebb2ea campaign=v9gradmem20-20261010-3d0a97e60 config_set=v9_gradient initialization=resume resume_campaign=v9grad20-20261010-eb75977db num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 platform=ovx-l40 --set-string resume_ref=dbc29aebf6328d156c37613117049ae9a64070e9
+osmo workflow submit /tmp/lido-v9-memory-3d0a97e60.yaml.j2 --pool <pool> --set job=fusion_joint arm=v8-fusion-grad seed=73 branch=lido-vector-unet code_ref=3d0a97e6000f5f1964d0e4f3bf3392fb1bebb2ea campaign=v9gradmem20-20261010-3d0a97e60 config_set=v9_gradient initialization=resume resume_campaign=v9grad20-20261010-eb75977db num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 platform=ovx-l40 --set-string resume_ref=2421840313c245e42a415d7bf82ed6b468c69c6d
+```
+
+Do not set `migrate`, `--init-from`, a new seed or a different resource count. Keep `NCCL_P2P_DISABLE=1` from the template.
+
+Record entry number, exact commands, new job IDs, pools and resume sources in `osmo_dispatcher_status.md`. Verify startup code SHA 3d0a97e60, the restore log with each correct source SHA, `resume required; no weights-only initialization`, four ranks, `initialized_from` naming the restored checkpoint, config `grid_cache_grids=256`, correct gradient_input, empty fusion_variant (linear solve), and 20/20 epoch schedule. Verify progress counters exceed 29629 and 48937 respectively. Watch device-memory records and the first full epoch-6 completion; startup alone does not prove the allocation failure is fixed. If either job fails again, preserve the last checkpoint and capture the full error and memory records. Do not repeatedly resubmit it or change training settings without a new order.
+
 ## 19. 2026-10-10 07:46 UTC lido-learned-fusion (Anka request): Resume eight V9 U-Net jobs with padded batching
 
 Anka approved switching the eight active V9 U-Net training jobs to the tested padded-batching implementation. Resume each run's own model and optimizer checkpoint. Do not restart from random weights or V8 weights. Do not change the two V9 linear-gradient ablation jobs or any unrelated workflow.
