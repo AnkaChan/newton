@@ -451,8 +451,8 @@ rest after 5 driver steps. Scene 1 (collision regime) is the more informative ha
 
 | Run | Started (UTC) | Epoch | Updates | Latest batch loss | Per update (s) | Note |
 |---|---|---|---|---|---|---|
-| `L1ring2_s73` | 2026-10-09 17:57 | 7 of 20 | 144,106 at 04:02 (10-10) | 0.30 | 0.19 during training; epoch 6 took 13,471 s of which about 1.5 h pre-roll | epoch 6: loss 0.438, cheap 931 N, full-horizon 267 N, eligible (epoch 5: 144 N); epoch 7's pre-roll 00:53 to about 02:12, training since; | epoch 4: loss 0.400, cheap metric 1430 N, full-horizon metric 120 N, eligible, 8 of 8 survivors; 0.90 s/update in epoch 1 (stage 0, scene loading on the CPU); torch 2.13.0+cu130 |
-| `L2ring2_s73` | 2026-10-09 17:57 | 7 of 20 | 146,156 at 04:02 (10-10) | 0.28 | 0.19 during training; epoch 6 took 13,228 s of which about 1.3 h pre-roll | epoch 6: loss 0.421, cheap 1465 N, full-horizon 444 N, eligible (epoch 5: 91 N); epoch 7's pre-roll 00:48 to about 01:45, training since; GPU memory 111 GB in use at 03:02 (both runs plus the pilot); |
+| `L1ring2_s73` | 2026-10-09 17:57 | 8 of 20 | 153,887 at 06:02 (10-10) | 0.45 | 0.19 during training; epochs 6 and 7 took 13,471 and 12,886 s, each with about 1.4 h of pre-roll | epoch 7: loss 0.507, cheap 445 N, **full-horizon 81 N** (best so far), eligible; epoch 6: 267 N; epoch 5: 144 N; epoch 8's pre-roll since 04:28; | epoch 4: loss 0.400, cheap metric 1430 N, full-horizon metric 120 N, eligible, 8 of 8 survivors; 0.90 s/update in epoch 1 (stage 0, scene loading on the CPU); torch 2.13.0+cu130 |
+| `L2ring2_s73` | 2026-10-09 17:57 | 8 of 20 | 160,437 at 06:02 (10-10) | 0.24 | 0.19 during training; epochs 6 and 7 took 13,228 and 12,797 s, each with about 1.3 h of pre-roll | epoch 7: loss 0.474, cheap 1036 N, full-horizon 153 N, eligible; epoch 6: 444 N; epoch 5: 91 N; epoch 8's pre-roll since 04:22; GPU memory 106 GB at 05:02 (the pilot is finished, both runs alone); |
 
 **Schedule warning (00:55 UTC, 10-10).** Epochs 1 to 6 took 0.5, 0.9, 1.0, 2.4, 7.2 and 13.4 thousand seconds.
 From epoch 6 on (the growth table's last stage, with the full pre-roll) an epoch costs about 3.7 hours with two

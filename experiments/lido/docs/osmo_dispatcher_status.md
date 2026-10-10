@@ -3,6 +3,110 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 06:26 UTC: 15-minute pass, nothing changed
+
+- No new inbox entry (18 newest), no new to-do step. 40 RUNNING, 4 COMPLETED. Quota full: isaac-lab-l40-06
+  434/440, isaac-lab-l40-07 243/248; L1ring2 and L2ring2 (8 GPUs each) still wait.
+- Progress (06:19-06:24): V9 v8-fusion-grad epoch 5 (22.8k updates, loss 0.38), v8-local-grad epoch 5 (20.4k,
+  0.21); 16-channel U-Nets epoch 3 (1338-1938, 0.77-0.86); 8-channel U-Nets epoch 3 (1588-2138, 0.65-0.85).
+  Wave 2: eleven arms at 5-6 epochs done (16.7k-26.1k updates), w128/w256/L3ring1 started 06:11 (first reports
+  due). Wave 1: 11-16 of 20 done, contact_add 9, w128 8, w256 9.
+
+## 2026-10-10 06:12 UTC: 15-minute pass; wave 2 arms 12-14 (w128, w256, L3ring1) submitted
+
+- No new inbox entry (18 newest), no new to-do step. 37 RUNNING, 4 COMPLETED at 06:10. isaac-lab-l40-07 had
+  dropped to 231/248 (17 free; other users' jobs ended), isaac-lab-l40-06 434/440.
+- Inbox 18: the next three arms in order were submitted to isaac-lab-l40-07 at 06:11 UTC: `lido-train-w128-s73-60ep-1`,
+  `lido-train-w256-s73-60ep-1`, `lido-train-L3ring1-s73-60ep-1` (4 GPUs each). 14 of 16 submitted; L1ring2 and
+  L2ring2 (8 GPUs each) wait until a pool has 8 free under quota.
+- Progress (06:03-06:10): V9 v8-fusion-grad epoch 5 (18.0k updates, loss 0.34), v8-local-grad epoch 5 (15.2k,
+  0.16); 16-channel U-Nets epoch 3 (1088-1638, 0.86-0.88); 8-channel U-Nets epoch 3 (1388-1688, 0.59-0.85).
+  Wave 2: eleven arms in epoch 6 (14k-26k updates). Wave 1: 11-16 of 20 done, contact_add 9, w128 7, w256 9.
+
+## 2026-10-10 05:56 UTC: 15-minute pass, nothing changed
+
+- No new inbox entry (18 newest), no new to-do step. 37 RUNNING, 4 COMPLETED. Quota full: isaac-lab-l40-06
+  434/440, isaac-lab-l40-07 247/248; the remaining wave-2 arms (w128, w256, L3ring1, L1ring2, L2ring2) wait.
+- Progress (05:49-05:54): V9 v8-fusion-grad epoch 5 (12.7k updates, loss 0.28), v8-local-grad epoch 5 (9.6k,
+  0.24); 16-channel U-Nets epoch 3 (838-1288, 0.61-0.88); 8-channel U-Nets epoch 3 (1088-1188, 0.70-0.86).
+  Wave 2: ten arms in epoch 6 (15k-25k updates), L3face 4 done. Wave 1: 11-16 of 20 done, contact_add 9,
+  w128 7, w256 8.
+
+## 2026-10-10 05:41 UTC: 15-minute pass, nothing changed
+
+- No new inbox entry (18 newest), no new to-do step. 37 RUNNING, 4 COMPLETED. Quota full: isaac-lab-l40-06
+  434/440, isaac-lab-l40-07 247/248; the remaining wave-2 arms (w128, w256, L3ring1, L1ring2, L2ring2) wait.
+- Progress (05:33-05:38): V9 v8-fusion-grad epoch 4 (8593 updates, loss 0.30), v8-local-grad epoch 4 (7843,
+  0.49); 16-channel U-Nets epoch 2-3 (778-938, 0.71-0.81); 8-channel U-Nets epoch 2-3 (837-888, 0.53-0.87).
+  Wave 2: ten arms with 5 epochs done (14.4k-16.2k updates), L3face 3 done. Wave 1: 10-15 of 20 done,
+  contact_add 8, w128 7, w256 8.
+
+## 2026-10-10 05:26 UTC: 15-minute pass, nothing changed
+
+- No new inbox entry (18 newest), no new to-do step. 37 RUNNING (L3face-60ep-2 started at once after the move),
+  4 COMPLETED. Quota: isaac-lab-l40-06 434/440, isaac-lab-l40-07 247/248 - no room for the remaining wave-2 arms
+  (w128, w256, L3ring1, L1ring2, L2ring2) until wave-1 jobs finish.
+- Progress (05:21-05:25): V9 v8-fusion-grad epoch 4 (6643 updates, loss 0.31), v8-local-grad epoch 4 (5843,
+  0.37); 16-channel U-Nets epoch 2 (578-778, 0.72-0.79); 8-channel U-Nets epoch 2 (478-778, 0.79-0.87). Wave 2:
+  all ten in epoch 5 (4 done, 11.6k-14.4k updates). Wave 1: 10-15 of 20 done, contact_add 8, w128 7, w256 8.
+
+## 2026-10-10 05:12 UTC: 15-minute pass; L3face (wave 2) moved to isaac-lab-l40-07; wave 2 checked against wave 1; all ten V9 jobs verified
+
+- No new inbox entry (18 newest), no new to-do step. 36 RUNNING, 4 COMPLETED, 1 PENDING at 05:10. Quota:
+  isaac-lab-l40-06 434/440, isaac-lab-l40-07 243/248.
+- `lido-train-L3face-s73-60ep-1` had waited 15 minutes in isaac-lab-l40-06 (quota free, no node with 4 free) while
+  isaac-lab-l40-07 had 5 free: cancelled at 05:11 (never started, nothing lost) and resubmitted there as
+  `lido-train-L3face-s73-60ep-2` (brief rule). Still waiting for quota: w128, w256, L3ring1 (4 GPUs), L1ring2,
+  L2ring2 (8 GPUs). 11 of 16 wave-2 arms submitted.
+- Wave 2 sanity check (its first reports, 05:00 UTC): the job-side config of `base_s73-60ep` differs from wave 1's
+  only in max_epochs and schedule_epochs (20 -> 60); its epochs 1-3 reproduce wave 1's epoch for epoch (110 /
+  317 / 847 updates, 7678 / 21762 / 61985 queries, 2.7 / 2.0 / 3.2 min, losses 0.784 / 0.740 / 0.622 vs 0.784 /
+  0.740 / 0.624). Code at the branch head (b797f5b2, same training code). At 05:09 the ten wave-2 jobs were in
+  epoch 4-5 at about 4200 updates.
+- Inbox 17: the tenth V9 job (small vunet-variable) started at 04:56 with `code at eb75977d`, `fresh random
+  initialization of every network module`, NCCL - all ten verified. V9 progress (05:06-05:09): v8-fusion-grad
+  epoch 3 (2542 updates, loss 0.48), v8-local-grad epoch 3 (2388, 0.59); 16-channel U-Nets epoch 2 (328-528
+  updates, 0.84-0.86); 8-channel U-Nets epoch 2 (428-528), small variable epoch 1 (201).
+- Wave 1: 10-15 of 20 epochs done, contact_add 8, w128 6, w256 7.
+
+## 2026-10-10 04:57 UTC: 15-minute pass; L2ring1 (migrated) COMPLETED; all pending jobs started; wave 2 arm 11 (L3face) submitted
+
+- No new inbox entry (18 newest), no new to-do step. `lido-train-L2ring1-s73-3` (L2ring1 migrated from dgxc-4gpu,
+  10 epochs there + 10 on the cluster) is COMPLETED: branch `osmo/L2ring1_s73-migrated` (commit 700b9d27, 04:51
+  UTC) has 20 epochs, 404,050 updates, `latest.pt` and, unlike the other three migrated runs, `best_validation.pt`
+  (best selection epoch 12, metric 105.0, reached on the cluster). All four migrated runs are now finished.
+- The three jobs that were PENDING have started: the V9 small vunet-variable (so no move was needed) and the
+  wave-2 scaled and L1face. 36 RUNNING, 4 COMPLETED at 04:55. Quota: isaac-lab-l40-06 434/440 (6 free),
+  isaac-lab-l40-07 243/248 (5 free).
+- Inbox 18: with 6 free in isaac-lab-l40-06 the next arm in order, L3face, was submitted there at 04:56 UTC
+  (`lido-train-L3face-s73-60ep-1`). Still waiting for quota: w128, w256, L3ring1 (4 GPUs each), L1ring2, L2ring2
+  (8 each). 11 of 16 submitted.
+- V9 progress (04:49-04:55): v8-fusion-grad epoch 3 (1338 updates, loss 0.50), v8-local-grad epoch 2 (837, 0.65)
+  - the V8 pair without a U-Net moves fast; the eight U-Nets are at the end of epoch 1 (227 updates, losses
+  0.76-0.80). Wave 1: 10-14 of 20 epochs done, contact_add 8, w128 6, w256 7. Wave 2: first reports due 04:57+.
+
+## 2026-10-10 04:43 UTC: inbox 18 started: wave 2 (60 epochs), first ten arms submitted; V9 jobs verified
+
+- Pulled (a640bf82, includes 85a6d2a3). Entry 18 (04:37 UTC, coordinator): every arm again from scratch with a
+  60-epoch cosine schedule, `config_set=ablation_60ep tag=60ep` (job name `lido-train-<arm>-s73-60ep-<n>`, reports
+  to `osmo/<arm>_s73-60ep`), 16 commands in a fixed order, submitted as quota frees, never queued in a full pool;
+  the 8-GPU L1ring2 and L2ring2 wait for 8 free in one pool. Checked: 16 configs present (max/schedule 60, lr
+  1.4e-4), the template's `tag` variable renders the name suffix and the branch, dry run fine, no 60ep workflow
+  existed.
+- Quota at 04:41: isaac-lab-l40-07 203/248 (45 free), isaac-lab-l40-06 434/440 (6 free, and the V9 small
+  vunet-variable is still PENDING there). So the first ten 4-GPU arms went to isaac-lab-l40-07 in the entry's
+  order at 04:42 UTC: base, no_translation, L2ring1, contact_add, heads12, L2face, L1face, scaled, nopenalty,
+  edge48 (`lido-train-<arm>-s73-60ep-1`); 5 GPUs of quota left there for the pending V9 job's move. Still to
+  submit when quota frees: L3face, w128, w256 (4 GPUs each), L3ring1 (4), then L1ring2 and L2ring2 (8 each).
+  Job ids and states in the Jobs table under "wave 2".
+- Inbox 17 verification: nine of the ten V9 jobs' logs show `code at eb75977d`, `[INFO] fresh random
+  initialization of every network module`, `NCCL version 2.28.9` (four ranks), and their first reports (04:37-04:39)
+  show epoch 1 with 51-151 updates and losses 0.82-0.87 (from scratch, as expected). The tenth,
+  `lido-fusion_joint-vunet-variable-s73-v9small20-20261010-eb75977db-1`, is PENDING since 04:30 in isaac-lab-l40-06
+  (quota free, no node with 4 free); if it still waits at 04:45 it is moved to isaac-lab-l40-07 per the brief.
+- 25 RUNNING + 1 PENDING before this submission, 3 COMPLETED. Ablation: wave 1 at 10-14 of 20 epochs done,
+  contact_add 8, w128 6, w256 7, L2ring1-migrated 19. Handled: entries 0-17; 18 in progress (10 of 16 submitted).
+
 ## 2026-10-10 04:31 UTC: inbox 16 and 17: eight old U-Net jobs stopped and archived, ten V9 from-scratch jobs launched
 
 - Pulled (1b5aa1e7). Entry 16 (04:10 UTC): stop the eight U-Net jobs (vuj20speed and vusmall20), keep their
@@ -611,7 +715,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 04:31 UTC.
+States as of 2026-10-10 06:25 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -632,7 +736,7 @@ States as of 2026-10-10 04:31 UTC.
 | lido-train-L1face-s73-1 | L1face | 73 | 2 | isaac-lab-l40-06 | RUNNING | started 20:02 UTC after the seed-74 cancels |
 | lido-train-{base,L2ring1,L1face,no_head}-s73-2 (4 jobs) | 4 arms | 73 | 16 | l40-06 / l40-07 | FAILED_CANCELED | step 7 migrated jobs, reported to the shared branch; cancelled 21:01 UTC (step 8) |
 | lido-train-base-s73-3 | base | 73 | 4 | isaac-lab-l40-06 | COMPLETED | migrated from dgxc-4gpu, branch -migrated; resumed 21:04 UTC with 11 epochs kept; finished 20/20 epochs by 03:30 UTC 2026-10-10 |
-| lido-train-L2ring1-s73-3 | L2ring1 | 73 | 4 | isaac-lab-l40-06 | RUNNING | migrated from dgxc-4gpu, branch -migrated; resumed 21:04 UTC with 10 epochs kept, in epoch 11 at 21:34 UTC |
+| lido-train-L2ring1-s73-3 | L2ring1 | 73 | 4 | isaac-lab-l40-06 | COMPLETED | migrated from dgxc-4gpu, branch -migrated; resumed 21:04 UTC with 10 epochs kept; finished 20/20 epochs by 04:51 UTC 2026-10-10, best_validation.pt on the branch |
 | lido-train-L1face-s73-3 | L1face | 73 | 4 | isaac-lab-l40-07 | COMPLETED | migrated from dgxc-4gpu, branch -migrated; resumed 21:04 UTC with 11 epochs kept; finished 20/20 epochs by 03:10 UTC 2026-10-10 |
 | lido-train-no_head-s73-3 | no_head | 73 | 4 | isaac-lab-l40-07 | COMPLETED | migrated from dgxc-4gpu, branch -migrated; resumed 21:04 UTC with 12 epochs kept; finished 20/20 epochs by 02:40 UTC 2026-10-10 |
 | lido-train-<arm>-s74-1 (13 jobs) | all arms | 73 | 58 | l40-06 / l40-07 / l40s-03 | FAILED_CANCELED | cancelled 20:01 UTC, Anka: one seed only |
@@ -653,7 +757,24 @@ States as of 2026-10-10 04:31 UTC.
 | lido-fusion_joint-vunet-basic-s73-v9small20-20261010-eb75977db-1 | vunet-basic (v9_fusion_small, 8 ch) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 17; code eb75977d, scratch init; submitted 04:31 UTC |
 | lido-fusion_joint-vunet-residual-s73-v9small20-20261010-eb75977db-1 | vunet-residual (v9_fusion_small, 8 ch) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 17; code eb75977d, scratch init; submitted 04:31 UTC |
 | lido-fusion_joint-vunet-attention-s73-v9small20-20261010-eb75977db-1 | vunet-attention (v9_fusion_small, 8 ch) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 17; code eb75977d, scratch init; submitted 04:31 UTC |
-| lido-fusion_joint-vunet-variable-s73-v9small20-20261010-eb75977db-1 | vunet-variable (v9_fusion_small, 8 ch) | 73 | 4 | isaac-lab-l40-06 | PENDING | inbox 17; code eb75977d, scratch init; submitted 04:31 UTC |
+| lido-fusion_joint-vunet-variable-s73-v9small20-20261010-eb75977db-1 | vunet-variable (v9_fusion_small, 8 ch) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 17; code eb75977d, scratch init; submitted 04:31 UTC, waited for a node, running by 04:55 UTC |
+| **wave 2 (inbox 18, 60 epochs, config_set ablation_60ep, tag 60ep)** | | | | | | |
+| lido-train-base-s73-60ep-1 | base | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 04:42 UTC |
+| lido-train-no_translation-s73-60ep-1 | no_translation | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 04:42 UTC |
+| lido-train-L2ring1-s73-60ep-1 | L2ring1 | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 04:42 UTC |
+| lido-train-contact_add-s73-60ep-1 | contact_add | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 04:42 UTC |
+| lido-train-heads12-s73-60ep-1 | heads12 | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 04:42 UTC |
+| lido-train-L2face-s73-60ep-1 | L2face | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 04:42 UTC |
+| lido-train-L1face-s73-60ep-1 | L1face | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 04:42 UTC |
+| lido-train-scaled-s73-60ep-1 | scaled | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 04:42 UTC |
+| lido-train-nopenalty-s73-60ep-1 | nopenalty | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 04:42 UTC |
+| lido-train-edge48-s73-60ep-1 | edge48 | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 04:42 UTC |
+| lido-train-L3face-s73-60ep-1 | L3face | 73 | 4 | isaac-lab-l40-06 | FAILED_CANCELED | wave 2; waited 04:56-05:11 UTC for a node, never started; moved to l40-07 |
+| lido-train-L3face-s73-60ep-2 | L3face | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; resubmitted 05:11 UTC after the move, running within a minute |
+| lido-train-w128-s73-60ep-1 | w128 | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 06:11 UTC |
+| lido-train-w256-s73-60ep-1 | w256 | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 06:11 UTC |
+| lido-train-L3ring1-s73-60ep-1 | L3ring1 | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 06:11 UTC |
+| (not yet submitted) | L1ring2, L2ring2 (8 GPUs each) | 73 | 8 | ovx-l40 pool with 8 free | WAITING FOR QUOTA | wave 2; submitted in this order once a pool has 8 free under quota |
 | lido-fusion_joint-vunet-basic-s73-vuj20-20261009-181ea2204-1 | vunet-basic (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 11; ran 22:52-00:35 UTC, 2 epochs done; replaced (inbox 13) after its epoch-2 checkpoint was saved to assets |
 | lido-fusion_joint-vunet-basic-s73-vuj20speed-20261009-2f6963a5d-1 | vunet-basic (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 13, stopped by inbox 16 at 04:30 UTC (epoch 4; snapshot archived); code 2f6963a5, resumes from epoch 2 / 837 updates (snapshot 3006b0c3, assets a97cba34); submitted 00:35 UTC |
 | lido-fusion_joint-vunet-residual-s73-vuj20-20261009-181ea2204-1 | vunet-residual (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 11; ran 22:54-00:37 UTC, 2 epochs done; replaced (inbox 13) after its epoch-2 checkpoint was saved to assets |
