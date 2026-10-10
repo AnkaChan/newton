@@ -3,6 +3,676 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 21:56 UTC: 15-minute pass, nothing changed
+
+- No new inbox entry (20 newest, handled), no new to-do step. 26 RUNNING, 20 COMPLETED, 4 FAILED (all replaced); no
+  state changed. Quota: isaac-lab-l40-06 396/440, isaac-lab-l40-07 218/248.
+- V9 gradient resumes: epoch 7, v8-local-grad 69,161 (21:54), v8-fusion-grad 84,219 (21:53). Padded U-Nets
+  (21:47-21:54): all eight training again (small variable in epoch 8, 78,397, after a 55-minute start; the other
+  seven in epoch 7, large 65.9k-72.3k, small 67.5k-70.9k); no failures. Wave 2: 17-24 epochs done (167k-234k
+  updates; no_translation 24, nopenalty 20), L3ring1 15, L1ring2 20, L2ring2 15.
+
+## 2026-10-10 21:41 UTC: 15-minute pass, nothing changed
+
+- No new inbox entry (20 newest, handled), no new to-do step. 26 RUNNING, 20 COMPLETED, 4 FAILED (all replaced); no
+  state changed. Quota: isaac-lab-l40-06 396/440, isaac-lab-l40-07 218/248.
+- V9 gradient resumes: epoch 7, v8-local-grad 65,361 (21:39), v8-fusion-grad 79,619 (21:38); ~5,000 updates per
+  15 minutes each. Padded U-Nets (21:33-21:40): seven training in epoch 7 (large 64.6k-71.8k, small 66.8k-70.6k),
+  small variable in its epoch-8 start since 20:55 (45 minutes); no failures. Wave 2: 17-23 epochs done (167k-233k
+  updates; L1face and L1ring2 20), L3ring1 15, L2ring2 15.
+
+## 2026-10-10 21:26 UTC: 15-minute pass, nothing changed; both V9 resumes training in epoch 7
+
+- No new inbox entry (20 newest, handled), no new to-do step. 26 RUNNING, 20 COMPLETED, 4 FAILED (all replaced); no
+  state changed. Quota: isaac-lab-l40-06 396/440, isaac-lab-l40-07 218/248.
+- V9 gradient resumes: v8-fusion-grad is training in epoch 7 again (74,219 updates at 21:23; its epoch-7 start took
+  about 90 minutes), v8-local-grad 60,311 (21:24). Padded U-Nets (20:55-21:25): small variable in its epoch-8 start
+  (progress 20:55), the other seven training in epoch 7, large 62.7k-71.7k, small 65.5k-70.3k; no failures. Wave 2:
+  17-23 epochs done (160k-232k updates; edge48 20), L3ring1 15, L1ring2 19, L2ring2 14.
+
+## 2026-10-10 21:11 UTC: 15-minute pass, nothing changed; V9 v8-local-grad training in epoch 7
+
+- No new inbox entry (20 newest, handled), no new to-do step. 26 RUNNING, 20 COMPLETED, 4 FAILED (all replaced); no
+  state changed. Quota: isaac-lab-l40-06 396/440, isaac-lab-l40-07 218/248.
+- V9 gradient resumes: v8-local-grad is training in epoch 7 (54,761 updates at 21:08; its epoch-7 start took about
+  an hour). v8-fusion-grad is still in its epoch-7 start, 84 minutes (progress 19:47); log alive at 21:11 with
+  solver messages, no errors - watched, written up if it is still quiet at 21:40 (its earlier stage-5 start took
+  90 minutes).
+- Padded U-Nets (20:55-21:10): small variable finished epoch 7 (75,596), the other seven training in epoch 7, large
+  60.8k-70.9k, small 64.7k-69.1k; no failures. Wave 2: 17-23 epochs done (158k-223k updates; no_translation 23),
+  L3ring1 14, L1ring2 19, L2ring2 14.
+
+## 2026-10-10 20:56 UTC: 15-minute pass, nothing changed
+
+- No new inbox entry (20 newest, handled), no new to-do step. 26 RUNNING, 20 COMPLETED, 4 FAILED (all replaced); no
+  state changed. Quota: isaac-lab-l40-06 396/440, isaac-lab-l40-07 218/248.
+- V9 gradient resumes: both still in the epoch-7 start (v8-fusion-grad 69 minutes, v8-local-grad 54); logs alive at
+  20:56 (solver messages from the scene build), no errors. Padded U-Nets (20:46-20:55): all eight training in
+  epoch 7, large 58.8k-70.0k, small 62.6k-75.6k; no failures. Wave 2: 16-22 epochs done (158k-223k updates),
+  L3ring1 14, L1ring2 18, L2ring2 14.
+
+## 2026-10-10 20:41 UTC: 15-minute pass, nothing changed
+
+- No new inbox entry (20 newest, handled), no new to-do step. 26 RUNNING, 20 COMPLETED, 4 FAILED (all replaced); no
+  state changed. Quota: isaac-lab-l40-06 396/440, isaac-lab-l40-07 218/248.
+- V9 gradient resumes: both still in the epoch-7 start (54 and 39 minutes so far). Padded U-Nets (20:34-20:39): all
+  eight training in epoch 7, large 56.8k-69.3k, small 60.3k-74.9k; no failures. Wave 2: 16-22 epochs done
+  (158k-223k updates), L3ring1 14, L1ring2 18, L2ring2 14.
+
+## 2026-10-10 20:26 UTC: 15-minute pass, nothing changed
+
+- No new inbox entry (20 newest, handled), no new to-do step. 26 RUNNING, 20 COMPLETED, 4 FAILED (all replaced); no
+  state changed. Quota: isaac-lab-l40-06 396/440, isaac-lab-l40-07 218/248.
+- V9 gradient resumes: both in the epoch-7 start (first pre-roll epoch; progress unchanged since 19:47 / 20:02, the
+  usual quiet stretch). Padded U-Nets (20:19-20:24): all eight training in epoch 7, large 54.8k-68.8k, small
+  58.0k-74.7k; no failures. Wave 2: 16-22 epochs done (157k-220k updates), L3ring1 14, L1ring2 18, L2ring2 13.
+
+## 2026-10-10 20:11 UTC: 15-minute pass; V9 v8-local-grad resume completed epoch 6 too - both arms past their failure point
+
+- No new inbox entry (20 newest, handled), no new to-do step. 26 RUNNING, 20 COMPLETED, 4 FAILED (all replaced); no
+  state changed. Quota: isaac-lab-l40-06 396/440, isaac-lab-l40-07 218/248.
+- V9 v8-local-grad: epoch 6 completed at 20:02 (the old job died in this epoch at 37,580 updates): 21,181 updates,
+  3.9 hours, loss 0.391 (epoch 5: 0.261), 11 resets / 11 failures (epoch 5: 2), mean force residual 365 N
+  (unchanged); best selection still epoch 5 (metric 71.5); `best_validation.pt` and `latest.pt` on the branch. Like
+  its sibling, no memory records in the report. Both inbox-20 jobs have now completed the epoch that killed the
+  originals, on the bounded-grid-cache code; epoch 7 (first pre-roll epoch) is running on both.
+- Padded U-Nets (20:03-20:09): all eight training in epoch 7 (large attention's epoch-7 start took 80 minutes);
+  large 52.8k-67.8k, small 55.7k-74.0k; no failures. Wave 2: 16-22 epochs done (154k-213k updates), L3ring1 14,
+  L1ring2 17, L2ring2 13.
+
+## 2026-10-10 19:56 UTC: 15-minute pass; V9 v8-fusion-grad resume completed epoch 6 (past the old failure point)
+
+- No new inbox entry (20 newest, handled), no new to-do step. 26 RUNNING, 20 COMPLETED, 4 FAILED (all replaced); no
+  state changed. Quota: isaac-lab-l40-06 396/440, isaac-lab-l40-07 218/248.
+- V9 v8-fusion-grad: epoch 6 completed at 19:47 (the first epoch-6 completion inbox 20 asked for; the old job died in
+  this epoch at 49,580 updates). Epoch 6: 21,181 updates, 3.6 hours, loss 0.415 (epoch 5: 0.329), 11 resets /
+  11 failures (epoch 5: 2), mean force residual 272 N (239); best selection still epoch 5 (metric 102.0). Memory:
+  the report carries no device-memory records at all (report.json has no memory field in `epochs`, `ticks` or the
+  top level; the train tail log has no memory lines) - so there is nothing to compare against the failed run except
+  the fact that the epoch completed; `best_validation.pt` and `latest.pt` are on the branch. v8-local-grad: epoch 6,
+  50,180 updates (19:50), its epoch-6 completion is next.
+- Padded U-Nets (19:50-19:54): small basic (53.4k), large basic (52.2k) and large residual (52.9k) are training
+  again after their epoch-7 starts (small basic's took 110 minutes); large attention is still in its epoch-7 start
+  (progress 18:47, 68 minutes; log alive at 19:54, no errors). Small residual 64.4k, small attention 63.4k, large
+  variable 67.1k, small variable 73.4k. No failures. Wave 2: 16-21 epochs done (146k-212k updates), L3ring1 13,
+  L1ring2 17, L2ring2 13.
+
+## 2026-10-10 19:41 UTC: wave-1 L2face COMPLETED - all 17 wave-1 arms are done
+
+- No new inbox entry (20 newest, handled), no new to-do step. 26 RUNNING, 20 COMPLETED, 4 FAILED (all replaced).
+  Quota: isaac-lab-l40-06 396/440, isaac-lab-l40-07 218/248.
+- `lido-train-L2face-s73-3` (wave 1, 2 GPUs, l40-06) COMPLETED: 20 of 20 epochs, 380,569 updates, ran 2026-10-09
+  19:27 to 19:24 UTC today (24.0 hours of epoch time); final report on `osmo/L2face_s73` with `latest.pt` and
+  `best_validation.pt`; last-epoch loss 0.394, best selection epoch 7 (metric 57.6). With it, wave 1 (17 arms at 20
+  epochs, including the four migrated runs and the edge48 resume) is complete; the final wave-1 table is in the
+  Jobs table below (all rows COMPLETED with their report branches). Still running: wave 2 (16 arms, 60 epochs), the
+  eight padded V9 U-Nets and the two V9 gradient resumes.
+- V9 gradient resumes: epoch 6, v8-local-grad 49,680, v8-fusion-grad 69,938 (19:36), ~600 updates per 15 minutes
+  now (late-epoch step cap); no memory records yet.
+- Padded U-Nets: small basic has been in its epoch-7 start for 97 minutes (progress 18:03), longer than the usual
+  60-80; its log is alive (reporter runs every 5 minutes, "nothing to commit" at 19:39, no error lines) - watched.
+  Large basic/residual/attention quiet since 18:46-18:51 (50-55 minutes). The other four train in epoch 7 (small
+  residual 62.9k, small attention 61.4k, large variable 65.7k, small variable 72.8k). No failures. Wave 2: 16-21
+  epochs done (146k-212k updates), L3ring1 13, L1ring2 17, L2ring2 13.
+
+## 2026-10-10 19:26 UTC: 15-minute pass; wave-1 L2face finished training
+
+- No new inbox entry (20 newest, handled), no new to-do step. 27 RUNNING, 19 COMPLETED, 4 FAILED (all replaced); no
+  OSMO state changed. Quota: isaac-lab-l40-06 398/440, isaac-lab-l40-07 218/248.
+- `lido-train-L2face-s73-3` (the last wave-1 arm): progress `completed`, 20 of 20 epochs, 380,569 updates at 19:23;
+  the OSMO job is still RUNNING (final report), COMPLETED expected at the next pass - then all 17 wave-1 arms are
+  done.
+- V9 gradient resumes: epoch 6, v8-local-grad 49,130 (19:22), v8-fusion-grad 69,288 (19:14); no memory records yet.
+- Padded U-Nets: the same four still in the quiet epoch-7 start (small basic since 18:03, large basic/residual/
+  attention since 18:46-18:51 - 35-80 minutes, within the usual range); the other four training in epoch 7 (small
+  residual 60.7k, small attention 59.9k, large variable 65.2k, small variable 72.4k). No failures. Wave 2: 15-21
+  epochs done (145k-210k updates; scaled 20, no_translation 21), L3ring1 13, L1ring2 16, L2ring2 12.
+
+## 2026-10-10 19:11 UTC: 15-minute pass, nothing changed
+
+- No new inbox entry (20 newest, handled), no new to-do step. 27 RUNNING, 19 COMPLETED, 4 FAILED (all replaced); no
+  state changed. Quota: isaac-lab-l40-06 398/440, isaac-lab-l40-07 218/248.
+- Wave 1: L2face (last arm) 19 of 20, 377,602 updates at 18:59 - a few thousand updates from the end. V9 gradient
+  resumes: epoch 6, v8-local-grad 48,480, v8-fusion-grad 68,838 (19:05-19:07), ~1,500 updates per 15 minutes each
+  now; no memory records yet.
+- Padded U-Nets: four are in the quiet epoch-7 start (progress unchanged since 18:03 small basic, 18:46-18:51 large
+  basic/residual/attention; their reporters log "nothing to commit" at 19:08-19:09, so the jobs are alive); the other
+  four are training in epoch 7 (small residual 58.4k, small attention 57.8k, large variable 64.0k, small variable
+  71.4k). No failures. Wave 2: 15-21 epochs done (145k-201k updates; no_translation 21), L3ring1 13, L1ring2 16,
+  L2ring2 12.
+
+## 2026-10-10 18:56 UTC: 15-minute pass, nothing changed; all eight padded U-Nets past epoch 6
+
+- No new inbox entry (20 newest, handled), no new to-do step. 27 RUNNING, 19 COMPLETED, 4 FAILED (all replaced); no
+  state changed. Quota: isaac-lab-l40-06 398/440, isaac-lab-l40-07 218/248.
+- Wave 1: L2face (last arm) 19 of 20, 367,702 updates at 18:44. V9 gradient resumes: epoch 6, v8-local-grad 47,080,
+  v8-fusion-grad 67,088 (18:51); the rate has slowed to ~2,300 updates per 15 minutes each (the step cap ramp,
+  presumably); no memory records yet.
+- Padded U-Nets (18:46-18:54): all eight have now finished epoch 6 and are in epoch 7 (large basic 50.8k, large
+  residual 52.2k, large attention 52.2k, large variable 61.9k; small basic 51.5k, small residual 56.0k, small
+  attention 55.5k, small variable 69.9k); no failures. Wave 2: 15-20 epochs done (142k-201k updates), L3ring1 13,
+  L1ring2 16, L2ring2 12.
+
+## 2026-10-10 18:41 UTC: 15-minute pass; wave-1 w128 COMPLETED, L2face is the last wave-1 arm
+
+- No new inbox entry (20 newest, handled), no new to-do step. 27 RUNNING, 19 COMPLETED, 4 FAILED (all replaced).
+  Quota: isaac-lab-l40-06 398/440, isaac-lab-l40-07 218/248.
+- `lido-train-w128-s73-2` (wave 1, 4 GPUs, l40-07) COMPLETED: 20 of 20 epochs, 190,347 updates, ran 02:11-18:20 UTC;
+  final report on `osmo/w128_s73` with `latest.pt` and `best_validation.pt`; last-epoch loss 0.429, best selection
+  epoch 20 (metric 121.3); 16.1 hours of epoch time. Wave 1: 16 of 17 arms complete; L2face at 19 of 20 (359,451
+  updates, last epoch running).
+- V9 gradient resumes: epoch 6 training, v8-local-grad 44,830 updates, v8-fusion-grad 64,838 (18:37); no memory
+  records yet.
+- Padded U-Nets (18:33-18:39): four in epoch 7 (small basic 51.5k, small residual 53.7k, small attention 53.3k, large
+  variable 59.5k), small variable 69.3k in epoch 7, large basic/residual/attention in epoch 6, 50.8k-52.2k; no
+  failures. Wave 2: 15-20 epochs done (134k-198k updates), L3ring1 12, L1ring2 15, L2ring2 12.
+
+## 2026-10-10 18:27 UTC: 15-minute pass; wave-1 w128 finished training
+
+- No new inbox entry (20 newest, handled), no new to-do step. 28 RUNNING, 18 COMPLETED, 4 FAILED (all replaced); no
+  OSMO state changed. Quota: isaac-lab-l40-06 398/440, isaac-lab-l40-07 222/248.
+- `lido-train-w128-s73-2` (wave 1): progress `completed`, 20 of 20 epochs, 190,347 updates at 18:20; the OSMO job is
+  still RUNNING (final report), COMPLETED expected at the next pass. Wave 1 then has one arm left: L2face, 19 of 20
+  (359,451 updates).
+- V9 gradient resumes: epoch 6 training, v8-local-grad 40,580 updates (18:22), v8-fusion-grad 61,338 (18:21); about
+  5,000 updates per 15 minutes each; no memory records yet.
+- Padded U-Nets (18:03-18:24): four finished epoch 6 (small basic/residual/attention, large variable at 57,189),
+  small variable in epoch 7 (69,058), large basic/residual/attention in epoch 6, 50.3k-52.0k; no failures. Wave 2:
+  15-20 epochs done (134k-190k updates; no_translation 20), L3ring1 12, L1ring2 15, L2ring2 12.
+
+## 2026-10-10 18:12 UTC: wave-1 L1face and the edge48 resume COMPLETED; both V9 gradient resumes training
+
+- No new inbox entry (20 newest, handled), no new to-do step. 28 RUNNING, 18 COMPLETED, 4 FAILED (all replaced).
+  Quota: isaac-lab-l40-06 398/440, isaac-lab-l40-07 222/248.
+- `lido-train-L1face-s73-1` (wave 1, 2 GPUs) COMPLETED: 20 of 20 epochs, 380,569 updates, final report 17:56 on
+  `osmo/L1face_s73` with `latest.pt` and `best_validation.pt`; last-epoch loss 0.397, best selection epoch 10
+  (metric 118.4); 21.8 hours of epoch time.
+- `lido-train-edge48-s73-2` (the edge48 resume, 2 GPUs) COMPLETED: 20 of 20 epochs, 380,569 updates, final report
+  17:46 on `osmo/edge48_s73-migrated`; last-epoch loss 0.398, best selection epoch 17 (metric 101.0). Note for the
+  coordinator: this branch has `latest.pt` but no `best_validation.pt` - the best epoch (17) belongs to run 1, so the
+  resumed job never wrote a new best; the epoch-17 `best_validation.pt` is on run 1's branch `osmo/edge48_s73` (and in
+  `assets:migrate/edge48_s73/`). Epochs 1-17 ran on code d9b3de28, 18-20 on 33567dcb9 (see the 15:26 entry).
+- V9 gradient resumes: both training in epoch 6 - v8-local-grad's first new report came at 18:01 (33,680 updates,
+  110 minutes after the restore), 35,530 at 18:07; v8-fusion-grad 56,538 at 18:06. Reports every 5 minutes; no
+  device-memory records in the reports or logs so far.
+- Wave 1 remaining: L2face 18 of 20 (359,340), w128 19 (188,632). Padded U-Nets (18:03-18:08): small basic also
+  finished epoch 6 (four done: small basic/residual/attention, large variable), small variable in epoch 7 (68,508),
+  large basic/residual/attention in epoch 6, 49.8k-51.7k; no failures. Wave 2: 14-19 epochs done (134k-190k
+  updates), L3ring1 12, L1ring2 15, L2ring2 11.
+
+## 2026-10-10 17:57 UTC: 15-minute pass; V9 v8-fusion-grad resume is training again; edge48 resume finished its 20 epochs
+
+- No new inbox entry (20 newest, handled), no new to-do step. 30 RUNNING, 16 COMPLETED, 4 FAILED (all replaced); no
+  OSMO state changed. Quota: isaac-lab-l40-06 402/440, isaac-lab-l40-07 222/248.
+- V9 v8-fusion-grad (`...v9gradmem20-20261010-3d0a97e60-1`): first new report at 17:41, 90 minutes after the
+  restore; training in epoch 6, 49,188 updates at 17:46 > 48,937 (the resumed checkpoint), 51,088 at 17:51, reports
+  every 5 minutes. Report checks: `git_sha` 3d0a97e6000f5f1964d0e4f3bf3392fb1bebb2ea, `initialized_from` the restored
+  checkpoint, config `gradient_input=fusion`, empty `fusion_variant`, `grid_cache_grids=256`, 20/20 schedule, the
+  five completed epochs carried over (epoch-5 loss 0.329). The report has no device-memory records (the `ticks` list
+  is empty so far; the train tail log has no memory lines) - whatever the new code records about memory will show up
+  as the run proceeds, and I will report it when it does.
+- V9 v8-local-grad: branch reporting (progress written 17:51) but the counter is still the restored 33,580; the log at
+  17:56 shows scene building (`Grid.from_voxels`), 105 minutes after the restore. Its sibling needed 90 minutes, so a
+  first update is expected shortly; if there is none at the 18:10 pass, I write it up as a question.
+- edge48 resume (`lido-train-edge48-s73-2`): training finished - progress `completed`, 20 of 20 epochs, 380,569
+  updates at 17:46; the OSMO job is still RUNNING (final report and checkpoint publication); COMPLETED expected at
+  the next pass.
+- Wave 1: L1face 19 of 20 (380,569), w128 19 (179,781), L2face 18 (358,640). Padded U-Nets (17:51-17:53): small
+  residual, small attention and large variable finished epoch 6, small variable in epoch 7 (67,158), the other four in
+  epoch 6, 49.4k-51.5k; no failures. Wave 2: 14-19 epochs done (133k-187k updates), L3ring1 12, L1ring2 15, L2ring2 11.
+
+## 2026-10-10 17:43 UTC: 15-minute pass, nothing changed
+
+- No new inbox entry (20 newest, handled), no new to-do step. 30 RUNNING, 16 COMPLETED, 4 FAILED (all replaced); no
+  state changed. Quota: isaac-lab-l40-06 402/440, isaac-lab-l40-07 222/248.
+- V9 gradient resumes: 90 minutes into the epoch-6 start (since `resuming from latest.pt` at 16:11), logs alive at
+  17:39-17:42 but still only solver messages, no report. That is already longer than the 60-80 minutes the old jobs
+  took for a stage-5 epoch start; if there is still no report at the 18:10 pass (two hours), I write it up as a
+  question for Anka (the bounded grid cache may slow the scene build, or the replayed epoch 6 is building more
+  scenes than before). edge48 resume: last epoch, 378,202 updates.
+- Wave 1: L1face 19 of 20 (378,852), L2face 18 (357,090), w128 18 (179,781). Padded U-Nets (17:14-17:38): small
+  residual, small attention and large variable finished epoch 6, small variable in epoch 7 (66,508), the other four in
+  epoch 6, 48.8k-51.3k; no failures. Wave 2: 14-19 epochs done (131k-180k updates), L3ring1 12, L1ring2 14, L2ring2 11.
+
+## 2026-10-10 17:28 UTC: 15-minute pass; wave-1 contact_add COMPLETED
+
+- No new inbox entry (20 newest, handled), no new to-do step. 30 RUNNING, 16 COMPLETED, 4 FAILED (all replaced).
+  Quota: isaac-lab-l40-06 402/440, isaac-lab-l40-07 222/248.
+- `lido-train-contact_add-s73-1` (wave 1, 4 GPUs, l40-07) COMPLETED at 17:12: 20 of 20 epochs, 190,347 updates,
+  ran 00:16-17:12 UTC (17 hours); final report on `osmo/contact_add_s73` with `latest.pt` and `best_validation.pt`;
+  last-epoch loss 0.401, best selection epoch 4 (full-horizon metric 90.0). Four wave-1 arms remain.
+- V9 gradient resumes: 75 minutes into the epoch-6 start, logs alive at 17:25-17:27, still the scene build, no new
+  report. edge48 resume: last epoch running (364,502 updates).
+- Wave 1: L1face 19 of 20 (367,902), L2face 18 (347,240), w128 18 (179,520). Padded U-Nets (17:11-17:23): small
+  attention and large variable finished epoch 6, small variable in epoch 7 (65,108), the other five in epoch 6,
+  48.5k-51.5k; no failures. Wave 2: 14-18 epochs done (122k-180k updates), L3ring1 12, L1ring2 14, L2ring2 10.
+
+## 2026-10-10 17:12 UTC: 15-minute pass, nothing changed
+
+- No new inbox entry (20 newest, handled), no new to-do step. 31 RUNNING, 15 COMPLETED, 4 FAILED (all replaced); no
+  state changed. Quota: isaac-lab-l40-06 402/440, isaac-lab-l40-07 226/248.
+- V9 gradient resumes: 61 minutes into the epoch-6 start, logs alive at 17:11-17:12 (still solver messages from the
+  scene build; the old jobs took 60-80 minutes here too), no new report yet. edge48 resume: epoch 19 done, 359,451
+  updates, last epoch running.
+- Wave 1: L1face 19 of 20 (359,451), contact_add 19 (190,332), L2face 18 (336,340), w128 18 (176,720). Padded U-Nets
+  (16:57-17:08): large variable finished epoch 6 (51,538), small variable in epoch 7 (63,658), the other six in epoch 6,
+  large 47.6k-49.8k, small 50.2k-51.3k; no failures. Wave 2: 14-18 epochs done (122k-179k updates), L3ring1 12,
+  L1ring2 14, L2ring2 10.
+
+## 2026-10-10 16:58 UTC: 15-minute pass, nothing changed; wave-1 L2face and w128 in their last two epochs
+
+- No new inbox entry (20 newest, handled), no new to-do step. 31 RUNNING, 15 COMPLETED, 4 FAILED (all replaced); no
+  state changed. Quota: isaac-lab-l40-06 402/440, isaac-lab-l40-07 226/248.
+- V9 gradient resumes: 47 minutes into the epoch-6 start, logs alive at 16:56-16:57 (solver messages from the scene
+  build), no new report yet. The restored v8-local-grad record (33,580 updates) is above its checkpoint's 29,629
+  because the old job's last progress report came after its last checkpoint; the background check therefore waits
+  for a counter above 33,580 (local) / 48,937 (fusion) written after the restore. edge48 resume: epoch 19, 357,390
+  updates.
+- Wave 1: L1face 19 of 20 (359,451), contact_add 19 (188,482), L2face 18 (335,339), w128 18 (167,719). Padded U-Nets
+  (16:45-16:53): all in epoch 6 (small variable 7), large 47.1k-51.5k, small 49.9k-61.0k; no failures. Wave 2:
+  13-18 epochs done (121k-174k updates), L3ring1 11, L1ring2 13, L2ring2 10.
+
+## 2026-10-10 16:42 UTC: 15-minute pass, nothing changed
+
+- No new inbox entry (20 newest, handled), no new to-do step. 31 RUNNING, 15 COMPLETED, 4 FAILED (all replaced); no
+  state changed. Quota: isaac-lab-l40-06 402/440, isaac-lab-l40-07 226/248.
+- V9 gradient resumes: still in the epoch-6 start (logs alive at 16:41-16:42, cuDSS solver messages from the scene
+  build); no new report yet (counters still the restored 33,580 / 45,580). edge48 resume is training in epoch 19
+  (343,490 updates, up from the restored 335,339).
+- Wave 1: contact_add 19 of 20, L1face 18 (359,340), L2face 17 (335,339), w128 17 (167,719). Padded U-Nets
+  (16:32-16:38): all in epoch 6 (small variable 7), large 46.9k-51.3k, small 49.3k-58.3k; no failures. Wave 2:
+  13-18 epochs done (121k-168k updates), L3ring1 11, L1ring2 13, L2ring2 10.
+
+## 2026-10-10 16:26 UTC: 15-minute pass, nothing changed
+
+- No new inbox entry (20 newest, handled), no new to-do step. 31 RUNNING, 15 COMPLETED, 4 FAILED (all replaced); no
+  state changed since 16:13. Quota: isaac-lab-l40-06 402/440, isaac-lab-l40-07 226/248.
+- V9 gradient resumes: their branches `osmo/v9gradmem20-20261010-3d0a97e60/<arm>_s73` are up with the restored
+  records (progress 33,580 / 45,580, written at the restore, 16:10-16:11); the counters move once the replayed
+  epoch 6 (a stage-5 epoch start, 60-80 minutes of scene building) has begun training. The background check waits
+  for counters above 29,629 / 48,937.
+- Wave 1: contact_add 19 of 20 (179,781 updates), L1face 18 (358,590), L2face 17 (334,862), w128 17 (167,406),
+  edge48 resume 18 (335,339, record of the restore; its first new epoch-19 update not reported yet). Padded U-Nets
+  (16:19-16:24): all in epoch 6 (small variable 7), large 46.5k-50.9k, small 48.3k-55.3k; no failures. Wave 2:
+  13-17 epochs done (117k-167k updates), L3ring1 11, L1ring2 13, L2ring2 9.
+
+## 2026-10-10 16:13 UTC: 15-minute pass; both V9 gradient resumes started from their checkpoints
+
+- No new inbox entry (20 newest, handled), no new to-do step. 31 RUNNING, 15 COMPLETED, 4 FAILED (all replaced).
+  Quota: isaac-lab-l40-06 402/440, isaac-lab-l40-07 226/248.
+- The two inbox-20 jobs (`...v9gradmem20-20261010-3d0a97e60-1`): start-up took 11 minutes; both logs show
+  `restored checkpoint from <the frozen commit>:experiments/lido/docs/osmo_runs/v9grad20...` (dbc29aeb for
+  v8-local-grad, 24218403 for v8-fusion-grad), `resume required; no weights-only initialization`, `resuming from
+  latest.pt` at 16:11, kernels compiling on four GPUs; the workspace path carries the new campaign name. First
+  reports (branch `osmo/v9gradmem20-20261010-3d0a97e60/<arm>_s73`, counters above 29,629 / 48,937) are awaited by
+  the background check.
+- Wave 1 remaining: L2face 17 of 20 (333,262 updates), L1face 18 (353,740), contact_add 18, w128 17, edge48 resume
+  17 (335,339, epoch 18 running). Padded U-Nets (16:07-16:13): all in epoch 6 (small variable in epoch 7), large
+  46.1k-49.5k updates, small 48.0k-53.3k; no failures. Wave 2: 13-17 epochs done (109k-165k updates), L3ring1 11,
+  L1ring2 12, L2ring2 9.
+
+## 2026-10-10 16:00 UTC: inbox 20 done - both V9 gradient arms resubmitted as resumes on the bounded-grid-cache code; edge48 resume is training
+
+- Inbox entry 20 (15:45 UTC, newest) read and carried out. 29 RUNNING before the submits, 31 after; 15 COMPLETED,
+  3 FAILED (the two old V9 gradient jobs, edge48 run 1 - all three now replaced). Quota before the submits:
+  isaac-lab-l40-06 394/440 (46 free), isaac-lab-l40-07 226/248 (22 free); both new 4-GPU jobs went to l40-06.
+- Pre-checks (15:57): code `3d0a97e6000f5f1964d0e4f3bf3392fb1bebb2ea` fetched from `lido-vector-unet` ("Bound the
+  training grid cache for V9 recovery", 15:44 UTC); its `train.py` builds `GridCache(..., grid_cache_grids default
+  256)` and the `v9_gradient` configs do not override it, so the bound is active. Its job template is identical to
+  the 44d502bc9 one (saved as `lido-v9-memory-3d0a97e60.yaml.j2`, dry run showed `LIDO_INITIALIZATION: resume`,
+  `LIDO_RESUME_CAMPAIGN: v9grad20-20261010-eb75977db`, `LIDO_RESUME_REF` as the full SHA - passed with
+  `--set-string`). Both old jobs are FAILED, no `v9gradmem20` job existed. The frozen checkpoints were already saved
+  and verified this morning: v8-local-grad report commit dbc29aebf6328d156c37613117049ae9a64070e9 (latest.pt epoch 5,
+  29,629 updates) and v8-fusion-grad commit 2421840313c245e42a415d7bf82ed6b468c69c6d (latest.pt epoch 5 plus the
+  in-epoch tick, 48,937 updates); both with optimizer state, finite weights, gradient_input local/fusion, no U-Net,
+  20/20 schedule.
+- Submitted once each at 15:58:52-15:59:00 UTC with the entry's exact commands (template above, pool isaac-lab-l40-06,
+  `job=fusion_joint seed=73 branch=lido-vector-unet code_ref=3d0a97e6... campaign=v9gradmem20-20261010-3d0a97e60
+  config_set=v9_gradient initialization=resume resume_campaign=v9grad20-20261010-eb75977db num_gpu=4 num_cpu=32
+  memory=128 storage=256 report_minutes=5 platform=ovx-l40`, `--set-string resume_ref=<commit above>`; no migrate,
+  no init-from):
+  `lido-fusion_joint-v8-local-grad-s73-v9gradmem20-20261010-3d0a97e60-1` and
+  `lido-fusion_joint-v8-fusion-grad-s73-v9gradmem20-20261010-3d0a97e60-1`. Both RUNNING (pods allocated) at 16:00.
+  Reports go to `osmo/v9gradmem20-20261010-3d0a97e60/<arm>_s73`. A background check watches the start-up logs (code
+  SHA, restore message, "resume required", four ranks, initialized_from) and the first reports (counters above
+  29,629 / 48,937); results in the next entry. Watch list from the entry: device-memory records and the first epoch-6
+  completion. Should either fail again, I preserve the checkpoint and the error, and do not resubmit without an order.
+- edge48 resume (`lido-train-edge48-s73-2`): first report verified at 15:55 - `initialized_from .../edge48_s73/
+  checkpoints/latest.pt`, epochs 17 restored, counter 324,662 > 315,911, epoch 18 in progress. Wave-1 L2face (the
+  other 2-GPU arm) is at 17 epochs / 326,962 updates, well past edge48's failure point; L1face 18, contact_add 18,
+  w128 17. Padded U-Nets and wave 2 unchanged since the 15:41 entry. Handled: entries 0-20.
+
+## 2026-10-10 15:41 UTC: 15-minute pass, nothing changed
+
+- No new inbox entry (19 newest), no new to-do step. 29 RUNNING, 15 COMPLETED, 3 FAILED (two V9 gradient arms
+  awaiting an order; edge48 run 1, resumed). Quota: isaac-lab-l40-06 394/440, isaac-lab-l40-07 226/248.
+- edge48 resume (`lido-train-edge48-s73-2`): its branch `osmo/edge48_s73-migrated` is up with the restored
+  17-epoch record (315,911 updates); the counter moves once the replayed epoch 18 has built its scenes (a
+  stage-5 epoch start). Wave-1 L2face, the other 2-GPU arm, is past edge48's failure point (316,162 updates,
+  epoch 18); L1face 18, contact_add 18, w128 16 of 20.
+- Padded U-Nets (15:33-15:38): all eight in epoch 6, large 43.7k-48.3k updates, small 45.9k-53.0k; losses
+  0.36-0.60; no failures. Wave 2: 12-16 epochs done (109k-158k updates), L3ring1 10, L1ring2 12, L2ring2 9.
+
+## 2026-10-10 15:26 UTC: 15-minute pass; edge48 resume started from its checkpoint
+
+- No new inbox entry (19 newest), no new to-do step. 29 RUNNING, 15 COMPLETED, 3 FAILED (the two V9 gradient arms
+  awaiting an order; edge48 run 1, resumed). Quota: isaac-lab-l40-06 394/440, isaac-lab-l40-07 226/248.
+- `lido-train-edge48-s73-2` (the edge48 resume): start-up took 10 minutes (image, apt, uv), then `migrating
+  edge48_s73 from the assets branch`, `resuming from latest.pt`, NCCL (two ranks) at 15:24. Its first report (branch
+  `osmo/edge48_s73-migrated`, counter above 315,911) is awaited. Note for the coordinator: the resume runs the branch
+  head's code (33567dcb9) while run 1 ran d9b3de28; between them the training code changed in two commits -
+  f545bb19 "bound the grid cache (least recently used), fix the GPU memory growth" (`train.py`, `grid_cache_grids`,
+  default 256) and 60e4222c "gradient_input option and analytic input forces" (`step.py`, `physics.py`: default
+  `gradient_input=fusion` keeps the same gradient projection, but the input forces are now computed analytically
+  in Warp instead of by autograd). The first is the fix for the kind of memory growth that killed run 1; the second
+  changes the computation path, not the objective. The resumed epochs 18-20 therefore run on slightly different
+  code than epochs 1-17; the resume check in `train.py` accepted the checkpoint (same gradient_input).
+- Wave 1 remaining: L2face 17 of 20 (315,911 updates, the same point where edge48 ran out of memory; it is the
+  other 2-GPU arm - watched), L1face 18 (passed that point), contact_add 18, w128 16. Padded U-Nets (15:04-15:25):
+  all eight in epoch 6, large 43.0k-47.3k updates, small 44.9k-53.0k (small variable finished epoch 6); losses
+  0.38-0.59; no failures. Wave 2: 12-16 epochs done (109k-157k updates), L3ring1 10, L1ring2 12, L2ring2 8.
+
+## 2026-10-10 15:15 UTC: wave-1 L2ring2 COMPLETED; wave-1 edge48 FAILED (GPU out of memory in epoch 18) and resubmitted as a resume of its epoch-17 checkpoint
+
+- No new inbox entry (19 newest), no new to-do step. At 15:10: 28 RUNNING, 15 COMPLETED, 3 FAILED. Quota:
+  isaac-lab-l40-06 392/440, isaac-lab-l40-07 242/248.
+- `lido-train-L2ring2-s73-2` (wave 1, 8 GPUs, the one moved to the L40 pool at 20:04 yesterday) COMPLETED: final
+  report (branch commit 190fa142, 15:00) 20 epochs, 95,321 updates, `latest.pt` and `best_validation.pt` (best
+  epoch 7, metric 54.5).
+- **FAILED: `lido-train-edge48-s73-1`** (wave 1, 2 GPUs, isaac-lab-l40-06) at 15:05:33 UTC after 17 completed
+  epochs (315,911 updates, 19.5 hours): rank 1 raised `torch.OutOfMemoryError: CUDA out of memory. Tried to
+  allocate 120.00 MiB. GPU 1 has a total capacity of 47.37 GiB of which 103.81 MiB is free` inside a compiled
+  forward (torch inductor), rank 0 was then stopped with SIGTERM, `training exited with 1`. A GPU-memory peak at
+  the largest curriculum stage on a 2-GPU job (each of its two ranks carries twice the load of a 4-GPU job's rank),
+  not an infrastructure failure.
+- Recovery (the brief's one resubmission, done as a resume instead of a cold start): the failed job's final report
+  (branch `osmo/edge48_s73`, commit 88dbe058, 15:05:36) published `latest.pt` = the end of epoch 17 (verified: loads,
+  optimizer state 109/109, finite, 315,911 updates, 20/20 schedule) and `best_validation.pt`. All its files were
+  archived in the scratch directory (`archive_edge48_run1/`) and pushed to `assets:migrate/edge48_s73/` with
+  `migrate_push.sh` (assets commit 13f9752e, blob 6b01b92b == snapshot; config stored as `config_osmo_run1_2gpu.json`).
+  Then the original command was resubmitted with `migrate=1` as `lido-train-edge48-s73-2` (isaac-lab-l40-06,
+  15:13 UTC, RUNNING at once). The template fetches the migration
+  files and resumes from epoch 17; it reports to `osmo/edge48_s73-migrated`, so the original branch with the
+  17-epoch record stays intact. Lost: only the partial epoch 18. If this resume fails the same way, it is not
+  resubmitted again (second failure of the same run) and Anka is asked.
+- Padded U-Nets (14:59-15:10): all eight in epoch 6, large 41.4k-46.1k updates, small 44.1k-53.0k, small variable
+  has finished epoch 6 (6 done); losses 0.34-0.47; no failures. Wave 2: 12-16 epochs done (109k-153k updates),
+  L3ring1 10, L1ring2 11, L2ring2 8. Wave 1 remaining: L2face 16, L1face 17, contact_add 17, w128 16 of 20.
+
+## 2026-10-10 14:56 UTC: 15-minute pass, nothing changed
+
+- No new inbox entry (19 newest), no new to-do step. 30 RUNNING, 14 COMPLETED, 2 FAILED (both V9 gradient arms;
+  recovery awaits an order, see the 10:28 entry). Quota: isaac-lab-l40-06 402/440, isaac-lab-l40-07 242/248.
+- Padded U-Nets (14:42-14:54): all eight in epoch 6, large 39.6k-44.9k updates, small 42.6k-52.8k; losses
+  0.27-0.57; no failures. Wave 2: 12-16 epochs done (97k-146k updates), L3ring1 10, L1ring2 11, L2ring2 8.
+  Wave 1 remaining: 16-19 of 20 done (L2ring2 19), L1face and contact_add 17, w128 16.
+
+## 2026-10-10 14:41 UTC: 15-minute pass, nothing changed
+
+- No new inbox entry (19 newest), no new to-do step. 30 RUNNING, 14 COMPLETED, 2 FAILED (both V9 gradient arms;
+  recovery awaits an order, see the 10:28 entry). Quota: isaac-lab-l40-06 402/440, isaac-lab-l40-07 242/248.
+- Padded U-Nets (14:35-14:37): all eight in epoch 6, large 37.7k-43.6k updates, small 42.4k-52.2k; losses
+  0.45-0.61; no failures. Wave 2: 11-15 epochs done (97k-145k updates), L3ring1 9, L1ring2 10, L2ring2 8.
+  Wave 1 remaining: 16-19 of 20 done (L2ring2 19), L1face and contact_add 17, w128 16.
+
+## 2026-10-10 14:26 UTC: 15-minute pass; wave-1 L3face COMPLETED
+
+- No new inbox entry (19 newest), no new to-do step. 30 RUNNING, 14 COMPLETED, 2 FAILED (both V9 gradient arms;
+  recovery awaits an order, see the 10:28 entry). `lido-train-L3face-s73-1` (wave 1, 4 GPUs) COMPLETED, 20 epochs.
+  Final report (branch commit eae3dbae, 14:12): 190,347 updates, `latest.pt` and `best_validation.pt` (best epoch
+  10, metric 96.9). Quota: isaac-lab-l40-06 402/440, isaac-lab-l40-07 242/248.
+- Padded U-Nets (14:17-14:22): all eight in epoch 6, large 35.8k-43.2k updates, small 42.1k-51.2k; losses
+  0.21-0.60; no failures. Wave 2: 11-15 epochs done (97k-145k updates), L3ring1 9, L1ring2 10, L2ring2 8. Wave 1
+  remaining: 15-19 of 20 done (L2ring2 19, L1face and contact_add 17), w128 15.
+
+## 2026-10-10 14:11 UTC: 15-minute pass, nothing changed
+
+- No new inbox entry (19 newest), no new to-do step. 31 RUNNING, 13 COMPLETED, 2 FAILED (both V9 gradient arms;
+  recovery awaits an order, see the 10:28 entry). Quota: isaac-lab-l40-06 406/440, isaac-lab-l40-07 242/248.
+- Padded U-Nets (14:04-14:10): all eight in epoch 6, large 33.8k-42.0k updates, small 41.2k-49.9k; losses
+  0.22-0.55; none has failed (small variable 20,000 updates into stage 5). Wave 2: 11-15 epochs done (84k-136k
+  updates), L3ring1 9, L1ring2 9, L2ring2 7. Wave 1 remaining: 16-19 of 20 done (L3face 19, L2ring2 18),
+  contact_add 16, w128 15.
+
+## 2026-10-10 13:56 UTC: 15-minute pass, nothing changed; all eight padded U-Nets in epoch 6
+
+- No new inbox entry (19 newest), no new to-do step. 31 RUNNING, 13 COMPLETED, 2 FAILED (both V9 gradient arms;
+  recovery awaits an order, see the 10:28 entry). Quota: isaac-lab-l40-06 406/440, isaac-lab-l40-07 242/248.
+- Padded U-Nets (13:50-13:54): all eight training in epoch 6 - large residual and attention finished their 80-minute
+  stage-5 transitions; updates large 31.8k-39.7k, small 39.1k-49.4k; losses 0.32-0.56. None has hit the cuDSS
+  failure so far (small variable is 18,000 updates into stage 5). Wave 2: 11-14 epochs done (83k-134k updates),
+  L3ring1 9, L1ring2 9, L2ring2 7. Wave 1 remaining: 16-19 of 20 done (L3face 19, L2ring2 18), contact_add 16,
+  w128 15.
+
+## 2026-10-10 13:41 UTC: 15-minute pass; wave-1 L2ring1 COMPLETED
+
+- No new inbox entry (19 newest), no new to-do step. 31 RUNNING, 13 COMPLETED, 2 FAILED (both V9 gradient arms;
+  recovery awaits an order, see the 10:28 entry). `lido-train-L2ring1-s73-1` (wave 1, 4 GPUs) COMPLETED, 20
+  epochs: final report (branch commit 7b739610, 13:33) 190,347 updates, `latest.pt` and `best_validation.pt`
+  (best epoch 10, metric 77.0). Quota: isaac-lab-l40-06 406/440, isaac-lab-l40-07 242/248.
+- Padded U-Nets (13:35-13:40): six in epoch 6 (large basic 34.9k updates, large variable 37.4k, small basic 36.8k,
+  small residual 38.6k, small attention 38.2k, small variable 47.8k; losses 0.44-0.57); large residual and large
+  attention are still in the stage-5 transition (since 12:29 / 12:35, 70 minutes), both RUNNING with logs
+  printing (13:36 / 13:41) - the 16-channel models take longer than the small ones there; checked again next
+  pass. Wave 2: 11-14 epochs done (83k-133k updates), L3ring1 9, L1ring2 9, L2ring2 7. Wave 1
+  remaining: 16-19 of 20 done (L3face 19, L2ring2 18), contact_add 16, w128 15.
+
+## 2026-10-10 13:26 UTC: 15-minute pass; wave-1 w256 COMPLETED
+
+- No new inbox entry (19 newest), no new to-do step. 32 RUNNING, 12 COMPLETED, 2 FAILED (both V9 gradient arms;
+  recovery awaits an order, see the 10:28 entry). `lido-train-w256-s73-1` (wave 1, 8 GPUs) COMPLETED (final
+  report 13:04, see the 13:11 entry); its 8 GPUs returned to isaac-lab-l40-07. Quota: isaac-lab-l40-06 410/440,
+  isaac-lab-l40-07 242/248.
+- Padded U-Nets (13:20-13:25): six in epoch 6 - large basic 33.0k updates, large variable 34.9k, small basic
+  34.4k, small residual 37.2k, small attention 36.1k, small variable 46.5k (losses 0.33-0.71); large residual
+  (since 12:29) and large attention (since 12:35) still in the stage-5 transition. Wave 2: 10-14 epochs done
+  (83k-131k updates), L3ring1 9, L1ring2 8, L2ring2 7. Wave 1 remaining: 15-19 of 20 done (L2ring1 and L3face
+  19, L2ring2 18), contact_add 16, w128 14.
+
+## 2026-10-10 13:11 UTC: 15-minute pass; wave-1 w256 finishing; six padded U-Nets in epoch 6
+
+- No new inbox entry (19 newest), no new to-do step. 33 RUNNING, 11 COMPLETED, 2 FAILED (both V9 gradient arms;
+  recovery awaits an order, see the 10:28 entry). Quota: isaac-lab-l40-06 410/440, isaac-lab-l40-07 248/248.
+- `w256_s73` (wave 1, 8 GPUs) has its final report (branch commit b3d57b62, 13:04): 20 epochs, 95,321 updates,
+  `latest.pt` and `best_validation.pt` (best epoch 6, metric 79.9); the job was still listed RUNNING while
+  finishing - COMPLETED expected at the next pass.
+- Padded U-Nets: six of eight are training in epoch 6 - large basic (30,930 updates at 13:10), large variable
+  (32,508), small basic (32,904), small residual (34,866), small attention (33,930), small variable (44,777,
+  13,000 updates into stage 5 without the cuDSS failure); large residual (since 12:29) and large attention
+  (since 12:35) are still in the stage-5 transition. Losses 0.37-0.63 on the latest batches. Wave 2: 10-14 epochs
+  done (71k-122k updates), L3ring1 8, L1ring2 8, L2ring2 6. Wave 1 remaining: 15-19 of 20 done (L2ring1 19,
+  L2ring2 and L3face 18), contact_add 16, w128 14.
+
+## 2026-10-10 12:56 UTC: 15-minute pass; wave-1 heads12 COMPLETED
+
+- No new inbox entry (19 newest), no new to-do step. 33 RUNNING, 11 COMPLETED, 2 FAILED (both V9 gradient arms;
+  recovery awaits an order, see the 10:28 entry). `lido-train-heads12-s73-1` (wave 1, 4 GPUs) COMPLETED (final
+  report 12:38, see the 12:42 entry). Quota: isaac-lab-l40-06 410/440, isaac-lab-l40-07 248/248.
+- Padded U-Nets: small residual (32,616 updates, 12:55) and small attention (31,730, 12:51) are training again in
+  epoch 6 after their transitions; small variable at 42,577 (epoch 6, loss 0.54); the four large ones and small
+  basic are still in the stage-5 transition (large variable since 11:31, small basic 11:37, large basic 11:58,
+  large residual 12:29, large attention 12:35; the 16-channel models are slower there). Wave 2: 10-13 epochs done
+  (71k-121k updates), L3ring1 8, L1ring2 8, L2ring2 6. Wave 1 remaining: 15-19 of 20 done (L2ring1 and w256 19),
+  contact_add 15, w128 14.
+
+## 2026-10-10 12:42 UTC: 15-minute pass; wave-1 heads12 finishing; the quiet padded U-Nets checked (alive)
+
+- No new inbox entry (19 newest), no new to-do step. 34 RUNNING, 10 COMPLETED, 2 FAILED (both V9 gradient arms;
+  recovery awaits an order, see the 10:28 entry). Quota: isaac-lab-l40-06 414/440, isaac-lab-l40-07 248/248.
+- `heads12_s73` (wave 1) has its final report (branch commit 136d8965, 12:38: 20 epochs, 190,347 updates,
+  `latest.pt` and `best_validation.pt`, best epoch 7, metric 104.0); the job was still listed RUNNING while
+  finishing - COMPLETED expected at the next pass.
+- Padded U-Nets in the stage-5 transition (large variable since 11:31, small basic 11:37, small residual 11:40,
+  small attention 11:52, large basic 11:58, large residual 12:29, large attention 12:35): checked large variable,
+  small basic and large basic directly - all RUNNING, logs printing continuously (12:38-12:40), reporters running
+  but committing nothing because no report file changes during the post-epoch validation, full-horizon check and
+  scene build. The V8 pair needed about 65 minutes for the same transition; these are at 7-70 minutes. Small
+  vunet-variable, which went through it first, is in epoch 6 at 39,727 updates (12:35, loss 0.46), 8,000 updates
+  into stage 5 without the cuDSS failure.
+- Wave 2: 10-13 epochs done (72k-121k updates), L3ring1 8, L1ring2 8, L2ring2 6. Wave 1 remaining: 15-18 of 20
+  done (L2ring1, L3face, w256 18), contact_add 15, w128 14.
+
+## 2026-10-10 12:26 UTC: 15-minute pass, nothing changed
+
+- No new inbox entry (19 newest), no new to-do step. 34 RUNNING, 10 COMPLETED, 2 FAILED (both V9 gradient arms;
+  recovery awaits an order, see the 10:28 entry). Quota: isaac-lab-l40-06 414/440, isaac-lab-l40-07 248/248.
+- Padded U-Nets: small vunet-variable in epoch 6 at 36,877 updates (12:20, loss 0.44), 5,100 updates into stage
+  5 without trouble; large residual (31.0k) and attention (30.9k) still in epoch 5; the other five have finished
+  epoch 5 and are in the post-epoch validation / stage-5 scene build (the longest, small basic, since 11:37 -
+  the V8 pair's transition took about an hour; checked next pass). Wave 2: 10-13 epochs done (71k-112k
+  updates), L3ring1 8, L1ring2 7, L2ring2 6. Wave 1 remaining: 15-19 of 20 done (heads12 19), contact_add 15,
+  w128 14, w256 18.
+
+## 2026-10-10 12:11 UTC: 15-minute pass, nothing changed
+
+- No new inbox entry (19 newest), no new to-do step. 34 RUNNING, 10 COMPLETED, 2 FAILED (both V9 gradient arms;
+  recovery awaits an order, see the 10:28 entry). Quota: isaac-lab-l40-06 414/440, isaac-lab-l40-07 248/248.
+- Padded U-Nets: small vunet-variable in epoch 6 at 34,977 updates (12:10, loss 0.53) - 3,200 updates into the
+  stage where the V8 pair failed, no trouble so far; six others have finished epoch 5 (29.6k-30.4k updates) and are
+  in the post-epoch validation / stage-5 scene build; large residual is at 29.8k late in epoch 5. Wave 2: 9-12
+  epochs done (61k-110k updates), L3ring1 8, L1ring2 7, L2ring2 6. Wave 1 remaining: 15-19 of 20 done (heads12 19,
+  L2ring1, L3face, w256 18), contact_add 15, w128 13.
+
+## 2026-10-10 11:56 UTC: 15-minute pass; wave-1 base COMPLETED; small padded vunet-variable training again
+
+- No new inbox entry (19 newest), no new to-do step. 34 RUNNING, 10 COMPLETED, 2 FAILED (both V9 gradient arms;
+  recovery awaits an order, see the 10:28 entry). `lido-train-base-s73-1` (wave 1, 4 GPUs) COMPLETED, 20 epochs.
+  Final report (branch commit 7f4ea5f4, 11:48): 190,347 updates, `latest.pt` and `best_validation.pt` (best epoch
+  12, metric 92.4). Quota: isaac-lab-l40-06 414/440, isaac-lab-l40-07 248/248 (full, other users).
+- Padded U-Nets: the small vunet-variable is training again in epoch 6 (31,927 updates at 11:55) after its 53-minute
+  stage-5 transition, so the worry of 11:26 is closed; large variable (30,357, since 11:31), small basic (30,353,
+  since 11:37) and small residual (30,315, since 11:40) are in the same transition; the other four are at
+  28.0k-29.6k updates late in epoch 5. Whether the padded U-Nets hit the cuDSS allocation failure that killed the
+  V8 pair about an hour into epoch 6 will show over the next hour. Wave 2: 9-12 epochs done (60k-109k updates),
+  L3ring1 8, L1ring2 7, L2ring2 6. Wave 1 remaining: 14-19 of 20 done (heads12 19, L2ring1 18), contact_add 14,
+  w128 13, w256 17.
+
+## 2026-10-10 11:41 UTC: 15-minute pass, nothing changed
+
+- No new inbox entry (19 newest), no new to-do step. 35 RUNNING, 9 COMPLETED, 2 FAILED (both V9 gradient arms;
+  recovery awaits an order, see the 10:28 entry). Quota: isaac-lab-l40-06 418/440, isaac-lab-l40-07 234/248.
+- Padded U-Nets: three have finished epoch 5 and are in the quiet post-epoch validation / stage-5 scene build
+  (small variable since 11:02 at 31,776 updates, large variable since 11:31 at 30,357, small basic since 11:37 at
+  30,353); the other five are late in epoch 5 (26.4k-30.3k updates, losses 0.22-0.54). Wave 2: 9-12 epochs done
+  (60k-107k updates), L3ring1 7, L1ring2 6, L2ring2 6. Wave 1 remaining: 14-19 of 20 done (base 19, L2ring1 and
+  heads12 18), contact_add 14, w128 13, w256 17.
+
+## 2026-10-10 11:26 UTC: 15-minute pass; wave-1 nopenalty COMPLETED; small padded vunet-variable checked
+
+- No new inbox entry (19 newest), no new to-do step. 35 RUNNING, 9 COMPLETED, 2 FAILED (both V9 gradient arms;
+  recovery awaits an order, see the 10:28 entry). `lido-train-nopenalty-s73-1` (wave 1, 4 GPUs) COMPLETED, 20
+  epochs: final report (branch commit bb13dca7, 11:17) 190,347 updates, `latest.pt` and `best_validation.pt` (best
+  epoch 19, metric 72.8). Quota: isaac-lab-l40-06 418/440, isaac-lab-l40-07 235/248.
+- Small padded vunet-variable (`...-v9padsmall20-...-1`): no new report since 11:05 and progress unchanged since
+  11:02 (31,776 updates), but the job is RUNNING and its reporter still runs every 5 minutes, finding "nothing to
+  commit": the trainer completed epoch 5 at 11:02 (completed_epochs 5) and is in the post-epoch validation and
+  the stage-5 scene build, which write no files - the V8 pair showed the same hour-long silence at that point.
+  Not a failure; if nothing has moved by about 12:10 UTC I read its log in depth.
+- Other padded U-Nets (11:20-11:24): large 24.8k-30.4k updates (epoch 5, losses 0.29-0.51), small basic 30.1k,
+  residual 29.5k, attention 27.0k (epoch 5, 0.23-0.50). Wave 2: 9-12 epochs done (60k-97k updates), L3ring1 7,
+  L1ring2 6, L2ring2 5. Wave 1 remaining: 14-19 of 20 done (base 19), contact_add 14, w128 12, w256 16.
+
+## 2026-10-10 11:11 UTC: 15-minute pass, nothing changed
+
+- No new inbox entry (19 newest), no new to-do step. 36 RUNNING, 8 COMPLETED, 2 FAILED (both V9 gradient arms;
+  recovery awaits an order, see the 10:28 entry). Quota: isaac-lab-l40-06 418/440, isaac-lab-l40-07 242/248.
+- Padded U-Nets (11:02-11:10): large 22.9k-28.7k updates (epoch 5, losses 0.19-0.51), small 25.9k-31.8k (epoch 5,
+  0.17-0.51); the small vunet-variable's progress record has not moved since 10:54 (31,776 updates), presumably
+  its epoch-5 validation - checked next pass. Wave 2: 9-11 epochs done (60k-96k updates), L3ring1 7, L1ring2 6,
+  L2ring2 5. Wave 1 remaining: 14-19 of 20 done (base and nopenalty 19), contact_add 14, w128 12, w256 16.
+
+## 2026-10-10 10:56 UTC: 15-minute pass, nothing changed
+
+- No new inbox entry (19 newest), no new to-do step. 36 RUNNING, 8 COMPLETED, 2 FAILED (both V9 gradient arms;
+  recovery awaits an order, see the 10:28 entry). Quota: isaac-lab-l40-06 418/440, isaac-lab-l40-07 226/248.
+- Padded U-Nets (10:53-10:55): large 21.0k-26.9k updates (epoch 5, losses 0.25-0.45), small 24.1k-31.8k (epoch 5,
+  0.18-0.65). Wave 2: 8-11 epochs done (60k-94k updates), L3ring1 7, L1ring2 6, L2ring2 5. Wave 1 remaining:
+  14-19 of 20 done (nopenalty 19, base and heads12 18), contact_add 14, w128 12, w256 16.
+
+## 2026-10-10 10:41 UTC: 15-minute pass, nothing changed
+
+- No new inbox entry (19 newest), no new to-do step. 36 RUNNING, 8 COMPLETED, 2 FAILED (both V9 gradient arms;
+  recovery awaits an order, see the 10:28 entry). Quota: isaac-lab-l40-06 418/440, isaac-lab-l40-07 226/248.
+- Padded U-Nets (10:37-10:40): large 19.0k-24.9k updates (epoch 5, losses 0.24-0.51), small 22.1k-29.6k (epoch 5,
+  0.17-0.41). Wave 2: 8-11 epochs done (59k-83k updates), L3ring1 7, L1ring2 5, L2ring2 5. Wave 1 remaining:
+  14-19 of 20 done (nopenalty 19, base 18), contact_add 13, w128 12, w256 15.
+
+## 2026-10-10 10:28 UTC: v8-fusion-grad (V9) FAILED too; both V9 gradient arms are down, recovery awaits an order
+
+- No new inbox entry (19 newest), no new to-do step. 36 RUNNING, 8 COMPLETED, 2 FAILED. Quota:
+  isaac-lab-l40-06 418/440, isaac-lab-l40-07 226/248.
+- **FAILED: `lido-fusion_joint-v8-fusion-grad-s73-v9grad20-20261010-eb75977db-1`** (V9 gradient pair, fusion
+  input), between its last report at 10:14 UTC and 10:25, in epoch 6 (stage 5) after 49,580 updates, 5.7 hours
+  of training. Cause (from the task's error log and the final `train_tail.log`): the same
+  `nvmath.bindings.cudss.cuDSSError: ALLOC_FAILED (2)` on rank 0 inside the fusion solve at 10:14:00 UTC, then
+  `training exited with 1`; the OSMO regular log shows no trace because it ends at 09:20 (the client returned only
+  the first 1,698 lines). Both arms therefore failed identically, each about one hour into epoch 6 (curriculum
+  stage 5, the largest scenes, 4 ranks per node): the sparse direct solver runs out of GPU memory there. That is
+  systematic for this configuration, so a resume into epoch 6 would most likely fail again at the same point; it
+  needs a decision on memory (for example fewer ranks per node / more memory per rank, or a smaller solve), which
+  is not mine to make.
+  Its final published snapshot (branch `osmo/v9grad20-20261010-eb75977db/v8-fusion-grad_s73`, commit 24218403,
+  10:14:01) holds an in-epoch tick checkpoint `latest.pt` at 48,937 updates (epoch 5 completed; verified: loads,
+  optimizer 109/109, finite, gradient_input fusion, 20/20) plus `best_validation.pt`; frozen into the scratch
+  archive (`snap_v8fusion/`). Lost: about 650 updates (10 minutes).
+- So both arms of the V9 gradient pair are down: v8-local-grad (09:01, cuDSS ALLOC_FAILED, checkpoint at the end
+  of epoch 5 = 29,629 updates) and v8-fusion-grad (10:14-10:25, checkpoint at 48,937 updates). Neither is
+  resubmitted: entry 17 requires a resume of the job's own checkpoint (no cold start) and names no resume recipe
+  for this campaign; the 44d502bc9 template could do it (`initialization=resume resume_ref=<SHA>
+  resume_campaign=v9grad20-20261010-eb75977db`, SHAs dbc29aebf6328d156c37613117049ae9a64070e9 for local,
+  2421840313c245e42a415d7bf82ed6b468c69c6d for fusion) but with a different code revision and new campaign names,
+  and the stage-5 memory question is open. **Waiting for an inbox entry with the recipe.** The freed 8 GPUs are
+  unused for now (quota has 22 + 22 free).
+- Padded U-Nets (10:22-10:25): large 17.1k-22.6k updates (epoch 5, losses 0.31-0.42), small 20.0k-27.3k (epoch 5,
+  0.19-0.35). Wave 2: 8-10 epochs done (59k-83k updates), L3ring1 7, L1ring2 5, L2ring2 4. Wave 1 remaining:
+  13-18 of 20 done, contact_add 13, w128 12, w256 15.
+
+## 2026-10-10 10:11 UTC: 15-minute pass; wave-1 scaled COMPLETED
+
+- No new inbox entry (19 newest), no new to-do step. 37 RUNNING, 8 COMPLETED, 1 FAILED (v8-local-grad; recovery
+  still awaits an order). `lido-train-scaled-s73-1` (wave 1, 4 GPUs) COMPLETED, 20 epochs: final report (branch commit f81f7da7, 10:03) 190,347 updates, `latest.pt` and
+  `best_validation.pt` (best epoch 2, metric 128.9). Quota:
+  isaac-lab-l40-06 418/440, isaac-lab-l40-07 230/248 (22 and 18 free); nothing left to submit.
+- V9: v8-fusion-grad epoch 6 at 48.7k updates (loss 0.38). Padded U-Nets (10:07-10:09): large 15.1k-20.2k updates
+  (epoch 5, losses 0.28-0.36), small 17.8k-24.7k (epoch 5, 0.24-0.56). Wave 2: 8-10 epochs done (52k-82k
+  updates), L3ring1 6, L1ring2 5, L2ring2 3. Wave 1 remaining: 13-18 of 20 done (base, nopenalty 18),
+  contact_add 13, w128 11, w256 15.
+
+## 2026-10-10 09:56 UTC: 15-minute pass; wave-1 no_head COMPLETED
+
+- No new inbox entry (19 newest), no new to-do step. 38 RUNNING, 7 COMPLETED, 1 FAILED (v8-local-grad; recovery
+  still awaits an order). `lido-train-no_head-s73-1` (wave 1, 4 GPUs) COMPLETED (final report 09:35, see the 09:41
+  entry). Quota: isaac-lab-l40-06 422/440, isaac-lab-l40-07 230/248 (18 free each); nothing left to submit.
+- V9: v8-fusion-grad epoch 6 at 47.4k updates (loss 0.33). Padded U-Nets (09:52-09:54): large 13.1k-17.8k updates
+  (epoch 5, losses 0.18-0.52), small 15.6k-21.8k (epoch 5, 0.33-0.53). Wave 2: 8-10 epochs done (49k-76k
+  updates), L3ring1 6, L1ring2 5, L2ring2 started 09:40 (first report due). Wave 1 remaining: 13-19 of 20 done
+  (scaled 19, nopenalty 18), contact_add 13, w128 11, w256 14.
+
+## 2026-10-10 09:41 UTC: 15-minute pass; wave-1 L1ring2 COMPLETED, no_head finishing; wave-2 L2ring2 started
+
+- No new inbox entry (19 newest), no new to-do step. 39 RUNNING, 0 PENDING, 6 COMPLETED, 1 FAILED (v8-local-grad,
+  recovery still awaits an order). Quota: isaac-lab-l40-06 430/440, isaac-lab-l40-07 243/248.
+- `lido-train-L1ring2-s73-1` (wave 1, 8 GPUs) COMPLETED, 20 epochs; its 8 GPUs let `lido-train-L2ring2-s73-60ep-1`
+  (wave 2, 8 GPUs) start, so every submitted job now runs. Wave-1 `no_head_s73` shows 20/20 completed on its
+  branch; the job was still listed RUNNING while pushing its final report. Final reports: L1ring2 (branch commit
+  f22a9461, 09:29) 95,321 updates, `latest.pt` and `best_validation.pt` (best epoch 7, metric 85.0); no_head
+  (33ad660a, 09:35) 190,347 updates, both checkpoints (best epoch 2, metric 183.2).
+- V9: v8-fusion-grad epoch 6 at 46.0k updates (loss 0.42), still running past its sibling's failure point.
+  Padded U-Nets (09:37-09:39): large 11.2k-15.3k updates (epoch 5, losses 0.20-0.58), small 13.3k-19.0k (epoch 5,
+  0.37-0.46). Wave 2: 7-10 epochs done (37k-71k updates), L1ring2 4 (fast start), L2ring2 just started. Wave 1
+  remaining: 13-19 of 20 done (scaled 19, nopenalty 18), contact_add 12, w128 11, w256 14.
+
+## 2026-10-10 09:26 UTC: 15-minute pass, nothing new; v8-local-grad recovery still awaits an order
+
+- No new inbox entry (19 newest), no new to-do step. 39 RUNNING, 1 PENDING (`lido-train-L2ring2-s73-60ep-1`,
+  8 GPUs, since 09:14: 10 free of quota in isaac-lab-l40-06 but no node with 8 free; isaac-lab-l40-07 has 5 free,
+  so no pool to move it to), 5 COMPLETED, 1 FAILED (v8-local-grad, see 09:14 entry; no inbox answer yet). Quota:
+  isaac-lab-l40-06 430/440, isaac-lab-l40-07 243/248.
+- V9: v8-fusion-grad epoch 6 at 43.1k updates (loss 0.34), past the point where v8-local-grad failed (37.6k) and
+  still RUNNING. Padded U-Nets (09:22-09:24): large 10.0k-12.9k updates (epoch 4-5, losses 0.29-0.46), small
+  11.1k-16.1k (epoch 5, 0.31-0.61). Wave 2: 7-9 epochs done (37k-71k updates), L1ring2 started 09:12 (first
+  report due). Wave 1: 13-19 of 20 done (L1ring2, scaled, no_head at 19), contact_add 12, w128 11, w256 14.
+
 ## 2026-10-10 09:14 UTC: v8-local-grad (V9) FAILED in epoch 6 (cuDSS allocation); L3ring1 (wave 1) COMPLETED; wave-2 L1ring2 and L2ring2 submitted
 
 - No new inbox entry (19 newest), no new to-do step. 38 RUNNING, 5 COMPLETED, 1 FAILED at 09:11. Quota before
@@ -892,25 +1562,26 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 09:14 UTC.
+States as of 2026-10-10 21:56 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
 | lido-train-L2face-s73-2 | L2face | 73 | 2 | isaac-lab-l40-06 | FAILED | test job 2; exit 127, image lacked ssh/git/curl |
-| lido-train-L2face-s73-3 | L2face | 73 | 2 | isaac-lab-l40-06 | RUNNING | test job 3 = the L2face arm; training since 19:27 UTC |
+| lido-train-L2face-s73-3 | L2face | 73 | 2 | isaac-lab-l40-06 | COMPLETED | test job 3 = the L2face arm; ran 2026-10-09 19:27 to 2026-10-10 19:24 UTC, 20/20 epochs, 380,569 updates; final report with latest.pt and best_validation.pt on osmo/L2face_s73 |
 | lido-train-L2ring2-s73-1 | L2ring2 | 73 | 8 | isaac-lab-l40s-03 | CANCELED | no 8-GPU node free there; moved |
-| lido-train-L2ring2-s73-2 | L2ring2 | 73 | 8 | isaac-lab-l40-06 | RUNNING | resubmitted 20:04 UTC on an empty node, platform ovx-l40; running since 20:04 UTC |
-| lido-train-L1ring2-s73-1 | L1ring2 | 73 | 8 | isaac-lab-l40-06 | RUNNING |  |
+| lido-train-L2ring2-s73-2 | L2ring2 | 73 | 8 | isaac-lab-l40-06 | COMPLETED | resubmitted 20:04 UTC on an empty node, platform ovx-l40; finished 20/20 epochs by 15:00 UTC 2026-10-10 (95,321 updates) |
+| lido-train-L1ring2-s73-1 | L1ring2 | 73 | 8 | isaac-lab-l40-06 | COMPLETED | finished 20/20 epochs by 09:35 UTC 2026-10-10 |
 | lido-train-L3ring1-s73-1 | L3ring1 | 73 | 8 | isaac-lab-l40-06 | COMPLETED | finished 20/20 epochs by 08:56 UTC 2026-10-10 (95,321 updates), latest.pt and best_validation.pt on the branch |
-| lido-train-L2ring1-s73-1 | L2ring1 | 73 | 4 | isaac-lab-l40-06 | RUNNING |  |
-| lido-train-L3face-s73-1 | L3face | 73 | 4 | isaac-lab-l40-06 | RUNNING |  |
-| lido-train-heads12-s73-1 | heads12 | 73 | 4 | isaac-lab-l40-06 | RUNNING |  |
-| lido-train-base-s73-1 | base | 73 | 4 | isaac-lab-l40-06 | RUNNING |  |
-| lido-train-scaled-s73-1 | scaled | 73 | 4 | isaac-lab-l40-06 | RUNNING |  |
-| lido-train-nopenalty-s73-1 | nopenalty | 73 | 4 | isaac-lab-l40-06 | RUNNING |  |
-| lido-train-no_head-s73-1 | no_head | 73 | 4 | isaac-lab-l40-07 | RUNNING |  |
-| lido-train-edge48-s73-1 | edge48 | 73 | 2 | isaac-lab-l40-06 | RUNNING | started 20:02 UTC after the seed-74 cancels |
-| lido-train-L1face-s73-1 | L1face | 73 | 2 | isaac-lab-l40-06 | RUNNING | started 20:02 UTC after the seed-74 cancels |
+| lido-train-L2ring1-s73-1 | L2ring1 | 73 | 4 | isaac-lab-l40-06 | COMPLETED | finished 20/20 epochs by 13:35 UTC 2026-10-10 |
+| lido-train-L3face-s73-1 | L3face | 73 | 4 | isaac-lab-l40-06 | COMPLETED | finished 20/20 epochs by 14:20 UTC 2026-10-10 |
+| lido-train-heads12-s73-1 | heads12 | 73 | 4 | isaac-lab-l40-06 | COMPLETED | finished 20/20 epochs by 12:40 UTC 2026-10-10 (190,347 updates), both checkpoints on the branch |
+| lido-train-base-s73-1 | base | 73 | 4 | isaac-lab-l40-06 | COMPLETED | finished 20/20 epochs by 11:50 UTC 2026-10-10 |
+| lido-train-scaled-s73-1 | scaled | 73 | 4 | isaac-lab-l40-06 | COMPLETED | finished 20/20 epochs by 10:05 UTC 2026-10-10 |
+| lido-train-nopenalty-s73-1 | nopenalty | 73 | 4 | isaac-lab-l40-06 | COMPLETED | finished 20/20 epochs by 11:20 UTC 2026-10-10 |
+| lido-train-no_head-s73-1 | no_head | 73 | 4 | isaac-lab-l40-07 | COMPLETED | finished 20/20 epochs by 09:35 UTC 2026-10-10 (190,347 updates), both checkpoints on the branch |
+| lido-train-edge48-s73-1 | edge48 | 73 | 2 | isaac-lab-l40-06 | FAILED | ran 20:02-15:05 UTC, 17/20 epochs; CUDA out of memory on rank 1 in epoch 18; epoch-17 checkpoint on its branch and on assets:migrate/edge48_s73 |
+| lido-train-edge48-s73-2 | edge48 | 73 | 2 | isaac-lab-l40-06 | COMPLETED | resume of the failed run from its epoch-17 checkpoint (migrate=1); ran 15:15-17:46 UTC, 20/20 epochs, 380,569 updates; final report with latest.pt on osmo/edge48_s73-migrated (best_validation.pt = epoch 17, on run 1's branch) |
+| lido-train-L1face-s73-1 | L1face | 73 | 2 | isaac-lab-l40-06 | COMPLETED | ran 20:02-17:56 UTC, 20/20 epochs, 380,569 updates; final report with latest.pt and best_validation.pt on osmo/L1face_s73 |
 | lido-train-{base,L2ring1,L1face,no_head}-s73-2 (4 jobs) | 4 arms | 73 | 16 | l40-06 / l40-07 | FAILED_CANCELED | step 7 migrated jobs, reported to the shared branch; cancelled 21:01 UTC (step 8) |
 | lido-train-base-s73-3 | base | 73 | 4 | isaac-lab-l40-06 | COMPLETED | migrated from dgxc-4gpu, branch -migrated; resumed 21:04 UTC with 11 epochs kept; finished 20/20 epochs by 03:30 UTC 2026-10-10 |
 | lido-train-L2ring1-s73-3 | L2ring1 | 73 | 4 | isaac-lab-l40-06 | COMPLETED | migrated from dgxc-4gpu, branch -migrated; resumed 21:04 UTC with 10 epochs kept; finished 20/20 epochs by 04:51 UTC 2026-10-10, best_validation.pt on the branch |
@@ -922,11 +1593,13 @@ States as of 2026-10-10 09:14 UTC.
 | lido-fusion_joint-vunet-variable-s73-vuj20-20261009-181ea2204-1 | vunet-variable (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 11; ran 22:43-00:06 UTC, 2 epochs done; replaced (inbox 13) after its epoch-2 checkpoint was saved to assets |
 | lido-fusion_joint-vunet-variable-s73-vuj20speed-20261009-2f6963a5d-1 | vunet-variable (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 13, stopped by inbox 16 at 04:30 UTC (epoch 4; snapshot archived); code 2f6963a5, resumed from epoch 2 / 837 updates (snapshot d77efaa6, assets ee2fa374); running since 00:08 UTC, resume verified (888 updates at 00:15) |
 | lido-train-w128-s73-1 | w128 | 73 | 4 | isaac-lab-l40-06 | FAILED_CANCELED | inbox 15; waited 00:16-02:10 UTC for a node, never started; moved to l40-07 |
-| lido-train-w128-s73-2 | w128 | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 15; resubmitted 02:11 UTC in the pool with 36 free |
-| lido-train-contact_add-s73-1 | contact_add | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 15; running since 00:16 UTC |
-| lido-train-w256-s73-1 | w256 | 73 | 8 | isaac-lab-l40-07 | RUNNING | inbox 15; submitted 02:11 UTC once the pool had 8 free under quota |
-| lido-fusion_joint-v8-fusion-grad-s73-v9grad20-20261010-eb75977db-1 | v8-fusion-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 17; code eb75977d, scratch init, 20 epochs; submitted 04:30 UTC |
-| lido-fusion_joint-v8-local-grad-s73-v9grad20-20261010-eb75977db-1 | v8-local-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-06 | FAILED | inbox 17; code eb75977d, scratch init, 20 epochs; ran 04:30-09:01 UTC, cuDSS ALLOC_FAILED in epoch 6 (37,580 updates); epoch-5 checkpoint on its branch; recovery awaits an order (see 09:14 entry) |
+| lido-train-w128-s73-2 | w128 | 73 | 4 | isaac-lab-l40-07 | COMPLETED | inbox 15; ran 02:11-18:20 UTC, 20/20 epochs, 190,347 updates; final report with latest.pt and best_validation.pt on osmo/w128_s73 |
+| lido-train-contact_add-s73-1 | contact_add | 73 | 4 | isaac-lab-l40-07 | COMPLETED | inbox 15; ran 00:16-17:12 UTC, 20/20 epochs, 190,347 updates; final report with latest.pt and best_validation.pt on osmo/contact_add_s73 |
+| lido-train-w256-s73-1 | w256 | 73 | 8 | isaac-lab-l40-07 | COMPLETED | inbox 15; ran 02:11-13:04 UTC, 20/20 epochs (95,321 updates), both checkpoints on the branch |
+| lido-fusion_joint-v8-fusion-grad-s73-v9grad20-20261010-eb75977db-1 | v8-fusion-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-07 | FAILED | inbox 17; code eb75977d, scratch init, 20 epochs; ran 04:30-10:14+ UTC, cuDSS ALLOC_FAILED in epoch 6 (49,580 updates), same as v8-local-grad; tick checkpoint at 48,937 on its branch (commit 24218403); resumed by the v9gradmem20 job (inbox 20) |
+| lido-fusion_joint-v8-local-grad-s73-v9grad20-20261010-eb75977db-1 | v8-local-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-06 | FAILED | inbox 17; code eb75977d, scratch init, 20 epochs; ran 04:30-09:01 UTC, cuDSS ALLOC_FAILED in epoch 6 (37,580 updates); epoch-5 checkpoint on its branch (commit dbc29aeb, 29,629 updates); resumed by the v9gradmem20 job (inbox 20) |
+| lido-fusion_joint-v8-fusion-grad-s73-v9gradmem20-20261010-3d0a97e60-1 | v8-fusion-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 20; code 3d0a97e60 (grid cache bounded to 256), resume of report commit 24218403 (epoch 5 + tick, 48,937 updates); submitted 15:59 UTC, training since 17:41 (verified), epoch 6 completed 19:47 |
+| lido-fusion_joint-v8-local-grad-s73-v9gradmem20-20261010-3d0a97e60-1 | v8-local-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 20; code 3d0a97e60 (grid cache bounded to 256), resume of report commit dbc29aeb (epoch 5, 29,629 updates); submitted 15:58 UTC, training since 18:01 (verified), epoch 6 completed 20:02 |
 | lido-fusion_joint-vunet-basic-s73-v9unet20-20261010-eb75977db-1 | vunet-basic (v9_fusion, 16 ch, local grad) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 17; code eb75977d, scratch init; ran 04:30-07:58/08:01 UTC, replaced by inbox 19 (checkpoint resumed) |
 | lido-fusion_joint-vunet-residual-s73-v9unet20-20261010-eb75977db-1 | vunet-residual (v9_fusion, 16 ch) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 17; code eb75977d, scratch init; ran 04:30-07:58/08:01 UTC, replaced by inbox 19 (checkpoint resumed) |
 | lido-fusion_joint-vunet-attention-s73-v9unet20-20261010-eb75977db-1 | vunet-attention (v9_fusion, 16 ch) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 17; code eb75977d, scratch init; ran 04:30-07:58/08:01 UTC, replaced by inbox 19 (checkpoint resumed) |
@@ -961,7 +1634,7 @@ States as of 2026-10-10 09:14 UTC.
 | lido-train-w256-s73-60ep-1 | w256 | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 06:11 UTC |
 | lido-train-L3ring1-s73-60ep-1 | L3ring1 | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 06:11 UTC |
 | lido-train-L1ring2-s73-60ep-1 | L1ring2 | 73 | 8 | isaac-lab-l40-06 | RUNNING | wave 2; submitted 09:12 UTC, running at once |
-| lido-train-L2ring2-s73-60ep-1 | L2ring2 | 73 | 8 | isaac-lab-l40-06 | PENDING | wave 2; submitted 09:14 UTC (10 free of quota, waiting for a node with 8 free GPUs) |
+| lido-train-L2ring2-s73-60ep-1 | L2ring2 | 73 | 8 | isaac-lab-l40-06 | RUNNING | wave 2; submitted 09:14 UTC, waited for a node, running by 09:40 UTC |
 | lido-fusion_joint-vunet-basic-s73-vuj20-20261009-181ea2204-1 | vunet-basic (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 11; ran 22:52-00:35 UTC, 2 epochs done; replaced (inbox 13) after its epoch-2 checkpoint was saved to assets |
 | lido-fusion_joint-vunet-basic-s73-vuj20speed-20261009-2f6963a5d-1 | vunet-basic (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 13, stopped by inbox 16 at 04:30 UTC (epoch 4; snapshot archived); code 2f6963a5, resumes from epoch 2 / 837 updates (snapshot 3006b0c3, assets a97cba34); submitted 00:35 UTC |
 | lido-fusion_joint-vunet-residual-s73-vuj20-20261009-181ea2204-1 | vunet-residual (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 11; ran 22:54-00:37 UTC, 2 epochs done; replaced (inbox 13) after its epoch-2 checkpoint was saved to assets |

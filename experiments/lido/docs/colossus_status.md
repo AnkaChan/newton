@@ -451,8 +451,20 @@ rest after 5 driver steps. Scene 1 (collision regime) is the more informative ha
 
 | Run | Started (UTC) | Epoch | Updates | Latest batch loss | Per update (s) | Note |
 |---|---|---|---|---|---|---|
-| `L1ring2_s73` | 2026-10-09 17:57 | 9 of 20 | 195,853 at 07:56 (10-10); still in epoch 9's pre-roll at 09:02 | 0.35 | 0.19 during training; epochs 6, 7, 8 took 13,471, 12,886, 12,488 s, each with about 1.4 h of pre-roll | epoch 8: loss 0.399, cheap 499 N, full-horizon 106 N, eligible; epoch 7: 81 N (best); epoch 6: 267 N; epoch 9's pre-roll since 07:56; | epoch 4: loss 0.400, cheap metric 1430 N, full-horizon metric 120 N, eligible, 8 of 8 survivors; 0.90 s/update in epoch 1 (stage 0, scene loading on the CPU); torch 2.13.0+cu130 |
-| `L2ring2_s73` | 2026-10-09 17:57 | 9 of 20 | 200,854 at 09:02 (10-10) | 0.62 | 0.19 during training; epochs 6, 7, 8 took 13,228, 12,797, 12,055 s, each with about 1.3 h of pre-roll | epoch 8: loss 0.416, cheap 556 N, full-horizon 123 N, eligible; epoch 7: 153 N; epoch 6: 444 N; epoch 5: 91 N (best); epoch 9's pre-roll since 07:43; GPU memory 109 GB at 08:02; |
+| `L1ring2_s73` | 2026-10-09 17:57 | 13 of 20 | 385,969 at 21:46 (10-10) | 0.22 | 0.19 during training; epochs 6 to 12 took 13,471, 12,886, 12,488, 12,076, 12,400, 12,121, 13,216 s, each with about 1.4 h of pre-roll | epoch 12: loss 0.364, cheap 443 N, full-horizon 110 N, eligible; epoch 11: 102 N; epoch 10: 105 N; epoch 7: 81 N (best); epoch 13's pre-roll since 21:46; | epoch 4: loss 0.400, cheap metric 1430 N, full-horizon metric 120 N, eligible, 8 of 8 survivors; 0.90 s/update in epoch 1 (stage 0, scene loading on the CPU); torch 2.13.0+cu130 |
+| `L2ring2_s73` | 2026-10-09 17:57 | 13 of 20 | 387,420 at 22:03 (10-10); GPU memory 156 GB at 22:03 (83 + 72 GB) | 0.33 | 0.19 during training; epochs 6 to 12 took 13,228, 12,797, 12,055, 11,522, 11,878, 11,177, 12,755 s, each with about 1.3 h of pre-roll | epoch 12: loss 0.366, cheap 505 N, full-horizon 137 N, eligible; epoch 11: 136 N; epoch 10: 602 N; epoch 5: 91 N (best); epoch 13's pre-roll since 20:52; GPU memory 140 to 153 GB over the last four hours, not monotonic; |
+
+GPU memory watch (17:02 UTC, 10-10): the two runs' combined GPU memory has grown steadily, 22 GB at launch,
+57 GB at 18:14, 84 GB at 20:00, 108 GB at 02:02, 127 GB at 10:03, 136 GB at 16:02, 144 GB at 17:02 (the pilot
+was gone after 04:35, so this is the two trainers alone), about 5 GB per hour. The GB300 has 250 GB; at this
+rate the limit is reached around 2026-10-11 14:00 UTC, before the runs end. Likely the caching allocator holding
+on to blocks across the changing scene shapes (`expandable_segments` is set by `launch.sh`). I cannot change a
+running process; if a run dies of an out-of-memory error, `launch.sh ... --resume <run>/checkpoints/latest.pt`
+restarts it from the last checkpoint (written every 30 minutes). I will watch it hourly.
+
+Halfway mark (15:02 UTC, 10-10): both runs have completed 10 of 20 epochs in 21 hours. Best full-horizon metrics so far:
+L1ring2 81 N (epoch 7), L2ring2 91 N (epoch 5); the epoch-to-epoch spread is large (81 to 602 N), as it was for
+v8. Expected end: 2026-10-12 00:00 to 04:00 UTC.
 
 Schedule check 08:02 UTC (10-10): epochs 6 to 8 took 3.3 to 3.7 h each; 12 epochs remain, so the runs end around
 2026-10-12 00:00 to 04:00 UTC as warned above.
