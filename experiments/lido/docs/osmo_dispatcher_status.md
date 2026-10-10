@@ -3,6 +3,17 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 10:11 UTC: 15-minute pass; wave-1 scaled COMPLETED
+
+- No new inbox entry (19 newest), no new to-do step. 37 RUNNING, 8 COMPLETED, 1 FAILED (v8-local-grad; recovery
+  still awaits an order). `lido-train-scaled-s73-1` (wave 1, 4 GPUs) COMPLETED, 20 epochs: final report (branch commit f81f7da7, 10:03) 190,347 updates, `latest.pt` and
+  `best_validation.pt` (best epoch 2, metric 128.9). Quota:
+  isaac-lab-l40-06 418/440, isaac-lab-l40-07 230/248 (22 and 18 free); nothing left to submit.
+- V9: v8-fusion-grad epoch 6 at 48.7k updates (loss 0.38). Padded U-Nets (10:07-10:09): large 15.1k-20.2k updates
+  (epoch 5, losses 0.28-0.36), small 17.8k-24.7k (epoch 5, 0.24-0.56). Wave 2: 8-10 epochs done (52k-82k
+  updates), L3ring1 6, L1ring2 5, L2ring2 3. Wave 1 remaining: 13-18 of 20 done (base, nopenalty 18),
+  contact_add 13, w128 11, w256 15.
+
 ## 2026-10-10 09:56 UTC: 15-minute pass; wave-1 no_head COMPLETED
 
 - No new inbox entry (19 newest), no new to-do step. 38 RUNNING, 7 COMPLETED, 1 FAILED (v8-local-grad; recovery
@@ -927,7 +938,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 09:55 UTC.
+States as of 2026-10-10 10:10 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -941,7 +952,7 @@ States as of 2026-10-10 09:55 UTC.
 | lido-train-L3face-s73-1 | L3face | 73 | 4 | isaac-lab-l40-06 | RUNNING |  |
 | lido-train-heads12-s73-1 | heads12 | 73 | 4 | isaac-lab-l40-06 | RUNNING |  |
 | lido-train-base-s73-1 | base | 73 | 4 | isaac-lab-l40-06 | RUNNING |  |
-| lido-train-scaled-s73-1 | scaled | 73 | 4 | isaac-lab-l40-06 | RUNNING |  |
+| lido-train-scaled-s73-1 | scaled | 73 | 4 | isaac-lab-l40-06 | COMPLETED | finished 20/20 epochs by 10:05 UTC 2026-10-10 |
 | lido-train-nopenalty-s73-1 | nopenalty | 73 | 4 | isaac-lab-l40-06 | RUNNING |  |
 | lido-train-no_head-s73-1 | no_head | 73 | 4 | isaac-lab-l40-07 | COMPLETED | finished 20/20 epochs by 09:35 UTC 2026-10-10 (190,347 updates), both checkpoints on the branch |
 | lido-train-edge48-s73-1 | edge48 | 73 | 2 | isaac-lab-l40-06 | RUNNING | started 20:02 UTC after the seed-74 cancels |
