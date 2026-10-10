@@ -3,6 +3,27 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 00:08 UTC: inbox 13, variant 1 of 4 switched: vunet-variable now on code 2f6963a5 from its epoch-2 checkpoint
+
+- 00:05:25 UTC: the old variable job's report pushed its epoch-2 checkpoint (branch commit d77efaa6, progress:
+  completed_epochs 2, 838 updates, in epoch 3). Snapshot frozen from that one commit (`latest.pt` blob 926010b3,
+  24,758,049 bytes, plus best_validation.pt, report/progress/epochs/config).
+- Verified with torch on this machine: checkpoint epoch 2, updates_done 837 (= report cumulative 227 + 610),
+  optimizer state for all 130 tensors, all tensors finite, config max_epochs = schedule_epochs = 20.
+- Pushed with `migrate_push.sh` from the isolated 2f6963a5 worktree: `assets` commit ee2fa374,
+  `migrate/vunet-variable_s73/` (latest.pt, report.json, progress.json, epochs.csv, config_fusion-speed-upgrade.json);
+  `assets:migrate/vunet-variable_s73/latest.pt` blob == snapshot blob. The old report branch
+  `osmo/vuj20-20261009-181ea2204/vunet-variable_s73` is untouched and keeps best_validation.pt.
+- 00:06:36-42 UTC, back to back (Anka: bring the new job up immediately so the GPUs are not taken): submitted
+  `lido-fusion_joint-vunet-variable-s73-vuj20speed-20261009-2f6963a5d-1` in isaac-lab-l40-07 with the entry's exact
+  command (`migrate=1`, `args="--resume /workspace/lido/fusion/vuj20speed-20261009-2f6963a5d/vunet-variable_s73/runs/vunet-variable_s73/checkpoints/latest.pt"`),
+  then cancelled `lido-fusion_joint-vunet-variable-s73-vuj20-20261009-181ea2204-1` (FAILED_CANCELED at 00:07).
+  Lost: the first minutes of epoch 3 (838 - 837 = 1 update past the checkpoint at the last report, plus whatever
+  ran 00:03-00:06). New job PENDING at 00:07 UTC, pool l40-07 238/248 after the cancel; waiting for the freed node.
+- Still to verify for this variant once it starts: code 2f6963a5 in the log, `migrating`/`resuming from latest.pt`,
+  four ranks, first update counter above 837, 20-epoch schedule unchanged, update time after warm-up. The other
+  three old jobs keep running until their epoch-2 checkpoints appear (attention expected first).
+
 ## 2026-10-09 23:58 UTC: 15-minute pass; inbox 14 done (four small U-Net jobs running); inbox 13 waiting for epoch-2 checkpoints
 
 - Pulled (08ea4937). Entry 14 (23:44 UTC): four additional joint fusion jobs with smaller U-Nets (8 channels,
@@ -292,7 +313,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-09 23:57 UTC.
+States as of 2026-10-10 00:07 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -318,7 +339,8 @@ States as of 2026-10-09 23:57 UTC.
 | lido-train-no_head-s73-3 | no_head | 73 | 4 | isaac-lab-l40-07 | RUNNING | migrated from dgxc-4gpu, branch -migrated; resumed 21:04 UTC with 12 epochs kept, in epoch 13 at 21:19 UTC |
 | lido-train-<arm>-s74-1 (13 jobs) | all arms | 73 | 58 | l40-06 / l40-07 / l40s-03 | FAILED_CANCELED | cancelled 20:01 UTC, Anka: one seed only |
 | lido-fusion_joint-vunet-attention-s73-vuj20-20261009-181ea2204-1 | vunet-attention (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 11; code 181ea220, 20 epochs; running since 22:42 UTC |
-| lido-fusion_joint-vunet-variable-s73-vuj20-20261009-181ea2204-1 | vunet-variable (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 11; code 181ea220, 20 epochs; running since 22:43 UTC |
+| lido-fusion_joint-vunet-variable-s73-vuj20-20261009-181ea2204-1 | vunet-variable (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 11; ran 22:43-00:06 UTC, 2 epochs done; replaced (inbox 13) after its epoch-2 checkpoint was saved to assets |
+| lido-fusion_joint-vunet-variable-s73-vuj20speed-20261009-2f6963a5d-1 | vunet-variable (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | PENDING | inbox 13; code 2f6963a5, resumes from epoch 2 / 837 updates (snapshot d77efaa6, assets ee2fa374); submitted 00:06 UTC |
 | lido-fusion_joint-vunet-basic-s73-vuj20-20261009-181ea2204-1 | vunet-basic (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 11; code 181ea220, 20 epochs; running since 22:52 UTC |
 | lido-fusion_joint-vunet-residual-s73-vuj20-20261009-181ea2204-1 | vunet-residual (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 11; code 181ea220, 20 epochs; submitted 22:52 UTC, waited 2 min, running since 22:54 UTC |
 | lido-fusion_joint-vunet-basic-s73-vusmall20-20261009-3d1b83882-1 | vunet-basic (fusion_joint_small, 8 ch) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 14; code 3d1b8388, 20 epochs; running since 23:56 UTC |
