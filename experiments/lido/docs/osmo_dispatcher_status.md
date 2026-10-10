@@ -3,6 +3,17 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 03:41 UTC: 15-minute pass; third job finished: base (migrated) COMPLETED
+
+- No new inbox entry (15 newest), no new to-do step. `lido-train-base-s73-3` (base migrated from dgxc-4gpu, 11
+  epochs there + 9 on the cluster) is COMPLETED. Its final report (branch `osmo/base_s73-migrated`, commit
+  d80a47b4, 03:21 UTC): 20 epochs, 438,230 updates, `latest.pt` (24 MB), report.json (63 MB), no
+  `best_validation.pt` (best selection epoch 11, metric 76.2, from the dgxc phase; same situation as no_head and
+  L1face). 25 RUNNING, 3 COMPLETED. Pool usage (used/limit): isaac-lab-l40-06 430/440, isaac-lab-l40-07 203/248.
+- Progress (03:33-03:38 UTC): vuj20speed all in epoch 4 (variable 5143 updates, basic 3543, residual 3443,
+  attention 3143; losses 0.22-0.48); vusmall20 all in epoch 4 (variable 5993, basic 3893, residual 3693,
+  attention 3143). Ablation: wave 9-13 of 20 done, contact_add 7, w128 5, w256 6, L2ring1-migrated 18.
+
 ## 2026-10-10 03:26 UTC: 15-minute pass; third job finishing: base (migrated) at 20 of 20 epochs
 
 - No new inbox entry (15 newest), no new to-do step. 26 RUNNING, 2 COMPLETED at 03:25; `osmo/base_s73-migrated`
@@ -549,7 +560,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 03:25 UTC.
+States as of 2026-10-10 03:40 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -569,7 +580,7 @@ States as of 2026-10-10 03:25 UTC.
 | lido-train-edge48-s73-1 | edge48 | 73 | 2 | isaac-lab-l40-06 | RUNNING | started 20:02 UTC after the seed-74 cancels |
 | lido-train-L1face-s73-1 | L1face | 73 | 2 | isaac-lab-l40-06 | RUNNING | started 20:02 UTC after the seed-74 cancels |
 | lido-train-{base,L2ring1,L1face,no_head}-s73-2 (4 jobs) | 4 arms | 73 | 16 | l40-06 / l40-07 | FAILED_CANCELED | step 7 migrated jobs, reported to the shared branch; cancelled 21:01 UTC (step 8) |
-| lido-train-base-s73-3 | base | 73 | 4 | isaac-lab-l40-06 | RUNNING | migrated from dgxc-4gpu, branch -migrated; resumed 21:04 UTC with 11 epochs kept, in epoch 12 at 21:34 UTC |
+| lido-train-base-s73-3 | base | 73 | 4 | isaac-lab-l40-06 | COMPLETED | migrated from dgxc-4gpu, branch -migrated; resumed 21:04 UTC with 11 epochs kept; finished 20/20 epochs by 03:30 UTC 2026-10-10 |
 | lido-train-L2ring1-s73-3 | L2ring1 | 73 | 4 | isaac-lab-l40-06 | RUNNING | migrated from dgxc-4gpu, branch -migrated; resumed 21:04 UTC with 10 epochs kept, in epoch 11 at 21:34 UTC |
 | lido-train-L1face-s73-3 | L1face | 73 | 4 | isaac-lab-l40-07 | COMPLETED | migrated from dgxc-4gpu, branch -migrated; resumed 21:04 UTC with 11 epochs kept; finished 20/20 epochs by 03:10 UTC 2026-10-10 |
 | lido-train-no_head-s73-3 | no_head | 73 | 4 | isaac-lab-l40-07 | COMPLETED | migrated from dgxc-4gpu, branch -migrated; resumed 21:04 UTC with 12 epochs kept; finished 20/20 epochs by 02:40 UTC 2026-10-10 |
