@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>LIDO benchmark</title><style>
+body{font:17px/1.5 system-ui,sans-serif;max-width:1200px;margin:28px auto;padding:0 18px;color:#223844;background:#f5f8fa}
+h1{line-height:1.2} .lead{max-width:85ch} .card{background:white;padding:22px;margin:24px 0;border-radius:12px;box-shadow:0 2px 14px #d8e2e8}
+.badge{font-size:.7em;color:#85501e;margin-left:1em} .badge.agreement{color:#1f6f43} .badge.failure,.badge.inversion,.badge.disagreement{color:#a13a2f} .badge.missing{color:#526976}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;text-align:right;border-bottom:1px solid #e3ebf0;vertical-align:top} th:first-child,td:first-child{text-align:left}
+thead th{color:#526976;font-weight:600;font-size:.85em} td small{color:#526976}
+.note{background:#f2f6f8;padding:12px 14px;border-radius:8px;font-size:.95em}
+.failure{background:#fff0df;padding:12px;overflow-wrap:anywhere} a{color:#087b91} .verdicts li{margin:10px 0}
+</style></head><body>
+<h1>LIDO evaluation benchmark</h1>
+<p class="lead">Ranking (eligible first, ascending S, ties by R and the paired CI): 1. v8/epoch_0016</p>
+<div class="card"><table>
+<caption>Run record</caption>
+<thead><tr><th>Run</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>Created</td><td>2026-10-10T04:30:37+00:00</td></tr>
+<tr><td>Code commit</td><td>636127fe4e8171d6da0c5e4400d14ad62ee17817</td></tr>
+<tr><td>Device</td><td>NVIDIA GB300</td></tr>
+<tr><td>torch</td><td>2.13.0+cu130</td></tr>
+<tr><td>Flags</td><td>states = generated/colossus_bench_states_small_v2_20261009, DETERMINISTIC = True, COMPILE_MODE = max-autotune-no-cudagraphs, solver = auto, translation = run, tiers = [&#x27;A&#x27;, &#x27;B&#x27;], quick = True, manifest_verified = True, drift_guard_skipped = False</td></tr>
+<tr><td>State set</td><td>v1 hash 2aa42714718bff9d1296b48e867db5ad7fc0df5cd3985debd3ba86367bdce22b</td></tr>
+<tr><td>Manifest sha256</td><td>38b30218cb54790a05d2cc87bd61ff78594d04071cb0f6ff0f05f6fede58d32c</td></tr>
+<tr><td>Manifest hash check</td><td>passed</td></tr>
+<tr><td>Drift guard</td><td>passed on 12 states (max Phi 8e-18 of max(|Phi*|, sum of loss floors), max residual 4.3e-19, tolerance 1e-08, 21 s)</td></tr>
+<tr><td>References with an energy increase (stage B)</td><td>0 of 12</td></tr>
+<tr><td>References with an inconsistent active set</td><td>1</td></tr>
+<tr><td>Reference B states (last stage B not converged)</td><td>1 (0)</td></tr>
+<tr><td>Headline pass</td><td>A1 (cleared history)</td></tr>
+<tr><td>Repeatability R</td><td>n/a (no repeats)</td></tr>
+<tr><td>Minimum detectable difference (digits)</td><td>n/a</td></tr>
+<tr><td>Bootstrap</td><td>draws = 10000, seed = 20261008, alpha = 0.05, rescale = True</td></tr>
+<tr><td>Wall time (s)</td><td>2051</td></tr>
+</tbody></table></div>
+<div class="card"><table>
+<caption>Headline</caption>
+<thead><tr><th>Quantity</th><th>v8/epoch_0016</th></tr></thead>
+<tbody>
+<tr><td>Rank</td><td>1</td></tr>
+<tr><td>Eligible</td><td>no</td></tr>
+<tr><td>G = 10^S (A1, cleared history)</td><td>0.7854</td></tr>
+<tr><td>S (log10 rho_8, class mean)</td><td>-0.1049</td></tr>
+<tr><td>S 95 % CI (clusters)</td><td>[-0.105, -0.105] (n = 1)</td></tr>
+<tr><td>Against the leader (S)</td><td>leader</td></tr>
+<tr><td>Digits above the floor</td><td>4.688</td></tr>
+<tr><td>S_E (log10 r_8, no wall crossings)</td><td>-1.7042</td></tr>
+<tr><td>Per-body median (log10)</td><td>-0.266</td></tr>
+<tr><td>S per class: 8k</td><td>-0.105</td></tr>
+<tr><td>S per class: 32k</td><td>n/a</td></tr>
+<tr><td>S per class: 128k</td><td>n/a</td></tr>
+<tr><td>S per regime: training</td><td>-0.105</td></tr>
+<tr><td>S per regime: collision</td><td>n/a</td></tr>
+<tr><td>S per regime: pinned</td><td>n/a</td></tr>
+<tr><td>S over the other driver&#x27;s states</td><td>n/a</td></tr>
+<tr><td>S over own-trajectory states</td><td>-0.1049</td></tr>
+<tr><td>Failed states</td><td>0</td></tr>
+<tr><td>Excluded states</td><td>11</td></tr>
+<tr><td>Failure column (failed + excluded)</td><td>11</td></tr>
+<tr><td>Wall-crossing states</td><td>0</td></tr>
+<tr><td>Regression fraction</td><td>0.000</td></tr>
+<tr><td>S (A2, driver history)</td><td>-0.1049</td></tr>
+<tr><td>Multi-minimum fraction: training</td><td>0.833</td></tr>
+<tr><td>Multi-minimum fraction: collision</td><td>0.833</td></tr>
+<tr><td>Multi-minimum fraction: pinned</td><td>0.000</td></tr>
+<tr><td>Rollout survivors</td><td>11 / 12</td></tr>
+<tr><td>Momentum drift</td><td>4.864e-05</td></tr>
+<tr><td>Rest bias, mean (cells per query)</td><td>6.09e-05</td></tr>
+<tr><td>Speed tool (ms per query)</td><td>not run</td></tr>
+<tr><td>Beam tool verdict</td><td>not run</td></tr>
+<tr><td>Step cap</td><td>0.0500</td></tr>
+<tr><td>Step cap source</td><td>checkpoint</td></tr>
+<tr><td>Epoch</td><td>16</td></tr>
+<tr><td>Wall time (s)</td><td>A 36, B 1994</td></tr>
+</tbody></table></div>
+<div class="card"><table>
+<caption>Tier A, pass A1 (cleared history)</caption>
+<thead><tr><th>Group</th><th>v8/epoch_0016: G | S_E | failed | wall</th></tr></thead>
+<tbody>
+<tr><td>all</td><td>0.7854 | -1.704 | 0 | 0</td></tr>
+<tr><td>class 8k</td><td>0.7854 | -1.704 | 0 | 0</td></tr>
+<tr><td>class 32k</td><td>n/a</td></tr>
+<tr><td>class 128k</td><td>n/a</td></tr>
+<tr><td>regime training</td><td>0.7854 | -1.704 | 0 | 0</td></tr>
+<tr><td>regime collision</td><td>n/a</td></tr>
+<tr><td>regime pinned</td><td>n/a</td></tr>
+</tbody></table></div>
+<div class="card"><table>
+<caption>Tier A, pass A2 (driver history)</caption>
+<thead><tr><th>Group</th><th>v8/epoch_0016: G | S_E | failed | wall</th></tr></thead>
+<tbody>
+<tr><td>all</td><td>0.7855 | -1.704 | 0 | 0</td></tr>
+<tr><td>class 8k</td><td>0.7855 | -1.704 | 0 | 0</td></tr>
+<tr><td>class 32k</td><td>n/a</td></tr>
+<tr><td>class 128k</td><td>n/a</td></tr>
+<tr><td>regime training</td><td>0.7855 | -1.704 | 0 | 0</td></tr>
+<tr><td>regime collision</td><td>n/a</td></tr>
+<tr><td>regime pinned</td><td>n/a</td></tr>
+</tbody></table></div>
+<div class="card"><table>
+<caption>Tier B rollouts</caption>
+<thead><tr><th>Checkpoint</th><th>Survivors</th><th>Failures (scene: kind at step)</th><th>Steps</th><th>Max penetration (r)</th><th>Inverted cells (final, sum)</th><th>Edge ratio P99 (worst)</th><th>Edge ratio max (worst)</th><th>Rest bias mean / max</th><th>Momentum drift</th><th>Residual median (N)</th><th>Pair count median</th><th>Seconds</th></tr></thead>
+<tbody>
+<tr><td>v8/epoch_0016</td><td>11 / 12</td><td>4: penetration at 134</td><td>300</td><td>4.970</td><td>458</td><td>3.090</td><td>6.320</td><td>6.09e-05 / 0.0001</td><td>4.864e-05</td><td>1443.175</td><td>474</td><td>1994</td></tr>
+</tbody></table></div>
+<div class="card"><table>
+<caption>Speed tool. Reported, not ranked. The stand-alone tool: `python -m experiments.lido.bench_query --plane`.</caption>
+<thead><tr><th>Checkpoint</th><th>Recorded run</th></tr></thead>
+<tbody>
+<tr><td>v8/epoch_0016</td><td>not run</td></tr>
+</tbody></table><p class="note">The speed tool (`bench_query`) times a fresh random network on the canonical beam and takes no checkpoint; this version lists the command and reports a run only when one was recorded.</p></div>
+<div class="card"><table>
+<caption>Beam tool (fem_accuracy). Reported, not ranked. The stand-alone tool: `python -m experiments.lido.fem_accuracy --checkpoint &lt;ckpt&gt; --iterations 4 8 16 --deterministic --out &lt;dir&gt;`.</caption>
+<thead><tr><th>Checkpoint</th><th>Scenario</th><th>K</th><th>Verdict</th><th>ms per substep</th></tr></thead>
+<tbody>
+<tr><td>v8/epoch_0016</td><td>not run</td><td>n/a</td><td>n/a</td><td>n/a</td></tr>
+</tbody></table></div>
+<div class="card"><table>
+<caption>Excluded and failed states (the no-x* metric: descent relative to the best compared candidate)</caption>
+<thead><tr><th>State</th><th>Scene</th><th>Class</th><th>Regime</th><th>Reason</th><th>v8/epoch_0016: relative descent</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>0</td><td>8k</td><td>training</td><td>skipped</td><td>1.000</td></tr>
+<tr><td>2</td><td>0</td><td>8k</td><td>training</td><td>skipped</td><td>1.000</td></tr>
+<tr><td>3</td><td>0</td><td>8k</td><td>training</td><td>skipped</td><td>1.000</td></tr>
+<tr><td>4</td><td>0</td><td>8k</td><td>training</td><td>skipped</td><td>1.000</td></tr>
+<tr><td>5</td><td>0</td><td>8k</td><td>training</td><td>skipped</td><td>1.000</td></tr>
+<tr><td>6</td><td>1</td><td>8k</td><td>collision</td><td>skipped</td><td>1.000</td></tr>
+<tr><td>7</td><td>1</td><td>8k</td><td>collision</td><td>skipped</td><td>1.000</td></tr>
+<tr><td>8</td><td>1</td><td>8k</td><td>collision</td><td>skipped</td><td>1.000</td></tr>
+<tr><td>9</td><td>1</td><td>8k</td><td>collision</td><td>skipped</td><td>1.000</td></tr>
+<tr><td>10</td><td>1</td><td>8k</td><td>collision</td><td>skipped</td><td>1.000</td></tr>
+<tr><td>11</td><td>1</td><td>8k</td><td>collision</td><td>skipped</td><td>1.000</td></tr>
+</tbody></table></div>
+<div class="card"><table>
+<caption>Compare matrix: the leader against every other checkpoint (* raw sign test, ** Holm; R and the CI set the tie)</caption>
+<thead><tr><th>Metric</th></tr></thead>
+<tbody>
+</tbody></table></div>
+<div class="card"><h2>Raw files</h2><ul><li><a href="benchmark.json">benchmark.json</a></li>
+<li>v8/epoch_0016: <a href="v8/epoch_0016/checkpoint.json">checkpoint.json</a>, <a href="v8/epoch_0016/tier_a_A1.json">tier_a_A1.json</a>, <a href="v8/epoch_0016/tier_a_A2.json">tier_a_A2.json</a>, <a href="v8/epoch_0016/tier_b.json">tier_b.json</a></li></ul></div>
+</body></html>
