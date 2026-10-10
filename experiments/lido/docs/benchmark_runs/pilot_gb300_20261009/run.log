@@ -1,0 +1,76 @@
+2026-10-10T03:56:03Z start run --quick
+/localhome/local-ankac/Code/newton-lido/experiments/lido/grid.py:420: UserWarning: Grid.from_voxels: fewer than three non-collinear pinned corners; the reference frame uses three corners of the first cell
+  self.grids[key] = Grid.from_voxels(occ, mask, self.device, neighbourhood=self.neighbourhood)
+/localhome/local-ankac/Code/newton-lido/experiments/lido/bench/reference.py:445: UserWarning: Sparse invariant checks are implicitly disabled. Memory errors (e.g. SEGFAULT) will occur when operating on a sparse tensor which violates the invariants, but checks incur performance overhead. To silence this warning, explicitly opt in or out. See `torch.sparse.check_sparse_tensor_invariants.__doc__` for guidance.  (Triggered internally at /__w/pytorch/pytorch/aten/src/ATen/Context.cpp:816.)
+  J = torch.sparse_coo_tensor(
+/localhome/local-ankac/Code/newton-lido/experiments/lido/grid.py:420: UserWarning: Grid.from_voxels: fewer than three non-collinear pinned corners; the reference frame uses three corners of the first cell
+  self.grids[key] = Grid.from_voxels(occ, mask, self.device, neighbourhood=self.neighbourhood)
+/localhome/local-ankac/Code/newton-lido/experiments/lido/fusion.py:238: UserWarning: Sparse CSR tensor support is in beta state. If you miss a functionality in the sparse tensor support, please submit a feature request to https://github.com/pytorch/pytorch/issues. (Triggered internally at /__w/pytorch/pytorch/aten/src/ATen/SparseCsrTensorImpl.cpp:49.)
+  return coo.to_sparse_csr()
+No multithreading interface library was specified using the DirectSolverOptions. The performance of CPU operations like planning will be significantly lower than if you provide a multithreading library.
+Warp 1.17.0 initialized:
+   CUDA Toolkit 12.9, Driver 13.3
+   Devices:
+     "cpu"      : "aarch64"
+     "cuda:0"   : "NVIDIA GB300" (250 GiB, sm_103, mempool enabled)
+   Kernel cache:
+     /localhome/local-ankac/.cache/warp/1.17.0
+Module experiments.lido.contact_kernel 2b10696 load on device 'cuda:0' took 1.87 ms  (cached)
+Module experiments.lido.energy_kernel b28457e load on device 'cuda:0' took 2.59 ms  (cached)
+Module experiments.lido.frames 20c7dab load on device 'cuda:0' took 1.25 ms  (cached)
+Module experiments.lido.csr_attention 56a729b load on device 'cuda:0' took 2.09 ms  (cached)
+tier A: state 0 (scene 0, step 0, 8k) A1 rho_8 0.785, A2 rho_8 0.785
+No multithreading interface library was specified using the DirectSolverOptions. The performance of CPU operations like planning will be significantly lower than if you provide a multithreading library.
+tier A: state 1 (scene 0, step 5, 8k) A1 rho_8 0.288, A2 rho_8 0.281
+No multithreading interface library was specified using the DirectSolverOptions. The performance of CPU operations like planning will be significantly lower than if you provide a multithreading library.
+tier A: state 2 (scene 0, step 20, 8k) A1 rho_8 0.468, A2 rho_8 0.395
+No multithreading interface library was specified using the DirectSolverOptions. The performance of CPU operations like planning will be significantly lower than if you provide a multithreading library.
+tier A: state 3 (scene 0, step 60, 8k) A1 rho_8 0.812, A2 rho_8 0.796
+No multithreading interface library was specified using the DirectSolverOptions. The performance of CPU operations like planning will be significantly lower than if you provide a multithreading library.
+tier A: state 4 (scene 0, step 150, 8k) A1 rho_8 0.888, A2 rho_8 0.877
+No multithreading interface library was specified using the DirectSolverOptions. The performance of CPU operations like planning will be significantly lower than if you provide a multithreading library.
+tier A: state 5 (scene 0, step 299, 8k) A1 rho_8 0.821, A2 rho_8 0.828
+No multithreading interface library was specified using the DirectSolverOptions. The performance of CPU operations like planning will be significantly lower than if you provide a multithreading library.
+tier A: state 6 (scene 1, step 0, 8k) A1 rho_8 0.652, A2 rho_8 0.651
+No multithreading interface library was specified using the DirectSolverOptions. The performance of CPU operations like planning will be significantly lower than if you provide a multithreading library.
+tier A: state 7 (scene 1, step 5, 8k) A1 rho_8 0.205, A2 rho_8 0.2
+No multithreading interface library was specified using the DirectSolverOptions. The performance of CPU operations like planning will be significantly lower than if you provide a multithreading library.
+tier A: state 8 (scene 1, step 20, 8k) A1 rho_8 0.492, A2 rho_8 0.49
+No multithreading interface library was specified using the DirectSolverOptions. The performance of CPU operations like planning will be significantly lower than if you provide a multithreading library.
+tier A: state 9 (scene 1, step 60, 8k) A1 rho_8 0.751, A2 rho_8 0.778
+No multithreading interface library was specified using the DirectSolverOptions. The performance of CPU operations like planning will be significantly lower than if you provide a multithreading library.
+tier A: state 10 (scene 1, step 150, 8k) A1 rho_8 0.651, A2 rho_8 0.66
+No multithreading interface library was specified using the DirectSolverOptions. The performance of CPU operations like planning will be significantly lower than if you provide a multithreading library.
+tier A: state 11 (scene 1, step 299, 8k) A1 rho_8 0.728, A2 rho_8 0.719
+tier A: v8/epoch_0016: 24 rows in 36 s
+No multithreading interface library was specified using the DirectSolverOptions. The performance of CPU operations like planning will be significantly lower than if you provide a multithreading library.
+No multithreading interface library was specified using the DirectSolverOptions. The performance of CPU operations like planning will be significantly lower than if you provide a multithreading library.
+tier B: scene 0 (8k, training) survived, 300 steps in 172 s
+No multithreading interface library was specified using the DirectSolverOptions. The performance of CPU operations like planning will be significantly lower than if you provide a multithreading library.
+tier B: scene 1 (8k, collision) survived, 300 steps in 178 s
+No multithreading interface library was specified using the DirectSolverOptions. The performance of CPU operations like planning will be significantly lower than if you provide a multithreading library.
+tier B: scene 2 (8k, pinned) survived, 300 steps in 195 s
+/localhome/local-ankac/Code/newton-lido/experiments/lido/grid.py:399: UserWarning: Grid.from_voxels: fewer than three non-collinear pinned corners; the reference frame uses three corners of the first cell
+  self.grids[key] = Grid.from_voxels(
+No multithreading interface library was specified using the DirectSolverOptions. The performance of CPU operations like planning will be significantly lower than if you provide a multithreading library.
+tier B: scene 3 (8k, training) survived, 300 steps in 177 s
+No multithreading interface library was specified using the DirectSolverOptions. The performance of CPU operations like planning will be significantly lower than if you provide a multithreading library.
+tier B: scene 4 (8k, collision) failed (penetration at step 134), 134 steps in 77 s
+No multithreading interface library was specified using the DirectSolverOptions. The performance of CPU operations like planning will be significantly lower than if you provide a multithreading library.
+tier B: scene 5 (8k, pinned) survived, 300 steps in 177 s
+No multithreading interface library was specified using the DirectSolverOptions. The performance of CPU operations like planning will be significantly lower than if you provide a multithreading library.
+tier B: scene 6 (8k, training) survived, 300 steps in 168 s
+No multithreading interface library was specified using the DirectSolverOptions. The performance of CPU operations like planning will be significantly lower than if you provide a multithreading library.
+tier B: scene 7 (8k, collision) survived, 300 steps in 170 s
+No multithreading interface library was specified using the DirectSolverOptions. The performance of CPU operations like planning will be significantly lower than if you provide a multithreading library.
+tier B: scene 8 (8k, pinned) survived, 300 steps in 165 s
+No multithreading interface library was specified using the DirectSolverOptions. The performance of CPU operations like planning will be significantly lower than if you provide a multithreading library.
+tier B: scene 9 (8k, training) survived, 300 steps in 168 s
+No multithreading interface library was specified using the DirectSolverOptions. The performance of CPU operations like planning will be significantly lower than if you provide a multithreading library.
+tier B: scene 10 (8k, collision) survived, 300 steps in 164 s
+No multithreading interface library was specified using the DirectSolverOptions. The performance of CPU operations like planning will be significantly lower than if you provide a multithreading library.
+tier B: scene 11 (8k, pinned) survived, 300 steps in 170 s
+tier B: v8/epoch_0016: 11 of 12 scenes survived in 1994 s
+page: generated/colossus_bench_pilot_20261009/index.html
+exit 0
+2026-10-10T04:30:16Z end run

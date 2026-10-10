@@ -88,7 +88,11 @@ class TestParser(unittest.TestCase):
         self.assertEqual(
             (args.command, args.drivers, args.devices), ("build-states", ["a.pt", "b.pt"], ["cuda:2", "cuda:3"])
         )
-        self.assertEqual(args.set_version, "v1")
+        self.assertIsNone(args.set_version)  # harvest's own default applies (v2 since 2026-10-09)
+        args = cli.build_parser().parse_args(
+            ["build-states", "--out", "set", "--drivers", "a.pt", "b.pt", "--set-version", "v9"]
+        )
+        self.assertEqual(args.set_version, "v9")
         with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
             cli.build_parser().parse_args(["build-states", "--out", "set", "--drivers", "a.pt"])  # two drivers
         args = cli.build_parser().parse_args(["compare", "--out", "o"])

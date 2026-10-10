@@ -71,7 +71,7 @@ def build_parser() -> argparse.ArgumentParser:
     b.add_argument("--devices", nargs="+", default=["cuda"], help="devices to split the scenes over")
     b.add_argument("--config", default=None, help="base TrainConfig JSON (default: the first driver's run config)")
     b.add_argument("--scenes", nargs="*", type=int, default=None, help="scene indices (default: all 32)")
-    b.add_argument("--set-version", default="v1")
+    b.add_argument("--set-version", default=None, help="manifest set version (default: states.harvest's current one)")
     b.add_argument(
         "--two-start-fraction", type=float, default=None, help="override of the 25 %% second-start subsample"
     )
@@ -127,7 +127,7 @@ def cmd_build_states(args: argparse.Namespace) -> int:
         devices=list(args.devices),
         scene_indices=args.scenes,
         two_start_fraction=args.two_start_fraction,
-        set_version=args.set_version,
+        **({"set_version": args.set_version} if args.set_version else {}),
     )
     print(f"built {len(manifest.states)} states under {args.out} (set hash {manifest.set_hash})", flush=True)
     return 0

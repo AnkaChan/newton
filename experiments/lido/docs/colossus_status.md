@@ -363,7 +363,81 @@ full solves, 30 load rounds each) and was skipped. That is the per-state ceiling
 median of the 20 solves is about 190 s, the body-contact states with many load rounds take 25 to 90 minutes.
 Steps 61 and 62, then slots 4 and 5 of scene 1 remain; the build may run until about 06:00 UTC.
 
-Also visible: the `stalled` status is common (6 of 10 solves so far); the states are still used for the skip
+Update 03:02 UTC: all 36 candidate solves are done. Final slot tally: **1 kept** (scene 0, step 0), **11 slots
+excluded as skipped**. Scene 1: step 61 `reference_b` 4773 s (another two-start state), step 62 stalled 221 s,
+steps 150 to 152 stalled 76 s, stalled 152 s, converged 85 s, steps 299 to 301 stalled 403, 468, 386 s; all
+skipped. Then phase 3b started at about 02:30: "regimes ['training', 'collision'] exceed the multi-minimum
+threshold; second start on 8 more states", i.e. where the two-start check ran, the two starts disagreed often
+enough that the design asks for a second start on the rest. That is a third finding: on these near-equilibrium
+8k states the float64 reference is not unique to the design's tolerance (the certificate's `multi_minimum`
+flag). 8 more solves at 25 to 90 minutes each are running now (one in progress since 02:30); the manifest
+follows them, likely between 06:00 and 10:00 UTC. Wall time so far: 8.7 hours of one CPU core for two scenes.
+
+**Build finished 03:55 UTC**: `built 12 states`, set hash `2aa42714...`, harvest 27,455 s (7.6 h) for 2 scenes
+on one CPU core (the second-start phase of 8 states took the last 1.4 h). The `run` stage started 03:56 with
+`--quick` (tier A and the 8k rollouts; the 32k and 128k rollouts would share the GPU with the two training runs
+for hours and the goal is the GPU paths). Manifest per state (`agree` = the two-start check's verdict,
+`distance` = cells between the two starts' solutions):
+
+| State | Scene, step, regime | Status | Load rounds | Seconds | Excluded | Two-start agree | Distance (cells) |
+|---|---|---|---|---|---|---|---|
+| 0 | 0, 0, training | converged | 7 | 110 | kept | yes | 3e-7 |
+| 1 | 0, 5, training | stalled | 1 | 125 | skipped | no | 2e-15 |
+| 2 | 0, 20, training | stalled | 7 | 315 | skipped | no | 4e-7 |
+| 3 | 0, 60, training | stalled | 16 | 668 | skipped | no | 2.4e-3 |
+| 4 | 0, 150, training | converged_loose | 30 | 1611 | skipped | no | 1.0e-2 |
+| 5 | 0, 299, training | stalled | 22 | 593 | skipped | no | 2.6e-3 |
+| 6 | 1, 0, collision | converged | 4 | 139 | skipped | yes | 9e-12 |
+| 7 | 1, 5, collision | stalled | 1 | 187 | skipped | no | 2e-15 |
+| 8 | 1, 20, collision | stalled | 1 | 109 | skipped | no | 3e-14 |
+| 9 | 1, 60, collision | reference_b | 30 | 5490 | skipped | no | 3e-10 |
+| 10 | 1, 150, collision | stalled | 1 | 76 | skipped | no | 7e-14 |
+| 11 | 1, 299, collision | stalled | 9 | 402 | skipped | no | 1.6e-4 |
+
+Counts: kept 1, skipped 11; statuses converged 2, converged_loose 1, stalled 8, reference_b 1;
+`multi_minimum_fraction` training 0.83, collision 0.83. Two more findings from this table:
+
+8. **"Multi-minimum" here means "stalled twice", not two minima.** 10 of 12 two-start checks report
+   disagreement, but the two solutions are 1e-15 to 1e-2 cells apart; for 7 of them the distance is below 1e-6
+   cells. The agreement rule requires both solves to be `converged`, and a `stalled` pair fails it whatever the
+   distance. The escalation then ran 8 more second starts (1.4 h) on that basis. If the flag is meant to catch
+   distinct minima, the distance (and perhaps the energy gap) should decide and the status should be reported
+   separately; a design call for the coordinator, not changed by me.
+9. **`set_version` in the manifest is `v1`, not `v2`.** `cli.py`'s `--set-version` default is `"v1"` and
+   overrides the `v2` default that `e4ae25af` put into `states.harvest`. I am fixing the CLI default (with a
+   test) and pushing it; this manifest keeps `v1` in its text, the content is the v2 rules.
+10. Per-state cost on this box, from the 36 candidate solves: median 190 s, mean 640 s, maximum 5490 s;
+    states with many load rounds (16 to 30) take 10 to 90 minutes, the two-start check doubles them. The full
+    32-scene set at 6 slots x up to 3 candidates is 300 to 600 solves; at this box's rate that is several days
+    per worker, so the OSMO build needs many GPUs *and* a per-state budget, or the launch-bound reference
+    solver made batch-friendlier (it uses one CPU core per solve).
+
+**`run`, `compare`, `report` done (04:35 UTC)**, all exit 0, on `v8/epoch_0016.pt` against the 12-state set with
+`--quick`:
+
+| Stage | Result | Wall |
+|---|---|---|
+| manifest hash check | passed (12 files) | |
+| drift guard (float64 re-check of every `Phi*`) | passed, 12 checked, max relative drift 8e-18 | 21 s |
+| tier A, passes A1 (cleared history) and A2 (driver history) | 24 rows; headline `S` -0.105 on the one kept state (digits above floor 4.69, no wall crossings, no failures); the 11 skipped states are scored but excluded | 36 s |
+| tier B, 8k rollouts, 300 steps x 8 queries, 12 scenes (4 training, 4 collision, 4 pinned) | **11 of 12 survived**; scene 4 (collision) failed by penetration at step 134; momentum drift 4.9e-5; 165 to 195 s per surviving scene | 1994 s |
+| `compare` (bootstrap, ranking) | ranking `['v8/epoch_0016']`, checkpoint **not eligible** (a rollout failed) | |
+| `report` | `index.html` built | |
+| whole `run` | | 2051 s |
+
+Deliverables committed under `experiments/lido/docs/benchmark_runs/pilot_gb300_20261009/`: `benchmark.json`
+(100 KB), `manifest.json` of the state set (35 KB), `index.html` (10 KB), `run.log` (9 KB). No state records.
+Flags recorded in `benchmark.json`: `DETERMINISTIC true`, compile mode `max-autotune-no-cudagraphs`, solver
+`auto`, translation `run`, `quick true`. So every GPU path of `bench/` ran on the GB300: harvest, cuDSS block
+preconditioner, float64 reference, record writer, manifest, drift guard, tier A restore and scoring, tier B
+rollouts, statistics, page. What did not run: the 32k and 128k rollouts (`--quick`), tier D, the `--repeat-first`
+repeats, and a second checkpoint (entry 6 named `epoch_0016` only).
+
+Pilot cost summary for the OSMO planning: harvest of 2 scenes 405 s; 36 reference solves 23,000 s (median
+190 s, mean 640 s, max 5490 s); second-start escalation 8 solves 5,000 s; drift guard 21 s; tier A 36 s; tier B
+8k 1994 s. The reference phase is 1 CPU core per worker and launch-bound; the GPU is nearly idle during it.
+
+Also visible: the `stalled` status is common (8 of 12 kept records, 20 of 36 solves); the states are still used for the skip
 decision only, so it costs nothing here, but a kept `stalled` state would be excluded by the design's
 certificate rule. Worth a look at what stalls stage B on these near-equilibrium states once the set matters. Epochs 1 to 5 of the runs took 0.5, 0.9, 1.0, 2.4 and 7.2
 thousand seconds; with 7.2 ks per epoch from here the 20 epochs end around 2026-10-11 03:00 UTC, within the
@@ -377,8 +451,8 @@ rest after 5 driver steps. Scene 1 (collision regime) is the more informative ha
 
 | Run | Started (UTC) | Epoch | Updates | Latest batch loss | Per update (s) | Note |
 |---|---|---|---|---|---|---|
-| `L1ring2_s73` | 2026-10-09 17:57 | 7 of 20 | 104,155 at 00:53 (10-10) | 0.38 | 0.19 during training; epoch 6 took 13,471 s of which about 1.5 h pre-roll | epoch 6: loss 0.438, cheap 931 N, full-horizon 267 N, eligible (epoch 5: 144 N); epoch 7's pre-roll since about 00:53; | epoch 4: loss 0.400, cheap metric 1430 N, full-horizon metric 120 N, eligible, 8 of 8 survivors; 0.90 s/update in epoch 1 (stage 0, scene loading on the CPU); torch 2.13.0+cu130 |
-| `L2ring2_s73` | 2026-10-09 17:57 | 7 of 20 | 104,155 at 00:48 (10-10) | 0.37 | 0.19 during training; epoch 6 took 13,228 s of which about 1.3 h pre-roll | epoch 6: loss 0.421, cheap 1465 N, full-horizon 444 N, eligible (epoch 5: 91 N); epoch 7's pre-roll since about 00:48; |
+| `L1ring2_s73` | 2026-10-09 17:57 | 7 of 20 | 144,106 at 04:02 (10-10) | 0.30 | 0.19 during training; epoch 6 took 13,471 s of which about 1.5 h pre-roll | epoch 6: loss 0.438, cheap 931 N, full-horizon 267 N, eligible (epoch 5: 144 N); epoch 7's pre-roll 00:53 to about 02:12, training since; | epoch 4: loss 0.400, cheap metric 1430 N, full-horizon metric 120 N, eligible, 8 of 8 survivors; 0.90 s/update in epoch 1 (stage 0, scene loading on the CPU); torch 2.13.0+cu130 |
+| `L2ring2_s73` | 2026-10-09 17:57 | 7 of 20 | 146,156 at 04:02 (10-10) | 0.28 | 0.19 during training; epoch 6 took 13,228 s of which about 1.3 h pre-roll | epoch 6: loss 0.421, cheap 1465 N, full-horizon 444 N, eligible (epoch 5: 91 N); epoch 7's pre-roll 00:48 to about 01:45, training since; GPU memory 111 GB in use at 03:02 (both runs plus the pilot); |
 
 **Schedule warning (00:55 UTC, 10-10).** Epochs 1 to 6 took 0.5, 0.9, 1.0, 2.4, 7.2 and 13.4 thousand seconds.
 From epoch 6 on (the growth table's last stage, with the full pre-roll) an epoch costs about 3.7 hours with two
