@@ -3,6 +3,19 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 16:26 UTC: 15-minute pass, nothing changed
+
+- No new inbox entry (20 newest, handled), no new to-do step. 31 RUNNING, 15 COMPLETED, 4 FAILED (all replaced); no
+  state changed since 16:13. Quota: isaac-lab-l40-06 402/440, isaac-lab-l40-07 226/248.
+- V9 gradient resumes: their branches `osmo/v9gradmem20-20261010-3d0a97e60/<arm>_s73` are up with the restored
+  records (progress 33,580 / 45,580, written at the restore, 16:10-16:11); the counters move once the replayed
+  epoch 6 (a stage-5 epoch start, 60-80 minutes of scene building) has begun training. The background check waits
+  for counters above 29,629 / 48,937.
+- Wave 1: contact_add 19 of 20 (179,781 updates), L1face 18 (358,590), L2face 17 (334,862), w128 17 (167,406),
+  edge48 resume 18 (335,339, record of the restore; its first new epoch-19 update not reported yet). Padded U-Nets
+  (16:19-16:24): all in epoch 6 (small variable 7), large 46.5k-50.9k, small 48.3k-55.3k; no failures. Wave 2:
+  13-17 epochs done (117k-167k updates), L3ring1 11, L1ring2 13, L2ring2 9.
+
 ## 2026-10-10 16:13 UTC: 15-minute pass; both V9 gradient resumes started from their checkpoints
 
 - No new inbox entry (20 newest, handled), no new to-do step. 31 RUNNING, 15 COMPLETED, 4 FAILED (all replaced).
@@ -1269,7 +1282,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 16:13 UTC.
+States as of 2026-10-10 16:26 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
