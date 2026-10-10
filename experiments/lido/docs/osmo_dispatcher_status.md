@@ -3,6 +3,19 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 18:27 UTC: 15-minute pass; wave-1 w128 finished training
+
+- No new inbox entry (20 newest, handled), no new to-do step. 28 RUNNING, 18 COMPLETED, 4 FAILED (all replaced); no
+  OSMO state changed. Quota: isaac-lab-l40-06 398/440, isaac-lab-l40-07 222/248.
+- `lido-train-w128-s73-2` (wave 1): progress `completed`, 20 of 20 epochs, 190,347 updates at 18:20; the OSMO job is
+  still RUNNING (final report), COMPLETED expected at the next pass. Wave 1 then has one arm left: L2face, 19 of 20
+  (359,451 updates).
+- V9 gradient resumes: epoch 6 training, v8-local-grad 40,580 updates (18:22), v8-fusion-grad 61,338 (18:21); about
+  5,000 updates per 15 minutes each; no memory records yet.
+- Padded U-Nets (18:03-18:24): four finished epoch 6 (small basic/residual/attention, large variable at 57,189),
+  small variable in epoch 7 (69,058), large basic/residual/attention in epoch 6, 50.3k-52.0k; no failures. Wave 2:
+  15-20 epochs done (134k-190k updates; no_translation 20), L3ring1 12, L1ring2 15, L2ring2 12.
+
 ## 2026-10-10 18:12 UTC: wave-1 L1face and the edge48 resume COMPLETED; both V9 gradient resumes training
 
 - No new inbox entry (20 newest, handled), no new to-do step. 28 RUNNING, 18 COMPLETED, 4 FAILED (all replaced).
@@ -1385,7 +1398,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 18:12 UTC.
+States as of 2026-10-10 18:27 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
