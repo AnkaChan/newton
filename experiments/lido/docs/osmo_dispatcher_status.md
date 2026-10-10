@@ -3,6 +3,24 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 08:12 UTC: 15-minute pass; inbox 19 replacements verified at start-up and on their first reports
+
+- No new inbox entry (19 newest), no new to-do step. 40 RUNNING, 4 COMPLETED. Quota full: isaac-lab-l40-06
+  434/440, isaac-lab-l40-07 243/248; wave-2 L1ring2 and L2ring2 (8 GPUs each) still wait.
+- Inbox 19 verification, all eight replacements (logs 08:02-08:09): `code at 44d502bc`, `restored checkpoint
+  from <the frozen SHA of that run>:.../<source campaign>/vunet-<variant>_s73/...`, `resume required; no
+  weights-only initialization`, `resuming from latest.pt`, `NCCL version 2.28.9` (four ranks),
+  `fusion batching: pad_limit=8.0, max_count=32, max_cells=131072`. First reports so far (08:07-08:08): large basic
+  3043 updates (saved 2542), large residual 2652 (2251), large attention 2619 (2218), each with max_epochs 20 and
+  `initialized_from` = its restored checkpoint; the other five report within minutes (a waiter collects them).
+  Update-time measurement after warm-up at a later pass.
+- V9 V8-pair: progress records still at the epoch-5 boundary (29,629 updates, written 07:03 / 07:06); checked again: both RUNNING, report branches still updated every 5 minutes (08:05 / 08:07), logs current
+  (08:09 / 08:11) and showing scene-building (`Grid.from_voxels`) after the epoch-5 validation and full-horizon
+  check (both recorded in report.json). So they are preparing epoch 6; progress.json is only written during
+  training updates. Checked again next pass.
+- Progress: wave 2 at 7-8 epochs done (37k-53k updates), L3face 6, w128/w256 6, L3ring1 5. Wave 1: 12-18 of 20
+  done (L1ring2, L3ring1, no_head at 18), contact_add 11, w128 9, w256 12.
+
 ## 2026-10-10 08:03 UTC: inbox 19 done: the eight V9 U-Net jobs switched to padded batching (code 44d502bc9), each resuming its own checkpoint
 
 - Pulled (0feb4bca). Entry 19 (07:46 UTC): move the eight V9 U-Net jobs to the padded-batching code
@@ -802,7 +820,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 08:03 UTC.
+States as of 2026-10-10 08:10 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
