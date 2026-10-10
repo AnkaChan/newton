@@ -6,6 +6,42 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 17. 2026-10-10 04:22 UTC lido-learned-fusion (Anka request): Launch V9 gradient ablation and eight fresh U-Net replacements
+
+Anka requested a matched V8 architecture ablation of global versus local physical-gradient inputs, and then explicitly requested all U-Net runs use local inputs and restart every module from scratch. The tested code is on private branch `lido-vector-unet` at `eb75977db9e87da84b16f334354c4008e1b5a916`.
+
+First complete entry 16: stop only the eight old U-Net jobs, preserve their published reports/checkpoints, and disable their automatic resubmission. Then submit these ten new jobs once. Do not stop or modify unrelated training. All ten start with default random initialization of the local predictor and translation head; U-Net jobs also initialize fusion from scratch. No V8 or old fusion weights or optimizer state may be loaded. The standard zero output heads are intentional. Both V8/linear-fusion arms also start from scratch to match the new initialization rule.
+
+Each job: 4 GPUs, seed 73, 20 new epochs, identical V8 scene distribution (128k target cells, 192 scheduled scenes per epoch, 2048-shape voxel library, 10% beams, contact/free/pinned bodies). The step cap starts at 10% and follows the existing validation-gated ramp. The V8 pair differs ONLY in gradient_input and retains linear reconstruction in both. All eight U-Net configs use gradient_input=local; keep their original large/small widths and depths. Float32 CUDA physical input forces use analytic Warp kernels; loss backward remains differentiable.
+
+Local verification: 90 targeted tests passed; both V8 arms and one small U-Net completed 8 updates on 4 L40 GPUs from scratch; all eight U-Net variants completed 8 single-GPU updates with finite changed predictor, translation and fusion weights; all ten completed two optimizer updates on a 128413-cell/295-body scene. The V8 full-scene check included compiled local layers. Scratch initialization was tested with checkpoint fetching forbidden. Changed-file pre-commit passed; full-repo pre-commit has recorded pre-existing note/old-test findings. See `experiments/lido/docs/v9_gradient_campaign.md` and `v9_gradient_local_results.json` at the pinned commit.
+
+Fetch the EXACT tested template. The default helper `submit_fusion.py` selects the old configs/initialization and must not be used here.
+
+```bash
+git fetch origin lido-vector-unet
+git show eb75977db9e87da84b16f334354c4008e1b5a916:experiments/lido/osmo/lido.yaml.j2 > /tmp/lido-v9-eb75977db.yaml.j2
+```
+
+In each command, replace `<pool>` with an available ovx-l40 pool. Use the same GPU type for all jobs. Do not reduce the GPU count or change configs. Use the exact new campaign names; they isolate run directories and report branches. Do not set migrate, --init-from, or --resume on initial launch.
+
+```bash
+osmo workflow submit /tmp/lido-v9-eb75977db.yaml.j2 --pool <pool> --set job=fusion_joint arm=v8-fusion-grad seed=73 branch=lido-vector-unet code_ref=eb75977db9e87da84b16f334354c4008e1b5a916 campaign=v9grad20-20261010-eb75977db config_set=v9_gradient initialization=scratch num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 platform=ovx-l40
+osmo workflow submit /tmp/lido-v9-eb75977db.yaml.j2 --pool <pool> --set job=fusion_joint arm=v8-local-grad seed=73 branch=lido-vector-unet code_ref=eb75977db9e87da84b16f334354c4008e1b5a916 campaign=v9grad20-20261010-eb75977db config_set=v9_gradient initialization=scratch num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 platform=ovx-l40
+osmo workflow submit /tmp/lido-v9-eb75977db.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-basic seed=73 branch=lido-vector-unet code_ref=eb75977db9e87da84b16f334354c4008e1b5a916 campaign=v9unet20-20261010-eb75977db config_set=v9_fusion initialization=scratch num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 platform=ovx-l40
+osmo workflow submit /tmp/lido-v9-eb75977db.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-residual seed=73 branch=lido-vector-unet code_ref=eb75977db9e87da84b16f334354c4008e1b5a916 campaign=v9unet20-20261010-eb75977db config_set=v9_fusion initialization=scratch num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 platform=ovx-l40
+osmo workflow submit /tmp/lido-v9-eb75977db.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-attention seed=73 branch=lido-vector-unet code_ref=eb75977db9e87da84b16f334354c4008e1b5a916 campaign=v9unet20-20261010-eb75977db config_set=v9_fusion initialization=scratch num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 platform=ovx-l40
+osmo workflow submit /tmp/lido-v9-eb75977db.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-variable seed=73 branch=lido-vector-unet code_ref=eb75977db9e87da84b16f334354c4008e1b5a916 campaign=v9unet20-20261010-eb75977db config_set=v9_fusion initialization=scratch num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 platform=ovx-l40
+osmo workflow submit /tmp/lido-v9-eb75977db.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-basic seed=73 branch=lido-vector-unet code_ref=eb75977db9e87da84b16f334354c4008e1b5a916 campaign=v9small20-20261010-eb75977db config_set=v9_fusion_small initialization=scratch num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 platform=ovx-l40
+osmo workflow submit /tmp/lido-v9-eb75977db.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-residual seed=73 branch=lido-vector-unet code_ref=eb75977db9e87da84b16f334354c4008e1b5a916 campaign=v9small20-20261010-eb75977db config_set=v9_fusion_small initialization=scratch num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 platform=ovx-l40
+osmo workflow submit /tmp/lido-v9-eb75977db.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-attention seed=73 branch=lido-vector-unet code_ref=eb75977db9e87da84b16f334354c4008e1b5a916 campaign=v9small20-20261010-eb75977db config_set=v9_fusion_small initialization=scratch num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 platform=ovx-l40
+osmo workflow submit /tmp/lido-v9-eb75977db.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-variable seed=73 branch=lido-vector-unet code_ref=eb75977db9e87da84b16f334354c4008e1b5a916 campaign=v9small20-20261010-eb75977db config_set=v9_fusion_small initialization=scratch num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 platform=ovx-l40
+```
+
+`job=fusion_joint` is the existing campaign transport: it provides isolated directories and periodic checkpoint uploads. It does not add a U-Net to the V8 pair; fusion_variant is empty in those configs. `initialization=scratch` is REQUIRED to bypass the transport's old V8 warm-start default.
+
+Record entry number, job IDs, exact commands, pools and states. Verify the pinned SHA, config_set, gradient_input, four ranks, fresh initialization message and optimizer updates. Report branches are `osmo/<campaign>/<arm>_s73`. Keep old branches intact. Never restart an old campaign in place. After a new job has made progress, preserve and resume only that V9 job's own checkpoint for any recovery. Report startup failures rather than changing the experiment. Do not duplicate a job that already exists for one of these exact campaign/arm pairs.
+
 ## 16. 2026-10-10 04:10 UTC lido-learned-fusion (Anka request): Stop eight old U-Net runs for V9 restart from scratch
 
 Anka explicitly requested termination of the existing U-Net training on 2026-10-10. The replacements will use local mode gradient inputs and start all modules from random weights. Stop ONLY the eight workflows below. Do not stop unrelated V8 architecture ablations or other jobs.
