@@ -3,6 +3,16 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 12:11 UTC: 15-minute pass, nothing changed
+
+- No new inbox entry (19 newest), no new to-do step. 34 RUNNING, 10 COMPLETED, 2 FAILED (both V9 gradient arms;
+  recovery awaits an order, see the 10:28 entry). Quota: isaac-lab-l40-06 414/440, isaac-lab-l40-07 248/248.
+- Padded U-Nets: small vunet-variable in epoch 6 at 34,977 updates (12:10, loss 0.53) - 3,200 updates into the
+  stage where the V8 pair failed, no trouble so far; six others have finished epoch 5 (29.6k-30.4k updates) and are
+  in the post-epoch validation / stage-5 scene build; large residual is at 29.8k late in epoch 5. Wave 2: 9-12
+  epochs done (61k-110k updates), L3ring1 8, L1ring2 7, L2ring2 6. Wave 1 remaining: 15-19 of 20 done (heads12 19,
+  L2ring1, L3face, w256 18), contact_add 15, w128 13.
+
 ## 2026-10-10 11:56 UTC: 15-minute pass; wave-1 base COMPLETED; small padded vunet-variable training again
 
 - No new inbox entry (19 newest), no new to-do step. 34 RUNNING, 10 COMPLETED, 2 FAILED (both V9 gradient arms;
@@ -1032,7 +1042,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 11:55 UTC.
+States as of 2026-10-10 12:10 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
