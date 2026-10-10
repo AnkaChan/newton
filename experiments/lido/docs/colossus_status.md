@@ -451,8 +451,8 @@ rest after 5 driver steps. Scene 1 (collision regime) is the more informative ha
 
 | Run | Started (UTC) | Epoch | Updates | Latest batch loss | Per update (s) | Note |
 |---|---|---|---|---|---|---|
-| `L1ring2_s73` | 2026-10-09 17:57 | 9 of 20 | 236,704 at 11:03 (10-10) | 0.56 | 0.19 during training; epochs 6, 7, 8 took 13,471, 12,886, 12,488 s, each with about 1.4 h of pre-roll | epoch 8: loss 0.399, cheap 499 N, full-horizon 106 N, eligible; epoch 7: 81 N (best); epoch 6: 267 N; epoch 9's pre-roll since 07:56; | epoch 4: loss 0.400, cheap metric 1430 N, full-horizon metric 120 N, eligible, 8 of 8 survivors; 0.90 s/update in epoch 1 (stage 0, scene loading on the CPU); torch 2.13.0+cu130 |
-| `L2ring2_s73` | 2026-10-09 17:57 | 10 of 20 | 238,128 at 10:55 (10-10) | 0.32 | 0.19 during training; epochs 6 to 9 took 13,228, 12,797, 12,055, 11,522 s, each with about 1.3 h of pre-roll | epoch 9: loss 0.377, cheap 601 N, full-horizon 218 N, eligible; epoch 8: 123 N; epoch 7: 153 N; epoch 5: 91 N (best); epoch 10's pre-roll since 10:55; GPU memory 117 GB at 11:03; |
+| `L1ring2_s73` | 2026-10-09 17:57 | 10 of 20 | 238,128 at 11:17 (10-10) | 0.39 | 0.19 during training; epochs 6 to 9 took 13,471, 12,886, 12,488, 12,076 s, each with about 1.4 h of pre-roll | epoch 9: loss 0.404, cheap 663 N, full-horizon 120 N, eligible; epoch 8: 106 N; epoch 7: 81 N (best); epoch 10's pre-roll since 11:17; | epoch 4: loss 0.400, cheap metric 1430 N, full-horizon metric 120 N, eligible, 8 of 8 survivors; 0.90 s/update in epoch 1 (stage 0, scene loading on the CPU); torch 2.13.0+cu130 |
+| `L2ring2_s73` | 2026-10-09 17:57 | 10 of 20 | 238,129 at 12:03 (10-10), training again since about 12:00 | 0.37 | 0.19 during training; epochs 6 to 9 took 13,228, 12,797, 12,055, 11,522 s, each with about 1.3 h of pre-roll | epoch 9: loss 0.377, cheap 601 N, full-horizon 218 N, eligible; epoch 8: 123 N; epoch 7: 153 N; epoch 5: 91 N (best); epoch 10's pre-roll since 10:55; GPU memory 117 GB at 11:03; |
 
 Schedule check 08:02 UTC (10-10): epochs 6 to 8 took 3.3 to 3.7 h each; 12 epochs remain, so the runs end around
 2026-10-12 00:00 to 04:00 UTC as warned above.
