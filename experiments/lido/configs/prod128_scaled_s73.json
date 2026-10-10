@@ -244,5 +244,6 @@
   0.1
  ],
  "schedule_start_epoch": 1,
- "translation_mode": "scaled"
+ "translation_mode": "scaled",
+ "gradient_input": "local"
 }

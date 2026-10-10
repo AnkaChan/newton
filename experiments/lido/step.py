@@ -162,6 +162,7 @@ class Step:
         if translation_step_factor < 0.0:
             raise ValueError(f"translation_step_factor must be >= 0 (0 = fixed bound), got {translation_step_factor}")
         self.net = net
+        self.gradient_input = getattr(_unwrap(net), "gradient_input", "fusion")
         self.fusion = fusion or Fusion()
         self.aug = augmenter
         self.noise_prob = noise_prob
@@ -210,7 +211,13 @@ class Step:
         x = batch.x
         m_c, F_c = physics.modes_and_center(x, batch)
         R = frames(F_c.detach().float(), batch.R_ref[batch.cell_obj].float()).to(x.dtype)  # float32 Warp kernel
-        g_m = self.fusion.project_gradient(batch, batch.gX)
+        if self.gradient_input == "local":
+            # Transpose of corner reconstruction: x_k = center + 0.5 sum_v sign[k,v] m_v.
+            # P_modes extracts positions with weight 0.25, so its gradient counterpart is twice that map.
+            g = batch.gX.detach().masked_fill(batch.pinned[:, None], 0.0)
+            g_m = 2.0 * hx.modes(g[batch.cells], batch.hc)
+        else:
+            g_m = self.fusion.project_gradient(batch, batch.gX)
         feats = features(batch, x, R, m_c, F_c, g_m, self.node_features, self.edge_features, self.sender)
         out = self.net(feats, batch.edges, batch.edge_offsets, batch.cell_obj)
         dm_world = torch.einsum("cab,cvb->cva", R, out.step[:, None, None] * out.corr)

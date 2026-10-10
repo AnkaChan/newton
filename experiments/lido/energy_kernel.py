@@ -250,9 +250,9 @@ def elastic_damping_warp(batch, x: torch.Tensor) -> torch.Tensor:
 
 
 def energy_and_grad_warp(batch, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
-    """The fused inference pass: E [O] = elastic + damping + inertia + contact per object and the detached gradient
+    """The fused analytic pass: E [O] = elastic + damping + inertia + contact per object and the detached gradient
     [N,3] with pinned rows zeroed, as `physics.energy_and_grad` returns them (float32 CUDA, no graph on x; the
-    contact pairs in the capacity layout or absent). One zero fill and three launches."""
+    contact pairs compact, padded, or absent). One zero fill and up to three launches."""
     x = x.detach().contiguous()
     N, O = x.shape[0], batch.O
     buf = torch.zeros(3 * N + O, dtype=x.dtype, device=x.device)  # one fill for both accumulators

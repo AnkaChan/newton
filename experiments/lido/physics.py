@@ -136,15 +136,14 @@ def energy(batch, x: Tensor) -> Tensor:
 
 
 def fused_pass_applies(batch, x: Tensor) -> bool:
-    """The fused Warp pass (`energy_kernel.energy_and_grad_warp`) covers float32 CUDA candidates without a graph
-    whose contact pairs are absent or in the capacity layout (the inference path); training keeps autograd."""
+    """The analytic Warp pass covers detached float32 CUDA candidates and both contact layouts."""
     pairs = batch.pairs
     return (
         USE_WARP
         and x.is_cuda
         and x.dtype == torch.float32
         and not x.requires_grad
-        and (pairs is None or pairs.count == 0 or (pairs.padded and _contact.USE_WARP))
+        and (pairs is None or pairs.count == 0 or _contact.USE_WARP)
     )
 
 
@@ -161,6 +160,11 @@ def energy_and_grad(batch, x: Tensor) -> tuple[Tensor, Tensor]:
             (gX,) = torch.autograd.grad(E.sum(), x)
         return E.detach(), gX.masked_fill(batch.pinned[:, None], 0.0)
     E = energy(batch, x)
+    if fused_pass_applies(batch, x.detach()):
+        # Keep the loss graph. Compute input forces analytically, without a reverse autograd traversal.
+        analytic = energy_and_grad_warp_deterministic if DETERMINISTIC else energy_and_grad_warp
+        _, gX = analytic(batch, x.detach())
+        return E, gX
     (gX,) = torch.autograd.grad(E.sum(), x, retain_graph=True)
     return E, gX.detach().masked_fill(batch.pinned[:, None], 0.0)
 

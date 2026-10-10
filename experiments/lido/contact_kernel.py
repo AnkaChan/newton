@@ -1,11 +1,11 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 The Newton Developers
 # SPDX-License-Identifier: Apache-2.0
 
-"""Contact energy of every pair and its analytic gradient in one float32 Warp kernel (the inference path of
-`contact.contact_energy`; the torch `contact.pair_energies` stays the reference and the training path), plus the
+"""Contact energy of every pair and its analytic gradient in one float32 Warp kernel (training and inference;
+the torch `contact.pair_energies` stays the reference), plus the
 mesh-query kernel of the body-body detection (`contact.body_candidates`).
 
-One thread per pair row of the capacity layout (`valid` mask, padded rows do nothing). With sample position
+One thread per compact or capacity pair row (`valid` mask, padded rows do nothing). With sample position
 xs = mean of the 4 face corners, partner normal n, gap = (xs - p) . n, d = r - gap, delta the step displacement,
 vn = n . delta, u = delta - vn n, y = |u| (floored at 1e-12 as the torch path's clamp of |u|^2 at 1e-24):
 
@@ -556,5 +556,5 @@ class ContactEnergy(torch.autograd.Function):
 
 
 def contact_energy_warp(batch, x: Tensor, r_sample: float) -> Tensor:
-    """Contact energy per object [O] through the kernel (float32 CUDA, capacity-layout pairs), differentiable in x."""
+    """Contact energy per object [O] through the kernel (float32 CUDA), differentiable in x."""
     return ContactEnergy.apply(x, batch, batch.pairs, r_sample)

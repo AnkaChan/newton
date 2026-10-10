@@ -35,6 +35,10 @@ class TrainConfig:
     # (every run up to v8); "add" projects it to hidden_dim and adds it to the node encoder's output (Anka, 2026-10-09)
     contact_fusion: str = "concat"
     target_modes: int = 7
+    # V9 (Anka, 2026-10-10): the physical input gradient of the network. "fusion": the corner gradients projected
+    # through the fusion matrix (every run up to the 2026-10-09 ablation); "local": the gradient projected onto the
+    # local modes (2 x P_modes), no projection solve. New configs use "local"; a checkpoint without the key is "fusion".
+    gradient_input: str = "fusion"
     max_step_size: float = 0.05
     step_cap_start: float = 0.1  # the step cap starts at this fraction of max_step_size (Anka, 2026-10-02)
     step_cap_ramp_epochs: int = 8  # ... and reaches max_step_size after this many advancing epochs
@@ -249,6 +253,10 @@ class TrainConfig:
     plateau_min_final_stage_epochs: int = 20
     updates_history_limit: int = 8192
     extra: dict = field(default_factory=dict)
+
+    def __post_init__(self):
+        if self.gradient_input not in ("fusion", "local"):
+            raise ValueError(f"gradient_input must be 'fusion' or 'local', got {self.gradient_input!r}")
 
     @staticmethod
     def from_dict(d: dict) -> TrainConfig:

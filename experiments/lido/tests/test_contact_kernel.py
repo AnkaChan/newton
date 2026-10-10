@@ -4,7 +4,7 @@
 """The Warp contact kernel and the fused inference energy pass against the torch paths: pair energies and
 gradients on random two-object scenes (penetration, approach, tangential slip inside and outside the friction
 band, padded rows), `physics.energy_and_grad` through the fused pass (values, pinned rows, launch count), and
-the dispatch rules that keep the training path on torch autograd."""
+the analytic input gradients and the differentiable training loss."""
 
 import contextlib
 import unittest
@@ -13,7 +13,7 @@ import unittest.mock
 import torch
 from torch.profiler import ProfilerActivity, profile
 
-from experiments.lido import contact, contact_kernel, physics
+from experiments.lido import contact, physics
 from experiments.lido.batch import _empty_pairs
 from experiments.lido.grid import Grid
 from experiments.lido.tests.test_capture import make_batch, random_scene
@@ -144,15 +144,35 @@ class TestContactKernel(unittest.TestCase):
                 grads.append(x.grad)
         self.assertLess(rel_err(grads[0], grads[1]), 1e-4)
 
-    def test_compacted_pairs_stay_on_torch(self):
+    def test_compacted_pairs_match_reference(self):
+        """Use the analytic contact kernel for compact training pairs."""
         b = scene_batch(4, "slip")
         b.pairs = contact.detect(b, b.X, b.V)
         self.assertFalse(b.pairs.padded)
-        with unittest.mock.patch.object(contact_kernel, "launch_contact", side_effect=AssertionError("kernel")):
-            E = contact.contact_energy(b, b.x)
-        self.assertGreater(E.abs().max().item(), 0.0)
-        with torch_paths(contact_only=True):
-            self.assertLess(rel_err(E, contact.contact_energy(b, b.x)), 1e-6)  # index_add atomics: not bitwise
+        self.check(b, "compact")
+
+    def test_training_input_gradient_and_force_are_analytic(self):
+        """Keep loss backward differentiable without autograd for input forces."""
+        b = scene_batch(4, "slip")
+        b.pairs = contact.detect(b, b.X, b.V)
+        with torch_paths():
+            expected_E, expected_g = physics.energy_and_grad(b, b.x)
+            expected_force = contact.contact_force(b, b.x)
+        src = torch.zeros_like(b.x, requires_grad=True)
+        with unittest.mock.patch.object(torch.autograd, "grad", side_effect=AssertionError("input autodiff")):
+            E, g = physics.energy_and_grad(b, b.x + src)
+            force = contact.contact_force(b, b.x)
+        self.assertFalse(g.requires_grad or force.requires_grad)
+        self.assertTrue(E.requires_grad)
+        self.assertLess(rel_err(E, expected_E), 1e-5)
+        self.assertLess(rel_err(g, expected_g), 1e-4)
+        self.assertLess(rel_err(force, expected_force), 1e-4)
+        weights = torch.tensor([2.0, -0.5], device=CUDA)
+        (E * weights).sum().backward()
+        with torch_paths():
+            x = b.x.clone().requires_grad_(True)
+            (physics.energy(b, x) * weights).sum().backward()
+        self.assertLess(rel_err(src.grad, x.grad), 1e-4)
 
 
 @unittest.skipUnless(HAS_CUDA, "needs cuda")
@@ -208,14 +228,13 @@ class TestFusedPass(unittest.TestCase):
         self.assertFalse(physics.fused_pass_applies(b, b.x.clone().requires_grad_(True)))
         self.assertFalse(physics.fused_pass_applies(b, b.x.double()))
         b.pairs = contact.detect(b, b.X, b.V)  # compacted: training layout
-        self.assertFalse(physics.fused_pass_applies(b, b.x))
+        self.assertTrue(physics.fused_pass_applies(b, b.x))
         with torch_paths(contact_only=True):
             b.pairs = contact.detect(b, b.X, b.V, capacity=True)
             self.assertFalse(physics.fused_pass_applies(b, b.x))
 
-    def test_training_route_unchanged(self):
-        """A candidate with a graph takes the autograd route (Warp cells Function, contact Function on padded
-        pairs) and agrees with the torch path."""
+    def test_training_loss_and_input_match_reference(self):
+        """Preserve weighted loss backward and input forces with the analytic input path."""
         b = scene_batch(3, "approach")
         grads = []
         for ctx in (contextlib.nullcontext(), torch_paths()):

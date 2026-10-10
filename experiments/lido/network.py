@@ -266,10 +266,14 @@ class Net(nn.Module):
         translation_layers: int = 2,
         translation_mode: str = "absolute",
         contact_fusion: str = "concat",
+        gradient_input: str = "fusion",
     ):
         super().__init__()
         if contact_fusion not in CONTACT_FUSIONS:
             raise ValueError(f"contact_fusion must be one of {CONTACT_FUSIONS}, got {contact_fusion!r}")
+        if gradient_input not in ("fusion", "local"):
+            raise ValueError(f"gradient_input must be 'fusion' or 'local', got {gradient_input!r}")
+        self.gradient_input = gradient_input  # read by Step: how the input gradient is formed (V9, 2026-10-10)
         if edge_module not in EDGE_MODULES:
             raise ValueError(f"edge_module must be one of {EDGE_MODULES}, got {edge_module!r}")
         if edge_encoder_layers not in (1, 2):
@@ -399,6 +403,7 @@ class Net(nn.Module):
             translation_layers=int(getattr(cfg, "translation_layers", 2)),
             translation_mode=str(getattr(cfg, "translation_mode", "absolute")),
             contact_fusion=str(getattr(cfg, "contact_fusion", "concat")),
+            gradient_input=str(getattr(cfg, "gradient_input", "fusion")),
         )
 
 

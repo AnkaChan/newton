@@ -184,6 +184,12 @@ def train(
         del ck
     if resume:
         ck = torch.load(resume, map_location=device, weights_only=False)
+        saved_gradient = (ck.get("config") or {}).get("gradient_input", "fusion")
+        if saved_gradient != cfg.gradient_input:
+            raise ValueError(
+                f"cannot resume gradient_input {saved_gradient!r} as {cfg.gradient_input!r}; "
+                "use --init-from for a new run with fresh optimizer and history"
+            )
         state, _missing = adapt_state_dict(ck["network_state"], net)
         net.load_state_dict(state)
         opt.load_state_dict(ck["optimizer_state"])

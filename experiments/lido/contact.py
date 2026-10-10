@@ -62,7 +62,7 @@ from . import contact_kernel
 from .structs import Pairs
 
 Tensor = torch.Tensor
-USE_WARP = True  # float32 CUDA contact energy through the Warp kernel when the pairs are in the capacity layout
+USE_WARP = True  # float32 CUDA analytic contact energy and gradient, for compact or padded pairs
 USE_WARP_GEOMETRY = True  # ... and the pair geometry of the tokens, stiffness and penetration (`_geometry`)
 
 R_SAMPLE = 0.5  # sample radius in cell units (r = 0.5 h)
@@ -721,7 +721,7 @@ def contact_energy(batch, x: Tensor) -> Tensor:
     out = torch.zeros(batch.O, dtype=x.dtype, device=x.device)
     if pairs is None or pairs.count == 0:
         return out
-    if USE_WARP and x.is_cuda and x.dtype == torch.float32 and pairs.padded:
+    if USE_WARP and x.is_cuda and x.dtype == torch.float32:
         return contact_kernel.contact_energy_warp(batch, x, R_SAMPLE)
     E_n, E_d, E_f = pair_energies(batch, x, pairs)
     return out.index_add(0, pairs.obj, (E_n + E_d + E_f).masked_fill(~pairs.valid, 0.0))
@@ -730,13 +730,18 @@ def contact_energy(batch, x: Tensor) -> Tensor:
 def contact_force(batch, x: Tensor) -> Tensor:
     """Total contact force per object F_con(x) = -sum_i grad_{x_i} E_con(x) [O,3] (eq. 1.9), detached.
 
-    The gradient is taken with autograd through `contact_energy` (the torch pair energies or the Warp pair kernel);
-    the sum over the object's corners equals the sum over its pairs of -dE/dx_s since each pair's gradient is split
+    Float32 CUDA uses analytic Warp gradients; the reference path uses autograd through `contact_energy`.
+    The sum over the object's corners equals the sum over its pairs of -dE/dx_s since each pair's gradient is split
     equally over the four face corners, plus the reaction of the body pairs in which the object is the partner."""
     pairs = batch.pairs
     out = torch.zeros(batch.O, 3, dtype=x.dtype, device=x.device)
     if pairs is None or pairs.count == 0:
         return out
+    if USE_WARP and x.is_cuda and x.dtype == torch.float32:
+        energy = torch.zeros(batch.O, dtype=x.dtype, device=x.device)
+        g = torch.zeros_like(x)
+        contact_kernel.launch_contact(batch, x.detach().contiguous(), pairs, R_SAMPLE, energy, None, g)
+        return out.index_add_(0, batch.corner_obj, -g)
     with torch.enable_grad():
         xg = x.detach().requires_grad_(True)
         (g,) = torch.autograd.grad(contact_energy(batch, xg).sum(), xg)

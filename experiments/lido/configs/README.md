@@ -9,3 +9,13 @@ Launch: `CUDA_VISIBLE_DEVICES=<gpu> .venv/bin/python -m torch.distributed.run --
 --master_port <port> -m experiments.lido.train --config <config> --run-dir generated/<run>` with
 NCCL_P2P_DISABLE=1 and PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True (see generated/lido_v8_20261006/start.sh
 on ankac-dgxc-4gpu, or experiments/lido/OVERVIEW.md section 4.1).
+
+## The input gradient (`gradient_input`, 2026-10-10)
+
+Anka changed how the network's physical input gradient is formed (her agent's commit eb75977db on the branch
+`lido-vector-unet`, brought to this branch on 2026-10-10). `"fusion"` projects the corner gradients through the
+fusion matrix, as every run up to the 2026-10-09 ablation did; `"local"` projects them onto the local modes
+(2 x P_modes) without the projection solve. On float32 CUDA both now use the analytic Warp forces instead of
+autograd. Rule: every new config sets `"gradient_input": "local"`; the configs of the 2026-10-09 ablation (both
+waves) keep `"fusion"` so the ablation stays comparable, and a checkpoint whose config lacks the key is `"fusion"`.
+The trainer refuses to resume a checkpoint under the other scheme.
