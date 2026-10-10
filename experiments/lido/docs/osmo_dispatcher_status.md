@@ -3,6 +3,17 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 06:12 UTC: 15-minute pass; wave 2 arms 12-14 (w128, w256, L3ring1) submitted
+
+- No new inbox entry (18 newest), no new to-do step. 37 RUNNING, 4 COMPLETED at 06:10. isaac-lab-l40-07 had
+  dropped to 231/248 (17 free; other users' jobs ended), isaac-lab-l40-06 434/440.
+- Inbox 18: the next three arms in order were submitted to isaac-lab-l40-07 at 06:11 UTC: `lido-train-w128-s73-60ep-1`,
+  `lido-train-w256-s73-60ep-1`, `lido-train-L3ring1-s73-60ep-1` (4 GPUs each). 14 of 16 submitted; L1ring2 and
+  L2ring2 (8 GPUs each) wait until a pool has 8 free under quota.
+- Progress (06:03-06:10): V9 v8-fusion-grad epoch 5 (18.0k updates, loss 0.34), v8-local-grad epoch 5 (15.2k,
+  0.16); 16-channel U-Nets epoch 3 (1088-1638, 0.86-0.88); 8-channel U-Nets epoch 3 (1388-1688, 0.59-0.85).
+  Wave 2: eleven arms in epoch 6 (14k-26k updates). Wave 1: 11-16 of 20 done, contact_add 9, w128 7, w256 9.
+
 ## 2026-10-10 05:56 UTC: 15-minute pass, nothing changed
 
 - No new inbox entry (18 newest), no new to-do step. 37 RUNNING, 4 COMPLETED. Quota full: isaac-lab-l40-06
@@ -695,7 +706,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 05:55 UTC.
+States as of 2026-10-10 06:11 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -751,7 +762,10 @@ States as of 2026-10-10 05:55 UTC.
 | lido-train-edge48-s73-60ep-1 | edge48 | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 04:42 UTC |
 | lido-train-L3face-s73-60ep-1 | L3face | 73 | 4 | isaac-lab-l40-06 | FAILED_CANCELED | wave 2; waited 04:56-05:11 UTC for a node, never started; moved to l40-07 |
 | lido-train-L3face-s73-60ep-2 | L3face | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; resubmitted 05:11 UTC after the move, running within a minute |
-| (not yet submitted) | w128, w256, L3ring1 (4 GPUs each); L1ring2, L2ring2 (8 GPUs each) | 73 | 4 / 8 | ovx-l40 pool with room | WAITING FOR QUOTA | wave 2; submitted in this order as quota frees |
+| lido-train-w128-s73-60ep-1 | w128 | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 06:11 UTC |
+| lido-train-w256-s73-60ep-1 | w256 | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 06:11 UTC |
+| lido-train-L3ring1-s73-60ep-1 | L3ring1 | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 06:11 UTC |
+| (not yet submitted) | L1ring2, L2ring2 (8 GPUs each) | 73 | 8 | ovx-l40 pool with 8 free | WAITING FOR QUOTA | wave 2; submitted in this order once a pool has 8 free under quota |
 | lido-fusion_joint-vunet-basic-s73-vuj20-20261009-181ea2204-1 | vunet-basic (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 11; ran 22:52-00:35 UTC, 2 epochs done; replaced (inbox 13) after its epoch-2 checkpoint was saved to assets |
 | lido-fusion_joint-vunet-basic-s73-vuj20speed-20261009-2f6963a5d-1 | vunet-basic (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 13, stopped by inbox 16 at 04:30 UTC (epoch 4; snapshot archived); code 2f6963a5, resumes from epoch 2 / 837 updates (snapshot 3006b0c3, assets a97cba34); submitted 00:35 UTC |
 | lido-fusion_joint-vunet-residual-s73-vuj20-20261009-181ea2204-1 | vunet-residual (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 11; ran 22:54-00:37 UTC, 2 epochs done; replaced (inbox 13) after its epoch-2 checkpoint was saved to assets |
