@@ -3,6 +3,24 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 19:41 UTC: wave-1 L2face COMPLETED - all 17 wave-1 arms are done
+
+- No new inbox entry (20 newest, handled), no new to-do step. 26 RUNNING, 20 COMPLETED, 4 FAILED (all replaced).
+  Quota: isaac-lab-l40-06 396/440, isaac-lab-l40-07 218/248.
+- `lido-train-L2face-s73-3` (wave 1, 2 GPUs, l40-06) COMPLETED: 20 of 20 epochs, 380,569 updates, ran 2026-10-09
+  19:27 to 19:24 UTC today (24.0 hours of epoch time); final report on `osmo/L2face_s73` with `latest.pt` and
+  `best_validation.pt`; last-epoch loss 0.394, best selection epoch 7 (metric 57.6). With it, wave 1 (17 arms at 20
+  epochs, including the four migrated runs and the edge48 resume) is complete; the final wave-1 table is in the
+  Jobs table below (all rows COMPLETED with their report branches). Still running: wave 2 (16 arms, 60 epochs), the
+  eight padded V9 U-Nets and the two V9 gradient resumes.
+- V9 gradient resumes: epoch 6, v8-local-grad 49,680, v8-fusion-grad 69,938 (19:36), ~600 updates per 15 minutes
+  now (late-epoch step cap); no memory records yet.
+- Padded U-Nets: small basic has been in its epoch-7 start for 97 minutes (progress 18:03), longer than the usual
+  60-80; its log is alive (reporter runs every 5 minutes, "nothing to commit" at 19:39, no error lines) - watched.
+  Large basic/residual/attention quiet since 18:46-18:51 (50-55 minutes). The other four train in epoch 7 (small
+  residual 62.9k, small attention 61.4k, large variable 65.7k, small variable 72.8k). No failures. Wave 2: 16-21
+  epochs done (146k-212k updates), L3ring1 13, L1ring2 17, L2ring2 13.
+
 ## 2026-10-10 19:26 UTC: 15-minute pass; wave-1 L2face finished training
 
 - No new inbox entry (20 newest, handled), no new to-do step. 27 RUNNING, 19 COMPLETED, 4 FAILED (all replaced); no
@@ -1450,12 +1468,12 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 19:26 UTC.
+States as of 2026-10-10 19:41 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
 | lido-train-L2face-s73-2 | L2face | 73 | 2 | isaac-lab-l40-06 | FAILED | test job 2; exit 127, image lacked ssh/git/curl |
-| lido-train-L2face-s73-3 | L2face | 73 | 2 | isaac-lab-l40-06 | RUNNING | test job 3 = the L2face arm; training since 19:27 UTC |
+| lido-train-L2face-s73-3 | L2face | 73 | 2 | isaac-lab-l40-06 | COMPLETED | test job 3 = the L2face arm; ran 2026-10-09 19:27 to 2026-10-10 19:24 UTC, 20/20 epochs, 380,569 updates; final report with latest.pt and best_validation.pt on osmo/L2face_s73 |
 | lido-train-L2ring2-s73-1 | L2ring2 | 73 | 8 | isaac-lab-l40s-03 | CANCELED | no 8-GPU node free there; moved |
 | lido-train-L2ring2-s73-2 | L2ring2 | 73 | 8 | isaac-lab-l40-06 | COMPLETED | resubmitted 20:04 UTC on an empty node, platform ovx-l40; finished 20/20 epochs by 15:00 UTC 2026-10-10 (95,321 updates) |
 | lido-train-L1ring2-s73-1 | L1ring2 | 73 | 8 | isaac-lab-l40-06 | COMPLETED | finished 20/20 epochs by 09:35 UTC 2026-10-10 |
