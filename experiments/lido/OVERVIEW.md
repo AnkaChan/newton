@@ -5,6 +5,10 @@ Written 2026-10-08 from the code in `experiments/lido/`, its tests, the design s
 `notes/fusion-integrator-derivation.md`. Every claim below was checked against the code at commit
 `8e982a5a`. Section 7 lists the places where the code and a document disagree.
 
+**Updated 2026-10-10 22:20 UTC.** Section 8 lists every change since 2026-10-09 (new options, a memory fix, the
+ablation waves, the benchmark); section 9 explains how to use the OSMO cluster through the dispatcher agent.
+Sections 1 to 7 describe the v8 code and are still true unless section 8 says otherwise.
+
 Terms used throughout:
 
 - **Cell**: one hexahedral element of a body. **Corner**: a shared mesh vertex. A body is a lattice of unit cells.
@@ -578,3 +582,56 @@ uses `translation_mode scaled`.
   that decision. The code follows the later decision.
 - Spec section 1 lists `nu U[0.2, 0.49]`; the code default is `poissons_ratio_range (0.25, 0.49)` so that
   `lambda >= mu`, `config.py:76`. The spec records the change in section 12.
+
+## 8. Changes since 2026-10-09
+
+All options keep the v8 behaviour by default unless noted; every existing config and checkpoint runs unchanged.
+
+| Date (UTC) | Change | Where | Default and effect |
+|---|---|---|---|
+| 10-09 00:40 | `num_layers`: several identical attention layers; each layer refines the edge code and passes it on (`Layer.forward` returns `(x, e)`). `context_window`: the cell-graph window, "face" (7 edges per interior cell), "ring1" (27, the v8 graph), "ring2" (125). | `config.py`, `network.py`, `grid.py` (`NEIGHBOURHOODS`, `neighbourhood_offsets`, `cell_graph`, `GridCache(device, neighbourhood)`) | 1 layer, "ring1" (v8) |
+| 10-09 02:00 | `continue_failed_jobs`: a failed scene is replaced by a spare pre-rolled scene instead of stalling the other processes; `spare_scene_count` spares per epoch | `runner.py`, `config.py` | off, 0 (the ablation configs set true, 16) |
+| 10-09 02:00 | The evaluation benchmark package: held-out state set with float64 references of LIDO's own fixed point, tier A per-step accuracy, tier B rollouts, stratified cluster bootstrap, scorecard page | `bench/` (`python -m experiments.lido.bench build-states / run / compare / report`), design `docs/benchmark_design_20261008.md`, overview with pilot data `docs/benchmark_overview_20261009.md` and `benchmark_overview_figures.py` | not yet run on the ablation; section 11 of the overview lists ten open issues and the energy skip rule needs a decision |
+| 10-09 23:59 | `contact_fusion`: how the pooled collision vector (17 numbers per cell) joins the node features. "concat" appends it before the node encoder; "add" projects it to the width and adds it to the node encoder's output | `config.py`, `network.py` (`CONTACT_FUSIONS`, `Net.contact_projection`), tests `test_contact_fusion.py` | "concat" (v8) |
+| 10-10 06:30 | `gradient_input`: the network's physical input gradient. "fusion": the corner gradients projected through the fusion matrix; "local": projected onto the local modes (2 x P_modes), no projection solve. On float32 CUDA both now take the analytic Warp forces instead of autograd; the contact kernel accepts compact training pairs; the trainer refuses to resume a checkpoint under the other scheme. Cherry-picked from Anka's fusion branch `lido-vector-unet` (commit eb75977db). | `config.py`, `network.py`, `step.py`, `physics.py`, `contact.py`, `contact_kernel.py`, `energy_kernel.py`, `train.py`, tests `test_gradient_input.py` | "fusion"; a checkpoint without the key is "fusion". Rule (`configs/README.md`): every new config sets "local"; the 2026-10-09 ablation keeps "fusion" |
+| 10-10 09:23 | `grid_cache_grids`: `GridCache` keeps at most this many grids and drops the least recently used. Before, every voxel body's grid stayed on the GPU for the whole run (about 29 MB per 32k-cell grid; 3 GB per epoch on a 1-GPU run), which crashed `heads12`, `scaled` and `edge48` after 16 to 19 epochs. A live batch keeps its own grid, so eviction is safe. | `grid.py` (`DEFAULT_MAX_GRIDS`), `config.py`, `train.py`, test in `test_context_layers.py` | 256. Jobs started before 09:23 UTC on 2026-10-10 run the old code |
+| 10-09 to 10-10 | The ablation campaign: 16 arms at seed 73 in the 24-hour regime (32k cells, 96 scenes per epoch, cosine 1.4e-4 to 1e-6), first wave 20 epochs (complete 2026-10-10 19:26 UTC), second wave 60 epochs (configs `ablation_60ep/`, job tag `60ep`, running). The arm without the learned translation module is `no_head` in wave 1 and `no_translation` in wave 2. | plan `docs/ablation_plan_20261009.md` (with every option tested before the ablation), results `docs/ablation_results_20261010.md`, configs `configs/ablation_8gpu/`, `ablation_60ep/`, `ablation_24h/` | first-wave reading: no architecture choice separates from base; the learned translation module is needed (without it only 56 % of validation rollouts survive); the scaled mode is unstable; a second layer helps a little |
+| 10-09 | Campaign board: `campaign_board.py --runs-dir <dir> --runs-label OSMO` adds a row for every fetched cluster run | `campaign_board.py`, tests `test_campaign_board.py` | page https://ankachen.com/artifacts/lido-ablation-20261009/index.html |
+| 10-10 03:57 | Benchmark CLI: `--set-version` defaults to the harvest's own version (the literal "v1" had mislabelled v2 sets) | `bench/cli.py` | |
+
+Corrections to earlier sections: 2.2 describes one layer and the 27-cell window, which are now options; 3.1's module
+table has new rows for `bench/`, `osmo/` and `campaign_board.py`; 6.2 and 6.3 are superseded by the ablation plan and
+results documents.
+
+## 9. Using the OSMO cluster and its dispatcher
+
+OSMO is NVIDIA's batch system. One job is one container on a GPU node of a pool; for this project one job is one
+training run of one arm at one seed, or one benchmark job. The nodes have no shared file system, so everything a run
+produces comes back through branches of the private repository (`https://github.com/AnkaChan/newton-lido.git`).
+
+Nobody on the development VMs can call the `osmo` client. An agent called the dispatcher runs on Anka's on-premises
+instance inside the NVIDIA network. It reads its orders, submits the jobs, checks them every 15 minutes, resubmits a
+failed job as a resume of its last pushed checkpoint, and records every job id, state and pool usage in
+`docs/osmo_dispatcher_status.md`. Its standing brief is `docs/osmo_dispatcher_brief.md`.
+
+How an agent on this machine gets a job started:
+
+1. Put the config on the branch `ankac/learned-instrinic-solver` first (`configs/<set>/<arm>_s<seed>.json`); the job
+   clones that branch.
+2. Write an order into the dispatcher's inbox and push it:
+   `bash experiments/lido/osmo/order.sh "<title>" "<plain words and the exact osmo submit command>" --push`.
+   The command is
+   `osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set arm=<arm> seed=<seed> platform=ovx-l40 num_gpu=<g> num_cpu=<8g> memory=<32g> [config_set=<set>] [tag=<tag>] [migrate=1] [job=bench]`;
+   `osmo/README.md` section 9 explains each piece (8 cores and 32 GiB per GPU; the dispatcher fills `<pool>` with
+   the pool of that platform that has the most free GPUs; `tag` keeps a repeat of an arm on its own report branch;
+   `migrate=1` resumes a run whose files `osmo/migrate_push.sh` put on the `assets` branch).
+3. The dispatcher runs the command at its next pass and writes the job id into the status file.
+
+How results come back: the job pushes `progress.json`, `report.json`, `epochs.csv`, `config.json` and the last 200
+log lines every 15 minutes to the branch `osmo/<arm>_s<seed>[-<tag>][-migrated]`, and `latest.pt` plus
+`best_validation.pt` with its final push (also after a crash). `bash experiments/lido/osmo/fetch_reports.sh <out-dir> [--checkpoints]`
+copies every report branch into `<out-dir>/<run>/`; the campaign board shows them.
+
+Files: `osmo/lido.yaml.j2` (the job template), `osmo/submit_wave.sh` (prints or runs a whole wave; environment
+variables select the config set, tag, order and GPU counts), `osmo/fetch_reports.sh`, `osmo/migrate_push.sh`,
+`osmo/order.sh`, `osmo/README.md` (the guide), `docs/osmo_dispatcher_{brief,todo,status,inbox}.md`.
