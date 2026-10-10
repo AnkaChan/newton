@@ -3,6 +3,25 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 08:26 UTC: 15-minute pass; inbox 19 complete (all eight first reports verified); first padded-batching rates
+
+- No new inbox entry (19 newest), no new to-do step. 40 RUNNING, 4 COMPLETED. Quota full: isaac-lab-l40-06
+  434/440, isaac-lab-l40-07 243/248; wave-2 L1ring2 and L2ring2 (8 GPUs each) still wait.
+- Inbox 19: the remaining five first reports arrived (08:11-08:13), each with `initialized_from` = its restored
+  checkpoint, max_epochs 20 and a counter above the saved one: large variable 3871 > 3270; small basic 3817 >
+  3266, residual 3779 > 3228, attention 3093 > 2542, variable 5390 > 4689. Entry 19 is complete on all points
+  except the update-time measurement, for which the first numbers follow.
+- Padded batching, update rate from the progress counters (everything included) over the first 10-15 minutes
+  after the resume, against the same job's rate on the previous code (from its last hour): large basic 133/min
+  (was 25), large residual 83 (20), large attention 83 (20), large variable 155 (25); small basic 155 (21),
+  small residual 136 (20), small attention 145 (20), small variable 185 (40). That is 4-7 times more updates per
+  minute on the cluster at the current curriculum stage; not a per-update or epoch-time measurement yet, and the
+  stage changes as the runs advance. Current positions (08:21-08:23): large 3869-5421 updates (epoch 3-4), small
+  4543-7240 (epoch 4), losses 0.33-0.66.
+- V9 V8-pair: still preparing epoch 6 (reports at 08:20 / 08:22, progress record unchanged since 07:03 / 07:06).
+  Wave 2: 7-8 epochs done (37k-59k updates), L3face 6, w128/w256 6, L3ring1 5. Wave 1: 12-19 of 20 done
+  (L3ring1 at 19), contact_add 11, w128 9, w256 12.
+
 ## 2026-10-10 08:12 UTC: 15-minute pass; inbox 19 replacements verified at start-up and on their first reports
 
 - No new inbox entry (19 newest), no new to-do step. 40 RUNNING, 4 COMPLETED. Quota full: isaac-lab-l40-06
@@ -820,7 +839,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 08:10 UTC.
+States as of 2026-10-10 08:25 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
