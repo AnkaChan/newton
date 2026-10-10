@@ -3,6 +3,16 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 03:26 UTC: 15-minute pass; third job finishing: base (migrated) at 20 of 20 epochs
+
+- No new inbox entry (15 newest), no new to-do step. 26 RUNNING, 2 COMPLETED at 03:25; `osmo/base_s73-migrated`
+  already shows completed_epochs 20 / status completed (the job `lido-train-base-s73-3` was still listed RUNNING
+  while pushing its final report; details at the next pass). Pool usage (used/limit): isaac-lab-l40-06 434/440,
+  isaac-lab-l40-07 203/248.
+- Progress (03:19-03:24 UTC): vuj20speed all in epoch 4 (variable 4793 updates, basic 3243, residual 3143,
+  attention 2993; losses 0.24-0.42); vusmall20 all in epoch 4 (variable 5443, basic 3543, residual 3343,
+  attention 2843). Ablation: wave 9-13 of 20 done, contact_add 7, w128 5, w256 5, L2ring1-migrated 18.
+
 ## 2026-10-10 03:11 UTC: 15-minute pass; second job finished: L1face (migrated) COMPLETED, 20 of 20 epochs
 
 - No new inbox entry (15 newest), no new to-do step. `lido-train-L1face-s73-3` (L1face migrated from dgxc-4gpu,
@@ -539,7 +549,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 03:10 UTC.
+States as of 2026-10-10 03:25 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
