@@ -3,6 +3,15 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 02:26 UTC: 15-minute pass, nothing changed
+
+- No new inbox entry (15 newest), no new to-do step. All 28 live jobs RUNNING (w128-s73-2 and w256 since 02:11;
+  their report branches appear with their first 15-minute report). Pool usage (used/limit): isaac-lab-l40-06
+  434/440, isaac-lab-l40-07 216/248.
+- Progress (02:19-02:25 UTC): vuj20speed variable 3293 updates (epoch 4, loss 0.33), basic 2542 (end of epoch 3),
+  residual 2438, attention 2388; vusmall20 variable 3543 (epoch 4), basic 2438, residual 2438, attention 2188.
+  Ablation: wave 8-12 of 20 done, contact_add 6, migrated 16-19.
+
 ## 2026-10-10 02:11 UTC: 15-minute pass; inbox 15 completed: w128 moved to isaac-lab-l40-07, w256 submitted there
 
 - No new inbox entry (15 newest), no new to-do step. 26 RUNNING. isaac-lab-l40-07 dropped to 212/248 (36 GPUs
@@ -491,7 +500,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 02:11 UTC.
+States as of 2026-10-10 02:25 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
