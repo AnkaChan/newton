@@ -3,6 +3,41 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 04:31 UTC: inbox 16 and 17: eight old U-Net jobs stopped and archived, ten V9 from-scratch jobs launched
+
+- Pulled (1b5aa1e7). Entry 16 (04:10 UTC): stop the eight U-Net jobs (vuj20speed and vusmall20), keep their
+  branches and latest published checkpoints, record what is lost. Entry 17 (04:22 UTC): then launch ten V9 jobs
+  from code `lido-vector-unet` at eb75977d with `initialization=scratch` (every module random; no V8 or old
+  fusion weights): the V8 pair `v8-fusion-grad` / `v8-local-grad` (campaign v9grad20-20261010-eb75977db,
+  config_set v9_gradient, gradient_input fusion vs local, no U-Net), four 16-channel U-Nets (v9unet20-20261010-eb75977db,
+  v9_fusion, gradient_input local) and four 8-channel U-Nets (v9small20-20261010-eb75977db, v9_fusion_small).
+  All 4 GPUs, seed 73, 20 epochs, step cap start 0.1.
+- Entry 16 done. Before cancelling, the latest published snapshot of each job was frozen at one branch commit into
+  this agent's scratch archive (`archive16/`, 613 MB; the report branches themselves are untouched and keep the
+  same files). Snapshot commit, live progress and saved checkpoint (the trainer also writes `latest.pt` at ticks
+  inside an epoch, so the saved update count sits between epoch ends):
+
+  | job | branch commit | live progress | saved latest.pt | unsaved updates |
+  |---|---|---|---|---|
+  | vuj20speed basic | af09b3f2 04:21 | epoch 4, 4393 | epoch 3 done, 4240 | 153 |
+  | vuj20speed residual | 06da851b 04:23 | epoch 4, 4243 | epoch 3 done, 4158 | 85 |
+  | vuj20speed attention | 9508248d 04:20 | epoch 4, 3893 | epoch 3 done, 3501 | 392 |
+  | vuj20speed variable | 4a4a1c0b 04:24 | epoch 4, 6193 | epoch 3 done, 6169 | 24 |
+  | vusmall20 basic | 17a20420 04:23 | epoch 4, 4943 | epoch 3 done, 4696 | 247 |
+  | vusmall20 residual | 5c939e23 04:21 | epoch 4, 4793 | epoch 3 done, 4654 | 139 |
+  | vusmall20 attention | e2cfa9c7 04:21 | epoch 4, 4093 | epoch 3 done, 3742 | 351 |
+  | vusmall20 variable | b04bc208 04:21 | epoch 4, 7443 | epoch 3 done, 6679 | 764 |
+
+  Plus the minutes between the snapshot and the cancel. All eight cancelled at 04:30:04-13 UTC. These eight will not
+  be resubmitted (the pass instructions now list them as terminal). The snapshots are archival only.
+- Entry 17 done: template at eb75977d extracted and dry-run (renders `LIDO_INITIALIZATION: scratch`; the script
+  prints "fresh random initialization of every network module" and rejects unknown values); the ten configs
+  checked (gradient_input fusion/local as ordered, widths 16/3 and 8/2, max/schedule 20, step cap 0.1); no such
+  workflow existed. Submitted 04:30-04:31 UTC with the entry's exact commands: v8-fusion-grad and the four
+  16-channel U-Nets in isaac-lab-l40-07; v8-local-grad and the four 8-channel U-Nets in isaac-lab-l40-06.
+  Job ids and states in the Jobs table. Start-up verification (pinned SHA, config_set, fresh-initialization
+  message, four ranks, first updates) from the logs and first reports follows. Handled: entries 0-17.
+
 ## 2026-10-10 04:11 UTC: 15-minute pass, nothing changed
 
 - No new inbox entry (15 newest), no new to-do step. 25 RUNNING, 3 COMPLETED. Pool usage (used/limit):
@@ -576,7 +611,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 04:10 UTC.
+States as of 2026-10-10 04:31 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -602,18 +637,28 @@ States as of 2026-10-10 04:10 UTC.
 | lido-train-no_head-s73-3 | no_head | 73 | 4 | isaac-lab-l40-07 | COMPLETED | migrated from dgxc-4gpu, branch -migrated; resumed 21:04 UTC with 12 epochs kept; finished 20/20 epochs by 02:40 UTC 2026-10-10 |
 | lido-train-<arm>-s74-1 (13 jobs) | all arms | 73 | 58 | l40-06 / l40-07 / l40s-03 | FAILED_CANCELED | cancelled 20:01 UTC, Anka: one seed only |
 | lido-fusion_joint-vunet-attention-s73-vuj20-20261009-181ea2204-1 | vunet-attention (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 11; ran 22:42-00:31 UTC, 2 epochs done; replaced (inbox 13) after its epoch-2 checkpoint was saved to assets |
-| lido-fusion_joint-vunet-attention-s73-vuj20speed-20261009-2f6963a5d-1 | vunet-attention (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 13; code 2f6963a5, resumes from epoch 2 / 837 updates (snapshot 15ddfd30, assets 63c3ed0b); submitted 00:31 UTC, running within a minute |
+| lido-fusion_joint-vunet-attention-s73-vuj20speed-20261009-2f6963a5d-1 | vunet-attention (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 13, stopped by inbox 16 at 04:30 UTC (epoch 4; snapshot archived); code 2f6963a5, resumes from epoch 2 / 837 updates (snapshot 15ddfd30, assets 63c3ed0b); submitted 00:31 UTC, running within a minute |
 | lido-fusion_joint-vunet-variable-s73-vuj20-20261009-181ea2204-1 | vunet-variable (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 11; ran 22:43-00:06 UTC, 2 epochs done; replaced (inbox 13) after its epoch-2 checkpoint was saved to assets |
-| lido-fusion_joint-vunet-variable-s73-vuj20speed-20261009-2f6963a5d-1 | vunet-variable (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 13; code 2f6963a5, resumed from epoch 2 / 837 updates (snapshot d77efaa6, assets ee2fa374); running since 00:08 UTC, resume verified (888 updates at 00:15) |
+| lido-fusion_joint-vunet-variable-s73-vuj20speed-20261009-2f6963a5d-1 | vunet-variable (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 13, stopped by inbox 16 at 04:30 UTC (epoch 4; snapshot archived); code 2f6963a5, resumed from epoch 2 / 837 updates (snapshot d77efaa6, assets ee2fa374); running since 00:08 UTC, resume verified (888 updates at 00:15) |
 | lido-train-w128-s73-1 | w128 | 73 | 4 | isaac-lab-l40-06 | FAILED_CANCELED | inbox 15; waited 00:16-02:10 UTC for a node, never started; moved to l40-07 |
 | lido-train-w128-s73-2 | w128 | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 15; resubmitted 02:11 UTC in the pool with 36 free |
 | lido-train-contact_add-s73-1 | contact_add | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 15; running since 00:16 UTC |
 | lido-train-w256-s73-1 | w256 | 73 | 8 | isaac-lab-l40-07 | RUNNING | inbox 15; submitted 02:11 UTC once the pool had 8 free under quota |
+| lido-fusion_joint-v8-fusion-grad-s73-v9grad20-20261010-eb75977db-1 | v8-fusion-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 17; code eb75977d, scratch init, 20 epochs; submitted 04:30 UTC |
+| lido-fusion_joint-v8-local-grad-s73-v9grad20-20261010-eb75977db-1 | v8-local-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 17; code eb75977d, scratch init, 20 epochs; submitted 04:30 UTC |
+| lido-fusion_joint-vunet-basic-s73-v9unet20-20261010-eb75977db-1 | vunet-basic (v9_fusion, 16 ch, local grad) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 17; code eb75977d, scratch init; submitted 04:30 UTC |
+| lido-fusion_joint-vunet-residual-s73-v9unet20-20261010-eb75977db-1 | vunet-residual (v9_fusion, 16 ch) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 17; code eb75977d, scratch init; submitted 04:30 UTC |
+| lido-fusion_joint-vunet-attention-s73-v9unet20-20261010-eb75977db-1 | vunet-attention (v9_fusion, 16 ch) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 17; code eb75977d, scratch init; submitted 04:30 UTC |
+| lido-fusion_joint-vunet-variable-s73-v9unet20-20261010-eb75977db-1 | vunet-variable (v9_fusion, 16 ch) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 17; code eb75977d, scratch init; submitted 04:30 UTC |
+| lido-fusion_joint-vunet-basic-s73-v9small20-20261010-eb75977db-1 | vunet-basic (v9_fusion_small, 8 ch) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 17; code eb75977d, scratch init; submitted 04:31 UTC |
+| lido-fusion_joint-vunet-residual-s73-v9small20-20261010-eb75977db-1 | vunet-residual (v9_fusion_small, 8 ch) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 17; code eb75977d, scratch init; submitted 04:31 UTC |
+| lido-fusion_joint-vunet-attention-s73-v9small20-20261010-eb75977db-1 | vunet-attention (v9_fusion_small, 8 ch) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 17; code eb75977d, scratch init; submitted 04:31 UTC |
+| lido-fusion_joint-vunet-variable-s73-v9small20-20261010-eb75977db-1 | vunet-variable (v9_fusion_small, 8 ch) | 73 | 4 | isaac-lab-l40-06 | PENDING | inbox 17; code eb75977d, scratch init; submitted 04:31 UTC |
 | lido-fusion_joint-vunet-basic-s73-vuj20-20261009-181ea2204-1 | vunet-basic (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 11; ran 22:52-00:35 UTC, 2 epochs done; replaced (inbox 13) after its epoch-2 checkpoint was saved to assets |
-| lido-fusion_joint-vunet-basic-s73-vuj20speed-20261009-2f6963a5d-1 | vunet-basic (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 13; code 2f6963a5, resumes from epoch 2 / 837 updates (snapshot 3006b0c3, assets a97cba34); submitted 00:35 UTC |
+| lido-fusion_joint-vunet-basic-s73-vuj20speed-20261009-2f6963a5d-1 | vunet-basic (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 13, stopped by inbox 16 at 04:30 UTC (epoch 4; snapshot archived); code 2f6963a5, resumes from epoch 2 / 837 updates (snapshot 3006b0c3, assets a97cba34); submitted 00:35 UTC |
 | lido-fusion_joint-vunet-residual-s73-vuj20-20261009-181ea2204-1 | vunet-residual (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 11; ran 22:54-00:37 UTC, 2 epochs done; replaced (inbox 13) after its epoch-2 checkpoint was saved to assets |
-| lido-fusion_joint-vunet-residual-s73-vuj20speed-20261009-2f6963a5d-1 | vunet-residual (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 13; code 2f6963a5, resumes from epoch 2 / 837 updates (snapshot 9043b0c6, assets c804b2ba); submitted 00:37 UTC |
-| lido-fusion_joint-vunet-basic-s73-vusmall20-20261009-3d1b83882-1 | vunet-basic (fusion_joint_small, 8 ch) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 14; code 3d1b8388, 20 epochs; running since 23:56 UTC |
-| lido-fusion_joint-vunet-residual-s73-vusmall20-20261009-3d1b83882-1 | vunet-residual (fusion_joint_small, 8 ch) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 14; code 3d1b8388, 20 epochs; running since 23:56 UTC |
-| lido-fusion_joint-vunet-attention-s73-vusmall20-20261009-3d1b83882-1 | vunet-attention (fusion_joint_small, 8 ch) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 14; code 3d1b8388, 20 epochs; running since 23:56 UTC |
-| lido-fusion_joint-vunet-variable-s73-vusmall20-20261009-3d1b83882-1 | vunet-variable (fusion_joint_small, 8 ch) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 14; code 3d1b8388, 20 epochs; running since 23:57 UTC |
+| lido-fusion_joint-vunet-residual-s73-vuj20speed-20261009-2f6963a5d-1 | vunet-residual (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 13, stopped by inbox 16 at 04:30 UTC (epoch 4; snapshot archived); code 2f6963a5, resumes from epoch 2 / 837 updates (snapshot 9043b0c6, assets c804b2ba); submitted 00:37 UTC |
+| lido-fusion_joint-vunet-basic-s73-vusmall20-20261009-3d1b83882-1 | vunet-basic (fusion_joint_small, 8 ch) | 73 | 4 | isaac-lab-l40-06 | FAILED_CANCELED | inbox 14, stopped by inbox 16 at 04:30 UTC (epoch 4; snapshot archived); code 3d1b8388, 20 epochs; running since 23:56 UTC |
+| lido-fusion_joint-vunet-residual-s73-vusmall20-20261009-3d1b83882-1 | vunet-residual (fusion_joint_small, 8 ch) | 73 | 4 | isaac-lab-l40-06 | FAILED_CANCELED | inbox 14, stopped by inbox 16 at 04:30 UTC (epoch 4; snapshot archived); code 3d1b8388, 20 epochs; running since 23:56 UTC |
+| lido-fusion_joint-vunet-attention-s73-vusmall20-20261009-3d1b83882-1 | vunet-attention (fusion_joint_small, 8 ch) | 73 | 4 | isaac-lab-l40-06 | FAILED_CANCELED | inbox 14, stopped by inbox 16 at 04:30 UTC (epoch 4; snapshot archived); code 3d1b8388, 20 epochs; running since 23:56 UTC |
+| lido-fusion_joint-vunet-variable-s73-vusmall20-20261009-3d1b83882-1 | vunet-variable (fusion_joint_small, 8 ch) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 14, stopped by inbox 16 at 04:30 UTC (epoch 4; snapshot archived); code 3d1b8388, 20 epochs; running since 23:57 UTC |
