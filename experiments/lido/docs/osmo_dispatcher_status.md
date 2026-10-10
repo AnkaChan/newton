@@ -3,6 +3,19 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 20:11 UTC: 15-minute pass; V9 v8-local-grad resume completed epoch 6 too - both arms past their failure point
+
+- No new inbox entry (20 newest, handled), no new to-do step. 26 RUNNING, 20 COMPLETED, 4 FAILED (all replaced); no
+  state changed. Quota: isaac-lab-l40-06 396/440, isaac-lab-l40-07 218/248.
+- V9 v8-local-grad: epoch 6 completed at 20:02 (the old job died in this epoch at 37,580 updates): 21,181 updates,
+  3.9 hours, loss 0.391 (epoch 5: 0.261), 11 resets / 11 failures (epoch 5: 2), mean force residual 365 N
+  (unchanged); best selection still epoch 5 (metric 71.5); `best_validation.pt` and `latest.pt` on the branch. Like
+  its sibling, no memory records in the report. Both inbox-20 jobs have now completed the epoch that killed the
+  originals, on the bounded-grid-cache code; epoch 7 (first pre-roll epoch) is running on both.
+- Padded U-Nets (20:03-20:09): all eight training in epoch 7 (large attention's epoch-7 start took 80 minutes);
+  large 52.8k-67.8k, small 55.7k-74.0k; no failures. Wave 2: 16-22 epochs done (154k-213k updates), L3ring1 14,
+  L1ring2 17, L2ring2 13.
+
 ## 2026-10-10 19:56 UTC: 15-minute pass; V9 v8-fusion-grad resume completed epoch 6 (past the old failure point)
 
 - No new inbox entry (20 newest, handled), no new to-do step. 26 RUNNING, 20 COMPLETED, 4 FAILED (all replaced); no
@@ -1485,7 +1498,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 19:56 UTC.
+States as of 2026-10-10 20:11 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -1522,7 +1535,7 @@ States as of 2026-10-10 19:56 UTC.
 | lido-fusion_joint-v8-fusion-grad-s73-v9grad20-20261010-eb75977db-1 | v8-fusion-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-07 | FAILED | inbox 17; code eb75977d, scratch init, 20 epochs; ran 04:30-10:14+ UTC, cuDSS ALLOC_FAILED in epoch 6 (49,580 updates), same as v8-local-grad; tick checkpoint at 48,937 on its branch (commit 24218403); resumed by the v9gradmem20 job (inbox 20) |
 | lido-fusion_joint-v8-local-grad-s73-v9grad20-20261010-eb75977db-1 | v8-local-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-06 | FAILED | inbox 17; code eb75977d, scratch init, 20 epochs; ran 04:30-09:01 UTC, cuDSS ALLOC_FAILED in epoch 6 (37,580 updates); epoch-5 checkpoint on its branch (commit dbc29aeb, 29,629 updates); resumed by the v9gradmem20 job (inbox 20) |
 | lido-fusion_joint-v8-fusion-grad-s73-v9gradmem20-20261010-3d0a97e60-1 | v8-fusion-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 20; code 3d0a97e60 (grid cache bounded to 256), resume of report commit 24218403 (epoch 5 + tick, 48,937 updates); submitted 15:59 UTC, training since 17:41 (verified), epoch 6 completed 19:47 |
-| lido-fusion_joint-v8-local-grad-s73-v9gradmem20-20261010-3d0a97e60-1 | v8-local-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 20; code 3d0a97e60 (grid cache bounded to 256), resume of report commit dbc29aeb (epoch 5, 29,629 updates); submitted 15:58 UTC |
+| lido-fusion_joint-v8-local-grad-s73-v9gradmem20-20261010-3d0a97e60-1 | v8-local-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 20; code 3d0a97e60 (grid cache bounded to 256), resume of report commit dbc29aeb (epoch 5, 29,629 updates); submitted 15:58 UTC, training since 18:01 (verified), epoch 6 completed 20:02 |
 | lido-fusion_joint-vunet-basic-s73-v9unet20-20261010-eb75977db-1 | vunet-basic (v9_fusion, 16 ch, local grad) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 17; code eb75977d, scratch init; ran 04:30-07:58/08:01 UTC, replaced by inbox 19 (checkpoint resumed) |
 | lido-fusion_joint-vunet-residual-s73-v9unet20-20261010-eb75977db-1 | vunet-residual (v9_fusion, 16 ch) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 17; code eb75977d, scratch init; ran 04:30-07:58/08:01 UTC, replaced by inbox 19 (checkpoint resumed) |
 | lido-fusion_joint-vunet-attention-s73-v9unet20-20261010-eb75977db-1 | vunet-attention (v9_fusion, 16 ch) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 17; code eb75977d, scratch init; ran 04:30-07:58/08:01 UTC, replaced by inbox 19 (checkpoint resumed) |
