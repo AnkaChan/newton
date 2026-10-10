@@ -363,6 +363,16 @@ full solves, 30 load rounds each) and was skipped. That is the per-state ceiling
 median of the 20 solves is about 190 s, the body-contact states with many load rounds take 25 to 90 minutes.
 Steps 61 and 62, then slots 4 and 5 of scene 1 remain; the build may run until about 06:00 UTC.
 
+Update 03:02 UTC: all 36 candidate solves are done. Final slot tally: **1 kept** (scene 0, step 0), **11 slots
+excluded as skipped**. Scene 1: step 61 `reference_b` 4773 s (another two-start state), step 62 stalled 221 s,
+steps 150 to 152 stalled 76 s, stalled 152 s, converged 85 s, steps 299 to 301 stalled 403, 468, 386 s; all
+skipped. Then phase 3b started at about 02:30: "regimes ['training', 'collision'] exceed the multi-minimum
+threshold; second start on 8 more states", i.e. where the two-start check ran, the two starts disagreed often
+enough that the design asks for a second start on the rest. That is a third finding: on these near-equilibrium
+8k states the float64 reference is not unique to the design's tolerance (the certificate's `multi_minimum`
+flag). 8 more solves at 25 to 90 minutes each are running now (one in progress since 02:30); the manifest
+follows them, likely between 06:00 and 10:00 UTC. Wall time so far: 8.7 hours of one CPU core for two scenes.
+
 Also visible: the `stalled` status is common (6 of 10 solves so far); the states are still used for the skip
 decision only, so it costs nothing here, but a kept `stalled` state would be excluded by the design's
 certificate rule. Worth a look at what stalls stage B on these near-equilibrium states once the set matters. Epochs 1 to 5 of the runs took 0.5, 0.9, 1.0, 2.4 and 7.2
@@ -377,8 +387,8 @@ rest after 5 driver steps. Scene 1 (collision regime) is the more informative ha
 
 | Run | Started (UTC) | Epoch | Updates | Latest batch loss | Per update (s) | Note |
 |---|---|---|---|---|---|---|
-| `L1ring2_s73` | 2026-10-09 17:57 | 7 of 20 | 104,155 at 00:53 (10-10); still in epoch 7's pre-roll at 02:02 | 0.38 | 0.19 during training; epoch 6 took 13,471 s of which about 1.5 h pre-roll | epoch 6: loss 0.438, cheap 931 N, full-horizon 267 N, eligible (epoch 5: 144 N); epoch 7's pre-roll since 00:53; | epoch 4: loss 0.400, cheap metric 1430 N, full-horizon metric 120 N, eligible, 8 of 8 survivors; 0.90 s/update in epoch 1 (stage 0, scene loading on the CPU); torch 2.13.0+cu130 |
-| `L2ring2_s73` | 2026-10-09 17:57 | 7 of 20 | 110,856 at 02:02 (10-10) | 0.35 | 0.19 during training; epoch 6 took 13,228 s of which about 1.3 h pre-roll | epoch 6: loss 0.421, cheap 1465 N, full-horizon 444 N, eligible (epoch 5: 91 N); epoch 7's pre-roll 00:48 to about 01:45, training since; GPU memory 108 GB in use at 02:02 (both runs plus the pilot); |
+| `L1ring2_s73` | 2026-10-09 17:57 | 7 of 20 | 124,656 at 03:02 (10-10) | 0.57 | 0.19 during training; epoch 6 took 13,471 s of which about 1.5 h pre-roll | epoch 6: loss 0.438, cheap 931 N, full-horizon 267 N, eligible (epoch 5: 144 N); epoch 7's pre-roll 00:53 to about 02:12, training since; | epoch 4: loss 0.400, cheap metric 1430 N, full-horizon metric 120 N, eligible, 8 of 8 survivors; 0.90 s/update in epoch 1 (stage 0, scene loading on the CPU); torch 2.13.0+cu130 |
+| `L2ring2_s73` | 2026-10-09 17:57 | 7 of 20 | 132,856 at 03:02 (10-10) | 0.52 | 0.19 during training; epoch 6 took 13,228 s of which about 1.3 h pre-roll | epoch 6: loss 0.421, cheap 1465 N, full-horizon 444 N, eligible (epoch 5: 91 N); epoch 7's pre-roll 00:48 to about 01:45, training since; GPU memory 111 GB in use at 03:02 (both runs plus the pilot); |
 
 **Schedule warning (00:55 UTC, 10-10).** Epochs 1 to 6 took 0.5, 0.9, 1.0, 2.4, 7.2 and 13.4 thousand seconds.
 From epoch 6 on (the growth table's last stage, with the full pre-roll) an epoch costs about 3.7 hours with two
