@@ -3,6 +3,19 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 03:11 UTC: 15-minute pass; second job finished: L1face (migrated) COMPLETED, 20 of 20 epochs
+
+- No new inbox entry (15 newest), no new to-do step. `lido-train-L1face-s73-3` (L1face migrated from dgxc-4gpu,
+  11 epochs there + 9 on the cluster) is COMPLETED; branch `osmo/L1face_s73-migrated` has completed_epochs 20,
+  status completed. 26 RUNNING, 2 COMPLETED. Pool usage (used/limit): isaac-lab-l40-06 434/440, isaac-lab-l40-07
+  203/248 (its 4 GPUs returned). Final report (branch commit 6837e214, 03:03 UTC): `training exited with 0`,
+  438,230 updates, `latest.pt` (24 MB), report.json (60 MB, GitHub size warning again), epochs.csv, config.json.
+  As with no_head: no `best_validation.pt` on the branch, the best selection is epoch 11 (metric 74.6) from the
+  dgxc phase, so that checkpoint exists only on dgxc-4gpu.
+- Progress (03:03-03:07 UTC): vuj20speed all in epoch 4 (variable 4393 updates, loss 0.19; basic 2943, residual
+  2893, attention 2743); vusmall20 all in epoch 4 (variable 4943, basic 3143, residual 2993, attention 2543).
+  Ablation: wave 9-12 of 20 done, contact_add 6, w128 5, w256 5, migrated base 19, L2ring1 17.
+
 ## 2026-10-10 02:56 UTC: 15-minute pass, nothing changed
 
 - No new inbox entry (15 newest), no new to-do step. 27 RUNNING, 1 COMPLETED (no_head-migrated). Pool usage
@@ -526,7 +539,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 02:55 UTC.
+States as of 2026-10-10 03:10 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -548,7 +561,7 @@ States as of 2026-10-10 02:55 UTC.
 | lido-train-{base,L2ring1,L1face,no_head}-s73-2 (4 jobs) | 4 arms | 73 | 16 | l40-06 / l40-07 | FAILED_CANCELED | step 7 migrated jobs, reported to the shared branch; cancelled 21:01 UTC (step 8) |
 | lido-train-base-s73-3 | base | 73 | 4 | isaac-lab-l40-06 | RUNNING | migrated from dgxc-4gpu, branch -migrated; resumed 21:04 UTC with 11 epochs kept, in epoch 12 at 21:34 UTC |
 | lido-train-L2ring1-s73-3 | L2ring1 | 73 | 4 | isaac-lab-l40-06 | RUNNING | migrated from dgxc-4gpu, branch -migrated; resumed 21:04 UTC with 10 epochs kept, in epoch 11 at 21:34 UTC |
-| lido-train-L1face-s73-3 | L1face | 73 | 4 | isaac-lab-l40-07 | RUNNING | migrated from dgxc-4gpu, branch -migrated; resumed 21:04 UTC with 11 epochs kept, in epoch 12 at 21:34 UTC |
+| lido-train-L1face-s73-3 | L1face | 73 | 4 | isaac-lab-l40-07 | COMPLETED | migrated from dgxc-4gpu, branch -migrated; resumed 21:04 UTC with 11 epochs kept; finished 20/20 epochs by 03:10 UTC 2026-10-10 |
 | lido-train-no_head-s73-3 | no_head | 73 | 4 | isaac-lab-l40-07 | COMPLETED | migrated from dgxc-4gpu, branch -migrated; resumed 21:04 UTC with 12 epochs kept; finished 20/20 epochs by 02:40 UTC 2026-10-10 |
 | lido-train-<arm>-s74-1 (13 jobs) | all arms | 73 | 58 | l40-06 / l40-07 / l40s-03 | FAILED_CANCELED | cancelled 20:01 UTC, Anka: one seed only |
 | lido-fusion_joint-vunet-attention-s73-vuj20-20261009-181ea2204-1 | vunet-attention (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 11; ran 22:42-00:31 UTC, 2 epochs done; replaced (inbox 13) after its epoch-2 checkpoint was saved to assets |
