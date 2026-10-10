@@ -3,6 +3,39 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 09:14 UTC: v8-local-grad (V9) FAILED in epoch 6 (cuDSS allocation); L3ring1 (wave 1) COMPLETED; wave-2 L1ring2 and L2ring2 submitted
+
+- No new inbox entry (19 newest), no new to-do step. 38 RUNNING, 5 COMPLETED, 1 FAILED at 09:11. Quota before
+  the new submits: isaac-lab-l40-06 422/440 (18 free), isaac-lab-l40-07 243/248.
+- **FAILED: `lido-fusion_joint-v8-local-grad-s73-v9grad20-20261010-eb75977db-1`** (V9 gradient pair, local
+  input), 09:01:46 UTC, in epoch 6 (curriculum stage 5) after 37,580 updates: rank 0 raised
+  `nvmath.bindings.cudss.cuDSSError: ALLOC_FAILED (2)` (the cuDSS sparse direct solver could not allocate GPU
+  memory) inside the fusion solve (`experiments/lido/fusion.py` `solve` -> `solve_cols` -> `_solver` ->
+  nvmath `direct_solver.plan`/`execute`); the other ranks were then stopped with SIGTERM, `training exited with 1`.
+  The job had trained 4.5 hours.
+  Its final report (branch `osmo/v9grad20-20261010-eb75977db/v8-local-grad_s73`, commit dbc29aeb, 09:01:58)
+  holds `latest.pt` = the end of epoch 5 (29,629 updates; verified: loads, optimizer state 109/109, finite,
+  gradient_input local, 20/20) plus `best_validation.pt`, report/progress/epochs/config; frozen into the scratch
+  archive (`snap_v8local/`). Lost: epoch 6's 7,951 updates (about one hour).
+  **Not resubmitted; question for Anka / the fusion coordinator.** The brief says "resubmit once with the original
+  command", but entry 17 says a V9 recovery must resume that job's own checkpoint and never cold-start, and the
+  original command (`initialization=scratch`) would start over. A resume needs a decision: which template and code
+  (the eb75977d template has no resume-from-report path; the 44d502bc9 one has `initialization=resume
+  resume_ref=dbc29aebf6328d156c37613117049ae9a64070e9 resume_campaign=v9grad20-20261010-eb75977db`, but that is a
+  different code revision and a new campaign name is needed), and whether the failure will recur: it happened at
+  stage 5, the largest scenes, with 4 GPUs (the V8 run itself had 3 GPUs and more memory per rank for the same
+  scenes); `v8-fusion-grad` is at the same stage and still RUNNING (38.7k updates at 09:06), it would show whether
+  the allocation failure is systematic. I resubmit as soon as an inbox entry says how.
+- `lido-train-L3ring1-s73-1` (wave 1, 8 GPUs) COMPLETED: 20 epochs, 95,321 updates, branch `osmo/L3ring1_s73`
+  (commit 7d1a4c69, 08:56) with `latest.pt` and `best_validation.pt` (best epoch 8, metric 76.5). First wave-1
+  finish of a from-scratch run; its 8 GPUs returned to isaac-lab-l40-06.
+- Inbox 18: with 18 free in isaac-lab-l40-06, the two 8-GPU arms were submitted there: `lido-train-L1ring2-s73-60ep-1`
+  (09:12) and `lido-train-L2ring2-s73-60ep-1` (09:14). All 16 wave-2 arms are now submitted; entry 18 complete
+  (states in the Jobs table).
+- V9: v8-fusion-grad epoch 6 (38.7k updates, loss 0.41). Padded U-Nets (09:07-09:09): large 8774-10376 updates
+  (epoch 4-5), small 8848-13195 (epoch 5), losses 0.31-0.51. Wave 2: 7-9 epochs done (37k-67k updates). Wave 1:
+  13-19 of 20 done (L1ring2 and no_head at 19), contact_add 12, w128 10, w256 13.
+
 ## 2026-10-10 08:56 UTC: 15-minute pass, nothing changed
 
 - No new inbox entry (19 newest), no new to-do step. 40 RUNNING, 4 COMPLETED. Quota full: isaac-lab-l40-06
@@ -859,7 +892,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 08:55 UTC.
+States as of 2026-10-10 09:14 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -868,7 +901,7 @@ States as of 2026-10-10 08:55 UTC.
 | lido-train-L2ring2-s73-1 | L2ring2 | 73 | 8 | isaac-lab-l40s-03 | CANCELED | no 8-GPU node free there; moved |
 | lido-train-L2ring2-s73-2 | L2ring2 | 73 | 8 | isaac-lab-l40-06 | RUNNING | resubmitted 20:04 UTC on an empty node, platform ovx-l40; running since 20:04 UTC |
 | lido-train-L1ring2-s73-1 | L1ring2 | 73 | 8 | isaac-lab-l40-06 | RUNNING |  |
-| lido-train-L3ring1-s73-1 | L3ring1 | 73 | 8 | isaac-lab-l40-06 | RUNNING |  |
+| lido-train-L3ring1-s73-1 | L3ring1 | 73 | 8 | isaac-lab-l40-06 | COMPLETED | finished 20/20 epochs by 08:56 UTC 2026-10-10 (95,321 updates), latest.pt and best_validation.pt on the branch |
 | lido-train-L2ring1-s73-1 | L2ring1 | 73 | 4 | isaac-lab-l40-06 | RUNNING |  |
 | lido-train-L3face-s73-1 | L3face | 73 | 4 | isaac-lab-l40-06 | RUNNING |  |
 | lido-train-heads12-s73-1 | heads12 | 73 | 4 | isaac-lab-l40-06 | RUNNING |  |
@@ -893,7 +926,7 @@ States as of 2026-10-10 08:55 UTC.
 | lido-train-contact_add-s73-1 | contact_add | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 15; running since 00:16 UTC |
 | lido-train-w256-s73-1 | w256 | 73 | 8 | isaac-lab-l40-07 | RUNNING | inbox 15; submitted 02:11 UTC once the pool had 8 free under quota |
 | lido-fusion_joint-v8-fusion-grad-s73-v9grad20-20261010-eb75977db-1 | v8-fusion-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 17; code eb75977d, scratch init, 20 epochs; submitted 04:30 UTC |
-| lido-fusion_joint-v8-local-grad-s73-v9grad20-20261010-eb75977db-1 | v8-local-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 17; code eb75977d, scratch init, 20 epochs; submitted 04:30 UTC |
+| lido-fusion_joint-v8-local-grad-s73-v9grad20-20261010-eb75977db-1 | v8-local-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-06 | FAILED | inbox 17; code eb75977d, scratch init, 20 epochs; ran 04:30-09:01 UTC, cuDSS ALLOC_FAILED in epoch 6 (37,580 updates); epoch-5 checkpoint on its branch; recovery awaits an order (see 09:14 entry) |
 | lido-fusion_joint-vunet-basic-s73-v9unet20-20261010-eb75977db-1 | vunet-basic (v9_fusion, 16 ch, local grad) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 17; code eb75977d, scratch init; ran 04:30-07:58/08:01 UTC, replaced by inbox 19 (checkpoint resumed) |
 | lido-fusion_joint-vunet-residual-s73-v9unet20-20261010-eb75977db-1 | vunet-residual (v9_fusion, 16 ch) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 17; code eb75977d, scratch init; ran 04:30-07:58/08:01 UTC, replaced by inbox 19 (checkpoint resumed) |
 | lido-fusion_joint-vunet-attention-s73-v9unet20-20261010-eb75977db-1 | vunet-attention (v9_fusion, 16 ch) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 17; code eb75977d, scratch init; ran 04:30-07:58/08:01 UTC, replaced by inbox 19 (checkpoint resumed) |
@@ -927,7 +960,8 @@ States as of 2026-10-10 08:55 UTC.
 | lido-train-w128-s73-60ep-1 | w128 | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 06:11 UTC |
 | lido-train-w256-s73-60ep-1 | w256 | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 06:11 UTC |
 | lido-train-L3ring1-s73-60ep-1 | L3ring1 | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 06:11 UTC |
-| (not yet submitted) | L1ring2, L2ring2 (8 GPUs each) | 73 | 8 | ovx-l40 pool with 8 free | WAITING FOR QUOTA | wave 2; submitted in this order once a pool has 8 free under quota |
+| lido-train-L1ring2-s73-60ep-1 | L1ring2 | 73 | 8 | isaac-lab-l40-06 | RUNNING | wave 2; submitted 09:12 UTC, running at once |
+| lido-train-L2ring2-s73-60ep-1 | L2ring2 | 73 | 8 | isaac-lab-l40-06 | PENDING | wave 2; submitted 09:14 UTC (10 free of quota, waiting for a node with 8 free GPUs) |
 | lido-fusion_joint-vunet-basic-s73-vuj20-20261009-181ea2204-1 | vunet-basic (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 11; ran 22:52-00:35 UTC, 2 epochs done; replaced (inbox 13) after its epoch-2 checkpoint was saved to assets |
 | lido-fusion_joint-vunet-basic-s73-vuj20speed-20261009-2f6963a5d-1 | vunet-basic (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 13, stopped by inbox 16 at 04:30 UTC (epoch 4; snapshot archived); code 2f6963a5, resumes from epoch 2 / 837 updates (snapshot 3006b0c3, assets a97cba34); submitted 00:35 UTC |
 | lido-fusion_joint-vunet-residual-s73-vuj20-20261009-181ea2204-1 | vunet-residual (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 11; ran 22:54-00:37 UTC, 2 epochs done; replaced (inbox 13) after its epoch-2 checkpoint was saved to assets |
