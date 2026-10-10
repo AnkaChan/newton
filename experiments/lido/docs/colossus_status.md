@@ -353,6 +353,11 @@ placement states. The collision scene's step-0 state (208 pairs, 0.043 cells fro
 of its largest body) is exactly the kind of state the benchmark wants and it is skipped. For the coordinator:
 `ReferenceSettings.skip_energy_floors` is the knob; I have not changed it.
 
+Update 2026-10-10 00:02 UTC: scene 1 slots 1 and 2 exhausted as well (steps 5, 6, 7: 188, 254, 103 s; steps 20,
+21, 22: 110, 119, 123 s; all `stalled`, all skipped). Slot 3 (step 60) is a two-start state and has been in its
+second solve for about 50 minutes (stack: the cuDSS block preconditioner build). Tally: 1 kept, 9 slots
+exhausted; three slots of scene 1 remain.
+
 Also visible: the `stalled` status is common (6 of 10 solves so far); the states are still used for the skip
 decision only, so it costs nothing here, but a kept `stalled` state would be excluded by the design's
 certificate rule. Worth a look at what stalls stage B on these near-equilibrium states once the set matters. Epochs 1 to 5 of the runs took 0.5, 0.9, 1.0, 2.4 and 7.2
@@ -367,8 +372,8 @@ rest after 5 driver steps. Scene 1 (collision regime) is the more informative ha
 
 | Run | Started (UTC) | Epoch | Updates | Latest batch loss | Per update (s) | Note |
 |---|---|---|---|---|---|---|
-| `L1ring2_s73` | 2026-10-09 17:57 | 6 of 20 | 57,506 at 21:08 | 0.40 | 0.17 (20:00 to 21:01); epoch 5 took 7202 s | epoch 5: loss 0.336, cheap metric 1626 N, full-horizon metric 144 N, eligible; epoch 6 began 21:08 with the pre-roll of its 96 scenes (no progress counter moves during it; GPU at 100 %); | epoch 4: loss 0.400, cheap metric 1430 N, full-horizon metric 120 N, eligible, 8 of 8 survivors; 0.90 s/update in epoch 1 (stage 0, scene loading on the CPU); torch 2.13.0+cu130 |
-| `L2ring2_s73` | 2026-10-09 17:57 | 6 of 20 | 57,506 at 21:08 | 0.34 | 0.17 (20:00 to 21:01); epoch 5 took 7197 s | epoch 5: loss 0.338, cheap metric 370 N, full-horizon metric 91 N, eligible; epoch 6 in its pre-roll since 21:08; | epoch 4: loss 0.395, cheap metric 530 N, full-horizon metric 192 N, eligible, 8 of 8 survivors; torch 2.13.0+cu130 |
+| `L1ring2_s73` | 2026-10-09 17:57 | 6 of 20 | 89,957 at 00:02 (10-10) | 0.58 | about 0.19 in epoch 6 so far; epoch 5 took 7202 s | epoch 5: loss 0.336, cheap metric 1626 N, full-horizon metric 144 N, eligible; epoch 6's pre-roll ran 21:08 to about 22:40 (no progress counter moves during a pre-roll), training since; | epoch 4: loss 0.400, cheap metric 1430 N, full-horizon metric 120 N, eligible, 8 of 8 survivors; 0.90 s/update in epoch 1 (stage 0, scene loading on the CPU); torch 2.13.0+cu130 |
+| `L2ring2_s73` | 2026-10-09 17:57 | 6 of 20 | 91,757 at 00:02 (10-10) | 0.18 | about 0.19 in epoch 6 so far; epoch 5 took 7197 s | epoch 5: loss 0.338, cheap metric 370 N, full-horizon metric 91 N, eligible; epoch 6's pre-roll ran 21:08 to about 22:25, training since; GPU memory of both runs plus the pilot 102 GB at 00:02; | epoch 4: loss 0.395, cheap metric 530 N, full-horizon metric 192 N, eligible, 8 of 8 survivors; torch 2.13.0+cu130 |
 
 Per-update times are differences of `progress.json` counters over ten minutes while both runs and the pilot
 share the GPU (GPU at 100 %, 84 GB in use at 20:00). Epochs 1 to 4 took 0.5, 0.9, 1.0 (approx.) and 2.4 thousand
