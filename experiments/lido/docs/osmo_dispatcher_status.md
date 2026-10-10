@@ -3,6 +3,20 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 13:11 UTC: 15-minute pass; wave-1 w256 finishing; six padded U-Nets in epoch 6
+
+- No new inbox entry (19 newest), no new to-do step. 33 RUNNING, 11 COMPLETED, 2 FAILED (both V9 gradient arms;
+  recovery awaits an order, see the 10:28 entry). Quota: isaac-lab-l40-06 410/440, isaac-lab-l40-07 248/248.
+- `w256_s73` (wave 1, 8 GPUs) has its final report (branch commit b3d57b62, 13:04): 20 epochs, 95,321 updates,
+  `latest.pt` and `best_validation.pt` (best epoch 6, metric 79.9); the job was still listed RUNNING while
+  finishing - COMPLETED expected at the next pass.
+- Padded U-Nets: six of eight are training in epoch 6 - large basic (30,930 updates at 13:10), large variable
+  (32,508), small basic (32,904), small residual (34,866), small attention (33,930), small variable (44,777,
+  13,000 updates into stage 5 without the cuDSS failure); large residual (since 12:29) and large attention
+  (since 12:35) are still in the stage-5 transition. Losses 0.37-0.63 on the latest batches. Wave 2: 10-14 epochs
+  done (71k-122k updates), L3ring1 8, L1ring2 8, L2ring2 6. Wave 1 remaining: 15-19 of 20 done (L2ring1 19,
+  L2ring2 and L3face 18), contact_add 16, w128 14.
+
 ## 2026-10-10 12:56 UTC: 15-minute pass; wave-1 heads12 COMPLETED
 
 - No new inbox entry (19 newest), no new to-do step. 33 RUNNING, 11 COMPLETED, 2 FAILED (both V9 gradient arms;
@@ -1082,7 +1096,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 12:55 UTC.
+States as of 2026-10-10 13:10 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
