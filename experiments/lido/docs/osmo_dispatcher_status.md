@@ -3,6 +3,18 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 13:26 UTC: 15-minute pass; wave-1 w256 COMPLETED
+
+- No new inbox entry (19 newest), no new to-do step. 32 RUNNING, 12 COMPLETED, 2 FAILED (both V9 gradient arms;
+  recovery awaits an order, see the 10:28 entry). `lido-train-w256-s73-1` (wave 1, 8 GPUs) COMPLETED (final
+  report 13:04, see the 13:11 entry); its 8 GPUs returned to isaac-lab-l40-07. Quota: isaac-lab-l40-06 410/440,
+  isaac-lab-l40-07 242/248.
+- Padded U-Nets (13:20-13:25): six in epoch 6 - large basic 33.0k updates, large variable 34.9k, small basic
+  34.4k, small residual 37.2k, small attention 36.1k, small variable 46.5k (losses 0.33-0.71); large residual
+  (since 12:29) and large attention (since 12:35) still in the stage-5 transition. Wave 2: 10-14 epochs done
+  (83k-131k updates), L3ring1 9, L1ring2 8, L2ring2 7. Wave 1 remaining: 15-19 of 20 done (L2ring1 and L3face
+  19, L2ring2 18), contact_add 16, w128 14.
+
 ## 2026-10-10 13:11 UTC: 15-minute pass; wave-1 w256 finishing; six padded U-Nets in epoch 6
 
 - No new inbox entry (19 newest), no new to-do step. 33 RUNNING, 11 COMPLETED, 2 FAILED (both V9 gradient arms;
@@ -1096,7 +1108,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 13:10 UTC.
+States as of 2026-10-10 13:25 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -1128,7 +1140,7 @@ States as of 2026-10-10 13:10 UTC.
 | lido-train-w128-s73-1 | w128 | 73 | 4 | isaac-lab-l40-06 | FAILED_CANCELED | inbox 15; waited 00:16-02:10 UTC for a node, never started; moved to l40-07 |
 | lido-train-w128-s73-2 | w128 | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 15; resubmitted 02:11 UTC in the pool with 36 free |
 | lido-train-contact_add-s73-1 | contact_add | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 15; running since 00:16 UTC |
-| lido-train-w256-s73-1 | w256 | 73 | 8 | isaac-lab-l40-07 | RUNNING | inbox 15; submitted 02:11 UTC once the pool had 8 free under quota |
+| lido-train-w256-s73-1 | w256 | 73 | 8 | isaac-lab-l40-07 | COMPLETED | inbox 15; ran 02:11-13:04 UTC, 20/20 epochs (95,321 updates), both checkpoints on the branch |
 | lido-fusion_joint-v8-fusion-grad-s73-v9grad20-20261010-eb75977db-1 | v8-fusion-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-07 | FAILED | inbox 17; code eb75977d, scratch init, 20 epochs; ran 04:30-10:14+ UTC, cuDSS ALLOC_FAILED in epoch 6 (49,580 updates), same as v8-local-grad; tick checkpoint at 48,937 on its branch; recovery awaits an order (see 10:28 entry) |
 | lido-fusion_joint-v8-local-grad-s73-v9grad20-20261010-eb75977db-1 | v8-local-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-06 | FAILED | inbox 17; code eb75977d, scratch init, 20 epochs; ran 04:30-09:01 UTC, cuDSS ALLOC_FAILED in epoch 6 (37,580 updates); epoch-5 checkpoint on its branch; recovery awaits an order (see 09:14 entry) |
 | lido-fusion_joint-vunet-basic-s73-v9unet20-20261010-eb75977db-1 | vunet-basic (v9_fusion, 16 ch, local grad) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 17; code eb75977d, scratch init; ran 04:30-07:58/08:01 UTC, replaced by inbox 19 (checkpoint resumed) |
