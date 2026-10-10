@@ -3,6 +3,19 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 00:36 UTC: inbox 13, variant 3 of 4 switched: vunet-basic now on code 2f6963a5 from its epoch-2 checkpoint
+
+- 00:34:26 UTC: old basic job's report carried its epoch-2 checkpoint (branch commit 3006b0c3; progress
+  completed_epochs 2, 838 updates, in epoch 3). Snapshot frozen (`latest.pt` blob 644ee3da, 25,506,857 bytes).
+  Verified: epoch 2, updates_done 837, optimizer state for all 156 tensors, finite, max/schedule 20/20. Pushed:
+  `assets` commit a97cba34, `migrate/vunet-basic_s73/`, blob == snapshot.
+- 00:35:36-41 UTC back to back: submitted `lido-fusion_joint-vunet-basic-s73-vuj20speed-20261009-2f6963a5d-1` in
+  isaac-lab-l40-07 (entry's exact command), then cancelled `lido-fusion_joint-vunet-basic-s73-vuj20-20261009-181ea2204-1`.
+  Lost: the first minutes of epoch 3. Start-up verification follows from the log and the first report.
+- Attention replacement start-up verified at 00:34: `code at 2f6963a5`, `migrating vunet-attention_s73 from the
+  assets branch`, `resuming from latest.pt`, NCCL (four ranks). Its first report (counter above 837) is awaited.
+- Remaining: residual (at 837 updates since 00:20; its checkpoint is expected on its next report).
+
 ## 2026-10-10 00:32 UTC: inbox 13, variant 2 of 4 switched: vunet-attention now on code 2f6963a5 from its epoch-2 checkpoint
 
 - 00:29:48 UTC: old attention job's report carried its epoch-2 checkpoint (branch commit 15ddfd30; progress
@@ -360,7 +373,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 00:32 UTC.
+States as of 2026-10-10 00:36 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -392,7 +405,8 @@ States as of 2026-10-10 00:32 UTC.
 | lido-train-w128-s73-1 | w128 | 73 | 4 | isaac-lab-l40-06 | PENDING | inbox 15; submitted 00:16 UTC, waiting for a node with 4 free GPUs |
 | lido-train-contact_add-s73-1 | contact_add | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 15; running since 00:16 UTC |
 | (not yet submitted) | w256 | 73 | 8 | ovx-l40 pool with 8 free | WAITING FOR QUOTA | inbox 15; submitted as soon as a pool has 8 free GPUs under quota |
-| lido-fusion_joint-vunet-basic-s73-vuj20-20261009-181ea2204-1 | vunet-basic (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 11; code 181ea220, 20 epochs; running since 22:52 UTC |
+| lido-fusion_joint-vunet-basic-s73-vuj20-20261009-181ea2204-1 | vunet-basic (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 11; ran 22:52-00:35 UTC, 2 epochs done; replaced (inbox 13) after its epoch-2 checkpoint was saved to assets |
+| lido-fusion_joint-vunet-basic-s73-vuj20speed-20261009-2f6963a5d-1 | vunet-basic (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 13; code 2f6963a5, resumes from epoch 2 / 837 updates (snapshot 3006b0c3, assets a97cba34); submitted 00:35 UTC |
 | lido-fusion_joint-vunet-residual-s73-vuj20-20261009-181ea2204-1 | vunet-residual (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 11; code 181ea220, 20 epochs; submitted 22:52 UTC, waited 2 min, running since 22:54 UTC |
 | lido-fusion_joint-vunet-basic-s73-vusmall20-20261009-3d1b83882-1 | vunet-basic (fusion_joint_small, 8 ch) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 14; code 3d1b8388, 20 epochs; running since 23:56 UTC |
 | lido-fusion_joint-vunet-residual-s73-vusmall20-20261009-3d1b83882-1 | vunet-residual (fusion_joint_small, 8 ch) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 14; code 3d1b8388, 20 epochs; running since 23:56 UTC |
