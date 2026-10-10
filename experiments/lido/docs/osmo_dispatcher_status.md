@@ -3,6 +3,19 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 07:41 UTC: 15-minute pass, nothing changed; V9 V8-pair in a long epoch-5 validation
+
+- No new inbox entry (18 newest), no new to-do step. 40 RUNNING, 4 COMPLETED. Quota full: isaac-lab-l40-06
+  434/440, isaac-lab-l40-07 243/248; L1ring2 and L2ring2 (8 GPUs each) still wait.
+- V9 v8-fusion-grad and v8-local-grad: progress records still at 29,629 updates (end of epoch 5, written 07:03 /
+  07:06); checked: both jobs RUNNING, their report branches still receive a report every 5 minutes (last 07:37
+  and 07:40), the logs print continuously (last lines 07:40-07:41), and report.json records epoch 5 as finished
+  (77-79 min). So they are in the post-epoch validation, which does not touch progress.json. Not a problem;
+  checked again next pass.
+- Other progress (07:33-07:40): 16-channel U-Nets epoch 3-4 (2438-3293, 0.72-0.86); 8-channel U-Nets epoch 4
+  (2643-4393, 0.46-0.73). Wave 2: ten arms at 6-7 epochs done (37k-48k updates), L3face 6, w128/w256 5, L3ring1
+  5. Wave 1: 12-18 of 20 done (L3ring1 at 18), contact_add 10, w128 9, w256 11.
+
 ## 2026-10-10 07:26 UTC: 15-minute pass, nothing changed
 
 - No new inbox entry (18 newest), no new to-do step. 40 RUNNING, 4 COMPLETED. Quota full: isaac-lab-l40-06
@@ -752,7 +765,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 07:25 UTC.
+States as of 2026-10-10 07:40 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
