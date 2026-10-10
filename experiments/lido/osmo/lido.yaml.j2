@@ -16,7 +16,7 @@
 # directory lives on the shared file system when one is mounted, so a restarted job resumes from its checkpoint.
 
 workflow:
-  name: lido-{{ job }}-{{ arm }}-s{{ seed }}
+  name: lido-{{ job }}-{{ arm }}-s{{ seed }}{{ ('-' + tag) if tag else '' }}
   resources:
     default:
       gpu: {{ num_gpu }}
@@ -46,6 +46,7 @@ workflow:
         LIDO_EXTRA_ARGS: "{{ args }}"
         LIDO_CONFIG_SET: "{{ config_set }}"
         LIDO_MIGRATE: "{{ migrate }}"
+        LIDO_TAG: "{{ tag }}"
         NCCL_P2P_DISABLE: "1"
         NCCL_DEBUG: WARN
         TORCH_NCCL_ASYNC_ERROR_HANDLING: "1"
@@ -111,9 +112,10 @@ workflow:
           RUN="${ROOT}/runs/${LIDO_ARM}_s${LIDO_SEED}"
           CONFIG="experiments/lido/configs/${LIDO_CONFIG_SET}/${LIDO_ARM}_s${LIDO_SEED}.json"
           mkdir -p "${RUN}/logs"
-          REPORT_BRANCH="osmo/${LIDO_ARM}_s${LIDO_SEED}${LIDO_MIGRATE:+-migrated}"  # a migrated run reports to its own branch
+          # a tagged run (a second wave of the same arm) and a migrated run report to their own branches
+          REPORT_BRANCH="osmo/${LIDO_ARM}_s${LIDO_SEED}${LIDO_TAG:+-$LIDO_TAG}${LIDO_MIGRATE:+-migrated}"
           report() {  # copy the small report files into the repository and push them to this job's branch
-            local dst="experiments/lido/docs/osmo_runs/${LIDO_ARM}_s${LIDO_SEED}${LIDO_MIGRATE:+-migrated}"
+            local dst="experiments/lido/docs/osmo_runs/${LIDO_ARM}_s${LIDO_SEED}${LIDO_TAG:+-$LIDO_TAG}${LIDO_MIGRATE:+-migrated}"
             mkdir -p "${dst}"
             for f in progress.json report.json epochs.csv failure.json config.json; do [ -f "${RUN}/$f" ] && cp "${RUN}/$f" "${dst}/"; done
             tail -n 200 "${RUN}/logs/train.log" > "${dst}/train_tail.log" 2>/dev/null || true
@@ -175,3 +177,4 @@ default-values:
   args: ""
   config_set: ablation_8gpu
   migrate: ""
+  tag: ""

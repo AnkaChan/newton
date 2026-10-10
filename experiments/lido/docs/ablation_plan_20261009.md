@@ -105,6 +105,25 @@ accuracy in every table; a cheaper arm that ties the baseline is a win.
 - A campaign overview page that lists every run with epoch, loss, validation metric and cost is the coordinator's
   task for 2026-10-10.
 
+## Wave 2: the same arms with 60 epochs (Anka, 2026-10-10 04:30 UTC)
+
+Anka: "maybe 20 epochs are not enough". A 4-GPU run makes about 9,000 updates per epoch (a 1-GPU run 37,000), so
+the first wave tests the arms at about 180,000 updates, and the 8-GPU arms at 90,000; the 1-GPU runs at 19 epochs
+still improve. The second wave runs every arm again from scratch with one cosine schedule over 60 epochs
+(`max_epochs` 60, `schedule_epochs` 60, everything else as the first wave): about 540,000 updates per 4-GPU arm,
+about 17 hours each. The first wave stays as the short-budget result; the second wave is the real one.
+
+- Configs: `experiments/lido/configs/ablation_60ep/<arm>_s73.json`. The arm without the learned translation module
+  is named `no_translation` here (it was `no_head` in the first wave, a name that reads as "no attention heads").
+- Jobs: `tag=60ep`, so the report branches are `osmo/<arm>_s73-60ep` and the job names end in `-60ep`.
+- GPUs: 4 for every arm, including the 2-GPU arms of the first wave, so that all arms make the same number of
+  updates per epoch; 8 only for `L1ring2` and `L2ring2`, whose update costs 3.5 and 7 times the base (at 4 GPUs
+  they would take 60 hours and 5 days). 14 x 4 + 2 x 8 = 72 GPUs.
+- Order, as GPUs come free from the first wave: base, no_translation, L2ring1, contact_add, heads12, L2face, L1face,
+  scaled, nopenalty, edge48, L3face, w128, w256, L3ring1, L1ring2, L2ring2.
+- Command list: `LIDO_CONFIG_SET=ablation_60ep LIDO_TAG=60ep LIDO_ORDER="..." LIDO_GPUS="..." bash experiments/lido/osmo/submit_wave.sh ovx-l40 ovx-l40`
+  (the exact line is in the dispatcher's inbox entry).
+
 ## Options tested before the 2026-10-09 ablation
 
 Compiled 2026-10-10 00:20 UTC by a research agent from the design spec, the config comments, the configs, the run

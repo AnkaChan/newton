@@ -68,6 +68,7 @@ OSMO reads a workflow file; ours is a Jinja template (the `.j2` suffix keeps the
 | `config_set` | `ablation_8gpu` | the config directory: the 24-hour regime plus `continue_failed_jobs` and 16 spare scenes |
 | `args` | empty | extra trainer or benchmark arguments, appended to the command line |
 | `migrate` | empty | `1`: continue a run migrated from another machine (section 6) |
+| `tag` | empty | a suffix for a repeat of an arm: `-<tag>` on the job name and the report branch (second wave: `60ep`) |
 | `report_minutes` | `15` | minutes between report pushes |
 | `cache_user`, `master_port` | `ankac`, `29500` | the shared file system path (`/mnt/amlfs-*/home/<user>`, not mounted on the L40 nodes) and the port of the training processes |
 
@@ -98,6 +99,13 @@ arms get 8, the middle ones 4, the cheap ones 2, with 8 CPU cores and 32 GiB per
 
     bash experiments/lido/osmo/submit_wave.sh ovx-l40 ovx-l40s           # print the 13 commands
     bash experiments/lido/osmo/submit_wave.sh ovx-l40 ovx-l40s --go      # run them
+
+A repeat of the arms with other settings is a second wave: give the script the config directory, a tag and, when
+they differ, the order and the GPU counts through environment variables (header of `submit_wave.sh`). The tag goes
+to the job as `tag=<tag>`, which appends `-<tag>` to the job name and to the report branch, so the second wave never
+overwrites the first (the 60-epoch wave of 2026-10-10 uses `tag=60ep`, branches `osmo/<arm>_s73-60ep`):
+
+    LIDO_CONFIG_SET=ablation_60ep LIDO_TAG=60ep LIDO_ORDER="base no_translation ..." LIDO_GPUS="L1ring2=8 L2ring2=8" bash experiments/lido/osmo/submit_wave.sh ovx-l40 ovx-l40
 
 One job by hand, for example a 2-GPU run of the L2face arm with the pool named:
 
