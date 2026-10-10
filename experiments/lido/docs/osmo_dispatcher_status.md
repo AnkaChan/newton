@@ -3,6 +3,25 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 00:56 UTC: 15-minute pass; all four replacements verified resumed; speed holding at about 2.6-3.6 s per update
+
+- No new inbox entry (15 newest), no new to-do step. 27 live jobs: 26 RUNNING, `lido-train-w128-s73-1` PENDING
+  since 00:16 (39 min) in isaac-lab-l40-06: no node with 4 free GPUs; isaac-lab-l40-07 has 2 free, so no pool to
+  move it to. Pool usage (used/limit): l40-06 434/440, l40-07 246/248.
+- Inbox 13, last verifications: residual replacement start-up (00:39-00:41): `code at 2f6963a5`, `migrating
+  vunet-residual_s73 from the assets branch`, `resuming from latest.pt`, NCCL. First reports: basic (00:43) and
+  residual (00:45) both `initialized_from` the migrated checkpoint, completed_epochs 2, 888 updates in epoch 3,
+  max_epochs 20. So all four replacements resumed correctly with the 20-epoch schedule in force.
+- Update time on the new code, from the progress counters (everything included: reductions, scene loading,
+  reports), epoch 3 = curriculum stage 2: variable 2.6 s/update (1388 -> 1688 in 13 min), basic 3.3 s, attention
+  3.6 s, residual 3.6 s. Old code at stage 1, per-update records: medians variable 3.4 s, basic 4.8, attention 5.2,
+  residual 5.5 (means 4.6-6.5). Stage 2 does more work per update than stage 1, so the new code is at least
+  21-35 % faster per update here, in line with the entry's 21-26 % local measurement. The new jobs have not yet
+  appended their own per-update records (written at epoch end); a like-for-like table follows then.
+- Progress: vuj20speed variable 1688 updates (epoch 3, loss 0.63), attention 1138 (0.58), basic 1088 (0.53),
+  residual 988 (0.74). vusmall20 variable 1088 (epoch 3, 0.52), basic 837 (end of epoch 2, 0.46), residual 778
+  (0.67), attention 678 (0.72). Ablation unchanged from 00:40 (wave 7-10 of 20 done, migrated 14-17).
+
 ## 2026-10-10 00:41 UTC: 15-minute pass; replacements verified (attention, basic); first speed indication
 
 - No new inbox entry (15 newest), no new to-do step. 27 live jobs: 26 RUNNING, `lido-train-w128-s73-1` PENDING
@@ -408,7 +427,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 00:40 UTC.
+States as of 2026-10-10 00:55 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
