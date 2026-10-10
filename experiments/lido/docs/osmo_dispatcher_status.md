@@ -3,6 +3,18 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 00:26 UTC: 15-minute pass; variable replacement verified resumed; three old fusion jobs at the epoch-2 boundary
+
+- No new inbox entry (15 is the newest), no new to-do step. 27 live jobs: 26 RUNNING, `lido-train-w128-s73-1`
+  PENDING since 00:16 in isaac-lab-l40-06 (6 GPUs of quota free there but no node with 4 free; isaac-lab-l40-07 has
+  2 free, so no pool to move it to; it waits). Pool usage (used/limit): l40-06 434/440, l40-07 246/248.
+- Inbox 13, variable replacement verified from its first report (00:15 UTC): `initialized_from` = the migrated
+  `latest.pt`, completed_epochs 2, progress 888 updates in epoch 3 (51 past the saved 837), max_epochs 20, loss
+  0.77. The resume carried network, optimizer and the epoch counter; the 20-epoch schedule is in force.
+- The other three old fusion jobs all reached 837 updates (end of epoch 2) at 00:16-00:20 UTC; their epoch-2
+  checkpoints land with the next 5-minute report and the watcher reports each. Then: snapshot, verify, push to
+  assets, submit replacement + cancel old, as for variable.
+
 ## 2026-10-10 00:17 UTC: 15-minute pass; inbox 15 (w128, contact_add submitted; w256 waits for 8 free); verifications
 
 - Pulled (012a2657 + upstream). Entry 15 (23:59 UTC, coordinator): three new ablation arms. Configs present
@@ -335,7 +347,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 00:17 UTC.
+States as of 2026-10-10 00:25 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -362,7 +374,7 @@ States as of 2026-10-10 00:17 UTC.
 | lido-train-<arm>-s74-1 (13 jobs) | all arms | 73 | 58 | l40-06 / l40-07 / l40s-03 | FAILED_CANCELED | cancelled 20:01 UTC, Anka: one seed only |
 | lido-fusion_joint-vunet-attention-s73-vuj20-20261009-181ea2204-1 | vunet-attention (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 11; code 181ea220, 20 epochs; running since 22:42 UTC |
 | lido-fusion_joint-vunet-variable-s73-vuj20-20261009-181ea2204-1 | vunet-variable (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 11; ran 22:43-00:06 UTC, 2 epochs done; replaced (inbox 13) after its epoch-2 checkpoint was saved to assets |
-| lido-fusion_joint-vunet-variable-s73-vuj20speed-20261009-2f6963a5d-1 | vunet-variable (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 13; code 2f6963a5, resumed from epoch 2 / 837 updates (snapshot d77efaa6, assets ee2fa374); running since 00:08 UTC |
+| lido-fusion_joint-vunet-variable-s73-vuj20speed-20261009-2f6963a5d-1 | vunet-variable (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 13; code 2f6963a5, resumed from epoch 2 / 837 updates (snapshot d77efaa6, assets ee2fa374); running since 00:08 UTC, resume verified (888 updates at 00:15) |
 | lido-train-w128-s73-1 | w128 | 73 | 4 | isaac-lab-l40-06 | PENDING | inbox 15; submitted 00:16 UTC, waiting for a node with 4 free GPUs |
 | lido-train-contact_add-s73-1 | contact_add | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 15; running since 00:16 UTC |
 | (not yet submitted) | w256 | 73 | 8 | ovx-l40 pool with 8 free | WAITING FOR QUOTA | inbox 15; submitted as soon as a pool has 8 free GPUs under quota |
