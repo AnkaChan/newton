@@ -412,6 +412,31 @@ Counts: kept 1, skipped 11; statuses converged 2, converged_loose 1, stalled 8, 
     per worker, so the OSMO build needs many GPUs *and* a per-state budget, or the launch-bound reference
     solver made batch-friendlier (it uses one CPU core per solve).
 
+**`run`, `compare`, `report` done (04:35 UTC)**, all exit 0, on `v8/epoch_0016.pt` against the 12-state set with
+`--quick`:
+
+| Stage | Result | Wall |
+|---|---|---|
+| manifest hash check | passed (12 files) | |
+| drift guard (float64 re-check of every `Phi*`) | passed, 12 checked, max relative drift 8e-18 | 21 s |
+| tier A, passes A1 (cleared history) and A2 (driver history) | 24 rows; headline `S` -0.105 on the one kept state (digits above floor 4.69, no wall crossings, no failures); the 11 skipped states are scored but excluded | 36 s |
+| tier B, 8k rollouts, 300 steps x 8 queries, 12 scenes (4 training, 4 collision, 4 pinned) | **11 of 12 survived**; scene 4 (collision) failed by penetration at step 134; momentum drift 4.9e-5; 165 to 195 s per surviving scene | 1994 s |
+| `compare` (bootstrap, ranking) | ranking `['v8/epoch_0016']`, checkpoint **not eligible** (a rollout failed) | |
+| `report` | `index.html` built | |
+| whole `run` | | 2051 s |
+
+Deliverables committed under `experiments/lido/docs/benchmark_runs/pilot_gb300_20261009/`: `benchmark.json`
+(100 KB), `manifest.json` of the state set (35 KB), `index.html` (10 KB), `run.log` (9 KB). No state records.
+Flags recorded in `benchmark.json`: `DETERMINISTIC true`, compile mode `max-autotune-no-cudagraphs`, solver
+`auto`, translation `run`, `quick true`. So every GPU path of `bench/` ran on the GB300: harvest, cuDSS block
+preconditioner, float64 reference, record writer, manifest, drift guard, tier A restore and scoring, tier B
+rollouts, statistics, page. What did not run: the 32k and 128k rollouts (`--quick`), tier D, the `--repeat-first`
+repeats, and a second checkpoint (entry 6 named `epoch_0016` only).
+
+Pilot cost summary for the OSMO planning: harvest of 2 scenes 405 s; 36 reference solves 23,000 s (median
+190 s, mean 640 s, max 5490 s); second-start escalation 8 solves 5,000 s; drift guard 21 s; tier A 36 s; tier B
+8k 1994 s. The reference phase is 1 CPU core per worker and launch-bound; the GPU is nearly idle during it.
+
 Also visible: the `stalled` status is common (8 of 12 kept records, 20 of 36 solves); the states are still used for the skip
 decision only, so it costs nothing here, but a kept `stalled` state would be excluded by the design's
 certificate rule. Worth a look at what stalls stage B on these near-equilibrium states once the set matters. Epochs 1 to 5 of the runs took 0.5, 0.9, 1.0, 2.4 and 7.2
