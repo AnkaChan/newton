@@ -7,7 +7,8 @@ Written 2026-10-08 from the code in `experiments/lido/`, its tests, the design s
 
 **Updated 2026-10-10 22:20 UTC.** Section 8 lists every change since 2026-10-09 (new options, a memory fix, the
 ablation waves, the benchmark); section 9 explains how to use the OSMO cluster through the dispatcher agent.
-Sections 1 to 7 describe the v8 code and are still true unless section 8 says otherwise.
+Sections 1 to 7 describe the v8 code and are still true unless section 8 says otherwise. Section 10 describes the
+evaluation benchmark.
 
 Terms used throughout:
 
@@ -635,3 +636,65 @@ copies every report branch into `<out-dir>/<run>/`; the campaign board shows the
 Files: `osmo/lido.yaml.j2` (the job template), `osmo/submit_wave.sh` (prints or runs a whole wave; environment
 variables select the config set, tag, order and GPU counts), `osmo/fetch_reports.sh`, `osmo/migrate_push.sh`,
 `osmo/order.sh`, `osmo/README.md` (the guide), `docs/osmo_dispatcher_{brief,todo,status,inbox}.md`.
+
+## 10. The evaluation benchmark (`bench/`)
+
+The benchmark is the final judgement of a trained network; it runs after training, not during it (Anka,
+2026-10-08). Design: `docs/benchmark_design_20261008.md`. Overview with pilot data and figures:
+`docs/benchmark_overview_20261009.md` and https://ankachen.com/artifacts/lido-benchmark-overview-20261009/index.html.
+
+**What it measures.** How close one physical step gets to the exact answer. The exact answer of a state is LIDO's
+own fixed point: the point where the float64 gradient of the frozen-load energy vanishes on the tangent space of the
+active contact pairs, with the friction load lagged as the float32 code computes it (decision 3). It is not the
+plain minimiser of `physics.energy`, which jumps at contact distance zero.
+
+**The state set** (`bench/scene_sets.py`, `bench/states.py`): 32 held-out scenes from seed 20261008 (the trainer
+uses seed 73), in three size classes, 8k, 32k and 128k cells (12, 12 and 8 scenes), and three regimes, training,
+collision and pinned. Each scene is rolled by one of two driver checkpoints; the step starts at steps 0, 5, 20, 60,
+150 and 299 are captured, 192 slots, with two spare steps per slot. A captured state is kept only when the step has
+something left to solve:
+
+| Rule | Threshold | Meaning |
+|---|---|---|
+| position rule | RMS of the start candidate's distance to the answer below 1e-3 cells | the start already sits on the answer |
+| energy rule | energy left to remove below 100 times the largest body's loss floor | nothing to remove |
+
+A state is also excluded when its reference is not trusted (`reference_b`, or two starts disagree). The pilot of
+2026-10-09 showed the energy rule skipping 16 of 18 settled 8k states that passed the position rule; the threshold
+is an open decision for Anka.
+
+**The reference solver** (`bench/reference.py`) works in float64 on an exact twin of the float32 batch: load rounds
+with Anderson mixing, stage A L-BFGS, stage B active-set Newton with PCG and a cuDSS factor as preconditioner.
+Tolerances: projected residual 1e-8 relative, working set stable for 2 iterations, load change below 1e-6 (1e-4
+accepted after 30 rounds, status `converged_loose`). One reference costs 1 to 30 minutes of one GPU.
+
+**Tier A, per-step accuracy** (`bench/tier_states.py`): from every state, 8 queries in float64, deterministic.
+Headline: the position ratio `rho_K` = RMS error after K queries over RMS error before, clipped to [floor, 10];
+co-headline: the unsolved energy fraction; secondary: residual ratio, regression and wall-crossing flags. A ratio
+of 0.1 means one digit of the error removed. Two passes: cleared history (headline, fair to every network) and
+driver history.
+
+**Tier B, rollouts** (`bench/tier_rollout.py`): the 32 scenes rolled 300 steps with the run's own translation;
+survival (finite energy, no blow-up, penetration below the reset radius), residual, penetration, inverted cells.
+
+**Statistics** (`bench/stats.py`): per state `log10 rho_8`; per size class the mean, then the mean of the three
+classes; the page shows the geometric mean ratio. Confidence intervals: stratified cluster bootstrap over scenes
+(the states of one scene are correlated), 10,000 draws, BCa at 95 %. Pairs of checkpoints: paired difference with
+its interval, win rate, exact sign test over the 32 scenes, Holm correction against the leader. The repeatability
+floor `R` is the spread of three repeats of the first checkpoint; a difference below `R` is a tie.
+
+**Ranking** (`stats.rank_checkpoints`): eligible when every rollout survived with penetration below the reset
+radius; among eligible checkpoints ascending headline; tied with the leader when the interval contains 0 or the
+difference is below `R`.
+
+**How to run** (`python -m experiments.lido.bench <subcommand>`): `build-states --scenes ... --config <run config>
+--drivers <ckpt> <ckpt>` harvests and solves the references into a set directory; `run --set <dir> --checkpoints
+...` scores checkpoints, then `compare` and `report` build `benchmark.json` and `index.html`. 82 CPU tests
+(`tests/test_bench_*.py`). The full set costs about 70 to 100 GPU-hours of references; the plan is one 8-GPU OSMO
+job (`job=bench`), then scoring the 16 pairs of first-wave checkpoints (final and best, collected under
+`generated/ablation_20261009/checkpoints/`).
+
+**Status 2026-10-10.** Pilot done (3 scenes at 8k, 48 references, 2 states kept). Not yet run on the ablation. Open
+before the full build: the energy rule, and the ten code issues of the overview's section 11 (a silent build
+failure on a twin-check error, `stalled` references below the tolerance, the two-start check, a false driver-split
+warning, penetration measured at two moments, and smaller ones).
