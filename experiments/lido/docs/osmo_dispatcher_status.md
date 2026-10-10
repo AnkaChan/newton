@@ -3,6 +3,25 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 15:26 UTC: 15-minute pass; edge48 resume started from its checkpoint
+
+- No new inbox entry (19 newest), no new to-do step. 29 RUNNING, 15 COMPLETED, 3 FAILED (the two V9 gradient arms
+  awaiting an order; edge48 run 1, resumed). Quota: isaac-lab-l40-06 394/440, isaac-lab-l40-07 226/248.
+- `lido-train-edge48-s73-2` (the edge48 resume): start-up took 10 minutes (image, apt, uv), then `migrating
+  edge48_s73 from the assets branch`, `resuming from latest.pt`, NCCL (two ranks) at 15:24. Its first report (branch
+  `osmo/edge48_s73-migrated`, counter above 315,911) is awaited. Note for the coordinator: the resume runs the branch
+  head's code (33567dcb9) while run 1 ran d9b3de28; between them the training code changed in two commits -
+  f545bb19 "bound the grid cache (least recently used), fix the GPU memory growth" (`train.py`, `grid_cache_grids`,
+  default 256) and 60e4222c "gradient_input option and analytic input forces" (`step.py`, `physics.py`: default
+  `gradient_input=fusion` keeps the same gradient projection, but the input forces are now computed analytically
+  in Warp instead of by autograd). The first is the fix for the kind of memory growth that killed run 1; the second
+  changes the computation path, not the objective. The resumed epochs 18-20 therefore run on slightly different
+  code than epochs 1-17; the resume check in `train.py` accepted the checkpoint (same gradient_input).
+- Wave 1 remaining: L2face 17 of 20 (315,911 updates, the same point where edge48 ran out of memory; it is the
+  other 2-GPU arm - watched), L1face 18 (passed that point), contact_add 18, w128 16. Padded U-Nets (15:04-15:25):
+  all eight in epoch 6, large 43.0k-47.3k updates, small 44.9k-53.0k (small variable finished epoch 6); losses
+  0.38-0.59; no failures. Wave 2: 12-16 epochs done (109k-157k updates), L3ring1 10, L1ring2 12, L2ring2 8.
+
 ## 2026-10-10 15:15 UTC: wave-1 L2ring2 COMPLETED; wave-1 edge48 FAILED (GPU out of memory in epoch 18) and resubmitted as a resume of its epoch-17 checkpoint
 
 - No new inbox entry (19 newest), no new to-do step. At 15:10: 28 RUNNING, 15 COMPLETED, 3 FAILED. Quota:
@@ -1193,7 +1212,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 15:15 UTC.
+States as of 2026-10-10 15:25 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
