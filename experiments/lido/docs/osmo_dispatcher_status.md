@@ -3,6 +3,43 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 08:03 UTC: inbox 19 done: the eight V9 U-Net jobs switched to padded batching (code 44d502bc9), each resuming its own checkpoint
+
+- Pulled (0feb4bca). Entry 19 (07:46 UTC): move the eight V9 U-Net jobs to the padded-batching code
+  `lido-vector-unet` at 44d502bc9 (configs gain `fusion_pad_limit=8`; everything else unchanged, 20-epoch schedule
+  kept), resuming each run's own model and optimizer; the V8 pair untouched. New campaigns
+  `v9padlarge20-20261010-44d502bc9` (from v9unet20, width 16) and `v9padsmall20-20261010-44d502bc9` (from
+  v9small20, width 8); the template restores the frozen report commit itself
+  (`initialization=resume resume_ref=<SHA> resume_campaign=<source>`, `restore_report.sh`).
+- Checks before anything was cancelled: template at 44d502bc9 extracted, resume handling read (requires
+  `latest.pt`, refuses to start without it), the eight configs show `fusion_pad_limit 8.0`, `gradient_input local`,
+  the right variant/width, 20/20 epochs; dry run renders. The osmo client casts numeric-looking `--set` values
+  (a dummy all-digit SHA rendered as `0`), so `resume_ref` is passed with `--set-string`; a dry run with a real
+  SHA rendered all 40 characters. Everything else exactly as in the entry.
+- One job at a time (07:58-08:01 UTC), each: newest report commit frozen, files saved to the scratch archive
+  (`snap19/`), `latest.pt` verified (loads, optimizer state for every tensor, finite, gradient_input local,
+  variant, width, 20/20), checkpoint age estimated from the job's update rate (all under 30 minutes), then
+  cancel old and submit new. The checkpoints are the completed-epoch ones plus the 30-minute in-epoch ticks; the
+  trainer replays the unfinished epoch, so "unsaved" is the work since the checkpoint:
+
+  | run | source commit | saved: epoch done / updates | live updates | unsaved | old job | new job (pool) |
+  |---|---|---|---|---|---|---|
+  | large basic | a3edff2e 07:56 | 3 / 2542 | 2543 | 1 | ...-v9unet20-...-1 cancelled 07:58 | ...-basic-s73-v9padlarge20-20261010-44d502bc9-1 (l40-07) |
+  | large residual | 52abcd80 07:44 | 2 / 2251 | 2542 | 291 | cancelled 07:58 | ...-residual-s73-v9padlarge20-...-1 (l40-07) |
+  | large attention | b9224083 07:50 | 2 / 2218 | 2542 | 324 | cancelled 07:58 | ...-attention-s73-v9padlarge20-...-1 (l40-07) |
+  | large variable | 6b3d3df1 08:00 | 3 / 3270 | 3743 | 473 (~18 min) | cancelled 08:00 | ...-variable-s73-v9padlarge20-...-1 (l40-07) |
+  | small basic | 7adc9d78 07:57 | 3 / 3266 | 3693 | 427 (~20 min) | cancelled 08:01 | ...-basic-s73-v9padsmall20-20261010-44d502bc9-1 (l40-06) |
+  | small residual | 6dac7f75 07:56 | 3 / 3228 | 3493 | 265 | cancelled 07:59 | ...-residual-s73-v9padsmall20-...-1 (l40-06) |
+  | small attention | b426babb 07:56 | 3 / 2542 | 3043 | 501 (~25 min) | cancelled 08:01 | ...-attention-s73-v9padsmall20-...-1 (l40-06) |
+  | small variable | a5c4c53b 07:59 | 3 / 4689 | 5093 | 404 (~10 min) | cancelled 08:01 | ...-variable-s73-v9padsmall20-...-1 (l40-06) |
+
+  Old branches `osmo/v9unet20-.../*` and `osmo/v9small20-.../*` untouched; the old jobs will not be resubmitted.
+  Start-up verification of the eight new jobs (code 44d502bc, restored checkpoint, `fusion batching: pad_limit=8.0,
+  max_count=32, max_cells=131072`, four ranks, counter above the saved one) follows from the logs and first reports;
+  update-time measurement after warm-up later. Handled: entries 0-19 (18 still has L1ring2/L2ring2 waiting).
+- V9 V8-pair: alive (reports at 07:50/07:52, epoch-5 validation incl. full horizon recorded). Pool usage
+  (used/limit) 08:00: isaac-lab-l40-06 434/440, isaac-lab-l40-07 243/248.
+
 ## 2026-10-10 07:41 UTC: 15-minute pass, nothing changed; V9 V8-pair in a long epoch-5 validation
 
 - No new inbox entry (18 newest), no new to-do step. 40 RUNNING, 4 COMPLETED. Quota full: isaac-lab-l40-06
@@ -765,7 +802,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 07:40 UTC.
+States as of 2026-10-10 08:03 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -800,14 +837,23 @@ States as of 2026-10-10 07:40 UTC.
 | lido-train-w256-s73-1 | w256 | 73 | 8 | isaac-lab-l40-07 | RUNNING | inbox 15; submitted 02:11 UTC once the pool had 8 free under quota |
 | lido-fusion_joint-v8-fusion-grad-s73-v9grad20-20261010-eb75977db-1 | v8-fusion-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 17; code eb75977d, scratch init, 20 epochs; submitted 04:30 UTC |
 | lido-fusion_joint-v8-local-grad-s73-v9grad20-20261010-eb75977db-1 | v8-local-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 17; code eb75977d, scratch init, 20 epochs; submitted 04:30 UTC |
-| lido-fusion_joint-vunet-basic-s73-v9unet20-20261010-eb75977db-1 | vunet-basic (v9_fusion, 16 ch, local grad) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 17; code eb75977d, scratch init; submitted 04:30 UTC |
-| lido-fusion_joint-vunet-residual-s73-v9unet20-20261010-eb75977db-1 | vunet-residual (v9_fusion, 16 ch) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 17; code eb75977d, scratch init; submitted 04:30 UTC |
-| lido-fusion_joint-vunet-attention-s73-v9unet20-20261010-eb75977db-1 | vunet-attention (v9_fusion, 16 ch) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 17; code eb75977d, scratch init; submitted 04:30 UTC |
-| lido-fusion_joint-vunet-variable-s73-v9unet20-20261010-eb75977db-1 | vunet-variable (v9_fusion, 16 ch) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 17; code eb75977d, scratch init; submitted 04:30 UTC |
-| lido-fusion_joint-vunet-basic-s73-v9small20-20261010-eb75977db-1 | vunet-basic (v9_fusion_small, 8 ch) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 17; code eb75977d, scratch init; submitted 04:31 UTC |
-| lido-fusion_joint-vunet-residual-s73-v9small20-20261010-eb75977db-1 | vunet-residual (v9_fusion_small, 8 ch) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 17; code eb75977d, scratch init; submitted 04:31 UTC |
-| lido-fusion_joint-vunet-attention-s73-v9small20-20261010-eb75977db-1 | vunet-attention (v9_fusion_small, 8 ch) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 17; code eb75977d, scratch init; submitted 04:31 UTC |
-| lido-fusion_joint-vunet-variable-s73-v9small20-20261010-eb75977db-1 | vunet-variable (v9_fusion_small, 8 ch) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 17; code eb75977d, scratch init; submitted 04:31 UTC, waited for a node, running by 04:55 UTC |
+| lido-fusion_joint-vunet-basic-s73-v9unet20-20261010-eb75977db-1 | vunet-basic (v9_fusion, 16 ch, local grad) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 17; code eb75977d, scratch init; ran 04:30-07:58/08:01 UTC, replaced by inbox 19 (checkpoint resumed) |
+| lido-fusion_joint-vunet-residual-s73-v9unet20-20261010-eb75977db-1 | vunet-residual (v9_fusion, 16 ch) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 17; code eb75977d, scratch init; ran 04:30-07:58/08:01 UTC, replaced by inbox 19 (checkpoint resumed) |
+| lido-fusion_joint-vunet-attention-s73-v9unet20-20261010-eb75977db-1 | vunet-attention (v9_fusion, 16 ch) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 17; code eb75977d, scratch init; ran 04:30-07:58/08:01 UTC, replaced by inbox 19 (checkpoint resumed) |
+| lido-fusion_joint-vunet-variable-s73-v9unet20-20261010-eb75977db-1 | vunet-variable (v9_fusion, 16 ch) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 17; code eb75977d, scratch init; ran 04:30-07:58/08:01 UTC, replaced by inbox 19 (checkpoint resumed) |
+| lido-fusion_joint-vunet-basic-s73-v9small20-20261010-eb75977db-1 | vunet-basic (v9_fusion_small, 8 ch) | 73 | 4 | isaac-lab-l40-06 | FAILED_CANCELED | inbox 17; code eb75977d, scratch init; ran 04:31-08:01 UTC, replaced by inbox 19 (checkpoint resumed) |
+| lido-fusion_joint-vunet-residual-s73-v9small20-20261010-eb75977db-1 | vunet-residual (v9_fusion_small, 8 ch) | 73 | 4 | isaac-lab-l40-06 | FAILED_CANCELED | inbox 17; code eb75977d, scratch init; ran 04:31-08:01 UTC, replaced by inbox 19 (checkpoint resumed) |
+| lido-fusion_joint-vunet-attention-s73-v9small20-20261010-eb75977db-1 | vunet-attention (v9_fusion_small, 8 ch) | 73 | 4 | isaac-lab-l40-06 | FAILED_CANCELED | inbox 17; code eb75977d, scratch init; ran 04:31-08:01 UTC, replaced by inbox 19 (checkpoint resumed) |
+| lido-fusion_joint-vunet-variable-s73-v9small20-20261010-eb75977db-1 | vunet-variable (v9_fusion_small, 8 ch) | 73 | 4 | isaac-lab-l40-06 | FAILED_CANCELED | inbox 17; code eb75977d, scratch init; ran 04:56-08:01 UTC, replaced by inbox 19 (checkpoint resumed) |
+| **inbox 19: padded batching (code 44d502bc9), each resumed from its own V9 checkpoint** | | | | | | |
+| lido-fusion_joint-vunet-basic-s73-v9padlarge20-20261010-44d502bc9-1 | vunet-basic (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 19; resumed from v9unet20 commit a3edff2e (3 epochs, 2542 updates); submitted 07:58 UTC |
+| lido-fusion_joint-vunet-residual-s73-v9padlarge20-20261010-44d502bc9-1 | vunet-residual (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 19; resumed from v9unet20 commit 52abcd80 (2 epochs, 2251 updates); submitted 07:58 UTC |
+| lido-fusion_joint-vunet-attention-s73-v9padlarge20-20261010-44d502bc9-1 | vunet-attention (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 19; resumed from v9unet20 commit b9224083 (2 epochs, 2218 updates); submitted 07:58 UTC |
+| lido-fusion_joint-vunet-variable-s73-v9padlarge20-20261010-44d502bc9-1 | vunet-variable (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 19; resumed from v9unet20 commit 6b3d3df1 (3 epochs, 3270 updates); submitted 08:00 UTC |
+| lido-fusion_joint-vunet-basic-s73-v9padsmall20-20261010-44d502bc9-1 | vunet-basic (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 19; resumed from v9small20 commit 7adc9d78 (3 epochs, 3266 updates); submitted 08:01 UTC |
+| lido-fusion_joint-vunet-residual-s73-v9padsmall20-20261010-44d502bc9-1 | vunet-residual (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 19; resumed from v9small20 commit 6dac7f75 (3 epochs, 3228 updates); submitted 07:59 UTC |
+| lido-fusion_joint-vunet-attention-s73-v9padsmall20-20261010-44d502bc9-1 | vunet-attention (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 19; resumed from v9small20 commit b426babb (3 epochs, 2542 updates); submitted 08:01 UTC |
+| lido-fusion_joint-vunet-variable-s73-v9padsmall20-20261010-44d502bc9-1 | vunet-variable (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 19; resumed from v9small20 commit a5c4c53b (3 epochs, 4689 updates); submitted 08:01 UTC |
 | **wave 2 (inbox 18, 60 epochs, config_set ablation_60ep, tag 60ep)** | | | | | | |
 | lido-train-base-s73-60ep-1 | base | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 04:42 UTC |
 | lido-train-no_translation-s73-60ep-1 | no_translation | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 04:42 UTC |
