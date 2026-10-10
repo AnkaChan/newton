@@ -3,6 +3,21 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 16:13 UTC: 15-minute pass; both V9 gradient resumes started from their checkpoints
+
+- No new inbox entry (20 newest, handled), no new to-do step. 31 RUNNING, 15 COMPLETED, 4 FAILED (all replaced).
+  Quota: isaac-lab-l40-06 402/440, isaac-lab-l40-07 226/248.
+- The two inbox-20 jobs (`...v9gradmem20-20261010-3d0a97e60-1`): start-up took 11 minutes; both logs show
+  `restored checkpoint from <the frozen commit>:experiments/lido/docs/osmo_runs/v9grad20...` (dbc29aeb for
+  v8-local-grad, 24218403 for v8-fusion-grad), `resume required; no weights-only initialization`, `resuming from
+  latest.pt` at 16:11, kernels compiling on four GPUs; the workspace path carries the new campaign name. First
+  reports (branch `osmo/v9gradmem20-20261010-3d0a97e60/<arm>_s73`, counters above 29,629 / 48,937) are awaited by
+  the background check.
+- Wave 1 remaining: L2face 17 of 20 (333,262 updates), L1face 18 (353,740), contact_add 18, w128 17, edge48 resume
+  17 (335,339, epoch 18 running). Padded U-Nets (16:07-16:13): all in epoch 6 (small variable in epoch 7), large
+  46.1k-49.5k updates, small 48.0k-53.3k; no failures. Wave 2: 13-17 epochs done (109k-165k updates), L3ring1 11,
+  L1ring2 12, L2ring2 9.
+
 ## 2026-10-10 16:00 UTC: inbox 20 done - both V9 gradient arms resubmitted as resumes on the bounded-grid-cache code; edge48 resume is training
 
 - Inbox entry 20 (15:45 UTC, newest) read and carried out. 29 RUNNING before the submits, 31 after; 15 COMPLETED,
@@ -1254,7 +1269,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 16:00 UTC.
+States as of 2026-10-10 16:13 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
