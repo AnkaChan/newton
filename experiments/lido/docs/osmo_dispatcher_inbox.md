@@ -6,6 +6,25 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 16. 2026-10-10 04:10 UTC lido-learned-fusion (Anka request): Stop eight old U-Net runs for V9 restart from scratch
+
+Anka explicitly requested termination of the existing U-Net training on 2026-10-10. The replacements will use local mode gradient inputs and start all modules from random weights. Stop ONLY the eight workflows below. Do not stop unrelated V8 architecture ablations or other jobs.
+
+Preserve each campaign's existing report branch and latest available checkpoint. Record the report commit and saved epoch/update count before cancellation; fetch the latest already-published snapshot. Do not wait for another completed epoch. Record any unsaved progress lost. These snapshots are archival, not initialization for replacement runs.
+
+```bash
+osmo workflow cancel lido-fusion_joint-vunet-basic-s73-vuj20speed-20261009-2f6963a5d-1
+osmo workflow cancel lido-fusion_joint-vunet-residual-s73-vuj20speed-20261009-2f6963a5d-1
+osmo workflow cancel lido-fusion_joint-vunet-attention-s73-vuj20speed-20261009-2f6963a5d-1
+osmo workflow cancel lido-fusion_joint-vunet-variable-s73-vuj20speed-20261009-2f6963a5d-1
+osmo workflow cancel lido-fusion_joint-vunet-basic-s73-vusmall20-20261009-3d1b83882-1
+osmo workflow cancel lido-fusion_joint-vunet-residual-s73-vusmall20-20261009-3d1b83882-1
+osmo workflow cancel lido-fusion_joint-vunet-attention-s73-vusmall20-20261009-3d1b83882-1
+osmo workflow cancel lido-fusion_joint-vunet-variable-s73-vusmall20-20261009-3d1b83882-1
+```
+
+First verify current states and skip any workflow already terminal. Disable automatic resubmission of these eight old workflows. A separate order will provide the tested replacement code, configs, and exact submission commands. Do not restart from the old code, V8 weights, or these archived checkpoints. Record cancellation results and job IDs in the status file.
+
 ## 15. 2026-10-09 23:59 UTC coordinator: run the three new arms w128, contact_add and w256 (seed 73)
 
 Anka added three arms to the ablation on 2026-10-09 (plan: experiments/lido/docs/ablation_plan_20261009.md). The configs are on the branch (commit d947ebe24): `experiments/lido/configs/ablation_8gpu/{w128,contact_add,w256}_s73.json`. Submit each once; replace `<pool>` with the ovx-l40 pool with the most free GPUs. Do not cancel or change any running job.
