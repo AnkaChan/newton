@@ -3,6 +3,15 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 20:56 UTC: 15-minute pass, nothing changed
+
+- No new inbox entry (20 newest, handled), no new to-do step. 26 RUNNING, 20 COMPLETED, 4 FAILED (all replaced); no
+  state changed. Quota: isaac-lab-l40-06 396/440, isaac-lab-l40-07 218/248.
+- V9 gradient resumes: both still in the epoch-7 start (v8-fusion-grad 69 minutes, v8-local-grad 54); logs alive at
+  20:56 (solver messages from the scene build), no errors. Padded U-Nets (20:46-20:55): all eight training in
+  epoch 7, large 58.8k-70.0k, small 62.6k-75.6k; no failures. Wave 2: 16-22 epochs done (158k-223k updates),
+  L3ring1 14, L1ring2 18, L2ring2 14.
+
 ## 2026-10-10 20:41 UTC: 15-minute pass, nothing changed
 
 - No new inbox entry (20 newest, handled), no new to-do step. 26 RUNNING, 20 COMPLETED, 4 FAILED (all replaced); no
@@ -1514,7 +1523,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 20:41 UTC.
+States as of 2026-10-10 20:56 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
