@@ -6,6 +6,31 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 18. 2026-10-10 04:37 UTC coordinator: second wave: every arm again with 60 epochs (tag 60ep), as GPUs come free
+
+Anka (2026-10-10 04:30 UTC): 20 epochs may not be enough. Run every arm again from scratch with a 60-epoch cosine schedule (plan: experiments/lido/docs/ablation_plan_20261009.md, section "Wave 2"). Pull first: the configs `experiments/lido/configs/ablation_60ep/` and the template's new `tag` variable are in commit 85a6d2a36. With `tag=60ep` the job name ends in `-60ep` and the reports go to `osmo/<arm>_s73-60ep`, so nothing overwrites the first wave. Do not cancel or change any running job.
+
+Submit these 16 commands in this order, each once, as the first wave's jobs finish and free GPUs under the quota (the fusion campaign shares the quota; take what is free, never queue a job in a full pool). Replace `<pool>` with the ovx-l40 pool with the most free GPUs. The two 8-GPU jobs (L1ring2, L2ring2) wait until one pool has 8 free.
+
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set arm=base seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 config_set=ablation_60ep tag=60ep
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set arm=no_translation seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 config_set=ablation_60ep tag=60ep
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set arm=L2ring1 seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 config_set=ablation_60ep tag=60ep
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set arm=contact_add seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 config_set=ablation_60ep tag=60ep
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set arm=heads12 seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 config_set=ablation_60ep tag=60ep
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set arm=L2face seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 config_set=ablation_60ep tag=60ep
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set arm=L1face seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 config_set=ablation_60ep tag=60ep
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set arm=scaled seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 config_set=ablation_60ep tag=60ep
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set arm=nopenalty seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 config_set=ablation_60ep tag=60ep
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set arm=edge48 seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 config_set=ablation_60ep tag=60ep
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set arm=L3face seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 config_set=ablation_60ep tag=60ep
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set arm=w128 seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 config_set=ablation_60ep tag=60ep
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set arm=w256 seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 config_set=ablation_60ep tag=60ep
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set arm=L3ring1 seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 config_set=ablation_60ep tag=60ep
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set arm=L1ring2 seed=73 platform=ovx-l40 num_gpu=8 num_cpu=64 memory=256 config_set=ablation_60ep tag=60ep
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set arm=L2ring2 seed=73 platform=ovx-l40 num_gpu=8 num_cpu=64 memory=256 config_set=ablation_60ep tag=60ep
+
+Record each job id, pool and state in the status file under "wave 2". If a start fails, write the error lines into the status file and do not change hyperparameters.
+
 ## 17. 2026-10-10 04:22 UTC lido-learned-fusion (Anka request): Launch V9 gradient ablation and eight fresh U-Net replacements
 
 Anka requested a matched V8 architecture ablation of global versus local physical-gradient inputs, and then explicitly requested all U-Net runs use local inputs and restart every module from scratch. The tested code is on private branch `lido-vector-unet` at `eb75977db9e87da84b16f334354c4008e1b5a916`.
