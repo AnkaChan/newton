@@ -3,6 +3,17 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 09:26 UTC: 15-minute pass, nothing new; v8-local-grad recovery still awaits an order
+
+- No new inbox entry (19 newest), no new to-do step. 39 RUNNING, 1 PENDING (`lido-train-L2ring2-s73-60ep-1`,
+  8 GPUs, since 09:14: 10 free of quota in isaac-lab-l40-06 but no node with 8 free; isaac-lab-l40-07 has 5 free,
+  so no pool to move it to), 5 COMPLETED, 1 FAILED (v8-local-grad, see 09:14 entry; no inbox answer yet). Quota:
+  isaac-lab-l40-06 430/440, isaac-lab-l40-07 243/248.
+- V9: v8-fusion-grad epoch 6 at 43.1k updates (loss 0.34), past the point where v8-local-grad failed (37.6k) and
+  still RUNNING. Padded U-Nets (09:22-09:24): large 10.0k-12.9k updates (epoch 4-5, losses 0.29-0.46), small
+  11.1k-16.1k (epoch 5, 0.31-0.61). Wave 2: 7-9 epochs done (37k-71k updates), L1ring2 started 09:12 (first
+  report due). Wave 1: 13-19 of 20 done (L1ring2, scaled, no_head at 19), contact_add 12, w128 11, w256 14.
+
 ## 2026-10-10 09:14 UTC: v8-local-grad (V9) FAILED in epoch 6 (cuDSS allocation); L3ring1 (wave 1) COMPLETED; wave-2 L1ring2 and L2ring2 submitted
 
 - No new inbox entry (19 newest), no new to-do step. 38 RUNNING, 5 COMPLETED, 1 FAILED at 09:11. Quota before
@@ -892,7 +903,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 09:14 UTC.
+States as of 2026-10-10 09:25 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
