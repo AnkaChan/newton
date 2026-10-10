@@ -3,6 +3,27 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 01:56 UTC: 15-minute pass; inbox 13 timing comparison done (new code 27-34 % faster per update)
+
+- No new inbox entry (15 newest), no new to-do step. 26 RUNNING, `lido-train-w128-s73-1` PENDING since 00:16
+  (100 min; no node with 4 free GPUs in isaac-lab-l40-06, 2 free in l40-07). Pool usage (used/limit): l40-06
+  434/440, l40-07 246/248. w256 still waits for 8 free.
+- Inbox 13, update-time comparison from the per-update records (4 GPUs, vunet-variable, time per optimizer
+  update as the trainer records it):
+
+  | code | epoch (curriculum stage) | records | median | mean | whole epoch incl. validation and reports |
+  |---|---|---|---|---|---|
+  | old 181ea220 | 2 (stage 1) | 14 | 3.36 s | 4.64 s | 610 updates in 51 min = 5.0 s/update |
+  | new 2f6963a5 | 3 (stage 2) | 36 | 2.45 s | 3.05 s | 1705 updates in 99 min = 3.5 s/update |
+
+  Stage 2 does more work per update than stage 1 (K up to 4, H up to 32, 1705 updates against 610), so the new
+  code is at least 27 % (median) to 34 % (mean) faster per update, in line with or better than the entry's local
+  21-26 %. Same picture from the progress counters for the other three (3.3-3.6 s/update at stage 2 against old
+  stage-1 medians of 4.8-5.5 s). Entry 13 is complete on all points.
+- Progress (01:48-01:55 UTC): vuj20speed variable finished epoch 3 (loss 0.26 at the start of epoch 4), basic
+  2138, attention 2038, residual 1988 updates (epoch 3); vusmall20 variable 2542 (end of epoch 3), basic 1988,
+  residual 1888, attention 1638. Ablation: wave 8-11 of 20 done, contact_add 5, migrated 16-18.
+
 ## 2026-10-10 01:41 UTC: 15-minute pass, nothing changed
 
 - No new inbox entry (15 newest), no new to-do step. 26 RUNNING, `lido-train-w128-s73-1` PENDING since 00:16
@@ -455,7 +476,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 01:40 UTC.
+States as of 2026-10-10 01:56 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
