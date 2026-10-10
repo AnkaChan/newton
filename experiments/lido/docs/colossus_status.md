@@ -377,8 +377,8 @@ rest after 5 driver steps. Scene 1 (collision regime) is the more informative ha
 
 | Run | Started (UTC) | Epoch | Updates | Latest batch loss | Per update (s) | Note |
 |---|---|---|---|---|---|---|
-| `L1ring2_s73` | 2026-10-09 17:57 | 7 of 20 | 104,155 at 00:53 (10-10) | 0.38 | 0.19 during training; epoch 6 took 13,471 s of which about 1.5 h pre-roll | epoch 6: loss 0.438, cheap 931 N, full-horizon 267 N, eligible (epoch 5: 144 N); epoch 7's pre-roll since about 00:53; | epoch 4: loss 0.400, cheap metric 1430 N, full-horizon metric 120 N, eligible, 8 of 8 survivors; 0.90 s/update in epoch 1 (stage 0, scene loading on the CPU); torch 2.13.0+cu130 |
-| `L2ring2_s73` | 2026-10-09 17:57 | 7 of 20 | 104,155 at 00:48 (10-10) | 0.37 | 0.19 during training; epoch 6 took 13,228 s of which about 1.3 h pre-roll | epoch 6: loss 0.421, cheap 1465 N, full-horizon 444 N, eligible (epoch 5: 91 N); epoch 7's pre-roll since about 00:48; |
+| `L1ring2_s73` | 2026-10-09 17:57 | 7 of 20 | 104,155 at 00:53 (10-10); still in epoch 7's pre-roll at 02:02 | 0.38 | 0.19 during training; epoch 6 took 13,471 s of which about 1.5 h pre-roll | epoch 6: loss 0.438, cheap 931 N, full-horizon 267 N, eligible (epoch 5: 144 N); epoch 7's pre-roll since 00:53; | epoch 4: loss 0.400, cheap metric 1430 N, full-horizon metric 120 N, eligible, 8 of 8 survivors; 0.90 s/update in epoch 1 (stage 0, scene loading on the CPU); torch 2.13.0+cu130 |
+| `L2ring2_s73` | 2026-10-09 17:57 | 7 of 20 | 110,856 at 02:02 (10-10) | 0.35 | 0.19 during training; epoch 6 took 13,228 s of which about 1.3 h pre-roll | epoch 6: loss 0.421, cheap 1465 N, full-horizon 444 N, eligible (epoch 5: 91 N); epoch 7's pre-roll 00:48 to about 01:45, training since; GPU memory 108 GB in use at 02:02 (both runs plus the pilot); |
 
 **Schedule warning (00:55 UTC, 10-10).** Epochs 1 to 6 took 0.5, 0.9, 1.0, 2.4, 7.2 and 13.4 thousand seconds.
 From epoch 6 on (the growth table's last stage, with the full pre-roll) an epoch costs about 3.7 hours with two
