@@ -3,6 +3,19 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 00:32 UTC: inbox 13, variant 2 of 4 switched: vunet-attention now on code 2f6963a5 from its epoch-2 checkpoint
+
+- 00:29:48 UTC: old attention job's report carried its epoch-2 checkpoint (branch commit 15ddfd30; progress
+  completed_epochs 2, 838 updates, in epoch 3). Snapshot frozen from that commit (`latest.pt` blob d001b8d1,
+  25,524,409 bytes). Verified: checkpoint epoch 2, updates_done 837, optimizer state for all 160 tensors, finite,
+  max/schedule 20/20. Pushed: `assets` commit 63c3ed0b, `migrate/vunet-attention_s73/`, blob == snapshot.
+- 00:31:28-36 UTC back to back: submitted `lido-fusion_joint-vunet-attention-s73-vuj20speed-20261009-2f6963a5d-1`
+  in isaac-lab-l40-07 (entry's exact command, `migrate=1`, `--resume .../vunet-attention_s73/checkpoints/latest.pt`),
+  then cancelled `lido-fusion_joint-vunet-attention-s73-vuj20-20261009-181ea2204-1`. Lost: the first minutes of
+  epoch 3 (1 update past the checkpoint at the last report plus 00:29-00:31). Start-up verification (code,
+  migrate, resume, four ranks, counter above 837) follows from the log and the first report. basic and residual
+  still waiting for their epoch-2 checkpoints (both at 837 updates at 00:19-00:20).
+
 ## 2026-10-10 00:26 UTC: 15-minute pass; variable replacement verified resumed; three old fusion jobs at the epoch-2 boundary
 
 - No new inbox entry (15 is the newest), no new to-do step. 27 live jobs: 26 RUNNING, `lido-train-w128-s73-1`
@@ -347,7 +360,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 00:25 UTC.
+States as of 2026-10-10 00:32 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -372,7 +385,8 @@ States as of 2026-10-10 00:25 UTC.
 | lido-train-L1face-s73-3 | L1face | 73 | 4 | isaac-lab-l40-07 | RUNNING | migrated from dgxc-4gpu, branch -migrated; resumed 21:04 UTC with 11 epochs kept, in epoch 12 at 21:34 UTC |
 | lido-train-no_head-s73-3 | no_head | 73 | 4 | isaac-lab-l40-07 | RUNNING | migrated from dgxc-4gpu, branch -migrated; resumed 21:04 UTC with 12 epochs kept, in epoch 13 at 21:19 UTC |
 | lido-train-<arm>-s74-1 (13 jobs) | all arms | 73 | 58 | l40-06 / l40-07 / l40s-03 | FAILED_CANCELED | cancelled 20:01 UTC, Anka: one seed only |
-| lido-fusion_joint-vunet-attention-s73-vuj20-20261009-181ea2204-1 | vunet-attention (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 11; code 181ea220, 20 epochs; running since 22:42 UTC |
+| lido-fusion_joint-vunet-attention-s73-vuj20-20261009-181ea2204-1 | vunet-attention (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 11; ran 22:42-00:31 UTC, 2 epochs done; replaced (inbox 13) after its epoch-2 checkpoint was saved to assets |
+| lido-fusion_joint-vunet-attention-s73-vuj20speed-20261009-2f6963a5d-1 | vunet-attention (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 13; code 2f6963a5, resumes from epoch 2 / 837 updates (snapshot 15ddfd30, assets 63c3ed0b); submitted 00:31 UTC, running within a minute |
 | lido-fusion_joint-vunet-variable-s73-vuj20-20261009-181ea2204-1 | vunet-variable (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 11; ran 22:43-00:06 UTC, 2 epochs done; replaced (inbox 13) after its epoch-2 checkpoint was saved to assets |
 | lido-fusion_joint-vunet-variable-s73-vuj20speed-20261009-2f6963a5d-1 | vunet-variable (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 13; code 2f6963a5, resumed from epoch 2 / 837 updates (snapshot d77efaa6, assets ee2fa374); running since 00:08 UTC, resume verified (888 updates at 00:15) |
 | lido-train-w128-s73-1 | w128 | 73 | 4 | isaac-lab-l40-06 | PENDING | inbox 15; submitted 00:16 UTC, waiting for a node with 4 free GPUs |
