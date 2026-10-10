@@ -130,3 +130,25 @@ class TestLayers(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestGridCacheBound(unittest.TestCase):
+    def test_least_recently_used_eviction(self):
+        cache = G.GridCache("cpu", "ring1", max_grids=3)
+        occ = torch.ones(2, 2, 2, dtype=torch.bool)
+        first = cache.get_voxel(0, occ)
+        cache.get_voxel(1, occ)
+        cache.get_voxel(2, occ)
+        self.assertIs(cache.get_voxel(0, occ), first)  # a hit refreshes shape 0
+        cache.get_voxel(3, occ)  # the fourth grid evicts the least recently used one: shape 1
+        self.assertEqual(len(cache.grids), 3)
+        self.assertEqual(cache.evictions, 1)
+        self.assertIn((0, "none", "ring1"), cache.grids)
+        self.assertNotIn((1, "none", "ring1"), cache.grids)
+        self.assertIs(cache.get_voxel(0, occ), first)  # still the same object
+        rebuilt = cache.get_voxel(1, occ)  # evicted entries are rebuilt on demand
+        self.assertTrue(torch.equal(rebuilt.cells, first.cells))
+        self.assertEqual(cache.evictions, 2)
+        with self.assertRaises(ValueError):
+            G.GridCache("cpu", "ring1", max_grids=0)
+        self.assertEqual(G.GridCache("cpu").max_grids, G.DEFAULT_MAX_GRIDS)

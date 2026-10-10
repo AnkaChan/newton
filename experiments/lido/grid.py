@@ -28,6 +28,9 @@ FACE_PINS = ("xmin_face", "xmax_face", "ymin_face", "ymax_face", "zmin_face", "z
 AXIS_PINS = ("x_faces", "y_faces", "z_faces")
 BOX_PINS = ("none", *FACE_PINS, *AXIS_PINS)
 
+# bound of GridCache: grids kept per device; see GridCache.__init__ (2026-10-10)
+DEFAULT_MAX_GRIDS = 256
+
 
 def face_pin(pins: str) -> tuple[int, str]:
     """(axis 0 | 1 | 2, "min" | "max" | "both") of a face pin name; ValueError for anything else."""
@@ -374,14 +377,35 @@ class GridCache:
     spec dict of `pinning` (`resolve_pins`: a face spec is its face name, another spec keys by `pinning.pin_key`
     and clamps the corners of `pinning.pin_mask`)."""
 
-    def __init__(self, device, neighbourhood: str = "ring1"):
+    def __init__(self, device, neighbourhood: str = "ring1", max_grids: int = DEFAULT_MAX_GRIDS):
         if neighbourhood not in NEIGHBOURHOODS:
             raise ValueError(f"neighbourhood must be one of {NEIGHBOURHOODS}, got {neighbourhood!r}")
+        if int(max_grids) < 1:
+            raise ValueError(f"max_grids must be at least 1, got {max_grids}")
         self.device = torch.device(device)
         self.neighbourhood = (
             neighbourhood  # the cell-graph context window of every grid built here (cfg.context_window)
         )
+        # insertion-ordered; a hit moves its entry to the end, an insertion beyond max_grids drops the oldest entry
+        # (least recently used). Without the bound every voxel shape a run ever met stayed on the GPU: at 32k cells
+        # a grid holds about 29 MB (its edge list), the library has 2048 shapes, and the 1-GPU runs of 2026-10-09
+        # ran out of GPU memory after 16 to 19 epochs (heads12, scaled). A grid in use stays alive through the batch
+        # that references it; eviction only forgets the cache entry (2026-10-10).
+        self.max_grids = int(max_grids)
         self.grids: dict[tuple, Grid] = {}
+        self.evictions = 0
+
+    def _hit(self, key) -> Grid:
+        grid = self.grids.pop(key)
+        self.grids[key] = grid
+        return grid
+
+    def _insert(self, key, grid: Grid) -> Grid:
+        self.grids[key] = grid
+        while len(self.grids) > self.max_grids:
+            self.grids.pop(next(iter(self.grids)))
+            self.evictions += 1
+        return grid
 
     def get(self, cell_counts, pins="zmin_face") -> Grid:
         """The box grid of `cell_counts` cells: `Grid.build` for "none" and the face names (and face specs); for any
@@ -391,15 +415,16 @@ class GridCache:
         counts = tuple(int(v) for v in cell_counts)
         name, spec = resolve_pins(pins)
         key = (*counts, name, self.neighbourhood)
-        if key not in self.grids:
-            if spec is None:
-                self.grids[key] = Grid.build(counts, name, self.device, neighbourhood=self.neighbourhood)
-            else:
-                mask = pinning.pin_mask(spec, counts)[0]
-                self.grids[key] = Grid.from_voxels(
-                    torch.ones(counts, dtype=torch.bool), mask, self.device, neighbourhood=self.neighbourhood
-                )
-        return self.grids[key]
+        if key in self.grids:
+            return self._hit(key)
+        if spec is None:
+            grid = Grid.build(counts, name, self.device, neighbourhood=self.neighbourhood)
+        else:
+            mask = pinning.pin_mask(spec, counts)[0]
+            grid = Grid.from_voxels(
+                torch.ones(counts, dtype=torch.bool), mask, self.device, neighbourhood=self.neighbourhood
+            )
+        return self._insert(key, grid)
 
     def get_voxel(self, shape_id: int, occupancy, pins="none") -> Grid:
         """The grid of a voxel body (v6 scenes, 2026-10-02): `Grid.from_voxels` of the bool occupancy [nx, ny, nz]
@@ -412,13 +437,14 @@ class GridCache:
         name, spec = resolve_pins(pins)
         key = (int(shape_id), name, self.neighbourhood)
         occ = torch.as_tensor(occupancy).to("cpu", torch.bool)
-        if key not in self.grids:
+        if key in self.grids:
+            grid = self._hit(key)
+        else:
             if spec is not None:
                 mask = pinning.pin_mask(spec, occ.shape, occ)[0]
             else:
                 mask = None if name == "none" else lattice_face_mask(occ.shape, name)
-            self.grids[key] = Grid.from_voxels(occ, mask, self.device, neighbourhood=self.neighbourhood)
-        grid = self.grids[key]
+            grid = self._insert(key, Grid.from_voxels(occ, mask, self.device, neighbourhood=self.neighbourhood))
         if grid.cell_counts != tuple(int(v) for v in occ.shape) or grid.C != int(occ.sum()):
             raise ValueError(f"GridCache: shape {shape_id} with pins {name!r} was cached from a different occupancy")
         return grid

@@ -34,6 +34,9 @@ class TrainConfig:
     # how the pooled collision vector joins the cell's node features: "concat" appends it before the node encoder
     # (every run up to v8); "add" projects it to hidden_dim and adds it to the node encoder's output (Anka, 2026-10-09)
     contact_fusion: str = "concat"
+    # bound of the per-process grid cache (grid.GridCache): grids of voxel bodies kept on the GPU, least recently used
+    # evicted first. Unbounded before 2026-10-10: the 1-GPU runs ran out of GPU memory after 16 to 19 epochs.
+    grid_cache_grids: int = 256
     target_modes: int = 7
     # V9 (Anka, 2026-10-10): the physical input gradient of the network. "fusion": the corner gradients projected
     # through the fusion matrix (every run up to the 2026-10-09 ablation); "local": the gradient projected onto the
