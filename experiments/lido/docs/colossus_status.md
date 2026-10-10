@@ -358,6 +358,11 @@ Update 2026-10-10 00:02 UTC: scene 1 slots 1 and 2 exhausted as well (steps 5, 6
 second solve for about 50 minutes (stack: the cuDSS block preconditioner build). Tally: 1 kept, 9 slots
 exhausted; three slots of scene 1 remain.
 
+Update 00:55 UTC: scene 1 step 60 (a two-start state) ended `reference_b` after **5490 s** (91 minutes: two
+full solves, 30 load rounds each) and was skipped. That is the per-state ceiling seen so far on this box; the
+median of the 20 solves is about 190 s, the body-contact states with many load rounds take 25 to 90 minutes.
+Steps 61 and 62, then slots 4 and 5 of scene 1 remain; the build may run until about 06:00 UTC.
+
 Also visible: the `stalled` status is common (6 of 10 solves so far); the states are still used for the skip
 decision only, so it costs nothing here, but a kept `stalled` state would be excluded by the design's
 certificate rule. Worth a look at what stalls stage B on these near-equilibrium states once the set matters. Epochs 1 to 5 of the runs took 0.5, 0.9, 1.0, 2.4 and 7.2
@@ -372,8 +377,16 @@ rest after 5 driver steps. Scene 1 (collision regime) is the more informative ha
 
 | Run | Started (UTC) | Epoch | Updates | Latest batch loss | Per update (s) | Note |
 |---|---|---|---|---|---|---|
-| `L1ring2_s73` | 2026-10-09 17:57 | 6 of 20 | 89,957 at 00:02 (10-10) | 0.58 | about 0.19 in epoch 6 so far; epoch 5 took 7202 s | epoch 5: loss 0.336, cheap metric 1626 N, full-horizon metric 144 N, eligible; epoch 6's pre-roll ran 21:08 to about 22:40 (no progress counter moves during a pre-roll), training since; | epoch 4: loss 0.400, cheap metric 1430 N, full-horizon metric 120 N, eligible, 8 of 8 survivors; 0.90 s/update in epoch 1 (stage 0, scene loading on the CPU); torch 2.13.0+cu130 |
-| `L2ring2_s73` | 2026-10-09 17:57 | 6 of 20 | 91,757 at 00:02 (10-10) | 0.18 | about 0.19 in epoch 6 so far; epoch 5 took 7197 s | epoch 5: loss 0.338, cheap metric 370 N, full-horizon metric 91 N, eligible; epoch 6's pre-roll ran 21:08 to about 22:25, training since; GPU memory of both runs plus the pilot 102 GB at 00:02; | epoch 4: loss 0.395, cheap metric 530 N, full-horizon metric 192 N, eligible, 8 of 8 survivors; torch 2.13.0+cu130 |
+| `L1ring2_s73` | 2026-10-09 17:57 | 7 of 20 | 104,155 at 00:53 (10-10) | 0.38 | 0.19 during training; epoch 6 took 13,471 s of which about 1.5 h pre-roll | epoch 6: loss 0.438, cheap 931 N, full-horizon 267 N, eligible (epoch 5: 144 N); epoch 7's pre-roll since about 00:53; | epoch 4: loss 0.400, cheap metric 1430 N, full-horizon metric 120 N, eligible, 8 of 8 survivors; 0.90 s/update in epoch 1 (stage 0, scene loading on the CPU); torch 2.13.0+cu130 |
+| `L2ring2_s73` | 2026-10-09 17:57 | 7 of 20 | 104,155 at 00:48 (10-10) | 0.37 | 0.19 during training; epoch 6 took 13,228 s of which about 1.3 h pre-roll | epoch 6: loss 0.421, cheap 1465 N, full-horizon 444 N, eligible (epoch 5: 91 N); epoch 7's pre-roll since about 00:48; |
+
+**Schedule warning (00:55 UTC, 10-10).** Epochs 1 to 6 took 0.5, 0.9, 1.0, 2.4, 7.2 and 13.4 thousand seconds.
+From epoch 6 on (the growth table's last stage, with the full pre-roll) an epoch costs about 3.7 hours with two
+ring2 runs sharing this GPU. 14 epochs remain: the runs would end around **2026-10-12 05:00 UTC**, two days
+instead of one. The pre-roll alone is 1.3 to 1.5 hours per epoch per run. If the 24-hour budget matters more
+than finishing both arms, the options are: stop one run so the other has the GPU to itself (the single-run
+epoch time is unmeasured; the two-copy concurrency test suggests about 15 % faster, not 2x, since the runs are
+largely CPU-bound), or accept the longer schedule. I keep both running unless the inbox says otherwise. epoch 4: loss 0.395, cheap metric 530 N, full-horizon metric 192 N, eligible, 8 of 8 survivors; torch 2.13.0+cu130 |
 
 Per-update times are differences of `progress.json` counters over ten minutes while both runs and the pilot
 share the GPU (GPU at 100 %, 84 GB in use at 20:00). Epochs 1 to 4 took 0.5, 0.9, 1.0 (approx.) and 2.4 thousand
