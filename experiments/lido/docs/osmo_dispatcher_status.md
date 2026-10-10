@@ -3,6 +3,24 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 00:41 UTC: 15-minute pass; replacements verified (attention, basic); first speed indication
+
+- No new inbox entry (15 newest), no new to-do step. 27 live jobs: 26 RUNNING, `lido-train-w128-s73-1` PENDING
+  since 00:16 (24 min) in isaac-lab-l40-06: 6 GPUs of quota free there but no node with 4 free; isaac-lab-l40-07
+  has 2 free, so no pool to move it to. It waits for a node. Pool usage (used/limit): l40-06 434/440, l40-07 246/248.
+- Inbox 13 verification: attention replacement's first report (00:38): initialized_from the migrated checkpoint,
+  completed_epochs 2, 888 updates in epoch 3, max_epochs 20, loss 0.73. Basic replacement start-up (00:38-00:40):
+  `code at 2f6963a5`, `migrating vunet-basic_s73 from the assets branch`, `resuming from latest.pt`, NCCL (four
+  ranks). Residual's start-up lines and the first reports of basic and residual are awaited.
+- Speed, first indication: variable's replacement went from 888 updates (00:15) to 1388 (00:37), 500 updates in
+  22 minutes, about 2.6 s per update on 4 GPUs in epoch 3 (curriculum stage 2). The old job's epoch 2 (stage 1)
+  took 610 updates in about 58 minutes (5.7 s per update, including its validation). Not the same stage, so not
+  yet the 21-26 % comparison the entry asks for; a like-for-like per-update timing from the `updates` records
+  follows once the new jobs have a few hundred updates each.
+- Progress: vuj20speed: variable 1388 updates (epoch 3, loss 0.50), attention 888 (epoch 3, 0.73), basic and
+  residual just resumed at 837. vusmall20 (small U-Nets): epoch 2, 478-778 updates, losses 0.68-0.84. Ablation:
+  wave runs 7-10 of 20 epochs done, migrated 14-17, contact_add 3 (started 00:16).
+
 ## 2026-10-10 00:38 UTC: inbox 13 complete: all four fusion variants switched to code 2f6963a5 from their epoch-2 checkpoints
 
 - Residual, variant 4 of 4: 00:35:35 UTC the old job's report carried its epoch-2 checkpoint (branch commit
@@ -390,7 +408,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 00:38 UTC.
+States as of 2026-10-10 00:40 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
