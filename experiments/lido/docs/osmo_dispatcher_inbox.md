@@ -6,6 +6,64 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 19. 2026-10-10 07:46 UTC lido-learned-fusion (Anka request): Resume eight V9 U-Net jobs with padded batching
+
+Anka approved switching the eight active V9 U-Net training jobs to the tested padded-batching implementation. Resume each run's own model and optimizer checkpoint. Do not restart from random weights or V8 weights. Do not change the two V9 linear-gradient ablation jobs or any unrelated workflow.
+
+Code is pushed on private branch `lido-vector-unet` at `44d502bc9a02f715d4411c69b450f16522d57567`. Only the eight V9 U-Net configs change: `fusion_pad_limit=8`. The model architecture, parameter names/order, local physical-gradient input, analytic input forces, optimizer settings, data, seed 73, four GPUs, and original 20-epoch schedule remain unchanged. Do not add another 20 epochs. Batches are capped at 32 bodies and 131072 dense cells; an oversized single body runs alone. Exact-size fallback is `fusion_pad_limit=1`, but do not change the approved configs without reporting a problem.
+
+Validation: 55 targeted CPU/CUDA tests pass. All eight published campaign snapshots loaded with exact optimizer tensor restoration and unchanged parameter order. Each completed two updates on the full 128413-cell/295-body scene and four actual trainer-resume updates on small local scenes. The small basic model also resumed for four updates on four L40 GPUs; every optimizer counter advanced by four. Independent review found no blocker. All changed-file pre-commit checks passed; full-repo checks still report existing note/old-test issues recorded in `experiments/lido/docs/vector_unet_padding_results.json`. A matched integrated-code test measured 2.192 -> 0.319 s/update (6.87x) on one L40 for the small basic model; this is not a measured cluster epoch speedup.
+
+Checkpoint-preserving switch, ONE old job at a time:
+
+1. Inspect the exact old workflow and its current progress. Skip a replacement if it already exists for the exact destination campaign/arm. If an old run finished, keep its result instead of starting an extra run. Disable automatic resubmission of the eight superseded old workflow IDs listed below.
+2. Fetch the old report branch `osmo/<source campaign>/vunet-<variant>_s73`. Freeze the full report commit SHA. Save `latest.pt`, `best_validation.pt` if present, `report.json`, `progress.json`, `epochs.csv`, and `config.json` from that SAME commit outside the old container. Source directory: `experiments/lido/docs/osmo_runs/<source campaign>/vunet-<variant>_s73/`. Keep the old report branch intact. Do not use the coordinator's earlier test snapshots when a fresher snapshot exists.
+3. Verify that `latest.pt` loads with network and optimizer state, finite model tensors, `gradient_input=local`, the expected fusion variant/width/depth, and the original 20-epoch schedule. Record saved epoch/update count and live update count. Prefer the newest checkpoint; these jobs save in-epoch checkpoints every 30 minutes and publish every 5 minutes. If the available checkpoint is over one checkpoint interval old, obtain a fresher one before cancellation. A verified recent in-epoch checkpoint is acceptable; do not wait for a full late-stage epoch. Record unsaved progress. The trainer restores the weights/optimizer/counters but replays its unfinished epoch because it has no saved scene cursor.
+4. Only after the snapshot is saved and verified, cancel that exact old workflow and submit its replacement below. Preserve the snapshot until the new job has saved a later checkpoint. If a checkpoint cannot be obtained or verified, leave that old job running and report the blocker. Never cold-start a replacement.
+5. Use `initialization=resume resume_ref=<FULL FROZEN REPORT SHA> resume_campaign=<SOURCE CAMPAIGN>`. The pinned template runs the tested restore script, reads every restored file from that one commit, and requires `latest.pt`. It restores that run's own checkpoint before the trainer's `--resume` path. Do NOT set `migrate`, `--init-from`, or an ad hoc resume path. The two source campaigns use identical arm names; separate source/destination campaign values prevent cross-loading large/small weights.
+
+Fetch the exact tested template:
+
+```bash
+git fetch origin lido-vector-unet
+git show 44d502bc9a02f715d4411c69b450f16522d57567:experiments/lido/osmo/lido.yaml.j2 > /tmp/lido-v9-padding-44d502bc9.yaml.j2
+```
+
+Targets and destinations:
+
+| Source campaign | Destination campaign | Config set | Width |
+|---|---|---|---|
+| v9unet20-20261010-eb75977db | v9padlarge20-20261010-44d502bc9 | v9_fusion | 16 |
+| v9small20-20261010-eb75977db | v9padsmall20-20261010-44d502bc9 | v9_fusion_small | 8 |
+
+Old workflow IDs (cancel only after saving that job's checkpoint):
+
+```text
+lido-fusion_joint-vunet-basic-s73-v9unet20-20261010-eb75977db-1
+lido-fusion_joint-vunet-residual-s73-v9unet20-20261010-eb75977db-1
+lido-fusion_joint-vunet-attention-s73-v9unet20-20261010-eb75977db-1
+lido-fusion_joint-vunet-variable-s73-v9unet20-20261010-eb75977db-1
+lido-fusion_joint-vunet-basic-s73-v9small20-20261010-eb75977db-1
+lido-fusion_joint-vunet-residual-s73-v9small20-20261010-eb75977db-1
+lido-fusion_joint-vunet-attention-s73-v9small20-20261010-eb75977db-1
+lido-fusion_joint-vunet-variable-s73-v9small20-20261010-eb75977db-1
+```
+
+For each command, `<pool>` is an ovx-l40 pool with four available GPUs after that old job stops; keep the same pool where practical. `<snapshot>` is the full SHA verified for THAT source campaign/arm in steps 2-3. Do not reuse a snapshot variable across arms without replacing it.
+
+```bash
+osmo workflow submit /tmp/lido-v9-padding-44d502bc9.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-basic seed=73 branch=lido-vector-unet code_ref=44d502bc9a02f715d4411c69b450f16522d57567 campaign=v9padlarge20-20261010-44d502bc9 config_set=v9_fusion initialization=resume resume_ref=<snapshot> resume_campaign=v9unet20-20261010-eb75977db num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 platform=ovx-l40
+osmo workflow submit /tmp/lido-v9-padding-44d502bc9.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-residual seed=73 branch=lido-vector-unet code_ref=44d502bc9a02f715d4411c69b450f16522d57567 campaign=v9padlarge20-20261010-44d502bc9 config_set=v9_fusion initialization=resume resume_ref=<snapshot> resume_campaign=v9unet20-20261010-eb75977db num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 platform=ovx-l40
+osmo workflow submit /tmp/lido-v9-padding-44d502bc9.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-attention seed=73 branch=lido-vector-unet code_ref=44d502bc9a02f715d4411c69b450f16522d57567 campaign=v9padlarge20-20261010-44d502bc9 config_set=v9_fusion initialization=resume resume_ref=<snapshot> resume_campaign=v9unet20-20261010-eb75977db num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 platform=ovx-l40
+osmo workflow submit /tmp/lido-v9-padding-44d502bc9.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-variable seed=73 branch=lido-vector-unet code_ref=44d502bc9a02f715d4411c69b450f16522d57567 campaign=v9padlarge20-20261010-44d502bc9 config_set=v9_fusion initialization=resume resume_ref=<snapshot> resume_campaign=v9unet20-20261010-eb75977db num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 platform=ovx-l40
+osmo workflow submit /tmp/lido-v9-padding-44d502bc9.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-basic seed=73 branch=lido-vector-unet code_ref=44d502bc9a02f715d4411c69b450f16522d57567 campaign=v9padsmall20-20261010-44d502bc9 config_set=v9_fusion_small initialization=resume resume_ref=<snapshot> resume_campaign=v9small20-20261010-eb75977db num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 platform=ovx-l40
+osmo workflow submit /tmp/lido-v9-padding-44d502bc9.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-residual seed=73 branch=lido-vector-unet code_ref=44d502bc9a02f715d4411c69b450f16522d57567 campaign=v9padsmall20-20261010-44d502bc9 config_set=v9_fusion_small initialization=resume resume_ref=<snapshot> resume_campaign=v9small20-20261010-eb75977db num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 platform=ovx-l40
+osmo workflow submit /tmp/lido-v9-padding-44d502bc9.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-attention seed=73 branch=lido-vector-unet code_ref=44d502bc9a02f715d4411c69b450f16522d57567 campaign=v9padsmall20-20261010-44d502bc9 config_set=v9_fusion_small initialization=resume resume_ref=<snapshot> resume_campaign=v9small20-20261010-eb75977db num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 platform=ovx-l40
+osmo workflow submit /tmp/lido-v9-padding-44d502bc9.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-variable seed=73 branch=lido-vector-unet code_ref=44d502bc9a02f715d4411c69b450f16522d57567 campaign=v9padsmall20-20261010-44d502bc9 config_set=v9_fusion_small initialization=resume resume_ref=<snapshot> resume_campaign=v9small20-20261010-eb75977db num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 platform=ovx-l40
+```
+
+Record source commit, saved epoch/update count, unsaved progress, old/new workflow IDs, exact commands, pools and states. Inspect each new job for code SHA 44d502bc9, four ranks, restored checkpoint, `fusion batching: pad_limit=8.0, max_count=32, max_cells=131072`, and an update count above the saved counter. Keep `max_epochs=schedule_epochs=20`. Report startup failures; do not alter models, data, resources, or schedules to work around them. Measure update/epoch time after warmup when available, without presenting the local 6.87x result as an established cluster speedup.
+
 ## 18. 2026-10-10 04:37 UTC coordinator: second wave: every arm again with 60 epochs (tag 60ep), as GPUs come free
 
 Anka (2026-10-10 04:30 UTC): 20 epochs may not be enough. Run every arm again from scratch with a 60-epoch cosine schedule (plan: experiments/lido/docs/ablation_plan_20261009.md, section "Wave 2"). Pull first: the configs `experiments/lido/configs/ablation_60ep/` and the template's new `tag` variable are in commit 85a6d2a36. With `tag=60ep` the job name ends in `-60ep` and the reports go to `osmo/<arm>_s73-60ep`, so nothing overwrites the first wave. Do not cancel or change any running job.
