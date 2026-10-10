@@ -3,6 +3,21 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 11:26 UTC: 15-minute pass; wave-1 nopenalty COMPLETED; small padded vunet-variable checked
+
+- No new inbox entry (19 newest), no new to-do step. 35 RUNNING, 9 COMPLETED, 2 FAILED (both V9 gradient arms;
+  recovery awaits an order, see the 10:28 entry). `lido-train-nopenalty-s73-1` (wave 1, 4 GPUs) COMPLETED, 20
+  epochs: final report (branch commit bb13dca7, 11:17) 190,347 updates, `latest.pt` and `best_validation.pt` (best
+  epoch 19, metric 72.8). Quota: isaac-lab-l40-06 418/440, isaac-lab-l40-07 235/248.
+- Small padded vunet-variable (`...-v9padsmall20-...-1`): no new report since 11:05 and progress unchanged since
+  11:02 (31,776 updates), but the job is RUNNING and its reporter still runs every 5 minutes, finding "nothing to
+  commit": the trainer completed epoch 5 at 11:02 (completed_epochs 5) and is in the post-epoch validation and
+  the stage-5 scene build, which write no files - the V8 pair showed the same hour-long silence at that point.
+  Not a failure; if nothing has moved by about 12:10 UTC I read its log in depth.
+- Other padded U-Nets (11:20-11:24): large 24.8k-30.4k updates (epoch 5, losses 0.29-0.51), small basic 30.1k,
+  residual 29.5k, attention 27.0k (epoch 5, 0.23-0.50). Wave 2: 9-12 epochs done (60k-97k updates), L3ring1 7,
+  L1ring2 6, L2ring2 5. Wave 1 remaining: 14-19 of 20 done (base 19), contact_add 14, w128 12, w256 16.
+
 ## 2026-10-10 11:11 UTC: 15-minute pass, nothing changed
 
 - No new inbox entry (19 newest), no new to-do step. 36 RUNNING, 8 COMPLETED, 2 FAILED (both V9 gradient arms;
@@ -993,7 +1008,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 11:10 UTC.
+States as of 2026-10-10 11:25 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -1008,7 +1023,7 @@ States as of 2026-10-10 11:10 UTC.
 | lido-train-heads12-s73-1 | heads12 | 73 | 4 | isaac-lab-l40-06 | RUNNING |  |
 | lido-train-base-s73-1 | base | 73 | 4 | isaac-lab-l40-06 | RUNNING |  |
 | lido-train-scaled-s73-1 | scaled | 73 | 4 | isaac-lab-l40-06 | COMPLETED | finished 20/20 epochs by 10:05 UTC 2026-10-10 |
-| lido-train-nopenalty-s73-1 | nopenalty | 73 | 4 | isaac-lab-l40-06 | RUNNING |  |
+| lido-train-nopenalty-s73-1 | nopenalty | 73 | 4 | isaac-lab-l40-06 | COMPLETED | finished 20/20 epochs by 11:20 UTC 2026-10-10 |
 | lido-train-no_head-s73-1 | no_head | 73 | 4 | isaac-lab-l40-07 | COMPLETED | finished 20/20 epochs by 09:35 UTC 2026-10-10 (190,347 updates), both checkpoints on the branch |
 | lido-train-edge48-s73-1 | edge48 | 73 | 2 | isaac-lab-l40-06 | RUNNING | started 20:02 UTC after the seed-74 cancels |
 | lido-train-L1face-s73-1 | L1face | 73 | 2 | isaac-lab-l40-06 | RUNNING | started 20:02 UTC after the seed-74 cancels |
