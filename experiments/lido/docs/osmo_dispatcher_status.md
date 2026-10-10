@@ -3,6 +3,16 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 01:41 UTC: 15-minute pass, nothing changed
+
+- No new inbox entry (15 newest), no new to-do step. 26 RUNNING, `lido-train-w128-s73-1` PENDING since 00:16
+  (84 min; no node with 4 free GPUs in isaac-lab-l40-06, 2 free in l40-07). Pool usage (used/limit): l40-06
+  434/440, l40-07 246/248. w256 still waits for 8 free.
+- Progress (01:34-01:40 UTC): vuj20speed variable 2542 updates = end of epoch 3 (its first per-update records on
+  the new code come with the next report; like-for-like timing then), attention 1788, basic 1888, residual 1738
+  (epoch 3); vusmall20 variable 2388, basic 1688, residual 1588, attention 1388 (epoch 3). Ablation: wave 8-11 of
+  20 done, contact_add 5, migrated 15-18.
+
 ## 2026-10-10 01:26 UTC: 15-minute pass, nothing changed
 
 - No new inbox entry (15 newest), no new to-do step. 26 RUNNING, `lido-train-w128-s73-1` PENDING since 00:16
@@ -445,7 +455,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 01:25 UTC.
+States as of 2026-10-10 01:40 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
