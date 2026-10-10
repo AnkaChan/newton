@@ -3,6 +3,28 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 00:17 UTC: 15-minute pass; inbox 15 (w128, contact_add submitted; w256 waits for 8 free); verifications
+
+- Pulled (012a2657 + upstream). Entry 15 (23:59 UTC, coordinator): three new ablation arms. Configs present
+  (`ablation_8gpu/{w128,contact_add,w256}_s73.json`), no such jobs existed. Free quota 6 GPUs in each pool, so
+  one 4-GPU job per pool: `lido-train-w128-s73-1` in isaac-lab-l40-06 (PENDING at 00:16: quota has room but no
+  node with 4 free GPUs yet), `lido-train-contact_add-s73-1` in isaac-lab-l40-07 (RUNNING). Both with the entry's
+  exact commands. `w256` (8 GPUs) waits until a pool has 8 free under quota; checked every pass. Entry 15 handled
+  for the two 4-GPU arms.
+- Inbox 13, variable replacement `lido-fusion_joint-vunet-variable-s73-vuj20speed-20261009-2f6963a5d-1`: started
+  00:08 UTC (waited 1.5 min), log shows `code at 2f6963a5`, torch/cuda, `migrating vunet-variable_s73 from the
+  assets branch`, `resuming from latest.pt`, `NCCL version 2.28.9` (four ranks), RUNNING. The first report of its
+  branch `osmo/vuj20speed-20261009-2f6963a5d/vunet-variable_s73` was not yet pushed at 00:17; the update counter
+  (must be above 837) and the 20-epoch schedule are checked from it next. The other three old jobs still run;
+  their epoch-2 checkpoints have not appeared yet (watcher re-armed).
+- Inbox 14, the four small jobs verified: logs show `code at 3d1b8388`, root `.../fusion/vusmall20-20261009-3d1b83882/`,
+  `init-from v8/epoch_0016.pt` (34/34/38/21 fresh tensors: the small fusion nets), `NCCL version 2.28.9`; their
+  report-branch `config.json` has fusion_width 8, levels 2 (variable: coarse size 8), max/schedule 20/20. Progress
+  00:06-00:07: epoch 1, 101-151 updates, loss 0.84-0.87.
+- All 17 ablation jobs and the 3 remaining old fusion jobs RUNNING; 31 live jobs, 118 GPUs. Pool usage
+  (used/limit) 00:17: isaac-lab-l40-06 434/440, isaac-lab-l40-07 246/248. One `git fetch` to GitHub timed out
+  (transient; the retry worked). Handled: entries 0-12, 14, 15 (two of three arms); 13 in progress (1 of 4 done).
+
 ## 2026-10-10 00:08 UTC: inbox 13, variant 1 of 4 switched: vunet-variable now on code 2f6963a5 from its epoch-2 checkpoint
 
 - 00:05:25 UTC: the old variable job's report pushed its epoch-2 checkpoint (branch commit d77efaa6, progress:
@@ -313,7 +335,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 00:07 UTC.
+States as of 2026-10-10 00:17 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -340,7 +362,10 @@ States as of 2026-10-10 00:07 UTC.
 | lido-train-<arm>-s74-1 (13 jobs) | all arms | 73 | 58 | l40-06 / l40-07 / l40s-03 | FAILED_CANCELED | cancelled 20:01 UTC, Anka: one seed only |
 | lido-fusion_joint-vunet-attention-s73-vuj20-20261009-181ea2204-1 | vunet-attention (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 11; code 181ea220, 20 epochs; running since 22:42 UTC |
 | lido-fusion_joint-vunet-variable-s73-vuj20-20261009-181ea2204-1 | vunet-variable (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 11; ran 22:43-00:06 UTC, 2 epochs done; replaced (inbox 13) after its epoch-2 checkpoint was saved to assets |
-| lido-fusion_joint-vunet-variable-s73-vuj20speed-20261009-2f6963a5d-1 | vunet-variable (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | PENDING | inbox 13; code 2f6963a5, resumes from epoch 2 / 837 updates (snapshot d77efaa6, assets ee2fa374); submitted 00:06 UTC |
+| lido-fusion_joint-vunet-variable-s73-vuj20speed-20261009-2f6963a5d-1 | vunet-variable (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 13; code 2f6963a5, resumed from epoch 2 / 837 updates (snapshot d77efaa6, assets ee2fa374); running since 00:08 UTC |
+| lido-train-w128-s73-1 | w128 | 73 | 4 | isaac-lab-l40-06 | PENDING | inbox 15; submitted 00:16 UTC, waiting for a node with 4 free GPUs |
+| lido-train-contact_add-s73-1 | contact_add | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 15; running since 00:16 UTC |
+| (not yet submitted) | w256 | 73 | 8 | ovx-l40 pool with 8 free | WAITING FOR QUOTA | inbox 15; submitted as soon as a pool has 8 free GPUs under quota |
 | lido-fusion_joint-vunet-basic-s73-vuj20-20261009-181ea2204-1 | vunet-basic (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 11; code 181ea220, 20 epochs; running since 22:52 UTC |
 | lido-fusion_joint-vunet-residual-s73-vuj20-20261009-181ea2204-1 | vunet-residual (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 11; code 181ea220, 20 epochs; submitted 22:52 UTC, waited 2 min, running since 22:54 UTC |
 | lido-fusion_joint-vunet-basic-s73-vusmall20-20261009-3d1b83882-1 | vunet-basic (fusion_joint_small, 8 ch) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 14; code 3d1b8388, 20 epochs; running since 23:56 UTC |
