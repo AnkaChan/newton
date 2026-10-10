@@ -3,6 +3,20 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 11:56 UTC: 15-minute pass; wave-1 base COMPLETED; small padded vunet-variable training again
+
+- No new inbox entry (19 newest), no new to-do step. 34 RUNNING, 10 COMPLETED, 2 FAILED (both V9 gradient arms;
+  recovery awaits an order, see the 10:28 entry). `lido-train-base-s73-1` (wave 1, 4 GPUs) COMPLETED, 20 epochs.
+  Final report (branch commit 7f4ea5f4, 11:48): 190,347 updates, `latest.pt` and `best_validation.pt` (best epoch
+  12, metric 92.4). Quota: isaac-lab-l40-06 414/440, isaac-lab-l40-07 248/248 (full, other users).
+- Padded U-Nets: the small vunet-variable is training again in epoch 6 (31,927 updates at 11:55) after its 53-minute
+  stage-5 transition, so the worry of 11:26 is closed; large variable (30,357, since 11:31), small basic (30,353,
+  since 11:37) and small residual (30,315, since 11:40) are in the same transition; the other four are at
+  28.0k-29.6k updates late in epoch 5. Whether the padded U-Nets hit the cuDSS allocation failure that killed the
+  V8 pair about an hour into epoch 6 will show over the next hour. Wave 2: 9-12 epochs done (60k-109k updates),
+  L3ring1 8, L1ring2 7, L2ring2 6. Wave 1 remaining: 14-19 of 20 done (heads12 19, L2ring1 18), contact_add 14,
+  w128 13, w256 17.
+
 ## 2026-10-10 11:41 UTC: 15-minute pass, nothing changed
 
 - No new inbox entry (19 newest), no new to-do step. 35 RUNNING, 9 COMPLETED, 2 FAILED (both V9 gradient arms;
@@ -1018,7 +1032,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 11:40 UTC.
+States as of 2026-10-10 11:55 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -1031,7 +1045,7 @@ States as of 2026-10-10 11:40 UTC.
 | lido-train-L2ring1-s73-1 | L2ring1 | 73 | 4 | isaac-lab-l40-06 | RUNNING |  |
 | lido-train-L3face-s73-1 | L3face | 73 | 4 | isaac-lab-l40-06 | RUNNING |  |
 | lido-train-heads12-s73-1 | heads12 | 73 | 4 | isaac-lab-l40-06 | RUNNING |  |
-| lido-train-base-s73-1 | base | 73 | 4 | isaac-lab-l40-06 | RUNNING |  |
+| lido-train-base-s73-1 | base | 73 | 4 | isaac-lab-l40-06 | COMPLETED | finished 20/20 epochs by 11:50 UTC 2026-10-10 |
 | lido-train-scaled-s73-1 | scaled | 73 | 4 | isaac-lab-l40-06 | COMPLETED | finished 20/20 epochs by 10:05 UTC 2026-10-10 |
 | lido-train-nopenalty-s73-1 | nopenalty | 73 | 4 | isaac-lab-l40-06 | COMPLETED | finished 20/20 epochs by 11:20 UTC 2026-10-10 |
 | lido-train-no_head-s73-1 | no_head | 73 | 4 | isaac-lab-l40-07 | COMPLETED | finished 20/20 epochs by 09:35 UTC 2026-10-10 (190,347 updates), both checkpoints on the branch |
