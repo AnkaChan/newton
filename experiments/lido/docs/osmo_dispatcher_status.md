@@ -3,6 +3,23 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 12:42 UTC: 15-minute pass; wave-1 heads12 finishing; the quiet padded U-Nets checked (alive)
+
+- No new inbox entry (19 newest), no new to-do step. 34 RUNNING, 10 COMPLETED, 2 FAILED (both V9 gradient arms;
+  recovery awaits an order, see the 10:28 entry). Quota: isaac-lab-l40-06 414/440, isaac-lab-l40-07 248/248.
+- `heads12_s73` (wave 1) has its final report (branch commit 136d8965, 12:38: 20 epochs, 190,347 updates,
+  `latest.pt` and `best_validation.pt`, best epoch 7, metric 104.0); the job was still listed RUNNING while
+  finishing - COMPLETED expected at the next pass.
+- Padded U-Nets in the stage-5 transition (large variable since 11:31, small basic 11:37, small residual 11:40,
+  small attention 11:52, large basic 11:58, large residual 12:29, large attention 12:35): checked large variable,
+  small basic and large basic directly - all RUNNING, logs printing continuously (12:38-12:40), reporters running
+  but committing nothing because no report file changes during the post-epoch validation, full-horizon check and
+  scene build. The V8 pair needed about 65 minutes for the same transition; these are at 7-70 minutes. Small
+  vunet-variable, which went through it first, is in epoch 6 at 39,727 updates (12:35, loss 0.46), 8,000 updates
+  into stage 5 without the cuDSS failure.
+- Wave 2: 10-13 epochs done (72k-121k updates), L3ring1 8, L1ring2 8, L2ring2 6. Wave 1 remaining: 15-18 of 20
+  done (L2ring1, L3face, w256 18), contact_add 15, w128 14.
+
 ## 2026-10-10 12:26 UTC: 15-minute pass, nothing changed
 
 - No new inbox entry (19 newest), no new to-do step. 34 RUNNING, 10 COMPLETED, 2 FAILED (both V9 gradient arms;
@@ -1053,7 +1070,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 12:25 UTC.
+States as of 2026-10-10 12:40 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
