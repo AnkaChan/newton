@@ -3,6 +3,36 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 10:28 UTC: v8-fusion-grad (V9) FAILED too; both V9 gradient arms are down, recovery awaits an order
+
+- No new inbox entry (19 newest), no new to-do step. 36 RUNNING, 8 COMPLETED, 2 FAILED. Quota:
+  isaac-lab-l40-06 418/440, isaac-lab-l40-07 226/248.
+- **FAILED: `lido-fusion_joint-v8-fusion-grad-s73-v9grad20-20261010-eb75977db-1`** (V9 gradient pair, fusion
+  input), between its last report at 10:14 UTC and 10:25, in epoch 6 (stage 5) after 49,580 updates, 5.7 hours
+  of training. Cause (from the task's error log and the final `train_tail.log`): the same
+  `nvmath.bindings.cudss.cuDSSError: ALLOC_FAILED (2)` on rank 0 inside the fusion solve at 10:14:00 UTC, then
+  `training exited with 1`; the OSMO regular log shows no trace because it ends at 09:20 (the client returned only
+  the first 1,698 lines). Both arms therefore failed identically, each about one hour into epoch 6 (curriculum
+  stage 5, the largest scenes, 4 ranks per node): the sparse direct solver runs out of GPU memory there. That is
+  systematic for this configuration, so a resume into epoch 6 would most likely fail again at the same point; it
+  needs a decision on memory (for example fewer ranks per node / more memory per rank, or a smaller solve), which
+  is not mine to make.
+  Its final published snapshot (branch `osmo/v9grad20-20261010-eb75977db/v8-fusion-grad_s73`, commit 24218403,
+  10:14:01) holds an in-epoch tick checkpoint `latest.pt` at 48,937 updates (epoch 5 completed; verified: loads,
+  optimizer 109/109, finite, gradient_input fusion, 20/20) plus `best_validation.pt`; frozen into the scratch
+  archive (`snap_v8fusion/`). Lost: about 650 updates (10 minutes).
+- So both arms of the V9 gradient pair are down: v8-local-grad (09:01, cuDSS ALLOC_FAILED, checkpoint at the end
+  of epoch 5 = 29,629 updates) and v8-fusion-grad (10:14-10:25, checkpoint at 48,937 updates). Neither is
+  resubmitted: entry 17 requires a resume of the job's own checkpoint (no cold start) and names no resume recipe
+  for this campaign; the 44d502bc9 template could do it (`initialization=resume resume_ref=<SHA>
+  resume_campaign=v9grad20-20261010-eb75977db`, SHAs dbc29aebf6328d156c37613117049ae9a64070e9 for local,
+  2421840313c245e42a415d7bf82ed6b468c69c6d for fusion) but with a different code revision and new campaign names,
+  and the stage-5 memory question is open. **Waiting for an inbox entry with the recipe.** The freed 8 GPUs are
+  unused for now (quota has 22 + 22 free).
+- Padded U-Nets (10:22-10:25): large 17.1k-22.6k updates (epoch 5, losses 0.31-0.42), small 20.0k-27.3k (epoch 5,
+  0.19-0.35). Wave 2: 8-10 epochs done (59k-83k updates), L3ring1 7, L1ring2 5, L2ring2 4. Wave 1 remaining:
+  13-18 of 20 done, contact_add 13, w128 12, w256 15.
+
 ## 2026-10-10 10:11 UTC: 15-minute pass; wave-1 scaled COMPLETED
 
 - No new inbox entry (19 newest), no new to-do step. 37 RUNNING, 8 COMPLETED, 1 FAILED (v8-local-grad; recovery
@@ -938,7 +968,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 10:10 UTC.
+States as of 2026-10-10 10:25 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -971,7 +1001,7 @@ States as of 2026-10-10 10:10 UTC.
 | lido-train-w128-s73-2 | w128 | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 15; resubmitted 02:11 UTC in the pool with 36 free |
 | lido-train-contact_add-s73-1 | contact_add | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 15; running since 00:16 UTC |
 | lido-train-w256-s73-1 | w256 | 73 | 8 | isaac-lab-l40-07 | RUNNING | inbox 15; submitted 02:11 UTC once the pool had 8 free under quota |
-| lido-fusion_joint-v8-fusion-grad-s73-v9grad20-20261010-eb75977db-1 | v8-fusion-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 17; code eb75977d, scratch init, 20 epochs; submitted 04:30 UTC |
+| lido-fusion_joint-v8-fusion-grad-s73-v9grad20-20261010-eb75977db-1 | v8-fusion-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-07 | FAILED | inbox 17; code eb75977d, scratch init, 20 epochs; ran 04:30-10:14+ UTC, cuDSS ALLOC_FAILED in epoch 6 (49,580 updates), same as v8-local-grad; tick checkpoint at 48,937 on its branch; recovery awaits an order (see 10:28 entry) |
 | lido-fusion_joint-v8-local-grad-s73-v9grad20-20261010-eb75977db-1 | v8-local-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-06 | FAILED | inbox 17; code eb75977d, scratch init, 20 epochs; ran 04:30-09:01 UTC, cuDSS ALLOC_FAILED in epoch 6 (37,580 updates); epoch-5 checkpoint on its branch; recovery awaits an order (see 09:14 entry) |
 | lido-fusion_joint-vunet-basic-s73-v9unet20-20261010-eb75977db-1 | vunet-basic (v9_fusion, 16 ch, local grad) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 17; code eb75977d, scratch init; ran 04:30-07:58/08:01 UTC, replaced by inbox 19 (checkpoint resumed) |
 | lido-fusion_joint-vunet-residual-s73-v9unet20-20261010-eb75977db-1 | vunet-residual (v9_fusion, 16 ch) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 17; code eb75977d, scratch init; ran 04:30-07:58/08:01 UTC, replaced by inbox 19 (checkpoint resumed) |
