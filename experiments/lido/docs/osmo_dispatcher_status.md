@@ -3,6 +3,17 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 15:41 UTC: 15-minute pass, nothing changed
+
+- No new inbox entry (19 newest), no new to-do step. 29 RUNNING, 15 COMPLETED, 3 FAILED (two V9 gradient arms
+  awaiting an order; edge48 run 1, resumed). Quota: isaac-lab-l40-06 394/440, isaac-lab-l40-07 226/248.
+- edge48 resume (`lido-train-edge48-s73-2`): its branch `osmo/edge48_s73-migrated` is up with the restored
+  17-epoch record (315,911 updates); the counter moves once the replayed epoch 18 has built its scenes (a
+  stage-5 epoch start). Wave-1 L2face, the other 2-GPU arm, is past edge48's failure point (316,162 updates,
+  epoch 18); L1face 18, contact_add 18, w128 16 of 20.
+- Padded U-Nets (15:33-15:38): all eight in epoch 6, large 43.7k-48.3k updates, small 45.9k-53.0k; losses
+  0.36-0.60; no failures. Wave 2: 12-16 epochs done (109k-158k updates), L3ring1 10, L1ring2 12, L2ring2 9.
+
 ## 2026-10-10 15:26 UTC: 15-minute pass; edge48 resume started from its checkpoint
 
 - No new inbox entry (19 newest), no new to-do step. 29 RUNNING, 15 COMPLETED, 3 FAILED (the two V9 gradient arms
@@ -1212,7 +1223,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 15:25 UTC.
+States as of 2026-10-10 15:40 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
