@@ -3,6 +3,27 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-10 17:57 UTC: 15-minute pass; V9 v8-fusion-grad resume is training again; edge48 resume finished its 20 epochs
+
+- No new inbox entry (20 newest, handled), no new to-do step. 30 RUNNING, 16 COMPLETED, 4 FAILED (all replaced); no
+  OSMO state changed. Quota: isaac-lab-l40-06 402/440, isaac-lab-l40-07 222/248.
+- V9 v8-fusion-grad (`...v9gradmem20-20261010-3d0a97e60-1`): first new report at 17:41, 90 minutes after the
+  restore; training in epoch 6, 49,188 updates at 17:46 > 48,937 (the resumed checkpoint), 51,088 at 17:51, reports
+  every 5 minutes. Report checks: `git_sha` 3d0a97e6000f5f1964d0e4f3bf3392fb1bebb2ea, `initialized_from` the restored
+  checkpoint, config `gradient_input=fusion`, empty `fusion_variant`, `grid_cache_grids=256`, 20/20 schedule, the
+  five completed epochs carried over (epoch-5 loss 0.329). The report has no device-memory records (the `ticks` list
+  is empty so far; the train tail log has no memory lines) - whatever the new code records about memory will show up
+  as the run proceeds, and I will report it when it does.
+- V9 v8-local-grad: branch reporting (progress written 17:51) but the counter is still the restored 33,580; the log at
+  17:56 shows scene building (`Grid.from_voxels`), 105 minutes after the restore. Its sibling needed 90 minutes, so a
+  first update is expected shortly; if there is none at the 18:10 pass, I write it up as a question.
+- edge48 resume (`lido-train-edge48-s73-2`): training finished - progress `completed`, 20 of 20 epochs, 380,569
+  updates at 17:46; the OSMO job is still RUNNING (final report and checkpoint publication); COMPLETED expected at
+  the next pass.
+- Wave 1: L1face 19 of 20 (380,569), w128 19 (179,781), L2face 18 (358,640). Padded U-Nets (17:51-17:53): small
+  residual, small attention and large variable finished epoch 6, small variable in epoch 7 (67,158), the other four in
+  epoch 6, 49.4k-51.5k; no failures. Wave 2: 14-19 epochs done (133k-187k updates), L3ring1 12, L1ring2 15, L2ring2 11.
+
 ## 2026-10-10 17:43 UTC: 15-minute pass, nothing changed
 
 - No new inbox entry (20 newest, handled), no new to-do step. 30 RUNNING, 16 COMPLETED, 4 FAILED (all replaced); no
@@ -1344,7 +1365,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-10 17:43 UTC.
+States as of 2026-10-10 17:57 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -1380,7 +1401,7 @@ States as of 2026-10-10 17:43 UTC.
 | lido-train-w256-s73-1 | w256 | 73 | 8 | isaac-lab-l40-07 | COMPLETED | inbox 15; ran 02:11-13:04 UTC, 20/20 epochs (95,321 updates), both checkpoints on the branch |
 | lido-fusion_joint-v8-fusion-grad-s73-v9grad20-20261010-eb75977db-1 | v8-fusion-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-07 | FAILED | inbox 17; code eb75977d, scratch init, 20 epochs; ran 04:30-10:14+ UTC, cuDSS ALLOC_FAILED in epoch 6 (49,580 updates), same as v8-local-grad; tick checkpoint at 48,937 on its branch (commit 24218403); resumed by the v9gradmem20 job (inbox 20) |
 | lido-fusion_joint-v8-local-grad-s73-v9grad20-20261010-eb75977db-1 | v8-local-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-06 | FAILED | inbox 17; code eb75977d, scratch init, 20 epochs; ran 04:30-09:01 UTC, cuDSS ALLOC_FAILED in epoch 6 (37,580 updates); epoch-5 checkpoint on its branch (commit dbc29aeb, 29,629 updates); resumed by the v9gradmem20 job (inbox 20) |
-| lido-fusion_joint-v8-fusion-grad-s73-v9gradmem20-20261010-3d0a97e60-1 | v8-fusion-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 20; code 3d0a97e60 (grid cache bounded to 256), resume of report commit 24218403 (epoch 5 + tick, 48,937 updates); submitted 15:59 UTC |
+| lido-fusion_joint-v8-fusion-grad-s73-v9gradmem20-20261010-3d0a97e60-1 | v8-fusion-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 20; code 3d0a97e60 (grid cache bounded to 256), resume of report commit 24218403 (epoch 5 + tick, 48,937 updates); submitted 15:59 UTC, training in epoch 6 since 17:41 (verified) |
 | lido-fusion_joint-v8-local-grad-s73-v9gradmem20-20261010-3d0a97e60-1 | v8-local-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 20; code 3d0a97e60 (grid cache bounded to 256), resume of report commit dbc29aeb (epoch 5, 29,629 updates); submitted 15:58 UTC |
 | lido-fusion_joint-vunet-basic-s73-v9unet20-20261010-eb75977db-1 | vunet-basic (v9_fusion, 16 ch, local grad) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 17; code eb75977d, scratch init; ran 04:30-07:58/08:01 UTC, replaced by inbox 19 (checkpoint resumed) |
 | lido-fusion_joint-vunet-residual-s73-v9unet20-20261010-eb75977db-1 | vunet-residual (v9_fusion, 16 ch) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 17; code eb75977d, scratch init; ran 04:30-07:58/08:01 UTC, replaced by inbox 19 (checkpoint resumed) |
