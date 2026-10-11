@@ -9,8 +9,9 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
   56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 380/440, isaac-lab-l40-07 190/248.
 - P01 wave 1b: all three logs show `code at 22de79eec` (10:59-11:00); T2 and T2_hand also `fetching tet_library_v1
   from the assets branch` (T1's fetch line was not in the log window read - its first report will show whether
-  the library was found; the script exits with a message otherwise, and the job is still RUNNING). No report
-  branches yet. P01 wave 1: T0 10 epochs done (71,281), base_local 12 (96,536).
+  the library was found; the script exits with a message otherwise, and the job is still RUNNING). First reports
+  at 11:11-11:12: T1 4 epochs done, 5,288 updates; T2 4 epochs, 5,138; T2_hand 4 epochs, 5,588 - all three
+  training (T1's library fetch therefore worked). P01 wave 1: T0 10 epochs done (71,281), base_local 12 (96,536).
 - Wave-2 resumes: no_translation 454,542 (epoch 44), scaled 393,353 (38), L1ring2 211,818 (41), L1face/edge48
   346,785 (35), L2face 335,524 (34), nopenalty 334,672, w128 326,768, heads12/base 322,417 (33), contact_add 321,842,
   w256 319,342 (32), L3face 303,348 (30), L2ring1 289,530 (29), L2ring2 143,812 (29), L3ring1 251,385 (25); all 16
@@ -2614,9 +2615,9 @@ States as of 2026-10-11 11:11 UTC.
 | lido-train-no_translation-s73-60ep-4 | no_translation | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; inbox 22 resume from the pod's epoch-39 checkpoint (migrate=1, fixed template), reports to osmo/no_translation_s73-60ep-migrated; submitted 08:54 UTC, training past the checkpoint (verified 09:21) |
 | lido-train-T0-s73-p01-1 | T0 (P01 tet-mesh, p01_tet, branch ankac/lido-p01-tetmesh) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 21; submitted 04:42 UTC, running at once; reports to osmo/T0_s73-p01 (first report 05:12, p01_tet config verified) |
 | lido-train-base_local-s73-p01-1 | base_local (P01 tet-mesh, p01_tet, branch ankac/lido-p01-tetmesh) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 21; submitted 04:42 UTC, running since 04:44; reports to osmo/base_local_s73-p01 (first report 05:12, p01_tet config verified) |
-| lido-train-T1-s73-p01-1 | T1 (P01 tet-mesh, asset library, p01_tet, branch ankac/lido-p01-tetmesh) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 23; P01 branch's template (tet_library_v1 fetch); submitted 10:43 UTC, running at once; reports to osmo/T1_s73-p01 |
-| lido-train-T2-s73-p01-1 | T2 (P01 tet-mesh, asset library + surface encoder) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 23; P01 branch's template; submitted 10:43 UTC, running at once; reports to osmo/T2_s73-p01 |
-| lido-train-T2_hand-s73-p01-1 | T2_hand (P01 tet-mesh, asset library + hand-pooled surface encoder) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 23; P01 branch's template; submitted 10:43 UTC, running by 10:50; reports to osmo/T2_hand_s73-p01 |
+| lido-train-T1-s73-p01-1 | T1 (P01 tet-mesh, asset library, p01_tet, branch ankac/lido-p01-tetmesh) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 23; P01 branch's template (tet_library_v1 fetch); submitted 10:43 UTC, running at once; reports to osmo/T1_s73-p01 (first report 11:11, 4 epochs done) |
+| lido-train-T2-s73-p01-1 | T2 (P01 tet-mesh, asset library + surface encoder) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 23; P01 branch's template; submitted 10:43 UTC, running at once; reports to osmo/T2_s73-p01 (first report 11:11, 4 epochs done) |
+| lido-train-T2_hand-s73-p01-1 | T2_hand (P01 tet-mesh, asset library + hand-pooled surface encoder) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 23; P01 branch's template; submitted 10:43 UTC, running by 10:50; reports to osmo/T2_hand_s73-p01 (first report 11:12, 4 epochs done) |
 | lido-train-L2ring1-s73-60ep-1 | L2ring1 | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | wave 2; submitted 04:42 UTC; cancelled 09:26 UTC by inbox 22 after its epoch-27 checkpoint (269,362 updates) was pulled from the pod and pushed to assets:migrate/L2ring1_s73-60ep (report.json was heading for GitHub's 100 MB limit) |
 | lido-train-L2ring1-s73-60ep-2 | L2ring1 | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; inbox 22 resume from the pod's epoch-27 checkpoint (migrate=1, fixed template), reports to osmo/L2ring1_s73-60ep-migrated |
 | lido-train-contact_add-s73-60ep-1 | contact_add | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | wave 2; submitted 04:42 UTC; cancelled 09:22 UTC by inbox 22 after its epoch-29 checkpoint (289,530 updates) was pulled from the pod and pushed to assets:migrate/contact_add_s73-60ep (report.json was heading for GitHub's 100 MB limit) |
