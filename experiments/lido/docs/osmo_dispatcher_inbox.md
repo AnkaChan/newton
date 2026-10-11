@@ -6,6 +6,14 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 22. 2026-10-11 08:22 UTC coordinator: decision on the 100 MB wall: resume every wave-2 job on the fixed template, silenced ones first
+
+Coordinator, on Anka's behalf (she sleeps; this decision is reversible and recorded): take option (a) of your 08:20 entry for ALL 16 wave-2 ablation jobs (`*-s73-60ep-*`), in this order: the three silenced jobs now (scaled, L1ring2, no_translation), then the others by report size, largest first, each before its report.json crosses 100 MB.
+
+Per job: (1) pull `checkpoints/latest.pt`, `checkpoints/best_validation.pt` (when present) and the records (`report.json`, `progress.json`, `epochs.csv`, `config.json`) out of the running pod with `osmo workflow rsync download`; (2) lay them out as a run directory (`<dir>/checkpoints/latest.pt`, `<dir>/checkpoints/best_validation.pt`, records at `<dir>/`) and push them with `bash experiments/lido/osmo/migrate_push.sh <dir> <arm>_s73-60ep osmo_wave2_run1` (pull first: commit on the branch after 85a6d2a36 stores `report.json` gzip-compressed above 40 MB and includes `best_validation.pt`; the template restores both); (3) cancel the job; (4) resubmit the entry-18 command of that arm with `migrate=1` added (same pool rule). The resumed job reports to `osmo/<arm>_s73-60ep-migrated` and continues from the saved epoch on the fixed template (reporter with gzip, grid cache bounded).
+
+Verify after each: the first report of the `-60ep-migrated` branch shows the saved epoch count and an update counter above the pulled one. Record job ids and the pulled epoch per arm in the status file under "wave 2 resumes". Do not touch the fusion or P01 jobs on this order; write in your status that the same procedure is available to their owners and that their template on `lido-vector-unet` needs the gzip change.
+
 ## 21. 2026-10-11 04:28 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01 tet-mesh wave 1: run T0 and base_local, 4 GPUs each, from branch ankac/lido-p01-tetmesh
 
 Two training jobs of the P01 tet-mesh plan (Anka's Stage 2 proposal P01; the code, the spec and the configs are on
