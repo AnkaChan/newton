@@ -3,6 +3,24 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 18:30 UTC: 15-minute pass; nothing changed; P01 D1L family at epoch 6, K arms at epoch 5
+
+- No new inbox entry (25 newest, handled), no new to-do step. 44 RUNNING, 21 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 408/440, isaac-lab-l40-07 214/248.
+- V9 fusion: v8-fusion-grad epoch 11, 201,701 updates at 18:23, report.json 95,246,294 bytes; v8-local-grad
+  epoch 12, 213,176 at 18:23, report.json 104,240,588 bytes (99.4 MiB), pushes still accepted.
+- Progress: wave-2 resumes no_translation epoch 57 (624,944), L1ring2 53, scaled 52, L1face/edge48 48, L2face/
+  w128 46, heads12/nopenalty/base/contact_add 45, w256 44, L3face 41, L2ring1 40, L2ring2 38, L3ring1 34. P01: T0
+  17, T1/T2/T2_hand 12, D1L family 6 (C1L, D1L_F0, D1L_NK, D1L_self still 5), K arms 5 (K2L_we16 4). Padded
+  U-Nets: large 8-9, small 9-10; large attention last reported 16:45 (100 minutes, stage start; small attention's
+  took 119) - watching; large basic last 17:36.
+- P01 diagnostics, D1L family epoch 6: losses rose from 0.28-0.30 at epoch 5 to D1L 0.355, D1L_T2 0.335,
+  D1L_T4 0.380, D1L_slide 0.340 (D1L_L3 0.484); truncation fell to 0.0003-0.0015, ee_filtered rose to 0.96,
+  tet_penetration_max 2.5-6.3, row overflow 0.003-0.005 - looks like a curriculum stage change at epoch 6
+  (T0/base_local showed the same pattern). K arms epoch 5: losses 0.292-0.308 (K1L 0.299, K2L 0.308, K1L_notrunc
+  0.292, K2L_we4 0.293), truncation 0.008 (K1L_notrunc 0, plane crossings 0.020), tet_penetration_max 3.1-3.9.
+  Notes only.
+
 ## 2026-10-11 18:15 UTC: 15-minute pass; nothing changed
 
 - No new inbox entry (25 newest, handled), no new to-do step. 44 RUNNING, 21 COMPLETED, 23 FAILED,
@@ -3066,7 +3084,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 18:15 UTC.
+States as of 2026-10-11 18:30 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
