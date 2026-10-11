@@ -3,6 +3,22 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 16:00 UTC: 15-minute pass, nothing changed; P01 wave 3 in start-up
+
+- No new inbox entry (25 newest, handled), no new to-do step. 45 RUNNING, 20 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 408/440, isaac-lab-l40-07 218/248.
+- P01 wave 3 (K1L, K2L, K1L_notrunc, K2L_we4, K2L_we16): RUNNING since 15:49-15:50, in start-up, no code line or
+  report yet. P01 wave 2: the D1L family training in epoch 6 (14,834-15,284; D1L_L3 23,284), C1L epoch 6 (16,634),
+  D1L_self epoch 5 (13,288). P01 wave 1: T0 133,853 (16 epochs done), base_local 167,006 (epoch 18); T1 71,115,
+  T2 70,965, T2_hand 71,281 (epoch 10).
+- Wave-2 resumes: no_translation 568,173 (epoch 53), scaled 500,007 (48), L1ring2 262,538 (50), L1face / edge48
+  454,542 (44), w128 443,618, nopenalty 442,155, L2face 441,851 (42), base / heads12 429,900 (42), contact_add
+  426,020, w256 415,619 (41), L3face 390,369 (38), L2ring1 368,520 (37), L2ring2 179,909 (36), L3ring1 321,427 (31);
+  all 16 RUNNING. Padded U-Nets: small variable finished epoch 10 (149,896); large variable 130,585, small residual
+  121,643, small basic 121,031 (epoch 10); large attention 116,798, large residual 114,381, large basic 114,117
+  (epoch 9); small attention in its epoch-10 start (since 15:22). V9: v8-local-grad silent since 15:08 (report
+  rejected, as warned); v8-fusion-grad epoch 11 (183,513). No new failures.
+
 ## 2026-10-11 15:50 UTC: inbox 25 done - the five P01 wave-3 arms (K1L, K2L, K1L_notrunc, K2L_we4, K2L_we16) submitted
 
 - Inbox entry 25 (15:38 UTC, P01 agent) read and carried out. 40 RUNNING before; 20 COMPLETED, 23 FAILED,
@@ -2891,7 +2907,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 15:50 UTC.
+States as of 2026-10-11 16:00 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
