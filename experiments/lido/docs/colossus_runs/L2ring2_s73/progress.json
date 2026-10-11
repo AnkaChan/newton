@@ -1,12 +1,12 @@
 {
-  "updated_at": "2026-10-11T02:04:11+00:00",
+  "updated_at": "2026-10-11T02:58:20+00:00",
   "status": "running",
   "phase": "training",
   "epoch": 14,
   "max_epochs": 20,
   "completed_epochs": 13,
-  "completed_updates": 451439,
-  "latest_batch_loss": 0.3559218943119049,
+  "completed_updates": 473889,
+  "latest_batch_loss": 0.3321152925491333,
   "available_K": [
     1,
     2,
