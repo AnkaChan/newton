@@ -11,7 +11,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
   | arm | checkpoint pulled from the pod | new job (all isaac-lab-l40-07) | first report past the checkpoint |
   |---|---|---|---|
   | scaled | epoch 34, 346,785 | lido-train-scaled-s73-60ep-3 | 348,636 at 09:21 |
-  | L1ring2 (8 GPUs) | epoch 37, 190,497 | lido-train-L1ring2-s73-60ep-4 | awaited |
+  | L1ring2 (8 GPUs) | epoch 37, 190,497 | lido-train-L1ring2-s73-60ep-4 | 196,898 at 09:35 |
   | no_translation | epoch 39, 403,918 | lido-train-no_translation-s73-60ep-4 | 409,019 at 09:21 |
   | L1face | epoch 30, 302,132 | lido-train-L1face-s73-60ep-3 | 302,833 at 09:23 |
   | edge48 | epoch 30, 302,132 | lido-train-edge48-s73-60ep-3 | 306,083 at 09:24 |
@@ -29,8 +29,10 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
   Every checkpoint was verified before the cancel and is on `assets:migrate/<arm>_s73-60ep/` (with
   `best_validation.pt` where the run had one, `report.json.gz`). The resumes report to `osmo/<arm>_s73-60ep-migrated`
   (gzip reporter, bounded grid cache). The old jobs are FAILED_CANCELED; the nine first resumes on the broken
-  template (08:27-08:49) are FAILED. A background check waits for the remaining eleven first reports. Handled:
-  entries 0-22. The Jobs table below is updated for all wave-2 rows.
+  template (08:27-08:49) are FAILED. A background check waits for the remaining first reports; note that the
+  first report of a resume carries the resume-time record (`epoch 0`, counter 297,481 for heads12 and base at
+  09:13 / 09:33 - a value derived from the checkpoint, not training), so only a later, higher counter counts as
+  verified. Handled: entries 0-22. The Jobs table below is updated for all wave-2 rows.
 - Per the order, the fusion jobs (V9 gradient pair, eight padded U-Nets) and the P01 jobs were not touched. Note for
   their owners: the same procedure (`osmo workflow rsync download` of the pod's checkpoints and records,
   `migrate_push.sh`, resume on a template with the gzip reporter) is available; their template lives on
