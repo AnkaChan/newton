@@ -33,8 +33,11 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
     included); it cannot reach the 16 running wave-2 jobs, whose reporter is already running.
   - Rescue channel: `osmo workflow rsync download <job> master <remote>:<local>` works on the running pods (tested
     read-only: pulled the scaled pod's `progress.json`), so checkpoints and records can be taken out of a silenced
-    pod directly. I am now pulling `checkpoints/latest.pt` + records from the three silenced pods into the
-    scratchpad as a safety copy (read-only, nothing changed in the pods).
+    pod directly. Safety copies pulled from the three silenced pods at 08:17-08:23 (read-only, nothing changed in
+    the pods) into the scratchpad `rescue/<job>/` and verified: scaled `latest.pt` epoch 33 (346,646 updates),
+    L1ring2 resume epoch 37 (190,497), no_translation resume epoch 38 (393,387) - all with optimizer state, finite
+    weights, 60/60 schedule; their `report.json` files are 105-115 MB. The pods are 3-4 epochs ahead of their last
+    published reports. The copies are also being pushed to `assets:migrate/<run>-rescue1/` (report.json gzipped).
   - Question for Anka / the coordinator (decision needed within a few hours): (a) for the three silenced jobs and,
     before they cross 100 MB, the other 13: cancel each and resubmit as a `migrate=1` resume from a checkpoint
     pulled out of its pod (new template, reporting works again, costs the unfinished epoch plus ~1 h start-up each;
