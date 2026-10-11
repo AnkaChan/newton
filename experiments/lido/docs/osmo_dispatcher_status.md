@@ -3,6 +3,21 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 08:44 UTC: 15-minute pass; inbox-22 switches continue (L1face, edge48 done)
+
+- Inbox 22 in progress. The batch switched `L1face` (old `lido-train-L1face-s73-60ep-1` cancelled 08:37; pulled
+  checkpoint epoch 30, 302,132 updates; new `lido-train-L1face-s73-60ep-2`, l40-07) and `edge48` (old
+  `lido-train-edge48-s73-60ep-1` cancelled 08:39; epoch 30, 302,132 updates; new `lido-train-edge48-s73-60ep-2`,
+  l40-07); each lost the few thousand updates of its unfinished epoch 31. Next: L2face, heads12, nopenalty, base,
+  w128, w256, contact_add, L3face, L2ring1, L2ring2, L3ring1. 28 live jobs, 20 COMPLETED, 13 FAILED,
+  45 FAILED_CANCELED. Quota: isaac-lab-l40-06 388/440, isaac-lab-l40-07 170/248. The Jobs table is updated when
+  the batch is through.
+- The three first resumes (scaled, L1ring2, no_translation): in start-up, no report yet (10-15 minutes old).
+  V9 gradient resumes: v8-local-grad epoch 10 (141,004 at 08:34), v8-fusion-grad in its epoch-10 start (since
+  07:35). P01: T0 48,644 (epoch 8), base_local 59,339 (epoch 9). Padded U-Nets: large residual 94,364, large
+  variable 103,795, small variable 123,659; large attention finished epoch 8; large basic, small basic, small
+  residual, small attention in their epoch-9 starts; no new failures.
+
 ## 2026-10-11 08:40 UTC: 15-minute pass during the inbox-22 switches
 
 - Inbox 22 in progress (see 08:36). 28 live jobs (the three new wave-2 resumes RUNNING at once in l40-07; the
@@ -2276,7 +2291,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 08:40 UTC.
+States as of 2026-10-11 08:44 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
