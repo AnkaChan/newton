@@ -124,13 +124,15 @@ workflow:
             git push -q -f origin "HEAD:refs/heads/${REPORT_BRANCH}" || echo "[WARN] report push failed"
           }
           if [ -n "${LIDO_MIGRATE}" ] && [ ! -f "${RUN}/checkpoints/latest.pt" ]; then
-            # a run migrated from another machine: its latest checkpoint and records sit on the assets branch
-            echo "[INFO] migrating ${LIDO_ARM}_s${LIDO_SEED} from the assets branch"
-            git fetch -q origin assets && git checkout -q origin/assets -- "migrate/${LIDO_ARM}_s${LIDO_SEED}/" \
+            # a run migrated from another machine: its latest checkpoint and records sit on the assets branch;
+            # a tagged run (a second wave of the same arm) has its own migrate directory, like its report branch
+            MIG="migrate/${LIDO_ARM}_s${LIDO_SEED}${LIDO_TAG:+-$LIDO_TAG}"
+            echo "[INFO] migrating ${MIG#migrate/} from the assets branch"
+            git fetch -q origin assets && git checkout -q origin/assets -- "${MIG}/" \
               && mkdir -p "${RUN}/checkpoints" \
-              && cp "migrate/${LIDO_ARM}_s${LIDO_SEED}/latest.pt" "${RUN}/checkpoints/latest.pt" \
-              && for f in report.json progress.json epochs.csv; do [ -f "migrate/${LIDO_ARM}_s${LIDO_SEED}/$f" ] && cp "migrate/${LIDO_ARM}_s${LIDO_SEED}/$f" "${RUN}/$f"; done \
-              && git rm -rq --cached "migrate/${LIDO_ARM}_s${LIDO_SEED}/" >/dev/null 2>&1; rm -rf migrate
+              && cp "${MIG}/latest.pt" "${RUN}/checkpoints/latest.pt" \
+              && for f in report.json progress.json epochs.csv; do [ -f "${MIG}/$f" ] && cp "${MIG}/$f" "${RUN}/$f"; done \
+              && git rm -rq --cached "${MIG}/" >/dev/null 2>&1; rm -rf migrate
           fi
           if [ "${LIDO_JOB}" = "train" ]; then
             RESUME=()
