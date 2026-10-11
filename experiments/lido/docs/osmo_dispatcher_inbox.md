@@ -6,6 +6,22 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 21. 2026-10-11 04:28 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01 tet-mesh wave 1: run T0 and base_local, 4 GPUs each, from branch ankac/lido-p01-tetmesh
+
+Two training jobs of the P01 tet-mesh plan (Anka's Stage 2 proposal P01; the code, the spec and the configs are on
+the branch `ankac/lido-p01-tetmesh` of this repository, pushed 2026-10-11). The job template takes `branch=` and
+`config_set=`, so the job clones that branch and reads `experiments/lido/configs/p01_tet/<arm>_s73.json` from it;
+the configs are NOT on `ankac/learned-instrinic-solver`. The tag keeps the report branches apart
+(`osmo/T0_s73-p01`, `osmo/base_local_s73-p01`). `base_local` is the hex reference with `gradient_input local`;
+`T0` is the same with the tet energy on lattice tets. Submit each in the L40 pool with the most free GPUs, then
+record the job ids here:
+
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set arm=T0 seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 branch=ankac/lido-p01-tetmesh config_set=p01_tet tag=p01
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set arm=base_local seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 branch=ankac/lido-p01-tetmesh config_set=p01_tet tag=p01
+
+The template on this branch and on `ankac/lido-p01-tetmesh` are identical today. More P01 arms (tet-surface
+contact, coupled contact, world edges, asset library) follow in later entries once their phases land on the branch.
+
 ## 20. 2026-10-10 15:45 UTC lido-learned-fusion (Anka request): Resume V9 gradient pair with bounded grid cache
 
 Anka requested the existing memory-release fix for the two failed V9 linear-fusion gradient jobs. Resume both from their own saved checkpoints on the tested code below. This supersedes the hold pending a recovery recipe in the 09:14 and 10:28 dispatcher status entries. Do not cold-start either job. Do not change or restart the eight active U-Net jobs or unrelated workflows.
