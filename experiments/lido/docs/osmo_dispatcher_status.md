@@ -3,6 +3,46 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 02:30 UTC: two large padded U-Nets (residual, attention) FAILED - GPU out of memory in the epoch-8 start; resubmitted once as resumes of their last checkpoints; question for Anka
+
+- No new inbox entry (20 newest, handled), no new to-do step. Before the resubmits: 24 RUNNING, 20 COMPLETED,
+  7 FAILED; after: 25 RUNNING, 1 PENDING. Quota: isaac-lab-l40-06 396/440, isaac-lab-l40-07 202/248 (after the
+  resubmits; 194/248 in between).
+- `lido-fusion_joint-vunet-residual-s73-v9padlarge20-20261010-44d502bc9-1` FAILED at 02:08 and
+  `...vunet-attention...-1` at 02:16, both in the quiet epoch-8 start (the first pre-roll epoch with K/H growth) after
+  7 completed epochs: `torch.OutOfMemoryError: CUDA out of memory` (rank 0 / rank 1; the GPU full at 47.3 GiB, the
+  process holding almost all of it), the other ranks then stopped. Same class as the V9 gradient pair's epoch-6
+  failures (cuDSS allocation) and the two train-job OOMs: GPU memory grows over epochs. Code 44d502bc9 does not have
+  the grid-cache bound of 3d0a97e6 (inbox 20 applied it to the gradient pair only).
+- First failure of each of these two runs, so each is resubmitted once - from its own latest report checkpoint
+  rather than the entry-19 frozen commit, so epochs 6-7 are kept (same code, campaign, config and pool; only
+  `resume_campaign`/`resume_ref` point at the failed job's branch):
+  - snapshots in the scratchpad (`snap_padlarge_fail/`), verified: residual commit b0c2d3587 (02:08) - `latest.pt`
+    epoch 7 completed + 1,414 updates of epoch 8 (74,863 updates), optimizer 156/156, finite, width 16, 20/20;
+    attention commit 70c7fa9ba (02:16) - epoch 7 + 1,381 (74,830), optimizer 160/160, finite, width 16, 20/20.
+  - `osmo workflow submit lido-v9-padding-44d502bc9.yaml.j2 --pool isaac-lab-l40-07 --set job=fusion_joint
+    arm=vunet-<v> seed=73 branch=lido-vector-unet code_ref=44d502bc9a02f715d4411c69b450f16522d57567
+    campaign=v9padlarge20-20261010-44d502bc9 config_set=v9_fusion initialization=resume
+    resume_campaign=v9padlarge20-20261010-44d502bc9 num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5
+    platform=ovx-l40 --set-string resume_ref=<commit>` at 02:29:38-02:29:49 ->
+    `...vunet-residual...-44d502bc9-2` (RUNNING at once) and `...vunet-attention...-44d502bc9-2` (PENDING, 4 GPUs
+    freed by its predecessor; moved if still pending in 15 minutes while the other pool has 4+ free). They report
+    to the same branches (`osmo/v9padlarge20-20261010-44d502bc9/vunet-<v>_s73`, history kept). A background check
+    waits for the restore message and a first report above 74,863 / 74,830.
+  - Because the cause is cumulative memory growth, a resume starts with an empty cache and should get through
+    the epoch-8 start, but it may fail again some epochs later; a second failure of either run is not resubmitted
+    (I ask then).
+- Question for Anka / the coordinator: should the padded U-Nets (the four large ones, and the four small ones
+  before they reach the same point - they are at epoch 8-9 now) move to the bounded-grid-cache code 3d0a97e6 the
+  way inbox 20 moved the gradient pair (new campaign, `initialization=resume resume_ref=<their latest report
+  commit>`)? I have not changed their code on my own; an inbox entry with the campaign names would be enough - the
+  procedure of entry 20 applies, with the frozen commits taken from the current branches.
+- The rest: V9 gradient resumes - v8-local-grad in its epoch-9 start (since 01:41), v8-fusion-grad epoch 8
+  (112,058 at 02:20); L1ring2 wave-2 resume epoch 26 (129,026 at 02:16); padded U-Nets still running: large basic
+  78,900 and large variable 90,378 (epoch 8), small basic 80,374, small residual 86,586, small attention 85,850
+  (epoch 8), small variable in its epoch-9 start (since 01:53). Wave 2 (the other 15): 18-29 epochs done
+  (175k-290k updates; no_translation 29), L3ring1 18, L2ring2 19.
+
 ## 2026-10-11 02:11 UTC: 15-minute pass, nothing changed
 
 - No new inbox entry (20 newest, handled), no new to-do step. 26 RUNNING, 20 COMPLETED, 5 FAILED (all replaced); no
@@ -1771,7 +1811,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 02:11 UTC.
+States as of 2026-10-11 02:30 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -1819,8 +1859,10 @@ States as of 2026-10-11 02:11 UTC.
 | lido-fusion_joint-vunet-variable-s73-v9small20-20261010-eb75977db-1 | vunet-variable (v9_fusion_small, 8 ch) | 73 | 4 | isaac-lab-l40-06 | FAILED_CANCELED | inbox 17; code eb75977d, scratch init; ran 04:56-08:01 UTC, replaced by inbox 19 (checkpoint resumed) |
 | **inbox 19: padded batching (code 44d502bc9), each resumed from its own V9 checkpoint** | | | | | | |
 | lido-fusion_joint-vunet-basic-s73-v9padlarge20-20261010-44d502bc9-1 | vunet-basic (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 19; resumed from v9unet20 commit a3edff2e (3 epochs, 2542 updates); submitted 07:58 UTC |
-| lido-fusion_joint-vunet-residual-s73-v9padlarge20-20261010-44d502bc9-1 | vunet-residual (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 19; resumed from v9unet20 commit 52abcd80 (2 epochs, 2251 updates); submitted 07:58 UTC |
-| lido-fusion_joint-vunet-attention-s73-v9padlarge20-20261010-44d502bc9-1 | vunet-attention (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 19; resumed from v9unet20 commit b9224083 (2 epochs, 2218 updates); submitted 07:58 UTC |
+| lido-fusion_joint-vunet-residual-s73-v9padlarge20-20261010-44d502bc9-1 | vunet-residual (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | FAILED | inbox 19; resumed from v9unet20 commit 52abcd80 (2 epochs, 2251 updates); ran 07:58-02:08 UTC, 7 epochs; CUDA out of memory in the epoch-8 start; last checkpoint (epoch 7 + tick, 74,863) at commit b0c2d3587 on its branch |
+| lido-fusion_joint-vunet-residual-s73-v9padlarge20-20261010-44d502bc9-2 | vunet-residual (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | RUNNING | resume of the failed job from commit b0c2d3587 (same code and campaign); submitted 02:29 UTC |
+| lido-fusion_joint-vunet-attention-s73-v9padlarge20-20261010-44d502bc9-1 | vunet-attention (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | FAILED | inbox 19; resumed from v9unet20 commit b9224083 (2 epochs, 2218 updates); ran 07:58-02:16 UTC, 7 epochs; CUDA out of memory in the epoch-8 start; last checkpoint (epoch 7 + tick, 74,830) at commit 70c7fa9ba on its branch |
+| lido-fusion_joint-vunet-attention-s73-v9padlarge20-20261010-44d502bc9-2 | vunet-attention (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | PENDING | resume of the failed job from commit 70c7fa9ba (same code and campaign); submitted 02:29 UTC |
 | lido-fusion_joint-vunet-variable-s73-v9padlarge20-20261010-44d502bc9-1 | vunet-variable (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 19; resumed from v9unet20 commit 6b3d3df1 (3 epochs, 3270 updates); submitted 08:00 UTC |
 | lido-fusion_joint-vunet-basic-s73-v9padsmall20-20261010-44d502bc9-1 | vunet-basic (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 19; resumed from v9small20 commit 7adc9d78 (3 epochs, 3266 updates); submitted 08:01 UTC |
 | lido-fusion_joint-vunet-residual-s73-v9padsmall20-20261010-44d502bc9-1 | vunet-residual (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 19; resumed from v9small20 commit 6dac7f75 (3 epochs, 3228 updates); submitted 07:59 UTC |
