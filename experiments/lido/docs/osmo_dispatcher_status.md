@@ -3,6 +3,19 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 06:26 UTC: 15-minute pass, nothing changed
+
+- No new inbox entry (21 newest, handled; the 02:30 question stands), no new to-do step. 28 RUNNING, 20 COMPLETED,
+  10 FAILED (all replaced); no state changed. Quota: isaac-lab-l40-06 396/440, isaac-lab-l40-07 178/248.
+- Large vunet-variable resume (`...-44d502bc9-2`): RUNNING since 06:13, in start-up (its branch still shows the
+  failed job's record); the background check waits for the restore. V9 gradient resumes: v8-local-grad in its
+  epoch-10 start (since 05:17, 68 minutes), v8-fusion-grad epoch 9 (133,225 at 06:22). L1ring2 wave-2 resume:
+  epoch 33 completed (167,979 at 06:07); no_translation resume: epoch 34 (346,785 at 06:10). P01: T0 25,634 and
+  base_local 26,034 updates (epoch 6, 06:12). Padded U-Nets: small residual finished epoch 8 (96,202); large
+  residual 89,714, large attention 92,531, large basic 93,450, small basic 95,874, small attention 95,450
+  (epoch 8), small variable 116,759 (epoch 9); no new failures. Wave 2 (the other 14): 21-31 epochs done
+  (212k-322k updates), L3ring1 21, L2ring2 23.
+
 ## 2026-10-11 06:15 UTC: large padded U-Net vunet-variable FAILED (GPU out of memory in the epoch-9 start) and resubmitted once as a resume - the fourth padded U-Net
 
 - No new inbox entry (21 newest, handled; the 02:30 question stands - four of the eight padded U-Nets have now
@@ -2072,7 +2085,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 06:15 UTC.
+States as of 2026-10-11 06:26 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
