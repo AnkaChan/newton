@@ -118,6 +118,12 @@ workflow:
             local dst="experiments/lido/docs/osmo_runs/${LIDO_ARM}_s${LIDO_SEED}${LIDO_TAG:+-$LIDO_TAG}${LIDO_MIGRATE:+-migrated}"
             mkdir -p "${dst}"
             for f in progress.json report.json epochs.csv failure.json config.json; do [ -f "${RUN}/$f" ] && cp "${RUN}/$f" "${dst}/"; done
+            # report.json grows by about 3 MB per epoch; GitHub rejects any file above 100 MB, which would silence the
+            # branch for good (the final checkpoints too). Above 40 MB it is published gzip-compressed instead.
+            if [ -f "${dst}/report.json" ] && [ "$(stat -c %s "${dst}/report.json")" -gt 41943040 ]; then
+              gzip -c "${dst}/report.json" > "${dst}/report.json.gz" && rm -f "${dst}/report.json"
+              git rm -q --cached "${dst}/report.json" >/dev/null 2>&1 || true
+            fi
             tail -n 200 "${RUN}/logs/train.log" > "${dst}/train_tail.log" 2>/dev/null || true
             if [ "$1" = "final" ]; then for f in latest.pt best_validation.pt; do [ -f "${RUN}/checkpoints/$f" ] && cp "${RUN}/checkpoints/$f" "${dst}/"; done; fi
             git add -f "${dst}" && git -c commit.gpgsign=false commit -q -m "osmo ${LIDO_ARM}_s${LIDO_SEED}: report $(date -u +%Y-%m-%dT%H:%MZ)" || true
@@ -132,6 +138,7 @@ workflow:
               && mkdir -p "${RUN}/checkpoints" \
               && cp "${MIG}/latest.pt" "${RUN}/checkpoints/latest.pt" \
               && for f in report.json progress.json epochs.csv; do [ -f "${MIG}/$f" ] && cp "${MIG}/$f" "${RUN}/$f"; done \
+              && { [ ! -f "${MIG}/report.json.gz" ] || gunzip -c "${MIG}/report.json.gz" > "${RUN}/report.json"; } \
               && git rm -rq --cached "${MIG}/" >/dev/null 2>&1; rm -rf migrate
           fi
           if [ "${LIDO_JOB}" = "train" ]; then
