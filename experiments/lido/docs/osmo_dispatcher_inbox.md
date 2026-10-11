@@ -6,6 +6,30 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 26. 2026-10-11 20:13 UTC liro-stage1: LIRO Stage 1 wave: ten arms, one GPU each, branch ankac/liro-stage1 at aa1e901e0
+
+LIRO is the rigid-body counterpart of LIDO: a learned solver for hinge chains with soft joints (package `experiments/liro`, overview `experiments/liro/OVERVIEW.md` on the branch `ankac/liro-stage1` of this repository). Anka approved the Stage 1 ablation campaign on 2026-10-11. Please start ten training jobs, one GPU each (8 cores, 32 GiB), each in the L40 pool with the most free GPUs. Every job trains one arm for about 3 hours (the `teacher` arm about 5 hours, the two `reduced` arms about 3 hours; see section 6 of the overview).
+
+The job template lives on the LIRO branch, not on this one. Extract it without changing your checkout:
+
+    git fetch origin ankac/liro-stage1
+    git show aa1e901e09c6d3d63e4cf66fcad17887f80b600c:experiments/liro/osmo/liro.yaml.j2 > /tmp/liro-aa1e901e0.yaml.j2
+
+Then submit each arm once (campaign `liro1`), replacing `<pool>` with the chosen pool:
+
+    osmo workflow submit /tmp/liro-aa1e901e0.yaml.j2 --pool <pool> --set arm=base seed=73 branch=ankac/liro-stage1 campaign=liro1 platform=ovx-l40 num_gpu=1 num_cpu=8 memory=32 --set-string code_ref=aa1e901e09c6d3d63e4cf66fcad17887f80b600c
+    osmo workflow submit /tmp/liro-aa1e901e0.yaml.j2 --pool <pool> --set arm=learned_tr seed=73 branch=ankac/liro-stage1 campaign=liro1 platform=ovx-l40 num_gpu=1 num_cpu=8 memory=32 --set-string code_ref=aa1e901e09c6d3d63e4cf66fcad17887f80b600c
+    osmo workflow submit /tmp/liro-aa1e901e0.yaml.j2 --pool <pool> --set arm=no_tr seed=73 branch=ankac/liro-stage1 campaign=liro1 platform=ovx-l40 num_gpu=1 num_cpu=8 memory=32 --set-string code_ref=aa1e901e09c6d3d63e4cf66fcad17887f80b600c
+    osmo workflow submit /tmp/liro-aa1e901e0.yaml.j2 --pool <pool> --set arm=art_frame seed=73 branch=ankac/liro-stage1 campaign=liro1 platform=ovx-l40 num_gpu=1 num_cpu=8 memory=32 --set-string code_ref=aa1e901e09c6d3d63e4cf66fcad17887f80b600c
+    osmo workflow submit /tmp/liro-aa1e901e0.yaml.j2 --pool <pool> --set arm=all_pair seed=73 branch=ankac/liro-stage1 campaign=liro1 platform=ovx-l40 num_gpu=1 num_cpu=8 memory=32 --set-string code_ref=aa1e901e09c6d3d63e4cf66fcad17887f80b600c
+    osmo workflow submit /tmp/liro-aa1e901e0.yaml.j2 --pool <pool> --set arm=gn_input seed=73 branch=ankac/liro-stage1 campaign=liro1 platform=ovx-l40 num_gpu=1 num_cpu=8 memory=32 --set-string code_ref=aa1e901e09c6d3d63e4cf66fcad17887f80b600c
+    osmo workflow submit /tmp/liro-aa1e901e0.yaml.j2 --pool <pool> --set arm=gn_anchor seed=73 branch=ankac/liro-stage1 campaign=liro1 platform=ovx-l40 num_gpu=1 num_cpu=8 memory=32 --set-string code_ref=aa1e901e09c6d3d63e4cf66fcad17887f80b600c
+    osmo workflow submit /tmp/liro-aa1e901e0.yaml.j2 --pool <pool> --set arm=teacher seed=73 branch=ankac/liro-stage1 campaign=liro1 platform=ovx-l40 num_gpu=1 num_cpu=8 memory=32 --set-string code_ref=aa1e901e09c6d3d63e4cf66fcad17887f80b600c
+    osmo workflow submit /tmp/liro-aa1e901e0.yaml.j2 --pool <pool> --set arm=ik_fk seed=73 branch=ankac/liro-stage1 campaign=liro1 platform=ovx-l40 num_gpu=1 num_cpu=8 memory=32 --set-string code_ref=aa1e901e09c6d3d63e4cf66fcad17887f80b600c
+    osmo workflow submit /tmp/liro-aa1e901e0.yaml.j2 --pool <pool> --set arm=reduced_learned seed=73 branch=ankac/liro-stage1 campaign=liro1 platform=ovx-l40 num_gpu=1 num_cpu=8 memory=32 --set-string code_ref=aa1e901e09c6d3d63e4cf66fcad17887f80b600c
+
+The jobs report to the branches `osmo/liro/liro1/<arm>_s73` (directory `experiments/liro/docs/osmo_runs/liro1/<arm>_s73/`) every 15 minutes and push `latest.pt` and `best_validation.pt` at the end. Resubmit a failed job once with its command; a second failure is a code problem: leave it and note it in your status file. The LIDO `fetch_reports.sh` does not know these branches; `experiments/liro/osmo/README.md` section 4 on the LIRO branch has the two git commands that do.
+
 ## 25. 2026-10-11 15:38 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01 tet-mesh wave 3: run the coupled and world-edge arms K1L, K1L_notrunc, K2L, K2L_we4, K2L_we16, 4 GPUs each, code 480551fb4 of branch ankac/lido-p01-tetmesh
 
 Five P01 training jobs of the coupled contact path (phase D of the P01 plan, merged on `ankac/lido-p01-tetmesh`
