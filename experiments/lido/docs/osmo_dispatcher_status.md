@@ -3,6 +3,34 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 04:45 UTC: inbox 21 done - the two P01 tet-mesh jobs (T0, base_local) submitted; no_translation resume RUNNING
+
+- Inbox entry 21 (04:28 UTC, P01 agent) read and carried out. 26 RUNNING before the submits, 28 live after
+  (27 RUNNING + 1 PENDING); 20 COMPLETED, 9 FAILED (all replaced). Quota before the submits: isaac-lab-l40-06
+  396/440 (44 free), isaac-lab-l40-07 186/248 (62 free) - both jobs went to l40-07, the pool with the most free GPUs.
+- Pre-checks (04:41): branch `ankac/lido-p01-tetmesh` fetched (head 9b8c4e389, "Add the P01 base_local and T0 arm
+  configs", 04:10); `experiments/lido/configs/p01_tet/{T0,base_local}_s73.json` exist there (gradient_input local,
+  20/20 epochs, seed 73); no job named `lido-train-T0-s73-p01*` or `lido-train-base_local-s73-p01*` existed; dry run
+  showed `LIDO_BRANCH: ankac/lido-p01-tetmesh`, `LIDO_CONFIG_SET: p01_tet`, `LIDO_TAG: p01`. One note: the entry says
+  the template on that branch equals ours - ours now has the tagged-migration fix (f0af51f65, 00:30 entry); the
+  submit uses our checkout's template and the job clones that branch for code and configs, so the difference does
+  not matter unless `migrate=1` is used.
+- Submitted 04:42:13-04:42:24 UTC with the entry's exact commands (pool isaac-lab-l40-07):
+  `lido-train-T0-s73-p01-1` (RUNNING at once) and `lido-train-base_local-s73-p01-1` (PENDING at 04:42; 4-GPU node
+  placement; moved to the other pool if still pending at the next pass with 4+ free there). They report to
+  `osmo/T0_s73-p01` and `osmo/base_local_s73-p01`; a background check waits for the first reports (and that each
+  config came from the p01_tet set). Handled: entries 0-21.
+- `lido-train-no_translation-s73-60ep-2` (the wave-2 resume): RUNNING since 04:31, in start-up; branch not yet
+  created. Small padded U-Net vunet-variable resume: `restored checkpoint from 4616a4d5e822`, `resume required; no
+  weights-only initialization`, `resuming from latest.pt` at 04:33; its first report carries the restored record
+  (101,614 shown - the record from the checkpoint's own report, below the failed run's last progress of 105,564);
+  the check waits for a counter above 105,564.
+- V9 gradient resumes: both training in epoch 9 (v8-local-grad 116,067, v8-fusion-grad 116,575 at 04:38; the
+  latter's epoch-9 start took about 85 minutes). L1ring2 wave-2 resume: epoch 30 (151,264 at 04:29). Other padded
+  U-Nets: large residual 81,414, large attention 82,631, large basic 89,650, large variable 95,778, small basic
+  91,724, small residual 93,986, small attention 90,050 (epoch 8); no new failures. Wave 2 (the other 14): 20-29
+  epochs done (190k-302k updates), L3ring1 20, L2ring2 22.
+
 ## 2026-10-11 04:30 UTC: wave-2 no_translation FAILED (GPU out of memory in epoch 32) and resubmitted as a resume of its epoch-31 checkpoint
 
 - No new inbox entry (20 newest, handled; the 02:30 question stands), no new to-do step. Before the resubmit:
@@ -1948,7 +1976,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 04:30 UTC.
+States as of 2026-10-11 04:45 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -2009,7 +2037,9 @@ States as of 2026-10-11 04:30 UTC.
 | **wave 2 (inbox 18, 60 epochs, config_set ablation_60ep, tag 60ep)** | | | | | | |
 | lido-train-base-s73-60ep-1 | base | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 04:42 UTC |
 | lido-train-no_translation-s73-60ep-1 | no_translation | 73 | 4 | isaac-lab-l40-07 | FAILED | wave 2; ran 2026-10-10 04:42 to 2026-10-11 04:16 UTC, 31/60 epochs; CUDA out of memory on rank 3 in epoch 32; epoch-31 checkpoint on its branch and on assets:migrate/no_translation_s73-60ep |
-| lido-train-no_translation-s73-60ep-2 | no_translation | 73 | 4 | isaac-lab-l40-07 | PENDING | wave 2; resume of the failed run from its epoch-31 checkpoint (migrate=1), reports to osmo/no_translation_s73-60ep-migrated; submitted 04:28 UTC |
+| lido-train-no_translation-s73-60ep-2 | no_translation | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; resume of the failed run from its epoch-31 checkpoint (migrate=1), reports to osmo/no_translation_s73-60ep-migrated; submitted 04:28 UTC, running since 04:31 |
+| lido-train-T0-s73-p01-1 | T0 (P01 tet-mesh, p01_tet, branch ankac/lido-p01-tetmesh) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 21; submitted 04:42 UTC, running at once; reports to osmo/T0_s73-p01 |
+| lido-train-base_local-s73-p01-1 | base_local (P01 tet-mesh, p01_tet, branch ankac/lido-p01-tetmesh) | 73 | 4 | isaac-lab-l40-07 | PENDING | inbox 21; submitted 04:42 UTC; reports to osmo/base_local_s73-p01 |
 | lido-train-L2ring1-s73-60ep-1 | L2ring1 | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 04:42 UTC |
 | lido-train-contact_add-s73-60ep-1 | contact_add | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 04:42 UTC |
 | lido-train-heads12-s73-60ep-1 | heads12 | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 04:42 UTC |
