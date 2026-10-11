@@ -3,6 +3,24 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 18:45 UTC: 15-minute pass; nothing changed; large attention padded U-Net quiet for 115 minutes
+
+- No new inbox entry (25 newest, handled), no new to-do step. 44 RUNNING, 21 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 408/440, isaac-lab-l40-07 214/248.
+- Padded U-Net large attention (`lido-fusion_joint-vunet-attention-s73-v9padlarge20-20261010-44d502bc9-2`): no
+  progress update since 16:45 (epoch 9, 118,537 updates) - 115 minutes; the pod is RUNNING, its reporter finds
+  "nothing to commit" (last 18:42), no error, traceback or OOM in the log. Same picture as small attention,
+  which resumed after 119 minutes. Watching; a question if still quiet at 19:15 (150 minutes).
+- V9 fusion: v8-fusion-grad epoch 11, 203,901 updates at 18:38, report.json 95,246,294 bytes; v8-local-grad
+  epoch 12, 213,376 at 18:38, report.json 104,240,588 bytes (99.4 MiB), pushes still accepted.
+- Progress: wave-2 resumes no_translation epoch 57 (624,944, last 18:25), L1ring2 54, scaled 52, L1face/edge48
+  48, w128 47, L2face/heads12/nopenalty/base 46, w256/contact_add 45, L3face 41, L2ring1 40, L2ring2 38,
+  L3ring1 34. P01: T0 17, T1/T2_hand 13, T2 12, whole D1L family and C1L 6 (D1L_self 5), K arms 5. Padded U-Nets:
+  large 8-9, small 9-10.
+- P01 diagnostics: C1L epoch 6 loss 0.294 (unlike the D1L arms it did not step up), truncation 0, tet_penetration_max
+  3.7, ee_filtered 0.63; D1L_F0 0.370, D1L_NK 0.356 (row overflow 0.009 and 0.002). K2L_we16 epoch 5 loss 0.307.
+  Notes only.
+
 ## 2026-10-11 18:30 UTC: 15-minute pass; nothing changed; P01 D1L family at epoch 6, K arms at epoch 5
 
 - No new inbox entry (25 newest, handled), no new to-do step. 44 RUNNING, 21 COMPLETED, 23 FAILED,
@@ -3084,7 +3102,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 18:30 UTC.
+States as of 2026-10-11 18:45 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
