@@ -3,6 +3,20 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 06:41 UTC: 15-minute pass, nothing changed; large vunet-variable resume restored its checkpoint
+
+- No new inbox entry (21 newest, handled; the 02:30 question stands), no new to-do step. 28 RUNNING, 20 COMPLETED,
+  10 FAILED (all replaced); no state changed. Quota: isaac-lab-l40-06 396/440, isaac-lab-l40-07 178/248.
+- Large vunet-variable resume: log shows `restored checkpoint from 8f59245fe850`, `resume required; no weights-only
+  initialization`, `resuming from latest.pt` at 06:26; its branch carries the restored record (96,244); the check
+  waits for the crossing. V9 gradient resumes: v8-local-grad training in epoch 10 (118,957 at 06:40; its epoch-10
+  start took about 80 minutes), v8-fusion-grad epoch 9 (133,875 at 06:37). L1ring2 wave-2 resume: epoch 34 (173,580
+  at 06:32); no_translation resume: epoch 35 (355,336 at 06:26). P01: T0 25,934 (epoch 6), base_local 26,051
+  (6 epochs done). Padded U-Nets: small attention finished epoch 8 (95,516); small residual in its epoch-9 start
+  (since 06:05); large residual 90,064, large attention 93,081, large basic 93,800, small basic 96,124 (epoch 8);
+  small variable 118,459 (epoch 9); no new failures. Wave 2 (the other 14): 21-32 epochs done (212k-322k updates;
+  scaled 32), L3ring1 21, L2ring2 24.
+
 ## 2026-10-11 06:26 UTC: 15-minute pass, nothing changed
 
 - No new inbox entry (21 newest, handled; the 02:30 question stands), no new to-do step. 28 RUNNING, 20 COMPLETED,
@@ -2085,7 +2099,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 06:26 UTC.
+States as of 2026-10-11 06:41 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
