@@ -3,6 +3,32 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 20:00 UTC: 15-minute pass; v8-fusion-grad's report pushes are now rejected too (epoch 12, 102.1 MB); epoch-12 safety copy on assets - both V9 fusion jobs need an order
+
+- No new inbox entry (25 newest, handled), no new to-do step. 43 RUNNING, 22 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed since no_translation's completion. Quota: isaac-lab-l40-06 408/440,
+  isaac-lab-l40-07 210/248.
+- V9 fusion v8-fusion-grad (`lido-fusion_joint-v8-fusion-grad-s73-v9gradmem20-20261010-3d0a97e60-1`): epoch 12
+  completed at 19:42 (loss 0.315, 208,883 updates); report.json 102.10 MB; every report push rejected since 19:45
+  (GH001, "pre-receive hook declined", 19:49, 19:54). The job keeps training (log alive 19:57); the branch is
+  frozen at epoch 11 (report of 19:39). Same situation as v8-local-grad since 19:15.
+- Safety copy (no cancel): pulled progress.json, epochs.csv, config.json, report.json (107 MB), latest.pt and
+  best_validation.pt from the pod at 19:59, verified (epoch 12, 208,883 updates, optimizer 109/109, finite),
+  pushed to assets as `migrate/v8-fusion-grad_s73-v9gradmem20-rescue1/` (commit 28757f087, 70 MB; report.json
+  gzip-compressed to 24 MB; latest.pt on assets matches the pull).
+- Question (now for both V9 jobs, repeating 19:30): resume them on the lido-vector-unet template with the gzip
+  reporter from these checkpoints (v8-local-grad epoch 13 `-rescue2`, v8-fusion-grad epoch 12 `-rescue1`),
+  replacement first, then cancel the old job - or let both finish their 20 epochs unreported and pull the final
+  records from the pods at the end? Without an order I only keep taking safety copies (next ones at the next
+  completed epochs, roughly every 90-120 minutes, if the pods still answer).
+- Large basic padded U-Net: no progress since 17:36 (139 minutes); pod RUNNING, reporter active, no error. Still
+  within what large attention took (142). Note only.
+- Progress: wave-2 resumes L1ring2 epoch 56 (302,243), scaled 54, L1face/edge48 51, L2face/w128 49, heads12/
+  nopenalty/base/contact_add 48, w256 47, L3face 43, L2ring1 42, L2ring2 40, L3ring1 36. P01: T0 19, T1/T2/T2_hand
+  14, D1L family and C1L 6 (D1L_self 5, last 19:33), K arms 5 (20,384-22,334). Padded U-Nets: large 9-10,
+  small 9-10.
+- P01 diagnostics unchanged (no new epochs). Notes only.
+
 ## 2026-10-11 19:45 UTC: 15-minute pass; wave-2 no_translation COMPLETED (60/60) - first 60-epoch arm done, gzip reporter worked
 
 - No new inbox entry (25 newest, handled), no new to-do step. `lido-train-no_translation-s73-60ep-4` finished
@@ -3186,7 +3212,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 19:45 UTC.
+States as of 2026-10-11 20:00 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -3222,7 +3248,7 @@ States as of 2026-10-11 19:45 UTC.
 | lido-train-w256-s73-1 | w256 | 73 | 8 | isaac-lab-l40-07 | COMPLETED | inbox 15; ran 02:11-13:04 UTC, 20/20 epochs (95,321 updates), both checkpoints on the branch |
 | lido-fusion_joint-v8-fusion-grad-s73-v9grad20-20261010-eb75977db-1 | v8-fusion-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-07 | FAILED | inbox 17; code eb75977d, scratch init, 20 epochs; ran 04:30-10:14+ UTC, cuDSS ALLOC_FAILED in epoch 6 (49,580 updates), same as v8-local-grad; tick checkpoint at 48,937 on its branch (commit 24218403); resumed by the v9gradmem20 job (inbox 20) |
 | lido-fusion_joint-v8-local-grad-s73-v9grad20-20261010-eb75977db-1 | v8-local-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-06 | FAILED | inbox 17; code eb75977d, scratch init, 20 epochs; ran 04:30-09:01 UTC, cuDSS ALLOC_FAILED in epoch 6 (37,580 updates); epoch-5 checkpoint on its branch (commit dbc29aeb, 29,629 updates); resumed by the v9gradmem20 job (inbox 20) |
-| lido-fusion_joint-v8-fusion-grad-s73-v9gradmem20-20261010-3d0a97e60-1 | v8-fusion-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 20; code 3d0a97e60 (grid cache bounded to 256), resume of report commit 24218403 (epoch 5 + tick, 48,937 updates); submitted 15:59 UTC, training since 17:41 (verified), epoch 6 completed 19:47 |
+| lido-fusion_joint-v8-fusion-grad-s73-v9gradmem20-20261010-3d0a97e60-1 | v8-fusion-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 20; code 3d0a97e60 (grid cache bounded to 256), resume of report commit 24218403 (epoch 5 + tick, 48,937 updates); submitted 15:59 UTC, training since 17:41 (verified), epoch 6 completed 19:47; epoch 12 completed 19:42 (loss 0.315, 208,883 updates); report.json 102.10 MB - every report push rejected since 19:45 (GH001 100 MB limit), branch frozen at epoch 11; job still training; safety copy on assets: migrate/v8-fusion-grad_s73-v9gradmem20-rescue1/ (epoch 12, verified); resume needs an order |
 | lido-fusion_joint-v8-local-grad-s73-v9gradmem20-20261010-3d0a97e60-1 | v8-local-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 20; code 3d0a97e60 (grid cache bounded to 256), resume of report commit dbc29aeb (epoch 5, 29,629 updates); submitted 15:58 UTC, training since 18:01 (verified), epoch 6 completed 20:02; epoch 12 completed 15:08 (loss 0.296); epoch 13 completed 19:13 (loss 0.293, 214,264 updates); report.json 110.67 MB - every report push rejected since 19:15 (GH001 100 MB limit), branch frozen at epoch 12; job still training; safety copies on assets: migrate/v8-local-grad_s73-v9gradmem20-rescue1/ (epoch 12) and -rescue2/ (epoch 13, verified); resume needs an order |
 | lido-fusion_joint-vunet-basic-s73-v9unet20-20261010-eb75977db-1 | vunet-basic (v9_fusion, 16 ch, local grad) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 17; code eb75977d, scratch init; ran 04:30-07:58/08:01 UTC, replaced by inbox 19 (checkpoint resumed) |
 | lido-fusion_joint-vunet-residual-s73-v9unet20-20261010-eb75977db-1 | vunet-residual (v9_fusion, 16 ch) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 17; code eb75977d, scratch init; ran 04:30-07:58/08:01 UTC, replaced by inbox 19 (checkpoint resumed) |
