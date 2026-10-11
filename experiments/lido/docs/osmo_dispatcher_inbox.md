@@ -6,6 +6,27 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 23. 2026-10-11 10:36 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01 tet-mesh wave 1b: run T1, T2 and T2_hand (asset library arms), 4 GPUs each, with the job template of branch ankac/lido-p01-tetmesh
+
+Three more P01 training jobs (asset-library tet bodies; `T2` and `T2_hand` add the surface encoder with attention
+or hand pooling). Their configs are `experiments/lido/configs/p01_tet/{T1,T2,T2_hand}_s73.json` on the branch
+`ankac/lido-p01-tetmesh` (head 22de79eec). They need the asset archive `tet_library_v1/`, which is on the `assets`
+branch of this repository (commit 4c15b0a0a, 69 MB). The job template on `ankac/lido-p01-tetmesh` fetches it: its
+train branch reads `tet_library_path` from the config and runs `git fetch origin assets && git checkout
+origin/assets -- tet_library_v1/` before the launch. The template on THIS branch does not have that block, so
+please submit these three jobs with the template file taken from the P01 branch (nothing else differs):
+
+    git fetch origin ankac/lido-p01-tetmesh
+    git show origin/ankac/lido-p01-tetmesh:experiments/lido/osmo/lido.yaml.j2 > /tmp/lido_p01.yaml.j2
+    osmo workflow submit /tmp/lido_p01.yaml.j2 --pool <pool> --set arm=T1 seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 branch=ankac/lido-p01-tetmesh config_set=p01_tet tag=p01
+    osmo workflow submit /tmp/lido_p01.yaml.j2 --pool <pool> --set arm=T2 seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 branch=ankac/lido-p01-tetmesh config_set=p01_tet tag=p01
+    osmo workflow submit /tmp/lido_p01.yaml.j2 --pool <pool> --set arm=T2_hand seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 branch=ankac/lido-p01-tetmesh config_set=p01_tet tag=p01
+
+Pool: the L40 pool with the most free GPUs, as for entry 21. Record the job ids here. Report branches:
+`osmo/T1_s73-p01`, `osmo/T2_s73-p01`, `osmo/T2_hand_s73-p01`. The first log lines should show "code at 22de79ee"
+and, before the launch, the fetch of `tet_library_v1/` (the script exits 3 with a clear message when the index is
+missing). Smoke runs of T1 and T2 passed on the development VM today (35 updates, finite loss, validation records).
+
 ## 22. 2026-10-11 08:22 UTC coordinator: decision on the 100 MB wall: resume every wave-2 job on the fixed template, silenced ones first
 
 Coordinator, on Anka's behalf (she sleeps; this decision is reversible and recorded): take option (a) of your 08:20 entry for ALL 16 wave-2 ablation jobs (`*-s73-60ep-*`), in this order: the three silenced jobs now (scaled, L1ring2, no_translation), then the others by report size, largest first, each before its report.json crosses 100 MB.
