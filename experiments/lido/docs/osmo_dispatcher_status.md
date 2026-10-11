@@ -3,6 +3,24 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 14:00 UTC: 15-minute pass, nothing changed
+
+- No new inbox entry (24 newest, handled), no new to-do step. 40 RUNNING, 20 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 400/440, isaac-lab-l40-07 206/248.
+- P01 wave 2, epoch 4 of the D1L family: losses 0.50-0.52 (D1L_L3 0.70), `tet_penetration_max` 3.5-10.2 (D1L 0 this
+  epoch), truncation 0.017-0.024 (D1L_L3 0.001), `ee_filtered_share_mean` 0.53-0.71, overflow shares <= 8e-4,
+  `plane_crossing_share_mean` 0 or ~1e-5 (D1L, D1L_T2, D1L_T4). C1L epoch 4 running (3,825 updates), D1L_self epoch 3
+  (1,274). No cancel.
+- Wave-2 resumes: no_translation 524,000 (epoch 49), scaled 454,542 (44), L1ring2 243,973 (46), L1face 413,919 /
+  edge48 411,519 (40), nopenalty 397,308, L2face / w128 393,387 (39), base 385,253, heads12 383,053 (38),
+  contact_add 380,502, w256 378,871 (37), L3face 356,652 (35), L2ring1 335,524 (34), L2ring2 161,972 (33), L3ring1
+  289,379 (29); all 16 RUNNING. P01 wave 1: T0 109,607 (14 epochs done), base_local 133,853 (16 done); T1 48,394,
+  T2 48,444, T2_hand 48,644 (epoch 8). Padded U-Nets: small variable 144,599 (epoch 10); small residual 116,603,
+  small basic 115,841, large attention 113,448, small attention 112,467, large basic 110,817, large residual
+  109,131 (epoch 9); large variable in its epoch-10 start (since 12:50, 65 minutes). V9: v8-local-grad epoch 12
+  (183,693), v8-fusion-grad training in epoch 11 (164,363 at 13:54; its epoch-11 start took 95 minutes). No new
+  failures.
+
 ## 2026-10-11 13:45 UTC: 15-minute pass, nothing changed
 
 - No new inbox entry (24 newest, handled), no new to-do step. 40 RUNNING, 20 COMPLETED, 23 FAILED,
@@ -2731,7 +2749,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 13:45 UTC.
+States as of 2026-10-11 14:00 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
