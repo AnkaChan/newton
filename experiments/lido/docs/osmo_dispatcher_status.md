@@ -3,6 +3,20 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 07:41 UTC: 15-minute pass, nothing changed; V9 v8-fusion-grad completed epoch 9
+
+- No new inbox entry (21 newest, handled; the 02:30 question stands), no new to-do step. 28 RUNNING, 20 COMPLETED,
+  11 FAILED (all replaced); no state changed. Quota: isaac-lab-l40-06 396/440, isaac-lab-l40-07 162/248.
+- V9 v8-fusion-grad completed epoch 9 at 07:35: 21,640 updates, 4.4 hours, loss 0.334 (epoch 8: 0.352), 10 resets,
+  mean force residual 256 N (247); best selection still epoch 5 (102.0). v8-local-grad: epoch 10, 137,007 (07:36).
+- Small vunet-residual resume: RUNNING since 07:28, start-up. Large vunet-variable resume: epoch-9 start since 06:26
+  (75 minutes). L1ring2 wave-2 resume: epoch 35, last report 07:04 (36 minutes; 8-GPU job, reports every 15 minutes
+  when the counter moves - checked next pass); no_translation resume: epoch 37 (380,071 at 07:26). P01: T0 36,952
+  (epoch 7), base_local 47,944 (epoch 8). Padded U-Nets: large residual 92,364, large attention 95,281, large basic
+  95,150 (epoch 8), small variable 121,359 (epoch 9); small basic and small attention in their epoch-9 starts
+  (since 06:50 / 06:36); no new failures. Wave 2 (the other 14): 22-32 epochs done (215k-335k updates), L3ring1 22,
+  L2ring2 25.
+
 ## 2026-10-11 07:30 UTC: small padded U-Net vunet-residual FAILED (GPU out of memory in the epoch-9 start) and resubmitted once as a resume - the fifth padded U-Net
 
 - No new inbox entry (21 newest, handled; the 02:30 question stands - five of the eight padded U-Nets have now
@@ -2149,7 +2163,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 07:30 UTC.
+States as of 2026-10-11 07:41 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
