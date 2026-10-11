@@ -3,6 +3,23 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 09:12 UTC: 15-minute pass; inbox-22 switches continue (w128 done), resumes passing the migrate step
+
+- Inbox 22 in progress: the batch switched `w128` (old `lido-train-w128-s73-60ep-1` cancelled 09:09; pulled
+  epoch 29, 289,530 updates; new `lido-train-w128-s73-60ep-2`, l40-07, PENDING at 09:10) and is on w256; then
+  contact_add, L3face, L2ring1, L2ring2, L3ring1. Resumes seen past the migrate step (`migrating <arm>_s73-60ep
+  from the assets branch`, `resuming from latest.pt`): scaled-3 (09:06), L1ring2-4 (09:07), no_translation-4
+  (09:09), L1face-3 (09:09); first reports with counters above the pulled checkpoints are awaited. States:
+  27 RUNNING + 1 PENDING, 20 COMPLETED, 22 FAILED (13 training failures + 9 broken-template resumes),
+  50 FAILED_CANCELED. Quota: isaac-lab-l40-06 388/440, isaac-lab-l40-07 166/248. No new inbox entry.
+- Housekeeping: stopping the first batch mid-run left a stale git worktree entry (`lido_migrate.*`) that made git's
+  automatic gc complain; pruned.
+- V9 gradient resumes: v8-local-grad in its epoch-11 start (since 08:39), v8-fusion-grad epoch 10 (137,615 at
+  09:06; its epoch-10 start took 90 minutes). P01: T0 8 epochs done (48,989), base_local 66,665 (epoch 10). Padded
+  U-Nets: large residual 95,314 (epoch 8), large variable 108,495 and small variable 124,809 (epoch 9); large basic
+  (since 08:00), small basic (08:36), small residual (07:49), small attention (08:16) in their epoch-9 starts (the
+  small residual one for 83 minutes - watched); no new failures.
+
 ## 2026-10-11 09:06 UTC: all nine inbox-22 resumes are on the fixed template
 
 - The broken `-60ep-2` resumes of heads12, nopenalty and base FAILED at 09:00-09:05 and were resubmitted at once
@@ -2346,7 +2363,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 09:06 UTC.
+States as of 2026-10-11 09:12 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
