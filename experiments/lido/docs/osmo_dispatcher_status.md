@@ -3,6 +3,21 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 17:30 UTC: 15-minute pass; nothing changed; small attention padded U-Net is training again
+
+- No new inbox entry (25 newest, handled), no new to-do step. 45 RUNNING, 20 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 408/440, isaac-lab-l40-07 218/248.
+- Small attention padded U-Net reported again at 17:21 (epoch 9, 117,657 updates, up from 117,156 at 15:22): the
+  stage start took 119 minutes, the longest seen so far but inside the range. Watch item from 17:15 closed.
+- V9 fusion: v8-local-grad epoch 12, 208,126 updates at 17:23, report.json 104,215,836 bytes (99.4 MiB), pushes
+  still accepted. v8-fusion-grad epoch 11 (epoch 12 pre-roll since 16:08, 75 minutes), report.json 95,147,576 bytes.
+- Progress: wave-2 resumes no_translation epoch 55 (603,337), L1ring2 52, scaled 49, L1face/edge48 46, L2face/
+  nopenalty/w128 44, heads12/base/contact_add 43, w256 42, L3face 39, L2ring1 38, L2ring2 37, L3ring1 32. P01: T0 16,
+  base_local 19, T1/T2/T2_hand 11, C1L and the D1L family 5 (D1L_self last reported 16:39), K arms 4 (6,988-7,538
+  updates). Padded U-Nets: large 8-9, small 9-10.
+- P01 diagnostics: K2L_we16 epoch 4 loss 0.500, truncation 0.023, tet_penetration_max 5.3, no plane crossings
+  (joins the other four, 0.493-0.517). Wave 2 unchanged at epoch 5. Notes only.
+
 ## 2026-10-11 17:15 UTC: 15-minute pass; nothing changed; small attention padded U-Net quiet for 108 minutes
 
 - No new inbox entry (25 newest, handled), no new to-do step. 45 RUNNING, 20 COMPLETED, 23 FAILED,
@@ -3006,7 +3021,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 17:15 UTC.
+States as of 2026-10-11 17:30 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
