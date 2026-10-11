@@ -3,6 +3,22 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 10:26 UTC: 15-minute pass, nothing changed; all 16 wave-2 resumes verified
+
+- No new inbox entry (22 newest, handled), no new to-do step. 28 RUNNING, 20 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 380/440, isaac-lab-l40-07 178/248.
+- Wave 2: the last three resumes reported training past the old counters (L2ring1 276,763 at 10:12, L2ring2 138,319
+  at 10:14, L3ring1 240,381 at 10:17) - all 16 verified; the 09:34 table is complete. Current: no_translation
+  437,401 (epoch 42), scaled 371,921 (37), L1ring2 202,213 (40), L1face 327,768 / edge48 327,168 (33), L2face
+  322,417, nopenalty 323,488, heads12 310,783, base 311,383, w128 311,391 (31-32), w256 and contact_add 302,132
+  (epoch 31 start), L3face 289,210, L2ring1 276,763, L2ring2 138,319, L3ring1 240,381.
+- Padded U-Nets: small basic 102,291, small attention 100,917, small residual 106,703 (epoch 9), large variable
+  113,195 (epoch 9); large residual (since 10:00), small variable (09:33) and large attention (08:30, 115 minutes
+  - its log is alive at 10:22 with no errors, as is small variable's at 10:26) in their epoch starts; large basic
+  resume in its epoch-9 start (restored 09:57). V9
+  gradient resumes: v8-local-grad epoch 11 (153,405 at 10:23), v8-fusion-grad epoch 10 (154,865). P01: T0 67,665
+  (epoch 10), base_local 82,677 (epoch 12). No new failures.
+
 ## 2026-10-11 10:11 UTC: 15-minute pass, nothing changed; 13 of 16 wave-2 resumes verified
 
 - No new inbox entry (22 newest, handled), no new to-do step. 28 RUNNING, 20 COMPLETED, 23 FAILED,
@@ -2472,7 +2488,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 10:11 UTC.
+States as of 2026-10-11 10:26 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
