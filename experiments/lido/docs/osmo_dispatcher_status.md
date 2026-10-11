@@ -3,6 +3,20 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 05:11 UTC: 15-minute pass; the no_translation resume is training past its saved record
+
+- No new inbox entry (21 newest, handled; the 02:30 question stands), no new to-do step. 28 RUNNING, 20 COMPLETED,
+  9 FAILED (all replaced); no state changed. Quota: isaac-lab-l40-06 396/440, isaac-lab-l40-07 178/248.
+- `lido-train-no_translation-s73-60ep-2`: first report with new training at 04:56 - 317,342 updates, above the
+  311,392 the failed run reached, epoch 32 in progress with 31 restored (confirmed by the background check; 28
+  minutes from submit to training). P01 `T0` and `base_local`: RUNNING for 27 minutes, no report branch yet (the
+  first report comes after start-up and the first 15-minute interval).
+- Small padded U-Net vunet-variable resume: still the restored record (101,614); 37 minutes since the restore.
+  V9 gradient resumes: epoch 9, v8-local-grad 117,067, v8-fusion-grad 126,625 (05:08). L1ring2 wave-2 resume:
+  epoch 31 (155,901 at 05:01). Other padded U-Nets: large variable finished epoch 8 (96,244); large residual 85,314,
+  large attention 86,581, large basic 91,100, small basic 93,674, small residual 94,486, small attention 91,750
+  (epoch 8); no new failures. Wave 2 (the other 14): 20-30 epochs done (200k-302k updates), L3ring1 20, L2ring2 22.
+
 ## 2026-10-11 04:56 UTC: 15-minute pass; no_translation resume migrated its checkpoint; P01 jobs in start-up
 
 - No new inbox entry (21 newest, handled; the 02:30 question stands), no new to-do step. 28 RUNNING, 20 COMPLETED,
@@ -1991,7 +2005,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 04:56 UTC.
+States as of 2026-10-11 05:11 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -2052,7 +2066,7 @@ States as of 2026-10-11 04:56 UTC.
 | **wave 2 (inbox 18, 60 epochs, config_set ablation_60ep, tag 60ep)** | | | | | | |
 | lido-train-base-s73-60ep-1 | base | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 04:42 UTC |
 | lido-train-no_translation-s73-60ep-1 | no_translation | 73 | 4 | isaac-lab-l40-07 | FAILED | wave 2; ran 2026-10-10 04:42 to 2026-10-11 04:16 UTC, 31/60 epochs; CUDA out of memory on rank 3 in epoch 32; epoch-31 checkpoint on its branch and on assets:migrate/no_translation_s73-60ep |
-| lido-train-no_translation-s73-60ep-2 | no_translation | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; resume of the failed run from its epoch-31 checkpoint (migrate=1), reports to osmo/no_translation_s73-60ep-migrated; submitted 04:28 UTC, running since 04:31 |
+| lido-train-no_translation-s73-60ep-2 | no_translation | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; resume of the failed run from its epoch-31 checkpoint (migrate=1), reports to osmo/no_translation_s73-60ep-migrated; submitted 04:28 UTC, running since 04:31, resumed and training (verified 04:56) |
 | lido-train-T0-s73-p01-1 | T0 (P01 tet-mesh, p01_tet, branch ankac/lido-p01-tetmesh) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 21; submitted 04:42 UTC, running at once; reports to osmo/T0_s73-p01 |
 | lido-train-base_local-s73-p01-1 | base_local (P01 tet-mesh, p01_tet, branch ankac/lido-p01-tetmesh) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 21; submitted 04:42 UTC, running since 04:44; reports to osmo/base_local_s73-p01 |
 | lido-train-L2ring1-s73-60ep-1 | L2ring1 | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 04:42 UTC |
