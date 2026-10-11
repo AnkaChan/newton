@@ -3,6 +3,19 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 18:00 UTC: 15-minute pass; P01 base_local COMPLETED; otherwise nothing changed
+
+- No new inbox entry (25 newest, handled), no new to-do step. `lido-train-base_local-s73-p01-1` is COMPLETED
+  (training finished 17:38, final report with checkpoints verified at 17:45). Now 44 RUNNING, 21 COMPLETED,
+  23 FAILED, 56 FAILED_CANCELED. Quota: isaac-lab-l40-06 408/440, isaac-lab-l40-07 214/248 (4 GPUs freed).
+- V9 fusion: v8-fusion-grad epoch 11, 191,751 updates at 17:52, report.json 95,172,268 bytes; v8-local-grad
+  epoch 12, 211,726 at 17:54, report.json 104,240,588 bytes (99.4 MiB), pushes still accepted.
+- Progress: wave-2 resumes no_translation epoch 56 (612,565), L1ring2 52, scaled 51, L1face/edge48 47, L2face/
+  nopenalty/w128 45, heads12/base/contact_add 44, w256 43, L3face 40, L2ring1 39, L2ring2 37, L3ring1 33. P01: T0
+  16, T1/T2/T2_hand 12, D1L_L3 6, C1L and the rest of the D1L family 5, K arms 4 (12,338-12,938 updates). Padded
+  U-Nets: large 8-9 (large basic now 9), small 9-10; large attention last reported 16:45 (70 minutes, stage start).
+- P01 diagnostics unchanged from 17:45 (no new epochs). Notes only.
+
 ## 2026-10-11 17:45 UTC: 15-minute pass; P01 base_local finished training (20 epochs); otherwise nothing changed
 
 - No new inbox entry (25 newest, handled), no new to-do step. 45 RUNNING, 20 COMPLETED, 23 FAILED,
@@ -3040,7 +3053,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 17:45 UTC.
+States as of 2026-10-11 18:00 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -3112,7 +3125,7 @@ States as of 2026-10-11 17:45 UTC.
 | lido-train-no_translation-s73-60ep-3 | no_translation | 73 | 4 | isaac-lab-l40-07 | FAILED | inbox 22 resume on the broken template; failed at start-up 08:50, nothing lost |
 | lido-train-no_translation-s73-60ep-4 | no_translation | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; inbox 22 resume from the pod's epoch-39 checkpoint (migrate=1, fixed template), reports to osmo/no_translation_s73-60ep-migrated; submitted 08:54 UTC, training past the checkpoint (verified 09:21) |
 | lido-train-T0-s73-p01-1 | T0 (P01 tet-mesh, p01_tet, branch ankac/lido-p01-tetmesh) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 21; submitted 04:42 UTC, running at once; reports to osmo/T0_s73-p01 (first report 05:12, p01_tet config verified) |
-| lido-train-base_local-s73-p01-1 | base_local (P01 tet-mesh, p01_tet, branch ankac/lido-p01-tetmesh) | 73 | 4 | isaac-lab-l40-07 | RUNNING (training complete) | inbox 21; submitted 04:42 UTC, running since 04:44; reports to osmo/base_local_s73-p01 (first report 05:12, p01_tet config verified); training complete 17:38 UTC: 20/20 epochs, 190,347 updates, final loss 0.415; final report with latest.pt and best_validation.pt on the branch |
+| lido-train-base_local-s73-p01-1 | base_local (P01 tet-mesh, p01_tet, branch ankac/lido-p01-tetmesh) | 73 | 4 | isaac-lab-l40-07 | COMPLETED | inbox 21; submitted 04:42 UTC, running since 04:44; reports to osmo/base_local_s73-p01 (first report 05:12, p01_tet config verified); training complete 17:38 UTC: 20/20 epochs, 190,347 updates, final loss 0.415; final report with latest.pt and best_validation.pt on the branch |
 | lido-train-T1-s73-p01-1 | T1 (P01 tet-mesh, asset library, p01_tet, branch ankac/lido-p01-tetmesh) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 23; P01 branch's template (tet_library_v1 fetch); submitted 10:43 UTC, running at once; reports to osmo/T1_s73-p01 (first report 11:11, 4 epochs done) |
 | lido-train-T2-s73-p01-1 | T2 (P01 tet-mesh, asset library + surface encoder) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 23; P01 branch's template; submitted 10:43 UTC, running at once; reports to osmo/T2_s73-p01 (first report 11:11, 4 epochs done) |
 | lido-train-T2_hand-s73-p01-1 | T2_hand (P01 tet-mesh, asset library + hand-pooled surface encoder) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 23; P01 branch's template; submitted 10:43 UTC, running by 10:50; reports to osmo/T2_hand_s73-p01 (first report 11:12, 4 epochs done) |
