@@ -69,20 +69,20 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
   | L1face | epoch 30, 302,132 | lido-train-L1face-s73-60ep-3 | 302,833 at 09:23 |
   | edge48 | epoch 30, 302,132 | lido-train-edge48-s73-60ep-3 | 306,083 at 09:24 |
   | L2face | epoch 30, 302,132 | lido-train-L2face-s73-60ep-3 | 302,683 at 09:25 |
-  | heads12 | epoch 29, 289,530 | lido-train-heads12-s73-60ep-3 | awaited |
-  | nopenalty | epoch 29, 301,785 | lido-train-nopenalty-s73-60ep-3 | awaited |
-  | base | epoch 29, 289,530 | lido-train-base-s73-60ep-3 | awaited |
-  | w128 | epoch 29, 289,530 | lido-train-w128-s73-60ep-2 | awaited |
-  | w256 | epoch 29, 289,530 | lido-train-w256-s73-60ep-2 | awaited |
-  | contact_add | epoch 29, 289,530 | lido-train-contact_add-s73-60ep-2 | awaited |
-  | L3face | epoch 27, 279,229 | lido-train-L3face-s73-60ep-3 | awaited |
-  | L2ring1 | epoch 27, 269,362 | lido-train-L2ring1-s73-60ep-2 | awaited |
-  | L2ring2 (8 GPUs) | epoch 27, 134,868 | lido-train-L2ring2-s73-60ep-2 | awaited |
-  | L3ring1 | epoch 23, 233,230 | lido-train-L3ring1-s73-60ep-2 | awaited |
+  | heads12 | epoch 29, 289,530 | lido-train-heads12-s73-60ep-3 | 301,281 at 09:43 |
+  | nopenalty | epoch 29, 301,785 | lido-train-nopenalty-s73-60ep-3 | 313,886 at 09:43 |
+  | base | epoch 29, 289,530 | lido-train-base-s73-60ep-3 | 301,831 at 09:48 |
+  | w128 | epoch 29, 289,530 | lido-train-w128-s73-60ep-2 | 293,481 at 09:38 |
+  | w256 | epoch 29, 289,530 | lido-train-w256-s73-60ep-2 | 300,831 at 10:02 |
+  | contact_add | epoch 29, 289,530 | lido-train-contact_add-s73-60ep-2 | 302,031 at 10:06 |
+  | L3face | epoch 27, 279,229 | lido-train-L3face-s73-60ep-3 | 288,080 at 10:09 |
+  | L2ring1 | epoch 27, 269,362 | lido-train-L2ring1-s73-60ep-2 | 276,763 at 10:12 |
+  | L2ring2 (8 GPUs) | epoch 27, 134,868 | lido-train-L2ring2-s73-60ep-2 | 138,319 at 10:14 |
+  | L3ring1 | epoch 23, 233,230 | lido-train-L3ring1-s73-60ep-2 | 240,381 at 10:17 |
   Every checkpoint was verified before the cancel and is on `assets:migrate/<arm>_s73-60ep/` (with
   `best_validation.pt` where the run had one, `report.json.gz`). The resumes report to `osmo/<arm>_s73-60ep-migrated`
   (gzip reporter, bounded grid cache). The old jobs are FAILED_CANCELED; the nine first resumes on the broken
-  template (08:27-08:49) are FAILED. A background check waits for the remaining first reports; note that the
+  template (08:27-08:49) are FAILED. All 16 first reports with training past the old pods' counters arrived by 10:17 (table above); note that the
   first report of a resume carries the resume-time record (`epoch 0`, counter 297,481 for heads12 and base at
   09:13 / 09:33 - a value derived from the checkpoint, not training), so only a later, higher counter counts as
   verified. Handled: entries 0-22. The Jobs table below is updated for all wave-2 rows.
