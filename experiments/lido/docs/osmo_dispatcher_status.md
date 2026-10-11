@@ -3,6 +3,24 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 02:56 UTC: 15-minute pass; both large padded U-Net resumes restored their checkpoints
+
+- No new inbox entry (20 newest, handled; the 02:30 question stands), no new to-do step. 26 RUNNING, 20 COMPLETED,
+  7 FAILED (all replaced); no state changed. Quota: isaac-lab-l40-06 396/440, isaac-lab-l40-07 204/248.
+- Large padded U-Net resumes: both logs show `restored checkpoint from b0c2d35871e0` / `70c7fa9ba920` and `resume
+  required; no weights-only initialization` at 02:45; their first reports (02:48) carry the restored records
+  (7 epochs, 74,863 / 74,830 updates, `initialized_from` the restored checkpoint). Note: a resumed fusion job
+  force-pushes its report branch, so the failed jobs' report commits are no longer on
+  `osmo/v9padlarge20-20261010-44d502bc9/vunet-{residual,attention}_s73` - their last states are preserved in the
+  scratchpad snapshots (`snap_padlarge_fail/`, commits b0c2d3587 / 70c7fa9ba) and inside the restored records. The
+  background check now waits for counters above the restored ones (the epoch-8 start, which killed the old jobs,
+  is where they are now).
+- V9 gradient resumes: v8-local-grad in its epoch-9 start (since 01:41, 75 minutes), v8-fusion-grad epoch 8
+  (113,958 at 02:51). L1ring2 wave-2 resume: epoch 27 (134,145 at 02:47). Other padded U-Nets: large basic 82,850,
+  large variable 92,328, small basic 84,924, small residual 88,536, small attention 87,900 (epoch 8); small
+  variable in its epoch-9 start (since 01:53, 60 minutes); no new failures. Wave 2 (the other 15): 18-29 epochs
+  done (180k-301k updates), L3ring1 18, L2ring2 20.
+
 ## 2026-10-11 02:41 UTC: 15-minute pass; both large padded U-Net resumes RUNNING (start-up)
 
 - No new inbox entry (20 newest, handled; the 02:30 question stands), no new to-do step. 26 RUNNING, 20 COMPLETED,
@@ -1824,7 +1842,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 02:41 UTC.
+States as of 2026-10-11 02:56 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
