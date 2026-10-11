@@ -3,6 +3,25 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 09:27 UTC: 15-minute pass; five inbox-22 resumes verified training past their pulled checkpoints; 13 of 16 arms switched
+
+- Inbox 22: verified resumes (first report above the pulled counter, on `osmo/<arm>_s73-60ep-migrated`):
+  no_translation-4 409,019 > 403,918 (epoch 40, 09:21), scaled-3 348,636 > 346,785 (epoch 35, 09:21), edge48-3
+  306,083 > 302,132 (epoch 31, 09:24), L1face-3 302,833 > 302,132 (epoch 31, 09:23), L2face-3 302,683 > 302,132
+  (epoch 31, 09:25). The batch switched w256 (pulled epoch 29, 289,530; new `lido-train-w256-s73-60ep-2`),
+  contact_add (epoch 29, 289,530; `lido-train-contact_add-s73-60ep-2`) and L3face (epoch 27, 279,229;
+  `lido-train-L3face-s73-60ep-3`), all l40-07; L2ring1, L2ring2 (8 GPUs) and L3ring1 remain. GitHub's https
+  endpoint was unreachable from this machine for a few minutes around 09:13-09:17 (the batch skipped w256 once
+  because its assets push failed, then redid it; the status push was delayed) - back since.
+- States: 28 RUNNING, 19-20 COMPLETED, 21-22 FAILED, 52 FAILED_CANCELED (the `--count 120` listing is now full;
+  the oldest finished jobs fall off it - I list 200 from now on). Quota: isaac-lab-l40-06 388/440, isaac-lab-l40-07
+  170/248.
+- V9 gradient resumes: v8-local-grad in its epoch-11 start (since 08:39), v8-fusion-grad epoch 10 (142,815 at
+  09:21). P01: T0 58,589 (epoch 9), base_local 70,965 (epoch 10). Padded U-Nets: small residual resume training
+  past its record (98,203 > 96,202 at 09:24); large residual 95,714 (epoch 8), large variable 110,295 and small
+  variable 125,709 (epoch 9); large basic (since 08:00, 85 minutes), small basic (08:36), small attention (08:16)
+  in their epoch-9 starts; no new failures.
+
 ## 2026-10-11 09:12 UTC: 15-minute pass; inbox-22 switches continue (w128 done), resumes passing the migrate step
 
 - Inbox 22 in progress: the batch switched `w128` (old `lido-train-w128-s73-60ep-1` cancelled 09:09; pulled
@@ -2363,7 +2382,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 09:12 UTC.
+States as of 2026-10-11 09:27 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
