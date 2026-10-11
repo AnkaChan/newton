@@ -3,6 +3,21 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 11:56 UTC: 15-minute pass, nothing changed
+
+- No new inbox entry (23 newest, handled), no new to-do step. 31 RUNNING, 20 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 380/440, isaac-lab-l40-07 190/248. The 11:41
+  warning about the fusion reports (v8-local-grad 87 MB) stands.
+- Wave-2 resumes: no_translation 475,933 (epoch 45), scaled 404,719 (40), L1ring2 222,079 (42), L1face 364,600 /
+  edge48 363,550 (36), nopenalty 355,980, L2face 353,486 (35), w128 346,785, base 344,325, heads12 342,175, w256 /
+  contact_add 335,524 (34), L3face 319,950 (31), L2ring1 302,132 (31), L2ring2 148,909 (30), L3ring1 263,598 (26);
+  all 16 RUNNING. P01: T0 82,677 (12 epochs done), base_local 109,487 (epoch 13); T1 / T2 21,884 and T2_hand 22,734
+  (epoch 6). Padded U-Nets: small variable 136,849 (epoch 10), large attention 106,698, large variable 116,295,
+  small residual 111,353, small basic 110,091, small attention 109,067 (epoch 9); the large basic (restored 09:57)
+  and large residual (since 10:00) resumes are 115 minutes into their epoch-9 starts - both logs alive at
+  11:53 (solver messages), no errors; their first starts after the restore took 85-110 minutes. V9:
+  v8-local-grad in its epoch-12 start (since 11:26), v8-fusion-grad epoch 10 (159,415). No new failures.
+
 ## 2026-10-11 11:41 UTC: 15-minute pass, nothing changed; V9 v8-local-grad completed epoch 11 - and its report.json is at 87 MB
 
 - No new inbox entry (23 newest, handled), no new to-do step. 31 RUNNING, 20 COMPLETED, 23 FAILED,
@@ -2580,7 +2595,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 11:41 UTC.
+States as of 2026-10-11 11:56 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
