@@ -3,6 +3,17 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 08:40 UTC: 15-minute pass during the inbox-22 switches
+
+- Inbox 22 in progress (see 08:36). 28 live jobs (the three new wave-2 resumes RUNNING at once in l40-07; the
+  batch for the other 13 is working), 20 COMPLETED, 13 FAILED, 43 FAILED_CANCELED (the three switched jobs added).
+  Quota: isaac-lab-l40-06 388/440, isaac-lab-l40-07 170/248.
+- V9 gradient resumes: v8-local-grad epoch 10 (140,957 at 08:31), v8-fusion-grad in its epoch-10 start (since 07:35,
+  65 minutes). P01: T0 48,644 (epoch 8), base_local 59,339 (epoch 9). Padded U-Nets: large attention finished epoch
+  8 (96,897); large residual 94,214 (epoch 8), large variable 102,995 and small variable 123,659 (epoch 9); large
+  basic (first job, since 08:00), small basic, small residual, small attention (resumes) in their epoch-9 starts;
+  no new failures.
+
 ## 2026-10-11 08:36 UTC: inbox 22 - wave-2 jobs move to the fixed template; the three silenced ones switched, the other 13 in progress
 
 - Inbox entry 22 (08:22 UTC, coordinator on Anka's behalf) read: option (a) for all 16 wave-2 jobs - pull the
@@ -2265,7 +2276,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 08:36 UTC.
+States as of 2026-10-11 08:40 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
