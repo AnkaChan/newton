@@ -3,6 +3,22 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 17:00 UTC: 15-minute pass; nothing changed; fusion report sizes 99.3 MiB and 90.7 MiB
+
+- No new inbox entry (25 newest, handled), no new to-do step. 45 RUNNING, 20 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 408/440, isaac-lab-l40-07 218/248.
+- V9 fusion: v8-local-grad epoch 12, 198,976 updates at 16:53, report.json 104,166,262 bytes (99.3 MiB, 0.7 MB
+  under the 100 MiB limit; pushes still accepted). v8-fusion-grad epoch 11 (184,150 at 16:08, epoch 12 in pre-roll),
+  report.json now 95,147,576 bytes (90.7 MiB; pushed 16:51) - it will cross the limit at epoch 12 or 13, earlier
+  than I estimated at 16:45. Both need a resume order on the gzip template to keep reporting past that.
+- Progress: wave-2 resumes no_translation epoch 54 (591,194), L1ring2 51, scaled 49, L1face/edge48 45, L2face/
+  nopenalty/base/w128 43, heads12/contact_add 42, w256 41, L3face 38, L2ring1 37, L2ring2 36, L3ring1 32. P01: T0
+  16, base_local 18, T1/T2/T2_hand 11, C1L and the D1L family 5 (D1L_self now 5 too), K arms 3 (3,525-3,675
+  updates). Padded U-Nets: large 8-9, small 9-10; small attention still last reported 15:22 (in a stage start since
+  then; 93 minutes, within the 60-120 minute pre-roll range - watch).
+- P01 diagnostics: wave 2 unchanged at epoch 5; D1L_self epoch 5: loss 0.948, truncation 0.050, tet_penetration_max
+  9.7, detector overflow 0.064, row overflow 0.259 (still the outlier, note only). Wave 3 unchanged at epoch 3.
+
 ## 2026-10-11 16:45 UTC: 15-minute pass; correction: v8-local-grad's reports do get through (99.3 MiB, just under the limit)
 
 - No new inbox entry (25 newest, handled), no new to-do step. 45 RUNNING, 20 COMPLETED, 23 FAILED,
@@ -2971,7 +2987,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 16:45 UTC.
+States as of 2026-10-11 17:00 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
