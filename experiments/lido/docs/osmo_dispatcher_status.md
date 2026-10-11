@@ -3,6 +3,21 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 03:56 UTC: 15-minute pass; both large padded U-Net resumes are training past their saved records
+
+- No new inbox entry (20 newest, handled; the 02:30 question stands), no new to-do step. 26 RUNNING, 20 COMPLETED,
+  7 FAILED (all replaced); no state changed. Quota: isaac-lab-l40-06 396/440, isaac-lab-l40-07 188/248 (other
+  users' jobs ended).
+- Large padded U-Net resumes: attention 75,281 updates at 03:43 (above the restored 74,830), residual 75,314 at
+  03:54 (above 74,863) - both through the epoch-8 start that killed their predecessors (the start took about an
+  hour each) and training in epoch 8 (76,681 / 75,314 at 03:53-03:54). The 02:30 question (move the padded U-Nets
+  to the bounded-grid-cache code) stands; without it they may run out of memory again a few epochs on.
+- V9 gradient resumes: v8-local-grad epoch 9 (112,367 at 03:53), v8-fusion-grad in its epoch-9 start (since
+  03:09, 47 minutes). L1ring2 wave-2 resume: epoch 29 (143,412 at 03:47). Other padded U-Nets: large basic 87,300,
+  large variable 94,428, small basic 89,824, small residual 91,636, small attention 89,350 (epoch 8), small
+  variable 105,214 (epoch 9); no new failures. Wave 2 (the other 15): 19-30 epochs done (188k-311k updates),
+  L3ring1 19, L2ring2 21.
+
 ## 2026-10-11 03:41 UTC: 15-minute pass, nothing changed
 
 - No new inbox entry (20 newest, handled; the 02:30 question stands), no new to-do step. 26 RUNNING, 20 COMPLETED,
@@ -1877,7 +1892,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 03:41 UTC.
+States as of 2026-10-11 03:56 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -1926,9 +1941,9 @@ States as of 2026-10-11 03:41 UTC.
 | **inbox 19: padded batching (code 44d502bc9), each resumed from its own V9 checkpoint** | | | | | | |
 | lido-fusion_joint-vunet-basic-s73-v9padlarge20-20261010-44d502bc9-1 | vunet-basic (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 19; resumed from v9unet20 commit a3edff2e (3 epochs, 2542 updates); submitted 07:58 UTC |
 | lido-fusion_joint-vunet-residual-s73-v9padlarge20-20261010-44d502bc9-1 | vunet-residual (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | FAILED | inbox 19; resumed from v9unet20 commit 52abcd80 (2 epochs, 2251 updates); ran 07:58-02:08 UTC, 7 epochs; CUDA out of memory in the epoch-8 start; last checkpoint (epoch 7 + tick, 74,863) at commit b0c2d3587 on its branch |
-| lido-fusion_joint-vunet-residual-s73-v9padlarge20-20261010-44d502bc9-2 | vunet-residual (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | RUNNING | resume of the failed job from commit b0c2d3587 (same code and campaign); submitted 02:29 UTC |
+| lido-fusion_joint-vunet-residual-s73-v9padlarge20-20261010-44d502bc9-2 | vunet-residual (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | RUNNING | resume of the failed job from commit b0c2d3587 (same code and campaign); submitted 02:29 UTC, resumed and training (verified 03:54) |
 | lido-fusion_joint-vunet-attention-s73-v9padlarge20-20261010-44d502bc9-1 | vunet-attention (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | FAILED | inbox 19; resumed from v9unet20 commit b9224083 (2 epochs, 2218 updates); ran 07:58-02:16 UTC, 7 epochs; CUDA out of memory in the epoch-8 start; last checkpoint (epoch 7 + tick, 74,830) at commit 70c7fa9ba on its branch |
-| lido-fusion_joint-vunet-attention-s73-v9padlarge20-20261010-44d502bc9-2 | vunet-attention (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | RUNNING | resume of the failed job from commit 70c7fa9ba (same code and campaign); submitted 02:29 UTC, running since 02:31 |
+| lido-fusion_joint-vunet-attention-s73-v9padlarge20-20261010-44d502bc9-2 | vunet-attention (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | RUNNING | resume of the failed job from commit 70c7fa9ba (same code and campaign); submitted 02:29 UTC, running since 02:31, resumed and training (verified 03:43) |
 | lido-fusion_joint-vunet-variable-s73-v9padlarge20-20261010-44d502bc9-1 | vunet-variable (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 19; resumed from v9unet20 commit 6b3d3df1 (3 epochs, 3270 updates); submitted 08:00 UTC |
 | lido-fusion_joint-vunet-basic-s73-v9padsmall20-20261010-44d502bc9-1 | vunet-basic (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 19; resumed from v9small20 commit 7adc9d78 (3 epochs, 3266 updates); submitted 08:01 UTC |
 | lido-fusion_joint-vunet-residual-s73-v9padsmall20-20261010-44d502bc9-1 | vunet-residual (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 19; resumed from v9small20 commit 6dac7f75 (3 epochs, 3228 updates); submitted 07:59 UTC |
