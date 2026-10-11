@@ -3,6 +3,20 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 10:11 UTC: 15-minute pass, nothing changed; 13 of 16 wave-2 resumes verified
+
+- No new inbox entry (22 newest, handled), no new to-do step. 28 RUNNING, 20 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 380/440, isaac-lab-l40-07 178/248.
+- Wave-2 resumes verified (counter above the old pod's last): now also w256 300,831 (epoch 30), contact_add
+  302,031 (30), L3face 288,080 (28) - 13 of 16; L2ring1, L2ring2 and L3ring1 branches are up with their resume-time
+  records (09:42-09:47), training follows. Leaders: no_translation 429,900 (epoch 42), scaled 368,520 (37), L1ring2
+  201,842 (39), L1face/edge48 322,417 (33). All 16 RUNNING.
+- Padded U-Nets: the large basic resume restored its checkpoint at 09:57 (`restored checkpoint from 8ae99532b24a`);
+  small basic 99,941, small attention 98,717, small residual 105,203 (epoch 9), large residual finished epoch 8
+  (96,930), large variable 112,645 (epoch 9), small variable in its epoch-10 start (since 09:33); no new failures.
+  V9 gradient resumes: v8-local-grad epoch 11 (148,155 at 10:07), v8-fusion-grad epoch 10 (153,015). P01: T0
+  9 epochs done (59,564), base_local 82,382 (epoch 11).
+
 ## 2026-10-11 09:56 UTC: 15-minute pass, nothing changed; most wave-2 resumes verified
 
 - No new inbox entry (22 newest, handled), no new to-do step. 28 RUNNING, 20 COMPLETED, 23 FAILED,
@@ -2458,7 +2472,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 09:56 UTC.
+States as of 2026-10-11 10:11 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
