@@ -3,6 +3,25 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 17:15 UTC: 15-minute pass; nothing changed; small attention padded U-Net quiet for 108 minutes
+
+- No new inbox entry (25 newest, handled), no new to-do step. 45 RUNNING, 20 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 408/440, isaac-lab-l40-07 218/248.
+- Padded U-Net small attention (`lido-fusion_joint-vunet-attention-s73-v9padsmall20-20261010-44d502bc9-2`): the
+  trainer's last output line is from 15:22:46 (epoch 9, 117,156 updates); since then the pod's 5-minute reporter
+  finds "nothing to commit" (last 17:11). 108 minutes without a progress update - at the top of the 60-120 minute
+  stage-start range seen so far. The pod is RUNNING; no error in the log. Watching; if it is still quiet at the
+  17:45 pass (140+ minutes) I will write a question rather than act (not a failure, not an order).
+- V9 fusion: v8-local-grad epoch 12, 203,976 updates at 17:08, report.json 104,191,046 bytes (99.4 MiB), pushes
+  still accepted. v8-fusion-grad epoch 11 (epoch 12 in pre-roll since 16:08), report.json 95,147,576 bytes.
+- Progress: wave-2 resumes no_translation epoch 55 (594,637), L1ring2 51, scaled 49, L1face/edge48 45, L2face 44,
+  heads12/nopenalty/base/w128/contact_add 43, w256 42, L3face 39, L2ring1 38, L2ring2 36, L3ring1 32. P01: T0 16,
+  base_local 19, T1/T2/T2_hand 11, C1L and the D1L family 5, K arms 4 (K2L_we16 3). Other padded U-Nets: large
+  8-9, small 9-10, reporting.
+- P01 wave-3 diagnostics, epoch 4: losses 0.493-0.517 (K2L_we4 0.493, K1L_notrunc 0.498, K1L 0.517, K2L 0.516);
+  K1L_notrunc plane_crossing_share 0.0154 and tet_penetration_max 12.5 (the others 0 to 2e-5 and 3.7-4.7). Wave 2
+  unchanged at epoch 5. Notes only.
+
 ## 2026-10-11 17:00 UTC: 15-minute pass; nothing changed; fusion report sizes 99.3 MiB and 90.7 MiB
 
 - No new inbox entry (25 newest, handled), no new to-do step. 45 RUNNING, 20 COMPLETED, 23 FAILED,
@@ -2987,7 +3006,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 17:00 UTC.
+States as of 2026-10-11 17:15 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
