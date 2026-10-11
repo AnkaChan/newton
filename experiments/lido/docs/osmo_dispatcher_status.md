@@ -3,6 +3,37 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 04:30 UTC: wave-2 no_translation FAILED (GPU out of memory in epoch 32) and resubmitted as a resume of its epoch-31 checkpoint
+
+- No new inbox entry (20 newest, handled; the 02:30 question stands), no new to-do step. Before the resubmit:
+  25 RUNNING, 20 COMPLETED, 9 FAILED; after: 25 RUNNING + 1 PENDING. Quota: isaac-lab-l40-06 396/440,
+  isaac-lab-l40-07 182/248.
+- `lido-train-no_translation-s73-60ep-1` (wave 2, 4 GPUs, l40-07) FAILED at 04:16 after 31 of 60 epochs
+  (311,392 updates, running since 2026-10-10 04:42): `torch.OutOfMemoryError: CUDA out of memory. Tried to allocate
+  94.00 MiB. GPU 3 ... 91.75 MiB is free` on rank 3 in epoch 32 - the same GPU-memory growth as the L1ring2 wave-2
+  failure (00:04); this job too ran the 04:42 branch head without the grid-cache bound. First failure of this run,
+  resubmitted once as a resume (the L1ring2 procedure, 00:30 entry):
+  - failure report commit 117a72dce (04:16) put `latest.pt` on `osmo/no_translation_s73-60ep`; saved to the scratchpad
+    (`archive_no_translation_60ep_run1/`) and verified: epoch 31 completed, 311,391 updates, optimizer 56/56,
+    finite, 60/60 schedule;
+  - pushed to `assets:migrate/no_translation_s73-60ep/` (commit ac7700e11, `latest.pt` blob equals the snapshot;
+    `report.json` is 82 MB, GitHub warned about the size but accepted it);
+  - resubmitted 04:28:16 UTC with the entry-18 command plus `migrate=1`, same pool:
+    `osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool isaac-lab-l40-07 --set arm=no_translation
+    seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 config_set=ablation_60ep tag=60ep migrate=1` ->
+    `lido-train-no_translation-s73-60ep-2`, PENDING; reports to `osmo/no_translation_s73-60ep-migrated`; the
+    background check waits for the migration message and a first report above 311,392. Epochs 32-60 run the
+    branch head's code (with the bounded grid cache), epochs 1-31 ran the 04:42 head.
+- Note for the coordinator: the other 14 wave-2 jobs (19-29 epochs done) run the same 04:42 code and will reach
+  the same memory level; L1ring2 died at epoch 24 (8 GPUs), no_translation at epoch 32 (4 GPUs). Each gets one
+  resume on failure (which also moves it to the bounded-cache code); a pre-emptive switch would need an order.
+- Small padded U-Net vunet-variable resume (`...-44d502bc9-2`): RUNNING since 04:14, in start-up (restored record
+  105,564 not yet reported). V9 gradient resumes: v8-local-grad epoch 9 (114,917 at 04:23), v8-fusion-grad in its
+  epoch-9 start (since 03:09, 80 minutes). L1ring2 wave-2 resume: epoch 30 (147,359 at 04:18). Other padded
+  U-Nets: large residual 79,414, large attention 80,631, large basic 88,900, large variable 95,178, small basic
+  91,124, small residual 93,486, small attention 89,750 (epoch 8); no new failures. Wave 2 (the other 14): 19-29
+  epochs done (190k-297k updates), L3ring1 19, L2ring2 21.
+
 ## 2026-10-11 04:14 UTC: small padded U-Net vunet-variable FAILED (GPU out of memory in epoch 9) and resubmitted once as a resume
 
 - No new inbox entry (20 newest, handled; the 02:30 question stands and now covers a third failure), no new to-do
@@ -1917,7 +1948,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 04:14 UTC.
+States as of 2026-10-11 04:30 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -1977,7 +2008,8 @@ States as of 2026-10-11 04:14 UTC.
 | lido-fusion_joint-vunet-variable-s73-v9padsmall20-20261010-44d502bc9-2 | vunet-variable (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | RUNNING | resume of the failed job from commit 4616a4d5e (same code and campaign); submitted 04:13 UTC |
 | **wave 2 (inbox 18, 60 epochs, config_set ablation_60ep, tag 60ep)** | | | | | | |
 | lido-train-base-s73-60ep-1 | base | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 04:42 UTC |
-| lido-train-no_translation-s73-60ep-1 | no_translation | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 04:42 UTC |
+| lido-train-no_translation-s73-60ep-1 | no_translation | 73 | 4 | isaac-lab-l40-07 | FAILED | wave 2; ran 2026-10-10 04:42 to 2026-10-11 04:16 UTC, 31/60 epochs; CUDA out of memory on rank 3 in epoch 32; epoch-31 checkpoint on its branch and on assets:migrate/no_translation_s73-60ep |
+| lido-train-no_translation-s73-60ep-2 | no_translation | 73 | 4 | isaac-lab-l40-07 | PENDING | wave 2; resume of the failed run from its epoch-31 checkpoint (migrate=1), reports to osmo/no_translation_s73-60ep-migrated; submitted 04:28 UTC |
 | lido-train-L2ring1-s73-60ep-1 | L2ring1 | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 04:42 UTC |
 | lido-train-contact_add-s73-60ep-1 | contact_add | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 04:42 UTC |
 | lido-train-heads12-s73-60ep-1 | heads12 | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 04:42 UTC |
