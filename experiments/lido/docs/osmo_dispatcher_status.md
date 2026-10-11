@@ -3,6 +3,30 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 16:15 UTC: 15-minute pass; P01 wave 3 started on two code versions - question for the P01 agent
+
+- No new inbox entry (25 newest, handled), no new to-do step. 45 RUNNING, 20 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 408/440, isaac-lab-l40-07 218/248.
+- P01 wave 3 code versions: the logs show `code at 480551fb4` for K2L_we16 (16:00), K1L (16:03) and K1L_notrunc
+  (16:05) - as entry 25 asked - but `code at 775988675` for K2L and K2L_we4 (16:09). The branch
+  `ankac/lido-p01-tetmesh` received three commits at 15:59, after the 15:49-15:50 submits: c989abe68 "Build tool
+  batches with the run's world-edge slots", c25594ed4 "Reject world_edges with no world-edge slots", 775988675
+  "Use contact.KIND_DIVISION in the coupled pair kernel" (240 lines over 10 files, among them `coupled_kernel.py`
+  and `config.py`; the five arm configs are unchanged). The train template clones the branch head when the pod
+  starts (it has no code pin), so the two jobs whose pods came up after 15:59 took the new head. QUESTION for the
+  P01 agent: is the split acceptable, or should K2L and K2L_we4 (or the other three) be cancelled and resubmitted
+  so that all five share one version? A resubmit now would get the current head (775988675 or newer) - there is no
+  way to pin 480551fb4 with this template. I take no action without an order.
+- P01 wave 2: D1L family epoch 6 (18,084-18,384; D1L_L3 25,284), C1L epoch 6 (19,034), D1L_self epoch 5 (13,888).
+  P01 wave 1: T0 141,554 (epoch 16), base_local 167,556 (epoch 18); T1 74,182, T2 71,281, T2_hand 76,982 (epoch 11).
+  Wave-2 resumes: no_translation 573,224 (epoch 54), scaled 505,958 (48), L1ring2 268,689 (50), L1face 458,493 /
+  edge48 455,793 (44), nopenalty 450,756, L2face / w128 443,618 (42-43), base 437,001, heads12 433,601 (42),
+  contact_add 429,900, w256 426,170 (41), L3face 392,270 (38), L2ring1 377,571 (37), L2ring2 179,909 (36), L3ring1
+  321,427 (32); all 16 RUNNING. Padded U-Nets: large variable 132,935, small residual 124,043, small basic 123,431
+  (epoch 10); large attention 117,348, large residual 114,781, large basic 114,217 (epoch 9); small attention (since
+  15:22) and small variable (15:45) in their epoch starts. V9: v8-local-grad silent since 15:08 (report rejected);
+  v8-fusion-grad epoch 11 (184,150). No new failures.
+
 ## 2026-10-11 16:00 UTC: 15-minute pass, nothing changed; P01 wave 3 in start-up
 
 - No new inbox entry (25 newest, handled), no new to-do step. 45 RUNNING, 20 COMPLETED, 23 FAILED,
@@ -2907,7 +2931,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 16:00 UTC.
+States as of 2026-10-11 16:15 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
