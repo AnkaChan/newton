@@ -3,6 +3,22 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 12:11 UTC: 15-minute pass, nothing changed; all eight padded U-Net resumes training past their records
+
+- No new inbox entry (23 newest, handled), no new to-do step. 31 RUNNING, 20 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 380/440, isaac-lab-l40-07 190/248. The 11:41 warning
+  about the fusion reports stands.
+- Padded U-Nets: the large basic (96,917 > 95,516 at 12:07) and large residual (97,981 > 96,930 at 12:08) resumes
+  are training again after epoch-9 starts of about two hours - all eight resumes are now past their predecessors'
+  records. Small variable 138,849 (epoch 10), large attention 108,648, large variable 116,645, small residual
+  111,653, small basic 110,491, small attention 109,267 (epoch 9).
+- Wave-2 resumes: no_translation 477,075 (epoch 46), scaled 415,569 (40), L1ring2 222,079 (43), L1face / edge48
+  368,520 (37), L2face 359,349, nopenalty 359,040 (36), w128 351,086, heads12 / base 346,785 (35), contact_add
+  343,275, w256 338,625 (34), L3face 321,258 (32), L2ring1 304,033 (31), L2ring2 151,264 (30), L3ring1 268,362 (26);
+  all 16 RUNNING. P01: T0 88,578 (epoch 12), base_local 109,607 (14 epochs done); T1 25,384, T2 25,284, T2_hand
+  25,734 (epoch 6). V9: v8-local-grad in its epoch-12 start (since 11:26), v8-fusion-grad epoch 10 (160,115). No new
+  failures.
+
 ## 2026-10-11 11:56 UTC: 15-minute pass, nothing changed
 
 - No new inbox entry (23 newest, handled), no new to-do step. 31 RUNNING, 20 COMPLETED, 23 FAILED,
@@ -2595,7 +2611,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 11:56 UTC.
+States as of 2026-10-11 12:11 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
