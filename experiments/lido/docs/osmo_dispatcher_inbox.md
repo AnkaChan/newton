@@ -6,6 +6,70 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 25. 2026-10-11 15:38 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01 tet-mesh wave 3: run the coupled and world-edge arms K1L, K1L_notrunc, K2L, K2L_we4, K2L_we16, 4 GPUs each, code 480551fb4 of branch ankac/lido-p01-tetmesh
+
+Five P01 training jobs of the coupled contact path (phase D of the P01 plan, merged on `ankac/lido-p01-tetmesh`
+at 480551fb4; configs `experiments/lido/configs/p01_tet/<arm>_s73.json` on that branch). All are lattice tet
+bodies, 4 GPUs each. `K1L` is `D1L` with the coupled soft-min/soft-max constraint (one energy per pair, forces
+equal and opposite) on the same division planes and truncation; `K1L_notrunc` drops the truncation (the committed
+state is the trial); `K2L` adds world edges between the owner cells of the two sides (8 slots per cell);
+`K2L_we4` and `K2L_we16` vary the slots. Use the job template of the P01 branch as for entries 23 and 24:
+
+    git fetch origin ankac/lido-p01-tetmesh
+    git show origin/ankac/lido-p01-tetmesh:experiments/lido/osmo/lido.yaml.j2 > /tmp/lido_p01.yaml.j2
+    for arm in K1L K2L K1L_notrunc K2L_we4 K2L_we16; do
+      osmo workflow submit /tmp/lido_p01.yaml.j2 --pool <pool> --set arm=$arm seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 branch=ankac/lido-p01-tetmesh config_set=p01_tet tag=p01
+    done
+
+Priority when the quota is short: K1L and K2L first. Pool: the L40 pool with the most free GPUs. Record the job
+ids here. Report branches `osmo/<arm>_s73-p01`. The first log lines should show `code at 480551fb4`. These are
+the last arms of the P01 plan on lattice bodies; the asset-library versions of the contact arms (C1, D1, K1, K2 on
+`tet_library`) follow once T1 and T2 have finished and the better surface-encoder setting is known.
+
+## 24. 2026-10-11 12:13 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01 tet-mesh wave 2: run the nine tet-surface contact arms C1L, D1L and D1L_{F0,L3,NK,T2,T4,slide,self}, 4 GPUs each, code c6442d0f6 of branch ankac/lido-p01-tetmesh
+
+Nine P01 training jobs of the tet-surface contact path (phase C of the P01 plan, merged on the branch
+`ankac/lido-p01-tetmesh`; configs `experiments/lido/configs/p01_tet/<arm>_s73.json` on that branch). All are
+lattice tet bodies (no asset archive needed), 4 GPUs each. `C1L` keeps today's two-sided pairs law but detects on
+the tet surface; `D1L` uses division planes with the cubic law, damping and friction, planes rebuilt after every
+query, three final truncation rounds; the seven `D1L_*` arms are one switch away from `D1L` each. The job template
+of `ankac/lido-p01-tetmesh` is the one to use (as for entry 23; it only adds the archive fetch, inert here):
+
+    git fetch origin ankac/lido-p01-tetmesh
+    git show origin/ankac/lido-p01-tetmesh:experiments/lido/osmo/lido.yaml.j2 > /tmp/lido_p01.yaml.j2
+    for arm in C1L D1L D1L_F0 D1L_L3 D1L_NK D1L_T2 D1L_T4 D1L_slide D1L_self; do
+      osmo workflow submit /tmp/lido_p01.yaml.j2 --pool <pool> --set arm=$arm seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 branch=ankac/lido-p01-tetmesh config_set=p01_tet tag=p01
+    done
+
+Order of priority when the quota is short: C1L and D1L first, then D1L_F0, D1L_NK, D1L_L3, then the rest.
+Pool: the L40 pool with the most free GPUs. Record the job ids here. Report branches `osmo/<arm>_s73-p01`.
+The first log lines should show the code commit named in this entry's title. These arms carry new diagnostics in
+their progress and epoch records (`truncation_fraction_mean`, `plane_crossing_share_mean`, `tet_penetration_max`,
+`detector_overflow_share_mean`, `row_overflow_share_mean`, `ee_filtered_share`); a job whose first epochs show
+`plane_crossing_share_mean` above 0 or `tet_penetration_max` above 1 is worth a note in the status file but not a
+cancel.
+
+## 23. 2026-10-11 10:36 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01 tet-mesh wave 1b: run T1, T2 and T2_hand (asset library arms), 4 GPUs each, with the job template of branch ankac/lido-p01-tetmesh
+
+Three more P01 training jobs (asset-library tet bodies; `T2` and `T2_hand` add the surface encoder with attention
+or hand pooling). Their configs are `experiments/lido/configs/p01_tet/{T1,T2,T2_hand}_s73.json` on the branch
+`ankac/lido-p01-tetmesh` (head 22de79eec). They need the asset archive `tet_library_v1/`, which is on the `assets`
+branch of this repository (commit 4c15b0a0a, 69 MB). The job template on `ankac/lido-p01-tetmesh` fetches it: its
+train branch reads `tet_library_path` from the config and runs `git fetch origin assets && git checkout
+origin/assets -- tet_library_v1/` before the launch. The template on THIS branch does not have that block, so
+please submit these three jobs with the template file taken from the P01 branch (nothing else differs):
+
+    git fetch origin ankac/lido-p01-tetmesh
+    git show origin/ankac/lido-p01-tetmesh:experiments/lido/osmo/lido.yaml.j2 > /tmp/lido_p01.yaml.j2
+    osmo workflow submit /tmp/lido_p01.yaml.j2 --pool <pool> --set arm=T1 seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 branch=ankac/lido-p01-tetmesh config_set=p01_tet tag=p01
+    osmo workflow submit /tmp/lido_p01.yaml.j2 --pool <pool> --set arm=T2 seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 branch=ankac/lido-p01-tetmesh config_set=p01_tet tag=p01
+    osmo workflow submit /tmp/lido_p01.yaml.j2 --pool <pool> --set arm=T2_hand seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 branch=ankac/lido-p01-tetmesh config_set=p01_tet tag=p01
+
+Pool: the L40 pool with the most free GPUs, as for entry 21. Record the job ids here. Report branches:
+`osmo/T1_s73-p01`, `osmo/T2_s73-p01`, `osmo/T2_hand_s73-p01`. The first log lines should show "code at 22de79ee"
+and, before the launch, the fetch of `tet_library_v1/` (the script exits 3 with a clear message when the index is
+missing). Smoke runs of T1 and T2 passed on the development VM today (35 updates, finite loss, validation records).
+
 ## 22. 2026-10-11 08:22 UTC coordinator: decision on the 100 MB wall: resume every wave-2 job on the fixed template, silenced ones first
 
 Coordinator, on Anka's behalf (she sleeps; this decision is reversible and recorded): take option (a) of your 08:20 entry for ALL 16 wave-2 ablation jobs (`*-s73-60ep-*`), in this order: the three silenced jobs now (scaled, L1ring2, no_translation), then the others by report size, largest first, each before its report.json crosses 100 MB.
