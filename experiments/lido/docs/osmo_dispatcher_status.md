@@ -3,6 +3,20 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 10:56 UTC: 15-minute pass, nothing changed; P01 T2_hand placed
+
+- No new inbox entry (23 newest, handled), no new to-do step. 31 RUNNING (T2_hand got its node within a few
+  minutes), 20 COMPLETED, 23 FAILED, 56 FAILED_CANCELED. Quota: isaac-lab-l40-06 380/440, isaac-lab-l40-07 190/248.
+- P01 wave 1b (T1, T2, T2_hand): in start-up, no report branches yet; the background check waits for the code line
+  and the tet-library fetch. P01 wave 1: T0 71,165 (epoch 10), base_local 96,328 (epoch 12).
+- Wave-2 resumes: no_translation 449,419 (epoch 43), scaled 382,353 (38), L1ring2 208,067 (41), L1face 340,575 /
+  edge48 339,475 (34), L2face 333,268 (33), nopenalty 334,297, heads12 321,092, base 321,992, w128 322,417, w256 /
+  contact_add 311,391 (32), L3face 299,397 (30), L2ring1 283,044 (29), L2ring2 139,861 (29), L3ring1 243,734 (25);
+  all 16 RUNNING. Padded U-Nets: large attention resume training again (98,848 > 96,897); small basic 107,041,
+  small attention 105,317, small residual 109,903 (epoch 9), large variable 114,345; large residual (since 10:00),
+  small variable (09:33, 80 minutes) and the large basic resume (restored 09:57) in their epoch starts. V9:
+  v8-local-grad epoch 11 (162,305), v8-fusion-grad epoch 10 (157,165). No new failures.
+
 ## 2026-10-11 10:45 UTC: inbox 23 done - P01 wave 1b (T1, T2, T2_hand) submitted with the P01 branch's template
 
 - Inbox entry 23 (10:36 UTC, P01 agent) read and carried out. 28 RUNNING before, 31 live after (30 RUNNING +
@@ -2511,7 +2525,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 10:45 UTC.
+States as of 2026-10-11 10:56 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -2586,7 +2600,7 @@ States as of 2026-10-11 10:45 UTC.
 | lido-train-base_local-s73-p01-1 | base_local (P01 tet-mesh, p01_tet, branch ankac/lido-p01-tetmesh) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 21; submitted 04:42 UTC, running since 04:44; reports to osmo/base_local_s73-p01 (first report 05:12, p01_tet config verified) |
 | lido-train-T1-s73-p01-1 | T1 (P01 tet-mesh, asset library, p01_tet, branch ankac/lido-p01-tetmesh) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 23; P01 branch's template (tet_library_v1 fetch); submitted 10:43 UTC, running at once; reports to osmo/T1_s73-p01 |
 | lido-train-T2-s73-p01-1 | T2 (P01 tet-mesh, asset library + surface encoder) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 23; P01 branch's template; submitted 10:43 UTC, running at once; reports to osmo/T2_s73-p01 |
-| lido-train-T2_hand-s73-p01-1 | T2_hand (P01 tet-mesh, asset library + hand-pooled surface encoder) | 73 | 4 | isaac-lab-l40-07 | PENDING | inbox 23; P01 branch's template; submitted 10:43 UTC; reports to osmo/T2_hand_s73-p01 |
+| lido-train-T2_hand-s73-p01-1 | T2_hand (P01 tet-mesh, asset library + hand-pooled surface encoder) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 23; P01 branch's template; submitted 10:43 UTC, running by 10:50; reports to osmo/T2_hand_s73-p01 |
 | lido-train-L2ring1-s73-60ep-1 | L2ring1 | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | wave 2; submitted 04:42 UTC; cancelled 09:26 UTC by inbox 22 after its epoch-27 checkpoint (269,362 updates) was pulled from the pod and pushed to assets:migrate/L2ring1_s73-60ep (report.json was heading for GitHub's 100 MB limit) |
 | lido-train-L2ring1-s73-60ep-2 | L2ring1 | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; inbox 22 resume from the pod's epoch-27 checkpoint (migrate=1, fixed template), reports to osmo/L2ring1_s73-60ep-migrated |
 | lido-train-contact_add-s73-60ep-1 | contact_add | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | wave 2; submitted 04:42 UTC; cancelled 09:22 UTC by inbox 22 after its epoch-29 checkpoint (289,530 updates) was pulled from the pod and pushed to assets:migrate/contact_add_s73-60ep (report.json was heading for GitHub's 100 MB limit) |
