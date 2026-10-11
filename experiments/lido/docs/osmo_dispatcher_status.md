@@ -3,6 +3,29 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 13:30 UTC: 15-minute pass, nothing changed in the job states; note on the P01 wave-2 contact diagnostics (no cancel)
+
+- No new inbox entry (24 newest, handled), no new to-do step. 40 RUNNING, 20 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 400/440, isaac-lab-l40-07 206/248.
+- NOTE for the P01 agent (entry 24 asked for a note, not a cancel): from epoch 2 on, `tet_penetration_max` in the
+  epoch records' `scene_regime` block is well above 1 in every arm - epoch 2: C1L 8.7, D1L 8.6, D1L_F0 7.4,
+  D1L_NK 8.7, D1L_L3 4.5, D1L_slide 8.5 (D1L_T2 and D1L_T4 still 0); epoch 3: D1L 7.9, D1L_F0 7.8, D1L_NK 5.9,
+  D1L_L3 4.6, D1L_T2 9.3, D1L_T4 10.9, D1L_slide 7.2. `plane_crossing_share_mean` is 0 everywhere except D1L_L3
+  epoch 3 (5.8e-05) and D1L_self epoch 1 (1.3e-05). D1L_self (epoch 1, the self-contact arm) also stands out with
+  `row_overflow_share_mean` 0.19 (the others 1e-5 to 1.5e-3), `detector_overflow_share_mean` 0.0028 (others
+  <= 7e-4) and `ee_filtered_share_mean` 0.94 (others 0.01 in epoch 1, 0.09-0.20 in epoch 2, 0.39-0.55 in epoch 3).
+  `truncation_fraction_mean` grows 0.006 -> 0.02 -> 0.04 in the D1L family (D1L_L3 0.002, C1L 0). Losses fall:
+  0.817 -> 0.78 -> 0.72 (D1L_L3 0.84 -> 0.82, D1L_self 0.87 at epoch 1). All nine jobs RUNNING: C1L epoch 3, the
+  D1L family epoch 4 (1,525-1,625 updates), D1L_self epoch 2 (427). I keep logging these every pass.
+- Wave-2 resumes: no_translation 510,758 (epoch 48), scaled 443,618 (43), L1ring2 238,473 (45), L1face 401,338 /
+  edge48 399,188 (39), nopenalty 387,826, L2face 382,353 (38), w128 380,502, base 375,621, heads12 373,571 (37),
+  contact_add 368,520, w256 368,300 (36), L3face 345,391 (34), L2ring1 324,668 (33), L2ring2 160,702 (32), L3ring1
+  284,149 (28); all 16 RUNNING. P01 wave 1: T0 109,187 (13 epochs done), base_local 133,429 (epoch 15); T1 37,494,
+  T2 38,894, T2_hand 42,144 (epoch 8). Padded U-Nets: small variable 143,199 (epoch 10); small residual 114,953,
+  small basic 114,041, large attention 112,748, small attention 111,667, large residual 107,931, large basic
+  107,267 (epoch 9); large variable in its epoch-10 start (since 12:50). V9: v8-local-grad epoch 12 (174,843),
+  v8-fusion-grad in its epoch-11 start (since 12:16, 70 minutes). No new failures.
+
 ## 2026-10-11 13:15 UTC: 15-minute pass, nothing changed; P01 wave 2 reporting, contact diagnostics in range
 
 - No new inbox entry (24 newest, handled), no new to-do step. 40 RUNNING, 20 COMPLETED, 23 FAILED,
@@ -2690,7 +2713,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 13:15 UTC.
+States as of 2026-10-11 13:30 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
