@@ -3,6 +3,19 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 18:15 UTC: 15-minute pass; nothing changed
+
+- No new inbox entry (25 newest, handled), no new to-do step. 44 RUNNING, 21 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 408/440, isaac-lab-l40-07 214/248.
+- V9 fusion: v8-fusion-grad epoch 11, 196,901 updates at 18:07, report.json 95,221,638 bytes; v8-local-grad
+  epoch 12, 212,626 at 18:08, report.json 104,240,588 bytes (99.4 MiB), pushes still accepted.
+- Progress: wave-2 resumes no_translation epoch 57 (616,444), L1ring2 53, scaled 51, L1face/edge48 47, w128 46,
+  L2face/heads12/nopenalty/base 45, w256/contact_add 44, L3face 40, L2ring1 39, L2ring2 37, L3ring1 33. P01: T0
+  17, T1/T2/T2_hand 12, D1L_L3 6, C1L and the rest of the D1L family 5 (most at ~26,000 updates, in the epoch-6
+  pre-roll), K arms 4 (13,988-14,288). Padded U-Nets: large 8-9, small 9-10; large attention last reported 16:45
+  (85 minutes, stage start - watching as for small attention, which took 119 minutes).
+- P01 diagnostics unchanged (no new epochs). Notes only.
+
 ## 2026-10-11 18:00 UTC: 15-minute pass; P01 base_local COMPLETED; otherwise nothing changed
 
 - No new inbox entry (25 newest, handled), no new to-do step. `lido-train-base_local-s73-p01-1` is COMPLETED
@@ -3053,7 +3066,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 18:00 UTC.
+States as of 2026-10-11 18:15 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
