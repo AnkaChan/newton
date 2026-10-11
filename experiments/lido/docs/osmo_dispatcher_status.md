@@ -3,6 +3,20 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 14:45 UTC: 15-minute pass, nothing changed
+
+- No new inbox entry (24 newest, handled), no new to-do step. 40 RUNNING, 20 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 400/440, isaac-lab-l40-07 206/248.
+- Wave-2 resumes: no_translation 536,777 (50 epochs done), scaled 473,733 (45), L1ring2 250,299 (48), L1face
+  429,900 (42), edge48 421,220 (41), nopenalty 416,173, L2face 413,519 (40), w128 410,919, base / heads12 403,918
+  (39), contact_add 394,088, w256 393,387 (39), L3face 369,216 (36), L2ring1 346,785 (35), L2ring2 168,480 (34),
+  L3ring1 299,566 (30); all 16 RUNNING. P01 wave 1: T0 121,508 (epoch 14), base_local 145,670 (17 epochs done);
+  T1 58,139, T2 57,689, T2_hand 58,689 (epoch 9). P01 wave 2: D1L family epoch 5 (13,338-13,638), C1L epoch 5
+  (9,888), D1L_self epoch 4 (4,025); no new epoch records. Padded U-Nets: small variable 146,449 (epoch 10); large
+  variable training in epoch 10 (119,085; its start took 110 minutes); small residual finished epoch 9 (117,842);
+  small basic 117,880, small attention 114,767, large attention 114,098, large residual 112,131, large basic
+  111,717 (epoch 9). V9: v8-local-grad epoch 12 (188,393), v8-fusion-grad epoch 11 (177,163). No new failures.
+
 ## 2026-10-11 14:30 UTC: 15-minute pass, nothing changed
 
 - No new inbox entry (24 newest, handled), no new to-do step. 40 RUNNING, 20 COMPLETED, 23 FAILED,
@@ -2782,7 +2796,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 14:30 UTC.
+States as of 2026-10-11 14:45 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
