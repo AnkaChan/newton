@@ -3,6 +3,17 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 01:41 UTC: 15-minute pass, nothing changed
+
+- No new inbox entry (20 newest, handled), no new to-do step. 26 RUNNING, 20 COMPLETED, 5 FAILED (all replaced); no
+  state changed. Quota: isaac-lab-l40-06 396/440, isaac-lab-l40-07 202/248.
+- L1ring2 wave-2 resume: epoch 24 completed at 01:19 (117,014 updates), epoch 25 running. V9 gradient resumes:
+  epoch 8, v8-local-grad 95,516, v8-fusion-grad 104,258 (01:35-01:36). Padded U-Nets (00:42-01:38): large basic
+  (since 00:51), small basic (since 00:42) and large residual (since 01:05) still in their epoch-8 starts; large
+  attention finished epoch 7 (74,830, at 01:25); small residual (80,536), small attention (81,400), large variable
+  (86,428), small variable (97,447) in epoch 8; no failures. Wave 2 (the other 15): 17-28 epochs done (168k-285k
+  updates), L3ring1 17, L2ring2 18.
+
 ## 2026-10-11 01:26 UTC: 15-minute pass; the L1ring2 resume is training past its saved record
 
 - No new inbox entry (20 newest, handled), no new to-do step. 26 RUNNING, 20 COMPLETED, 5 FAILED (all replaced); no
@@ -1736,7 +1747,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 01:26 UTC.
+States as of 2026-10-11 01:41 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
