@@ -21,6 +21,7 @@ git worktree add -q --detach "$WT" "$REMOTE/assets"
 trap 'git worktree remove --force "$WT" 2>/dev/null || true' EXIT
 mkdir -p "$WT/migrate/$RUN"
 cp "$RUN_DIR/checkpoints/latest.pt" "$WT/migrate/$RUN/latest.pt"
+if [ -f "$RUN_DIR/checkpoints/best_validation.pt" ]; then cp "$RUN_DIR/checkpoints/best_validation.pt" "$WT/migrate/$RUN/best_validation.pt"; fi  # keeps the best epoch of the first part
 for f in report.json progress.json epochs.csv; do
   if [ -f "$RUN_DIR/$f" ]; then cp "$RUN_DIR/$f" "$WT/migrate/$RUN/$f"; fi
   # GitHub rejects files above 100 MB; a long run's report.json is stored gzip-compressed (lido.yaml.j2 unpacks it)

@@ -137,6 +137,8 @@ workflow:
             git fetch -q origin assets && git checkout -q origin/assets -- "${MIG}/" \
               && mkdir -p "${RUN}/checkpoints" \
               && cp "${MIG}/latest.pt" "${RUN}/checkpoints/latest.pt" \
+
+              && { [ ! -f "${MIG}/best_validation.pt" ] || cp "${MIG}/best_validation.pt" "${RUN}/checkpoints/best_validation.pt"; } \
               && for f in report.json progress.json epochs.csv; do [ -f "${MIG}/$f" ] && cp "${MIG}/$f" "${RUN}/$f"; done \
               && { [ ! -f "${MIG}/report.json.gz" ] || gunzip -c "${MIG}/report.json.gz" > "${RUN}/report.json"; } \
               && git rm -rq --cached "${MIG}/" >/dev/null 2>&1; rm -rf migrate
