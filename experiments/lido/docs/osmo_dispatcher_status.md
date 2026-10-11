@@ -3,6 +3,34 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 08:36 UTC: inbox 22 - wave-2 jobs move to the fixed template; the three silenced ones switched, the other 13 in progress
+
+- Inbox entry 22 (08:22 UTC, coordinator on Anka's behalf) read: option (a) for all 16 wave-2 jobs - pull the
+  checkpoints and records out of each pod, push them to `assets:migrate/<arm>_s73-60ep/`, cancel, resubmit the
+  entry-18 command with `migrate=1`; silenced jobs first, then the others by report size. The coordinator's
+  commit 6c54b7dc0 (08:22) extended my fixes: `migrate_push.sh` also stores `best_validation.pt`, the template
+  restores it, `fetch_reports.sh` reads `report.json.gz`. Fusion and P01 jobs are not touched (per the order).
+- Procedure (`wave2_switch.sh` in the scratchpad): verify the old job is RUNNING; `osmo workflow rsync download`
+  of `progress.json`, `epochs.csv`, `config.json`, `report.json`, `checkpoints/latest.pt`, `checkpoints/best_validation.pt`
+  (when present) from `/workspace/lido/runs/<arm>_s73/`; `verify_ckpt.py` (network + optimizer states, finite,
+  epoch count against progress.json; a one-epoch lag of progress.json behind a just-written checkpoint is retried
+  with a fresh pull); `migrate_push.sh <dir> <arm>_s73-60ep osmo_wave2_run1` (report.json gzipped, pushed blob
+  checked against the pull); replacement submitted first into the L40 pool with the most free GPUs (Anka's rule:
+  GPUs stay ours), then the old job cancelled with a message naming the new job.
+- Wave 2 resumes (inbox 22) - the three silenced jobs, done 08:25-08:34 UTC, all into isaac-lab-l40-07:
+  | arm | old job | pulled checkpoint | new job |
+  |---|---|---|---|
+  | scaled | lido-train-scaled-s73-60ep-1 (cancelled 08:27) | epoch 34, 346,785 updates, + best_validation.pt | lido-train-scaled-s73-60ep-2 |
+  | L1ring2 | lido-train-L1ring2-s73-60ep-2 (cancelled 08:30) | epoch 37, 190,497 updates, + best_validation.pt | lido-train-L1ring2-s73-60ep-3 (8 GPUs) |
+  | no_translation | lido-train-no_translation-s73-60ep-2 (cancelled 08:34) | epoch 39, 403,918 updates (no best_validation.pt in that run) | lido-train-no_translation-s73-60ep-3 |
+  The report branches stay `osmo/<arm>_s73-60ep-migrated`; a background check waits for first reports above the
+  pulled counters. The 13 other wave-2 jobs are being switched in the same way, largest report first (L1face,
+  edge48, L2face, heads12, nopenalty, base, w128, w256, contact_add, L3face, L2ring1, L2ring2, L3ring1); results in
+  the next entries. Each switch costs the unfinished epoch and the start-up (~1 hour of the job's time).
+- Also at 08:25-08:34: the earlier safety copies (08:17-08:23) are on `assets:migrate/<arm>_s73-60ep-rescue1/`.
+  Small padded U-Net resumes: small attention restored its checkpoint at 08:16 (`restored checkpoint from
+  d07af0c3ec60`); small residual still in its epoch-9 start (restored 07:51). Handled: entries 0-22 (22 in progress).
+
 ## 2026-10-11 08:20 UTC: small padded U-Net vunet-basic FAILED and resumed (the seventh); the wave-2 report branches are hitting GitHub's 100 MB file limit - three jobs can no longer publish; template fix; question for Anka
 
 - No new inbox entry (21 newest, handled), no new to-do step. 28 live jobs (27 RUNNING + the new resume), 20
@@ -2237,7 +2265,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 08:15 UTC.
+States as of 2026-10-11 08:36 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -2302,7 +2330,8 @@ States as of 2026-10-11 08:15 UTC.
 | **wave 2 (inbox 18, 60 epochs, config_set ablation_60ep, tag 60ep)** | | | | | | |
 | lido-train-base-s73-60ep-1 | base | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 04:42 UTC |
 | lido-train-no_translation-s73-60ep-1 | no_translation | 73 | 4 | isaac-lab-l40-07 | FAILED | wave 2; ran 2026-10-10 04:42 to 2026-10-11 04:16 UTC, 31/60 epochs; CUDA out of memory on rank 3 in epoch 32; epoch-31 checkpoint on its branch and on assets:migrate/no_translation_s73-60ep |
-| lido-train-no_translation-s73-60ep-2 | no_translation | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; resume of the failed run from its epoch-31 checkpoint (migrate=1), reports to osmo/no_translation_s73-60ep-migrated; submitted 04:28 UTC, running since 04:31, resumed and training (verified 04:56) |
+| lido-train-no_translation-s73-60ep-2 | no_translation | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | wave 2; resume of the failed run from its epoch-31 checkpoint (migrate=1); ran 04:31-08:34 UTC to epoch 39 (403,918 updates); its report pushes were rejected from epoch 37 on (report.json > 100 MB); cancelled by inbox 22 after its epoch-39 checkpoint was pulled from the pod |
+| lido-train-no_translation-s73-60ep-3 | no_translation | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; inbox 22 resume from the pod's epoch-39 checkpoint (migrate=1, fixed template), reports to osmo/no_translation_s73-60ep-migrated; submitted 08:34 UTC |
 | lido-train-T0-s73-p01-1 | T0 (P01 tet-mesh, p01_tet, branch ankac/lido-p01-tetmesh) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 21; submitted 04:42 UTC, running at once; reports to osmo/T0_s73-p01 (first report 05:12, p01_tet config verified) |
 | lido-train-base_local-s73-p01-1 | base_local (P01 tet-mesh, p01_tet, branch ankac/lido-p01-tetmesh) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 21; submitted 04:42 UTC, running since 04:44; reports to osmo/base_local_s73-p01 (first report 05:12, p01_tet config verified) |
 | lido-train-L2ring1-s73-60ep-1 | L2ring1 | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 04:42 UTC |
@@ -2310,7 +2339,8 @@ States as of 2026-10-11 08:15 UTC.
 | lido-train-heads12-s73-60ep-1 | heads12 | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 04:42 UTC |
 | lido-train-L2face-s73-60ep-1 | L2face | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 04:42 UTC |
 | lido-train-L1face-s73-60ep-1 | L1face | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 04:42 UTC |
-| lido-train-scaled-s73-60ep-1 | scaled | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 04:42 UTC |
+| lido-train-scaled-s73-60ep-1 | scaled | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | wave 2; ran 2026-10-10 04:42 to 2026-10-11 08:27 UTC, 34/60 epochs (346,785 updates); report pushes rejected from epoch 33 on (report.json > 100 MB); cancelled by inbox 22 after its epoch-34 checkpoint was pulled from the pod |
+| lido-train-scaled-s73-60ep-2 | scaled | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; inbox 22 resume from the pod's epoch-34 checkpoint (migrate=1, fixed template), reports to osmo/scaled_s73-60ep-migrated; submitted 08:27 UTC |
 | lido-train-nopenalty-s73-60ep-1 | nopenalty | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 04:42 UTC |
 | lido-train-edge48-s73-60ep-1 | edge48 | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 04:42 UTC |
 | lido-train-L3face-s73-60ep-1 | L3face | 73 | 4 | isaac-lab-l40-06 | FAILED_CANCELED | wave 2; waited 04:56-05:11 UTC for a node, never started; moved to l40-07 |
@@ -2319,7 +2349,8 @@ States as of 2026-10-11 08:15 UTC.
 | lido-train-w256-s73-60ep-1 | w256 | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 06:11 UTC |
 | lido-train-L3ring1-s73-60ep-1 | L3ring1 | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 06:11 UTC |
 | lido-train-L1ring2-s73-60ep-1 | L1ring2 | 73 | 8 | isaac-lab-l40-06 | FAILED | wave 2; ran 09:12-00:04 UTC, 23/60 epochs; CUDA out of memory on rank 2 in epoch 24; epoch-23 checkpoint on its branch and on assets:migrate/L1ring2_s73-60ep |
-| lido-train-L1ring2-s73-60ep-2 | L1ring2 | 73 | 8 | isaac-lab-l40-06 | RUNNING | wave 2; resume of the failed run from its epoch-23 checkpoint (migrate=1), reports to osmo/L1ring2_s73-60ep-migrated; submitted 00:29 UTC, running since 00:31, resumed and training (verified 01:16) |
+| lido-train-L1ring2-s73-60ep-2 | L1ring2 | 73 | 8 | isaac-lab-l40-06 | FAILED_CANCELED | wave 2; resume of the failed run from its epoch-23 checkpoint (migrate=1); ran 00:31-08:30 UTC to epoch 37 (190,497 updates); report pushes rejected from epoch 35 on (report.json > 100 MB); cancelled by inbox 22 after its epoch-37 checkpoint was pulled from the pod |
+| lido-train-L1ring2-s73-60ep-3 | L1ring2 | 73 | 8 | isaac-lab-l40-07 | RUNNING | wave 2; inbox 22 resume from the pod's epoch-37 checkpoint (migrate=1, fixed template), reports to osmo/L1ring2_s73-60ep-migrated; submitted 08:30 UTC |
 | lido-train-L2ring2-s73-60ep-1 | L2ring2 | 73 | 8 | isaac-lab-l40-06 | RUNNING | wave 2; submitted 09:14 UTC, waited for a node, running by 09:40 UTC |
 | lido-fusion_joint-vunet-basic-s73-vuj20-20261009-181ea2204-1 | vunet-basic (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 11; ran 22:52-00:35 UTC, 2 epochs done; replaced (inbox 13) after its epoch-2 checkpoint was saved to assets |
 | lido-fusion_joint-vunet-basic-s73-vuj20speed-20261009-2f6963a5d-1 | vunet-basic (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 13, stopped by inbox 16 at 04:30 UTC (epoch 4; snapshot archived); code 2f6963a5, resumes from epoch 2 / 837 updates (snapshot 3006b0c3, assets a97cba34); submitted 00:35 UTC |
