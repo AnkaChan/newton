@@ -3,6 +3,25 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 16:30 UTC: 15-minute pass; P01 wave 3 all five reporting (epoch 1); nothing else changed
+
+- No new inbox entry (25 newest, handled), no new to-do step. 45 RUNNING, 20 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 408/440, isaac-lab-l40-07 218/248.
+- P01 wave 3: all five K arms wrote their first report (epoch 1, 427 updates, 16:13-16:22): K1L, K1L_notrunc,
+  K2L_we16 loss 0.817, K2L 0.818, K2L_we4 0.817; truncation 0.0056 (K1L_notrunc 0, as intended), no plane
+  crossings, no tet penetration, no overflow, ee_filtered 0.009. The code-version question from the 16:15
+  entry (K2L and K2L_we4 on 775988675 instead of 480551fb4) stands; no action without an order.
+- Progress: wave-2 resumes no_translation epoch 53 (580,524), L1ring2 50, scaled 48, L1face 44, edge48/w128 43,
+  L2face/nopenalty/base 42, heads12/w256/contact_add 41, L3face/L2ring1 37, L2ring2 35, L3ring1 31. P01: T0 15,
+  base_local 18, T1/T2/T2_hand 10, C1L and the D1L family 5 (D1L_self 4). V9 fusion: v8-fusion-grad epoch 11
+  (184,150 at 16:08, report 79 MB); v8-local-grad still silent since 15:08 (report pushes rejected, safety copy on
+  assets). Padded U-Nets: large epochs 8-9, small 9-10, all reporting (small attention last at 15:22, small
+  variable 15:45 - pre-roll pauses).
+- P01 wave-2 diagnostics, epoch 5: losses 0.283-0.302 except D1L_L3 0.519; tet_penetration_max 2.9-5.3 in D1L,
+  D1L_NK, D1L_L3, D1L_T2, D1L_T4 (0 in C1L, D1L_F0, D1L_slide); plane crossings at most 3e-5. D1L_self epoch 4:
+  loss 0.960, truncation 0.082, tet_penetration_max 10.6, detector overflow 0.113, row overflow now 0. Notes
+  only (inbox 24).
+
 ## 2026-10-11 16:15 UTC: 15-minute pass; P01 wave 3 started on two code versions - question for the P01 agent
 
 - No new inbox entry (25 newest, handled), no new to-do step. 45 RUNNING, 20 COMPLETED, 23 FAILED,
@@ -311,11 +330,11 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
   | D1L_T4 | lido-train-D1L_T4-s73-p01-1 | isaac-lab-l40-06 (code c6442d0f6 confirmed, first report 12:57-13:07) |
   | D1L_slide | lido-train-D1L_slide-s73-p01-1 | isaac-lab-l40-07 (code c6442d0f6 confirmed, first report 12:57-13:07) |
   | D1L_self | lido-train-D1L_self-s73-p01-1 | isaac-lab-l40-06 (code c6442d0f6 confirmed, first report 12:57-13:07) |
-| lido-train-K1L-s73-p01-1 | K1L (P01 tet-mesh wave 3, coupled contact / world edges, p01_tet, code 480551fb4) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 25; P01 branch's template; submitted 15:49-15:50 UTC; reports to osmo/K1L_s73-p01 |
-| lido-train-K2L-s73-p01-1 | K2L (P01 tet-mesh wave 3, coupled contact / world edges, p01_tet, code 480551fb4) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 25; P01 branch's template; submitted 15:49-15:50 UTC; reports to osmo/K2L_s73-p01 |
-| lido-train-K1L_notrunc-s73-p01-1 | K1L_notrunc (P01 tet-mesh wave 3, coupled contact / world edges, p01_tet, code 480551fb4) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 25; P01 branch's template; submitted 15:49-15:50 UTC; reports to osmo/K1L_notrunc_s73-p01 |
-| lido-train-K2L_we4-s73-p01-1 | K2L_we4 (P01 tet-mesh wave 3, coupled contact / world edges, p01_tet, code 480551fb4) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 25; P01 branch's template; submitted 15:49-15:50 UTC; reports to osmo/K2L_we4_s73-p01 |
-| lido-train-K2L_we16-s73-p01-1 | K2L_we16 (P01 tet-mesh wave 3, coupled contact / world edges, p01_tet, code 480551fb4) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 25; P01 branch's template; submitted 15:49-15:50 UTC; reports to osmo/K2L_we16_s73-p01 |
+| lido-train-K1L-s73-p01-1 | K1L (P01 tet-mesh wave 3, coupled contact / world edges, p01_tet, code 480551fb4) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 25; P01 branch's template; submitted 15:49-15:50 UTC; first report epoch 1 at 16:13-16:22; reports to osmo/K1L_s73-p01 |
+| lido-train-K2L-s73-p01-1 | K2L (P01 tet-mesh wave 3, coupled contact / world edges, p01_tet, code 480551fb4) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 25; P01 branch's template; submitted 15:49-15:50 UTC; first report epoch 1 at 16:13-16:22; reports to osmo/K2L_s73-p01 |
+| lido-train-K1L_notrunc-s73-p01-1 | K1L_notrunc (P01 tet-mesh wave 3, coupled contact / world edges, p01_tet, code 480551fb4) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 25; P01 branch's template; submitted 15:49-15:50 UTC; first report epoch 1 at 16:13-16:22; reports to osmo/K1L_notrunc_s73-p01 |
+| lido-train-K2L_we4-s73-p01-1 | K2L_we4 (P01 tet-mesh wave 3, coupled contact / world edges, p01_tet, code 480551fb4) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 25; P01 branch's template; submitted 15:49-15:50 UTC; first report epoch 1 at 16:13-16:22; reports to osmo/K2L_we4_s73-p01 |
+| lido-train-K2L_we16-s73-p01-1 | K2L_we16 (P01 tet-mesh wave 3, coupled contact / world edges, p01_tet, code 480551fb4) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 25; P01 branch's template; submitted 15:49-15:50 UTC; first report epoch 1 at 16:13-16:22; reports to osmo/K2L_we16_s73-p01 |
   At 12:33 seven are RUNNING, D1L_NK and D1L_T2 (l40-07) PENDING for a node (moved under the 15-minute rule if the
   other pool has 4+ free then); quota after the submits isaac-lab-l40-06 400/440, isaac-lab-l40-07 202/248.
   Report branches `osmo/<arm>_s73-p01`. A background check waits for "code at c6442d0f" in each log and for the
@@ -2931,7 +2950,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 16:15 UTC.
+States as of 2026-10-11 16:30 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
