@@ -3,6 +3,25 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 13:15 UTC: 15-minute pass, nothing changed; P01 wave 2 reporting, contact diagnostics in range
+
+- No new inbox entry (24 newest, handled), no new to-do step. 40 RUNNING, 20 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 400/440, isaac-lab-l40-07 206/248.
+- P01 wave 2 (inbox 24): all nine on code c6442d0f6 (D1L_self's log confirmed too); first reports 12:57-13:07 -
+  eight have epoch 1 done (427 updates each), D1L_self is at 110 updates of epoch 1. The diagnostics named in the
+  entry live in each epoch record's `scene_regime` block (not at the top level); epoch 1: `plane_crossing_share_mean`
+  0 and `tet_penetration_max` 0 for all eight (nothing to flag), `truncation_fraction_mean` 0 for C1L and 0.0052-0.0056
+  for the D1L family, `detector_overflow_share_mean` / `row_overflow_share_mean` 0, `ee_filtered_share_mean` 0.009;
+  loss 0.817 on all but D1L_L3 (0.843). I keep reading them every pass (`p01_diag.py` in the scratchpad).
+- Wave-2 resumes: no_translation 500,258 (epoch 48), scaled 439,501 (42), L1ring2 233,222 (45), L1face / edge48
+  393,387 (39), nopenalty 380,775, L2face 380,502 (38), w128 375,371, heads12 / base 368,520 (37), contact_add
+  363,400, w256 359,349 (36), L3face 344,385 (33), L2ring1 322,417 (33), L2ring2 155,901 (32), L3ring1 279,398 (28);
+  all 16 RUNNING. P01 wave 1: T0 108,487 (epoch 13), base_local 127,829 (epoch 15); T1 36,852, T2 36,952, T2_hand
+  37,052 (epoch 7). Padded U-Nets: small variable 142,849 (epoch 10); small residual 113,853, small basic 113,491,
+  large attention 111,998, small attention 111,617, large residual 106,031, large basic 105,217 (epoch 9); large
+  variable in its epoch-10 start (since 12:50). V9: v8-local-grad epoch 12 (171,443 at 13:10), v8-fusion-grad in its
+  epoch-11 start (since 12:16). No new failures.
+
 ## 2026-10-11 12:56 UTC: 15-minute pass, nothing changed; P01 wave 2 on code c6442d0f6
 
 - No new inbox entry (24 newest, handled), no new to-do step. 40 RUNNING, 20 COMPLETED, 23 FAILED,
@@ -47,15 +66,15 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
   automated loop was refused by my permission filter, the single commands went through):
   | arm | job | pool |
   |---|---|---|
-  | C1L | lido-train-C1L-s73-p01-1 | isaac-lab-l40-06 |
-  | D1L | lido-train-D1L-s73-p01-1 | isaac-lab-l40-07 |
-  | D1L_F0 | lido-train-D1L_F0-s73-p01-1 | isaac-lab-l40-06 |
-  | D1L_NK | lido-train-D1L_NK-s73-p01-1 | isaac-lab-l40-07 |
-  | D1L_L3 | lido-train-D1L_L3-s73-p01-1 | isaac-lab-l40-06 |
-  | D1L_T2 | lido-train-D1L_T2-s73-p01-1 | isaac-lab-l40-07 |
-  | D1L_T4 | lido-train-D1L_T4-s73-p01-1 | isaac-lab-l40-06 |
-  | D1L_slide | lido-train-D1L_slide-s73-p01-1 | isaac-lab-l40-07 |
-  | D1L_self | lido-train-D1L_self-s73-p01-1 | isaac-lab-l40-06 |
+  | C1L | lido-train-C1L-s73-p01-1 | isaac-lab-l40-06 (code c6442d0f6 confirmed, first report 12:57-13:07) |
+  | D1L | lido-train-D1L-s73-p01-1 | isaac-lab-l40-07 (code c6442d0f6 confirmed, first report 12:57-13:07) |
+  | D1L_F0 | lido-train-D1L_F0-s73-p01-1 | isaac-lab-l40-06 (code c6442d0f6 confirmed, first report 12:57-13:07) |
+  | D1L_NK | lido-train-D1L_NK-s73-p01-1 | isaac-lab-l40-07 (code c6442d0f6 confirmed, first report 12:57-13:07) |
+  | D1L_L3 | lido-train-D1L_L3-s73-p01-1 | isaac-lab-l40-06 (code c6442d0f6 confirmed, first report 12:57-13:07) |
+  | D1L_T2 | lido-train-D1L_T2-s73-p01-1 | isaac-lab-l40-07 (code c6442d0f6 confirmed, first report 12:57-13:07) |
+  | D1L_T4 | lido-train-D1L_T4-s73-p01-1 | isaac-lab-l40-06 (code c6442d0f6 confirmed, first report 12:57-13:07) |
+  | D1L_slide | lido-train-D1L_slide-s73-p01-1 | isaac-lab-l40-07 (code c6442d0f6 confirmed, first report 12:57-13:07) |
+  | D1L_self | lido-train-D1L_self-s73-p01-1 | isaac-lab-l40-06 (code c6442d0f6 confirmed, first report 12:57-13:07) |
   At 12:33 seven are RUNNING, D1L_NK and D1L_T2 (l40-07) PENDING for a node (moved under the 15-minute rule if the
   other pool has 4+ free then); quota after the submits isaac-lab-l40-06 400/440, isaac-lab-l40-07 202/248.
   Report branches `osmo/<arm>_s73-p01`. A background check waits for "code at c6442d0f" in each log and for the
@@ -2671,7 +2690,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 12:56 UTC.
+States as of 2026-10-11 13:15 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
