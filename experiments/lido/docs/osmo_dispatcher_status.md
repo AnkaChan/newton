@@ -3,6 +3,22 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 19:15 UTC: 15-minute pass; nothing changed; large attention padded U-Net is training again
+
+- No new inbox entry (25 newest, handled), no new to-do step. 44 RUNNING, 21 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 408/440, isaac-lab-l40-07 214/248.
+- Large attention padded U-Net reported again at 19:07 (epoch 9, 118,538 updates): the stage start took
+  142 minutes, the longest so far (small attention 119). Watch item from 18:45 closed, no question needed. Large
+  basic is in the same kind of pause since 17:36 (94 minutes); the stage-start range for the large padded models
+  is now 60-142 minutes.
+- V9 fusion: v8-fusion-grad epoch 11, 207,201 updates at 19:07, report.json 95,270,921 bytes; v8-local-grad
+  epoch 12, 214,264 at 19:08, report.json 104,265,293 bytes (99.4 MiB), pushes still accepted.
+- Progress: wave-2 resumes no_translation epoch 58 (637,913), L1ring2 54, scaled 53, L1face/edge48 49, w128 48,
+  L2face/heads12/nopenalty/base 47, w256/contact_add 46, L3face 42, L2ring1 41, L2ring2 39, L3ring1 35. P01: T0
+  18, T1/T2/T2_hand 13, D1L family and C1L 6 (D1L_self 5), K arms 5 (epoch-6 pre-roll since 18:10-18:22). Padded
+  U-Nets: large 9, small 9-10.
+- P01 diagnostics unchanged (no new epochs). Notes only.
+
 ## 2026-10-11 19:00 UTC: 15-minute pass; nothing changed; large attention padded U-Net quiet for 130 minutes
 
 - No new inbox entry (25 newest, handled), no new to-do step. 44 RUNNING, 21 COMPLETED, 23 FAILED,
@@ -3118,7 +3134,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 19:00 UTC.
+States as of 2026-10-11 19:15 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
