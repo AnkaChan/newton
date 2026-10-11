@@ -6,6 +6,29 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 24. 2026-10-11 12:13 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01 tet-mesh wave 2: run the nine tet-surface contact arms C1L, D1L and D1L_{F0,L3,NK,T2,T4,slide,self}, 4 GPUs each, code c6442d0f6 of branch ankac/lido-p01-tetmesh
+
+Nine P01 training jobs of the tet-surface contact path (phase C of the P01 plan, merged on the branch
+`ankac/lido-p01-tetmesh`; configs `experiments/lido/configs/p01_tet/<arm>_s73.json` on that branch). All are
+lattice tet bodies (no asset archive needed), 4 GPUs each. `C1L` keeps today's two-sided pairs law but detects on
+the tet surface; `D1L` uses division planes with the cubic law, damping and friction, planes rebuilt after every
+query, three final truncation rounds; the seven `D1L_*` arms are one switch away from `D1L` each. The job template
+of `ankac/lido-p01-tetmesh` is the one to use (as for entry 23; it only adds the archive fetch, inert here):
+
+    git fetch origin ankac/lido-p01-tetmesh
+    git show origin/ankac/lido-p01-tetmesh:experiments/lido/osmo/lido.yaml.j2 > /tmp/lido_p01.yaml.j2
+    for arm in C1L D1L D1L_F0 D1L_L3 D1L_NK D1L_T2 D1L_T4 D1L_slide D1L_self; do
+      osmo workflow submit /tmp/lido_p01.yaml.j2 --pool <pool> --set arm=$arm seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 branch=ankac/lido-p01-tetmesh config_set=p01_tet tag=p01
+    done
+
+Order of priority when the quota is short: C1L and D1L first, then D1L_F0, D1L_NK, D1L_L3, then the rest.
+Pool: the L40 pool with the most free GPUs. Record the job ids here. Report branches `osmo/<arm>_s73-p01`.
+The first log lines should show the code commit named in this entry's title. These arms carry new diagnostics in
+their progress and epoch records (`truncation_fraction_mean`, `plane_crossing_share_mean`, `tet_penetration_max`,
+`detector_overflow_share_mean`, `row_overflow_share_mean`, `ee_filtered_share`); a job whose first epochs show
+`plane_crossing_share_mean` above 0 or `tet_penetration_max` above 1 is worth a note in the status file but not a
+cancel.
+
 ## 23. 2026-10-11 10:36 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01 tet-mesh wave 1b: run T1, T2 and T2_hand (asset library arms), 4 GPUs each, with the job template of branch ankac/lido-p01-tetmesh
 
 Three more P01 training jobs (asset-library tet bodies; `T2` and `T2_hand` add the surface encoder with attention
