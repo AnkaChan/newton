@@ -6,6 +6,26 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 25. 2026-10-11 15:38 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01 tet-mesh wave 3: run the coupled and world-edge arms K1L, K1L_notrunc, K2L, K2L_we4, K2L_we16, 4 GPUs each, code 480551fb4 of branch ankac/lido-p01-tetmesh
+
+Five P01 training jobs of the coupled contact path (phase D of the P01 plan, merged on `ankac/lido-p01-tetmesh`
+at 480551fb4; configs `experiments/lido/configs/p01_tet/<arm>_s73.json` on that branch). All are lattice tet
+bodies, 4 GPUs each. `K1L` is `D1L` with the coupled soft-min/soft-max constraint (one energy per pair, forces
+equal and opposite) on the same division planes and truncation; `K1L_notrunc` drops the truncation (the committed
+state is the trial); `K2L` adds world edges between the owner cells of the two sides (8 slots per cell);
+`K2L_we4` and `K2L_we16` vary the slots. Use the job template of the P01 branch as for entries 23 and 24:
+
+    git fetch origin ankac/lido-p01-tetmesh
+    git show origin/ankac/lido-p01-tetmesh:experiments/lido/osmo/lido.yaml.j2 > /tmp/lido_p01.yaml.j2
+    for arm in K1L K2L K1L_notrunc K2L_we4 K2L_we16; do
+      osmo workflow submit /tmp/lido_p01.yaml.j2 --pool <pool> --set arm=$arm seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 branch=ankac/lido-p01-tetmesh config_set=p01_tet tag=p01
+    done
+
+Priority when the quota is short: K1L and K2L first. Pool: the L40 pool with the most free GPUs. Record the job
+ids here. Report branches `osmo/<arm>_s73-p01`. The first log lines should show `code at 480551fb4`. These are
+the last arms of the P01 plan on lattice bodies; the asset-library versions of the contact arms (C1, D1, K1, K2 on
+`tet_library`) follow once T1 and T2 have finished and the better surface-encoder setting is known.
+
 ## 24. 2026-10-11 12:13 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01 tet-mesh wave 2: run the nine tet-surface contact arms C1L, D1L and D1L_{F0,L3,NK,T2,T4,slide,self}, 4 GPUs each, code c6442d0f6 of branch ankac/lido-p01-tetmesh
 
 Nine P01 training jobs of the tet-surface contact path (phase C of the P01 plan, merged on the branch
