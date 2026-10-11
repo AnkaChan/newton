@@ -3,6 +3,23 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 15:15 UTC: 15-minute pass, nothing changed; P01 wave 2 losses dropping to 0.28-0.30
+
+- No new inbox entry (24 newest, handled), no new to-do step. 40 RUNNING, 20 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 400/440, isaac-lab-l40-07 206/248.
+- P01 wave 2, epoch 5 of the D1L family: losses 0.283-0.299 (D1L_L3 0.519), truncation 0.007-0.009 (D1L_L3 0.001),
+  `tet_penetration_max` 0-5.3, `ee_filtered_share_mean` 0.60-0.81, overflow shares <= 2e-3, plane crossing 0 or
+  ~1e-5; all in their epoch-6 starts (14,383 updates). C1L epoch 5 (13,688); D1L_self epoch 5 (7,538; epoch-4 loss
+  0.960, the outlier, note only). P01 wave 1: T0 131,029 (epoch 15), base_local 157,571 (epoch 17); T1 / T2 59,564
+  and T2_hand 61,765 (epoch 10).
+- Wave-2 resumes: no_translation 551,495 (epoch 52), scaled 485,075 (46), L1ring2 255,877 (49), L1face 435,651 /
+  edge48 433,051 (42), nopenalty 427,874, w128 421,870, L2face 421,020 (41), base 415,619, heads12 414,869 (40),
+  contact_add 403,969, w256 403,918 (40), L3face 377,117 (36), L2ring1 359,349 (36), L2ring2 173,620 (35), L3ring1
+  311,967 (30); all 16 RUNNING. Padded U-Nets: small variable 148,349, large variable 124,135 (epoch 10); small
+  attention 117,017, large attention 115,648, large residual 113,331, large basic 112,117 (epoch 9); small basic
+  (since 14:49) and small residual (14:26) in their epoch-10 starts. V9: v8-local-grad epoch 12 (189,575),
+  v8-fusion-grad epoch 11 (179,663). No new failures.
+
 ## 2026-10-11 15:00 UTC: 15-minute pass, nothing changed
 
 - No new inbox entry (24 newest, handled), no new to-do step. 40 RUNNING, 20 COMPLETED, 23 FAILED,
@@ -2812,7 +2829,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 15:00 UTC.
+States as of 2026-10-11 15:15 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
