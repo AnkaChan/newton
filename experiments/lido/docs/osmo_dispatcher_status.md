@@ -3,6 +3,34 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 08:56 UTC: inbox 22 - the first resumes FAILED at start-up (broken migrate command in the template); fixed, resubmitted; the batch is paused until a resume is verified
+
+- What happened: the three first wave-2 resumes (`scaled-s73-60ep-2`, `L1ring2-s73-60ep-3`,
+  `no_translation-s73-60ep-3`) FAILED at 08:43-08:50 before training: `/tmp/run.sh: line 74: syntax error near
+  unexpected token '&&'`. Cause: the coordinator's commit 6c54b7dc0 (08:22, "migrate the best checkpoint too") left
+  an EMPTY line inside the backslash-continued migrate command of `lido.yaml.j2` (between the `cp latest.pt \` line
+  and the new `best_validation.pt` line); an empty line ends a continued command, so the next line started with `&&`
+  and bash aborted the whole job. Every `migrate=1` job submitted after 08:22 on this template was affected - that
+  is all nine resumes of inbox 22 so far (the wave-2 switch batch had meanwhile switched L1face, edge48, L2face,
+  heads12, nopenalty and base - their old jobs are cancelled, their checkpoints safely on
+  `assets:migrate/<arm>_s73-60ep/`, and their first resumes fail the same way as they reach that line). The batch was
+  stopped at 08:50 before the remaining seven arms (w128, w256, contact_add, L3face, L2ring1, L2ring2, L3ring1).
+- Fix: commit a13f9c550 removes the blank line; the rendered job script now passes `bash -n` (I now render the
+  dry run to a file and syntax-check it before any submit). No training was lost: the resumes read their
+  checkpoints from the assets branch, the old pods had already been cancelled by the order.
+- Resubmitted on the fixed template (entry-18 command + `migrate=1`, pool with the most free GPUs = isaac-lab-l40-07),
+  08:53-08:54 UTC: `lido-train-scaled-s73-60ep-3`, `lido-train-L1ring2-s73-60ep-4` (8 GPUs),
+  `lido-train-no_translation-s73-60ep-4`, `lido-train-L1face-s73-60ep-3`, `lido-train-edge48-s73-60ep-3`. The
+  resumes of L2face, heads12, nopenalty and base (`...-60ep-2`, submitted 08:42-08:49 on the broken template) are
+  still in start-up and will fail at the same line; a background task resubmits each one on the fixed template
+  the moment it is FAILED. A second background check waits for the first reports of the five resubmitted jobs
+  (migration message in the log, counter above the pulled checkpoint).
+- Next: once one resume reports correctly, the switch batch continues with the seven remaining arms (w128, w256,
+  contact_add: 82-83 MB at epoch 28-29, ~5 epochs of headroom; L3face 79 MB; L2ring1 76; L2ring2 70 (8 GPUs);
+  L3ring1 63). Jobs table: updated when the switch wave is through. Quota: isaac-lab-l40-06 388/440,
+  isaac-lab-l40-07 150/248 (before the five resubmits).
+- Nothing else changed: fusion, P01 and the padded U-Nets as at 08:44; no new failures there.
+
 ## 2026-10-11 08:44 UTC: 15-minute pass; inbox-22 switches continue (L1face, edge48 done)
 
 - Inbox 22 in progress. The batch switched `L1face` (old `lido-train-L1face-s73-60ep-1` cancelled 08:37; pulled
@@ -2291,7 +2319,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 08:44 UTC.
+States as of 2026-10-11 08:56 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
