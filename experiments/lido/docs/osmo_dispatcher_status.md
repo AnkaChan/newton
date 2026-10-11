@@ -3,6 +3,16 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 09:06 UTC: all nine inbox-22 resumes are on the fixed template
+
+- The broken `-60ep-2` resumes of heads12, nopenalty and base FAILED at 09:00-09:05 and were resubmitted at once
+  by the background task: `lido-train-heads12-s73-60ep-3`, `lido-train-nopenalty-s73-60ep-3`,
+  `lido-train-base-s73-60ep-3` (all isaac-lab-l40-07). With scaled-3, L1ring2-4, no_translation-4, L1face-3,
+  edge48-3 and L2face-3, all nine switched arms now run on the fixed template. `scaled-s73-60ep-3` is past the
+  migrate step: its log shows `migrating scaled_s73-60ep from the assets branch` and `resuming from latest.pt`
+  (09:06), so the fix works; the switch batch for the remaining seven arms (w128, w256, contact_add, L3face,
+  L2ring1, L2ring2, L3ring1) was restarted at 09:07.
+
 ## 2026-10-11 09:00 UTC: 15-minute pass; L2face resume resubmitted by hand; waiting for the first fixed resume to report
 
 - Inbox 22 in progress. `lido-train-L2face-s73-60ep-2` (broken template) FAILED at 08:56 as expected; the automatic
@@ -2336,7 +2346,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 09:00 UTC.
+States as of 2026-10-11 09:06 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
