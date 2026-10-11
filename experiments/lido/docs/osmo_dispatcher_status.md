@@ -3,6 +3,24 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 14:15 UTC: 15-minute pass, nothing changed; D1L_self's loss keeps rising (note, no cancel)
+
+- No new inbox entry (24 newest, handled), no new to-do step. 40 RUNNING, 20 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 400/440, isaac-lab-l40-07 206/248.
+- P01 wave 2: D1L_self (self-contact arm) epoch 3 - loss 0.994 (0.872 -> 0.919 -> 0.994, the only arm whose loss
+  rises), truncation 0.084, `detector_overflow_share_mean` 0.091 (the others <= 2e-4), `tet_penetration_max` 8.2,
+  `plane_crossing_share_mean` 1e-4. C1L epoch 4: loss 0.546, `tet_penetration_max` 7.0, truncation 0. The D1L
+  family is in epoch 5 (8,038-8,138 updates), C1L epoch 5 (4,488), D1L_self epoch 4 (2,625). Per entry 24 these are
+  notes, not cancels.
+- Wave-2 resumes: no_translation 524,697 (epoch 50), scaled 462,593 (44), L1ring2 244,679 (47), L1face / edge48
+  415,619 (41), nopenalty 405,642, L2face 403,338 (39), w128 399,388, base 393,387, heads12 393,353 (38),
+  contact_add 383,603, w256 380,502 (38), L3face 359,903 (35), L2ring1 340,575 (34), L2ring2 167,022 (33), L3ring1
+  294,930 (29); all 16 RUNNING. P01 wave 1: T0 116,608 (epoch 14), base_local 145,004 (epoch 16); T1 / T2 48,988
+  (8 epochs done), T2_hand 48,988 (9 done). Padded U-Nets: small variable 144,899 (epoch 10); small residual
+  117,503, small basic 116,041, large attention 113,698, small attention 113,267, large basic 111,167, large
+  residual 109,781 (epoch 9); large variable in its epoch-10 start (since 12:50, 80 minutes). V9: v8-local-grad
+  epoch 12 (185,493), v8-fusion-grad epoch 11 (169,663). No new failures.
+
 ## 2026-10-11 14:00 UTC: 15-minute pass, nothing changed
 
 - No new inbox entry (24 newest, handled), no new to-do step. 40 RUNNING, 20 COMPLETED, 23 FAILED,
@@ -2749,7 +2767,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 14:00 UTC.
+States as of 2026-10-11 14:15 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
