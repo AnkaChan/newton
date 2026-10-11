@@ -3,6 +3,30 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 07:30 UTC: small padded U-Net vunet-residual FAILED (GPU out of memory in the epoch-9 start) and resubmitted once as a resume - the fifth padded U-Net
+
+- No new inbox entry (21 newest, handled; the 02:30 question stands - five of the eight padded U-Nets have now
+  failed once), no new to-do step. Before the resubmit: 27 RUNNING, 20 COMPLETED, 11 FAILED; after: 28 live. Quota:
+  isaac-lab-l40-06 392/440 before the submit (396 after), isaac-lab-l40-07 162/248.
+- `lido-fusion_joint-vunet-residual-s73-v9padsmall20-20261010-44d502bc9-1` (small padded U-Net, 4 GPUs, l40-06)
+  FAILED at 07:08 in its epoch-9 start (8 epochs completed, 96,202 updates; quiet since 06:05): `torch.OutOfMemoryError:
+  CUDA out of memory. Tried to allocate 12.00 MiB. GPU 0 ... 11.88 MiB is free` on rank 0. First failure of this
+  run, resubmitted once as a resume of its last checkpoint: snapshot `snap_padsmall_fail/vunet-residual_s73/` from
+  report commit 4ed05ad9d (07:08), verified - `latest.pt` epoch 8 completed + 686 updates of epoch 9 (96,202
+  updates), optimizer 143/143, finite, width 8, 20/20. Submitted 07:27:51 UTC with the 04:13 command pattern
+  (`config_set=v9_fusion_small campaign=resume_campaign=v9padsmall20-20261010-44d502bc9 --set-string
+  resume_ref=4ed05ad9d2a16c0727639dabb37826ad7dbd9a1c`, pool isaac-lab-l40-06) ->
+  `lido-fusion_joint-vunet-residual-s73-v9padsmall20-20261010-44d502bc9-2`, RUNNING within a minute. A background
+  check waits for the restore and a counter above 96,202. A second failure of this run is not resubmitted.
+- Padded U-Nets: failed and resumed once - large residual, large attention, small variable, large variable, small
+  residual; still on their first job - large basic 94,650 (epoch 8), small basic (epoch-9 start since 06:50), small
+  attention (epoch-9 start since 06:36). Resumes: large residual 92,014, large attention 94,531 (epoch 8), small
+  variable 121,059 (epoch 9), large variable in its epoch-9 start (since 06:26, 60 minutes).
+- V9 gradient resumes: v8-local-grad epoch 10 (133,007 at 07:21), v8-fusion-grad epoch 9 (136,425 at 07:25).
+  L1ring2 wave-2 resume: epoch 35 (179,571 at 07:04); no_translation resume: epoch 37 (368,571 at 07:12). P01: T0
+  36,752 (epoch 7), base_local 37,143 (7 epochs done). Wave 2 (the other 14): 22-32 epochs done (213k-335k
+  updates), L3ring1 22, L2ring2 24.
+
 ## 2026-10-11 07:11 UTC: 15-minute pass, nothing changed
 
 - No new inbox entry (21 newest, handled; the 02:30 question stands), no new to-do step. 28 RUNNING, 20 COMPLETED,
@@ -2125,7 +2149,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 07:11 UTC.
+States as of 2026-10-11 07:30 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -2180,7 +2204,8 @@ States as of 2026-10-11 07:11 UTC.
 | lido-fusion_joint-vunet-variable-s73-v9padlarge20-20261010-44d502bc9-1 | vunet-variable (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | FAILED | inbox 19; resumed from v9unet20 commit 6b3d3df1 (3 epochs, 3270 updates); ran 08:00-06:08 UTC, 8 epochs; CUDA out of memory in the epoch-9 start; last checkpoint (epoch 8 + tick, 96,244) at commit 8f59245fe, saved in the scratchpad |
 | lido-fusion_joint-vunet-variable-s73-v9padlarge20-20261010-44d502bc9-2 | vunet-variable (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | RUNNING | resume of the failed job from commit 8f59245fe (same code and campaign); submitted 06:13 UTC |
 | lido-fusion_joint-vunet-basic-s73-v9padsmall20-20261010-44d502bc9-1 | vunet-basic (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 19; resumed from v9small20 commit 7adc9d78 (3 epochs, 3266 updates); submitted 08:01 UTC |
-| lido-fusion_joint-vunet-residual-s73-v9padsmall20-20261010-44d502bc9-1 | vunet-residual (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 19; resumed from v9small20 commit 6dac7f75 (3 epochs, 3228 updates); submitted 07:59 UTC |
+| lido-fusion_joint-vunet-residual-s73-v9padsmall20-20261010-44d502bc9-1 | vunet-residual (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | FAILED | inbox 19; resumed from v9small20 commit 6dac7f75 (3 epochs, 3228 updates); ran 07:59-07:08 UTC, 8 epochs; CUDA out of memory in the epoch-9 start; last checkpoint (epoch 8 + tick, 96,202) at commit 4ed05ad9d, saved in the scratchpad |
+| lido-fusion_joint-vunet-residual-s73-v9padsmall20-20261010-44d502bc9-2 | vunet-residual (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | RUNNING | resume of the failed job from commit 4ed05ad9d (same code and campaign); submitted 07:28 UTC |
 | lido-fusion_joint-vunet-attention-s73-v9padsmall20-20261010-44d502bc9-1 | vunet-attention (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 19; resumed from v9small20 commit b426babb (3 epochs, 2542 updates); submitted 08:01 UTC |
 | lido-fusion_joint-vunet-variable-s73-v9padsmall20-20261010-44d502bc9-1 | vunet-variable (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | FAILED | inbox 19; resumed from v9small20 commit a5c4c53b (3 epochs, 4689 updates); ran 08:01-03:58 UTC, 8 epochs + part of 9; CUDA out of memory in epoch 9; last checkpoint (epoch 8 + tick, 104,408) at commit 4616a4d5e, saved in the scratchpad |
 | lido-fusion_joint-vunet-variable-s73-v9padsmall20-20261010-44d502bc9-2 | vunet-variable (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | RUNNING | resume of the failed job from commit 4616a4d5e (same code and campaign); submitted 04:13 UTC, resumed and training (verified 05:28) |
