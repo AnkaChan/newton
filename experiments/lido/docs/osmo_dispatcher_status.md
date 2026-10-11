@@ -3,6 +3,23 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 05:26 UTC: 15-minute pass; P01 jobs reporting; V9 v8-local-grad completed epoch 9 with a new best
+
+- No new inbox entry (21 newest, handled; the 02:30 question stands), no new to-do step. 28 RUNNING, 20 COMPLETED,
+  9 FAILED (all replaced); no state changed. Quota: isaac-lab-l40-06 396/440, isaac-lab-l40-07 178/248.
+- P01 (inbox 21): both jobs delivered their first reports at 05:12 - `T0` 3 epochs done, 2,525 updates; `base_local`
+  4 epochs, 5,088 updates (the early epochs are short); the restored config on each branch has `gradient_input
+  local`, 20 epochs, as the p01_tet configs specify. Entry 21 fully handled.
+- V9 v8-local-grad completed epoch 9 at 05:17: 21,640 updates, 3.6 hours, loss 0.340 (epoch 8: 0.371), 8 resets,
+  mean force residual 277 N (315); new best selection at epoch 9 (metric 56.8, from 68.8). v8-fusion-grad: epoch 9,
+  130,525 updates (05:23).
+- Small padded U-Net vunet-variable resume: counter moving again, 105,359 at 05:23 (just under the failed run's
+  105,564; the check waits for the crossing). L1ring2 wave-2 resume: epoch 31 completed (156,602 at 05:18);
+  no_translation resume: epoch 32 (322,417 at 05:08). Other padded U-Nets: large residual 85,764, large attention
+  88,481, large basic 91,600, small basic 93,924, small residual 95,186, small attention 92,350 (epoch 8); large
+  variable in its epoch-9 start (since 04:54); no new failures. Wave 2 (the other 14): 20-30 epochs done
+  (201k-311k updates), L3ring1 20, L2ring2 22.
+
 ## 2026-10-11 05:11 UTC: 15-minute pass; the no_translation resume is training past its saved record
 
 - No new inbox entry (21 newest, handled; the 02:30 question stands), no new to-do step. 28 RUNNING, 20 COMPLETED,
@@ -2005,7 +2022,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 05:11 UTC.
+States as of 2026-10-11 05:26 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -2067,8 +2084,8 @@ States as of 2026-10-11 05:11 UTC.
 | lido-train-base-s73-60ep-1 | base | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 04:42 UTC |
 | lido-train-no_translation-s73-60ep-1 | no_translation | 73 | 4 | isaac-lab-l40-07 | FAILED | wave 2; ran 2026-10-10 04:42 to 2026-10-11 04:16 UTC, 31/60 epochs; CUDA out of memory on rank 3 in epoch 32; epoch-31 checkpoint on its branch and on assets:migrate/no_translation_s73-60ep |
 | lido-train-no_translation-s73-60ep-2 | no_translation | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; resume of the failed run from its epoch-31 checkpoint (migrate=1), reports to osmo/no_translation_s73-60ep-migrated; submitted 04:28 UTC, running since 04:31, resumed and training (verified 04:56) |
-| lido-train-T0-s73-p01-1 | T0 (P01 tet-mesh, p01_tet, branch ankac/lido-p01-tetmesh) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 21; submitted 04:42 UTC, running at once; reports to osmo/T0_s73-p01 |
-| lido-train-base_local-s73-p01-1 | base_local (P01 tet-mesh, p01_tet, branch ankac/lido-p01-tetmesh) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 21; submitted 04:42 UTC, running since 04:44; reports to osmo/base_local_s73-p01 |
+| lido-train-T0-s73-p01-1 | T0 (P01 tet-mesh, p01_tet, branch ankac/lido-p01-tetmesh) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 21; submitted 04:42 UTC, running at once; reports to osmo/T0_s73-p01 (first report 05:12, p01_tet config verified) |
+| lido-train-base_local-s73-p01-1 | base_local (P01 tet-mesh, p01_tet, branch ankac/lido-p01-tetmesh) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 21; submitted 04:42 UTC, running since 04:44; reports to osmo/base_local_s73-p01 (first report 05:12, p01_tet config verified) |
 | lido-train-L2ring1-s73-60ep-1 | L2ring1 | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 04:42 UTC |
 | lido-train-contact_add-s73-60ep-1 | contact_add | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 04:42 UTC |
 | lido-train-heads12-s73-60ep-1 | heads12 | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 04:42 UTC |
