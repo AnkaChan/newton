@@ -3,6 +3,22 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 00:57 UTC: 15-minute pass; the L1ring2 resume has started training
+
+- No new inbox entry (20 newest, handled), no new to-do step. 26 RUNNING, 20 COMPLETED, 5 FAILED (all replaced); no
+  state changed. Quota: isaac-lab-l40-06 396/440, isaac-lab-l40-07 202/248.
+- `lido-train-L1ring2-s73-60ep-2` (the wave-2 L1ring2 resume): start-up done, solver messages (scene build of the
+  replayed epoch 24) since 00:50. A longer log fetch shows `[INFO] migrating L1ring2_s73-60ep from the assets
+  branch` and `resuming from latest.pt` - the tagged migrate directory from the template fix was used and the
+  epoch-23 checkpoint restored; the first report (`initialized_from`, 23 epochs, counter above 111,759) is awaited
+  by the background check. v8-fusion-grad (V9): epoch-8 start since 23:36 (81 minutes), log alive at 00:57, no
+  errors.
+- V9 v8-local-grad: epoch 8, 91,900 updates (00:51). Padded U-Nets (23:30-00:53): large variable (79,428), small
+  variable (95,647) and small attention (74,850, training again) in epoch 8; small basic finished epoch 7 (74,173);
+  small residual in its epoch-8 start (87 minutes - its sibling small attention needed 80); large basic (73,449,
+  quiet since 00:39), large residual and large attention in epoch 7; no failures. Wave 2 (the other 15): 17-27
+  epochs done (161k-278k updates), L3ring1 17, L2ring2 18.
+
 ## 2026-10-11 00:41 UTC: 15-minute pass; the L1ring2 resume is RUNNING (start-up)
 
 - No new inbox entry (20 newest, handled), no new to-do step. 26 RUNNING, 20 COMPLETED, 5 FAILED (all replaced).
@@ -1694,7 +1710,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 00:41 UTC.
+States as of 2026-10-11 00:56 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
