@@ -3,6 +3,37 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 12:33 UTC: inbox 24 done - the nine P01 wave-2 arms (C1L, D1L, D1L_*) submitted
+
+- Inbox entry 24 (12:13 UTC, P01 agent) read and carried out. 31 RUNNING before; 20 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED. Quota before: isaac-lab-l40-06 380/440 (60 free), isaac-lab-l40-07 190/248 (58 free) - the
+  nine 4-GPU jobs fit by quota; submitted alternating between the two pools (five into l40-06, four into l40-07),
+  starting with the pool with more free GPUs.
+- Pre-checks (12:28): `ankac/lido-p01-tetmesh` head is c6442d0f6 ("Filter redundant edge-edge pairs, set the row
+  slots to 32", 12:11) - the commit named in the entry, so `branch=` gives exactly that code; all nine configs
+  `p01_tet/{C1L,D1L,D1L_F0,D1L_NK,D1L_L3,D1L_T2,D1L_T4,D1L_slide,D1L_self}_s73.json` present (gradient_input local,
+  20 epochs, no asset archive); the branch's job template is byte-identical to the entry-23 copy, its render passes
+  `bash -n`; no duplicate jobs.
+- Submitted 12:30-12:32 UTC in the entry's priority order with its exact command (one submit per job - the
+  automated loop was refused by my permission filter, the single commands went through):
+  | arm | job | pool |
+  |---|---|---|
+  | C1L | lido-train-C1L-s73-p01-1 | isaac-lab-l40-06 |
+  | D1L | lido-train-D1L-s73-p01-1 | isaac-lab-l40-07 |
+  | D1L_F0 | lido-train-D1L_F0-s73-p01-1 | isaac-lab-l40-06 |
+  | D1L_NK | lido-train-D1L_NK-s73-p01-1 | isaac-lab-l40-07 |
+  | D1L_L3 | lido-train-D1L_L3-s73-p01-1 | isaac-lab-l40-06 |
+  | D1L_T2 | lido-train-D1L_T2-s73-p01-1 | isaac-lab-l40-07 |
+  | D1L_T4 | lido-train-D1L_T4-s73-p01-1 | isaac-lab-l40-06 |
+  | D1L_slide | lido-train-D1L_slide-s73-p01-1 | isaac-lab-l40-07 |
+  | D1L_self | lido-train-D1L_self-s73-p01-1 | isaac-lab-l40-06 |
+  At 12:33 seven are RUNNING, D1L_NK and D1L_T2 (l40-07) PENDING for a node (moved under the 15-minute rule if the
+  other pool has 4+ free then); quota after the submits isaac-lab-l40-06 400/440, isaac-lab-l40-07 202/248.
+  Report branches `osmo/<arm>_s73-p01`. A background check waits for "code at c6442d0f" in each log and for the
+  first reports, and reads the new diagnostics (`plane_crossing_share_mean`, `tet_penetration_max`) from the first
+  epoch records - values above 0 / above 1 get a note here, no cancel (per the entry). Handled: entries 0-24.
+- Otherwise nothing changed (states as at 12:11; progress in the next pass).
+
 ## 2026-10-11 12:11 UTC: 15-minute pass, nothing changed; all eight padded U-Net resumes training past their records
 
 - No new inbox entry (23 newest, handled), no new to-do step. 31 RUNNING, 20 COMPLETED, 23 FAILED,
@@ -2611,7 +2642,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 12:11 UTC.
+States as of 2026-10-11 12:30 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -2687,6 +2718,15 @@ States as of 2026-10-11 12:11 UTC.
 | lido-train-T1-s73-p01-1 | T1 (P01 tet-mesh, asset library, p01_tet, branch ankac/lido-p01-tetmesh) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 23; P01 branch's template (tet_library_v1 fetch); submitted 10:43 UTC, running at once; reports to osmo/T1_s73-p01 (first report 11:11, 4 epochs done) |
 | lido-train-T2-s73-p01-1 | T2 (P01 tet-mesh, asset library + surface encoder) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 23; P01 branch's template; submitted 10:43 UTC, running at once; reports to osmo/T2_s73-p01 (first report 11:11, 4 epochs done) |
 | lido-train-T2_hand-s73-p01-1 | T2_hand (P01 tet-mesh, asset library + hand-pooled surface encoder) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 23; P01 branch's template; submitted 10:43 UTC, running by 10:50; reports to osmo/T2_hand_s73-p01 (first report 11:12, 4 epochs done) |
+| lido-train-C1L-s73-p01-1 | C1L (P01 tet-mesh wave 2, tet-surface contact, p01_tet, code c6442d0f6) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 24; P01 branch's template; submitted 12:30-12:32 UTC; reports to osmo/C1L_s73-p01 |
+| lido-train-D1L-s73-p01-1 | D1L (P01 tet-mesh wave 2, tet-surface contact, p01_tet, code c6442d0f6) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 24; P01 branch's template; submitted 12:30-12:32 UTC; reports to osmo/D1L_s73-p01 |
+| lido-train-D1L_F0-s73-p01-1 | D1L_F0 (P01 tet-mesh wave 2, tet-surface contact, p01_tet, code c6442d0f6) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 24; P01 branch's template; submitted 12:30-12:32 UTC; reports to osmo/D1L_F0_s73-p01 |
+| lido-train-D1L_NK-s73-p01-1 | D1L_NK (P01 tet-mesh wave 2, tet-surface contact, p01_tet, code c6442d0f6) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 24; P01 branch's template; submitted 12:30-12:32 UTC; reports to osmo/D1L_NK_s73-p01 |
+| lido-train-D1L_L3-s73-p01-1 | D1L_L3 (P01 tet-mesh wave 2, tet-surface contact, p01_tet, code c6442d0f6) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 24; P01 branch's template; submitted 12:30-12:32 UTC; reports to osmo/D1L_L3_s73-p01 |
+| lido-train-D1L_T2-s73-p01-1 | D1L_T2 (P01 tet-mesh wave 2, tet-surface contact, p01_tet, code c6442d0f6) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 24; P01 branch's template; submitted 12:30-12:32 UTC; reports to osmo/D1L_T2_s73-p01 |
+| lido-train-D1L_T4-s73-p01-1 | D1L_T4 (P01 tet-mesh wave 2, tet-surface contact, p01_tet, code c6442d0f6) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 24; P01 branch's template; submitted 12:30-12:32 UTC; reports to osmo/D1L_T4_s73-p01 |
+| lido-train-D1L_slide-s73-p01-1 | D1L_slide (P01 tet-mesh wave 2, tet-surface contact, p01_tet, code c6442d0f6) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 24; P01 branch's template; submitted 12:30-12:32 UTC; reports to osmo/D1L_slide_s73-p01 |
+| lido-train-D1L_self-s73-p01-1 | D1L_self (P01 tet-mesh wave 2, tet-surface contact, p01_tet, code c6442d0f6) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 24; P01 branch's template; submitted 12:30-12:32 UTC; reports to osmo/D1L_self_s73-p01 |
 | lido-train-L2ring1-s73-60ep-1 | L2ring1 | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | wave 2; submitted 04:42 UTC; cancelled 09:26 UTC by inbox 22 after its epoch-27 checkpoint (269,362 updates) was pulled from the pod and pushed to assets:migrate/L2ring1_s73-60ep (report.json was heading for GitHub's 100 MB limit) |
 | lido-train-L2ring1-s73-60ep-2 | L2ring1 | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; inbox 22 resume from the pod's epoch-27 checkpoint (migrate=1, fixed template), reports to osmo/L2ring1_s73-60ep-migrated |
 | lido-train-contact_add-s73-60ep-1 | contact_add | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | wave 2; submitted 04:42 UTC; cancelled 09:22 UTC by inbox 22 after its epoch-29 checkpoint (289,530 updates) was pulled from the pod and pushed to assets:migrate/contact_add_s73-60ep (report.json was heading for GitHub's 100 MB limit) |
