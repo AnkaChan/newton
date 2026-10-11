@@ -3,6 +3,32 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 19:45 UTC: 15-minute pass; wave-2 no_translation COMPLETED (60/60) - first 60-epoch arm done, gzip reporter worked
+
+- No new inbox entry (25 newest, handled), no new to-do step. `lido-train-no_translation-s73-60ep-4` finished
+  training at 19:41 (60/60 epochs, 651,747 updates, final loss 0.373) and is COMPLETED. The listing I took at
+  19:40 still showed 44 RUNNING, 21 COMPLETED, 23 FAILED, 56 FAILED_CANCELED; with this job the count is
+  43 RUNNING, 22 COMPLETED. Quota at 19:40: isaac-lab-l40-06 408/440, isaac-lab-l40-07 214/248 (4 more free now).
+- Its final report on `osmo/no_translation_s73-60ep-migrated`: progress.json, epochs.csv (60 rows), config.json,
+  train_tail.log, latest.pt (epoch 60) and `report.json.gz` (37 MB; the uncompressed report would have been
+  ~170 MB) - the gzip reporter did its job on its first final report, and the push went through.
+- No best_validation.pt in that final report, and none in `assets:migrate/no_translation_s73-60ep/` (the only one
+  of the 16 wave-2 migrate dirs without it - the run-3 pod had none at the 08:54 switch). Explanation from the
+  report: `best_selection` is epoch 39 (full-horizon metric 234.3, 403,918 updates), i.e. the exact resume point;
+  the trainer restores `best` from the checkpoint and writes best_validation.pt only when a later epoch beats it,
+  which none of epochs 40-60 did (epoch 45 has the lowest per-epoch selection_metric, 167.5, but the full-horizon
+  metric decides). So the best-epoch weights exist: they are `assets:migrate/no_translation_s73-60ep/latest.pt`
+  (epoch 39, the checkpoint the resume started from). The other 15 wave-2 resumes carry a best_validation.pt in
+  their migrate dir and in the run dir, so their final reports should include it. (The old run-1 branch
+  `osmo/no_translation_s73-60ep` holds a best_validation.pt from epoch 2 - not useful.)
+- v8-local-grad: unchanged since 19:30 (pushes rejected; question stands). v8-fusion-grad epoch 11, 208,883 at
+  19:36, report.json 95,295,546 bytes.
+- Progress: wave-2 resumes L1ring2 epoch 55 (302,181), scaled 53, L1face/edge48 50, L2face/heads12/nopenalty/
+  base/w128 48, contact_add 47, w256 46, L3face 42, L2ring1 41, L2ring2 40, L3ring1 35. P01: T0 18, T1/T2/T2_hand
+  14, D1L family and C1L 6 (D1L_self 5), K arms 5. Padded U-Nets: large 9-10 (large variable now 10), small 9-10;
+  large basic quiet since 17:36 (124 minutes, stage start).
+- P01 diagnostics unchanged (no new epochs). Notes only.
+
 ## 2026-10-11 19:30 UTC: 15-minute pass; v8-local-grad's report pushes are now rejected (epoch 13, 110.7 MB); epoch-13 safety copy on assets - needs an order
 
 - No new inbox entry (25 newest, handled), no new to-do step. 44 RUNNING, 21 COMPLETED, 23 FAILED,
@@ -3160,7 +3186,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 19:30 UTC.
+States as of 2026-10-11 19:45 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -3230,7 +3256,7 @@ States as of 2026-10-11 19:30 UTC.
 | lido-train-no_translation-s73-60ep-1 | no_translation | 73 | 4 | isaac-lab-l40-07 | FAILED | wave 2; ran 2026-10-10 04:42 to 2026-10-11 04:16 UTC, 31/60 epochs; CUDA out of memory on rank 3 in epoch 32; epoch-31 checkpoint on its branch and on assets:migrate/no_translation_s73-60ep |
 | lido-train-no_translation-s73-60ep-2 | no_translation | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | wave 2; resume of the failed run from its epoch-31 checkpoint (migrate=1); ran 04:31-08:34 UTC to epoch 39 (403,918 updates); its report pushes were rejected from epoch 37 on (report.json > 100 MB); cancelled by inbox 22 after its epoch-39 checkpoint was pulled from the pod |
 | lido-train-no_translation-s73-60ep-3 | no_translation | 73 | 4 | isaac-lab-l40-07 | FAILED | inbox 22 resume on the broken template; failed at start-up 08:50, nothing lost |
-| lido-train-no_translation-s73-60ep-4 | no_translation | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; inbox 22 resume from the pod's epoch-39 checkpoint (migrate=1, fixed template), reports to osmo/no_translation_s73-60ep-migrated; submitted 08:54 UTC, training past the checkpoint (verified 09:21) |
+| lido-train-no_translation-s73-60ep-4 | no_translation | 73 | 4 | isaac-lab-l40-07 | COMPLETED | wave 2; inbox 22 resume from the pod's epoch-39 checkpoint (migrate=1, fixed template), reports to osmo/no_translation_s73-60ep-migrated; submitted 08:54 UTC, training past the checkpoint (verified 09:21); COMPLETED 19:41 UTC: 60/60 epochs, 651,747 updates, final loss 0.373; final report has latest.pt (epoch 60) and report.json.gz, no best_validation.pt (best_selection is epoch 39 = assets:migrate/no_translation_s73-60ep/latest.pt) |
 | lido-train-T0-s73-p01-1 | T0 (P01 tet-mesh, p01_tet, branch ankac/lido-p01-tetmesh) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 21; submitted 04:42 UTC, running at once; reports to osmo/T0_s73-p01 (first report 05:12, p01_tet config verified) |
 | lido-train-base_local-s73-p01-1 | base_local (P01 tet-mesh, p01_tet, branch ankac/lido-p01-tetmesh) | 73 | 4 | isaac-lab-l40-07 | COMPLETED | inbox 21; submitted 04:42 UTC, running since 04:44; reports to osmo/base_local_s73-p01 (first report 05:12, p01_tet config verified); training complete 17:38 UTC: 20/20 epochs, 190,347 updates, final loss 0.415; final report with latest.pt and best_validation.pt on the branch |
 | lido-train-T1-s73-p01-1 | T1 (P01 tet-mesh, asset library, p01_tet, branch ankac/lido-p01-tetmesh) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 23; P01 branch's template (tet_library_v1 fetch); submitted 10:43 UTC, running at once; reports to osmo/T1_s73-p01 (first report 11:11, 4 epochs done) |
