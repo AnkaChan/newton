@@ -3,6 +3,27 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 16:45 UTC: 15-minute pass; correction: v8-local-grad's reports do get through (99.3 MiB, just under the limit)
+
+- No new inbox entry (25 newest, handled), no new to-do step. 45 RUNNING, 20 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 408/440, isaac-lab-l40-07 218/248.
+- Correction to the 15:15-16:30 entries: v8-local-grad's report pushes were never rejected. The job log shows only
+  GitHub's "GH001: Large files detected" warning (report.json 99.29 MB at 15:12, 99.32 MB at 16:43 - under the
+  100 MiB hard limit by 0.7 MB), and its report branch received a commit every 5 minutes all along (15:02 ... 16:38).
+  progress.json simply did not change between 15:08 and 16:37 because epoch 13 was in its pre-roll; it now reads
+  epoch 12, 193,526 updates at 16:37. The branch also carries latest.pt and best_validation.pt (epoch 12). The push
+  WILL be rejected once epoch 13 completes (report.json grows ~8 MB per epoch), so the safety copy on assets
+  (`migrate/v8-local-grad_s73-v9gradmem20-rescue1/`, epoch 12) and the question whether to resume it on the
+  gzip template remain relevant; the same fate awaits v8-fusion-grad around epoch 14 (79 MB at epoch 11).
+- Progress: wave-2 resumes no_translation epoch 54 (585,044), L1ring2 50, scaled 48, L1face/edge48 44, L2face/w128
+  43, heads12/nopenalty/base/contact_add 42, w256 41, L3face 38, L2ring1 37, L2ring2 36, L3ring1 31. P01: T0 15,
+  base_local 18, T1/T2/T2_hand 10, C1L and the D1L family 5 (D1L_self 4), K arms epoch 3 (1,275-1,425 updates,
+  16:29-16:38; small epochs). Padded U-Nets: large epochs 8-9, small 9-10 (small attention still last at 15:22).
+- P01 wave-3 diagnostics, epoch 3: losses 0.716-0.717 for all five; truncation 0.039-0.042 (K1L_notrunc 0);
+  tet_penetration_max 7.1-11.1; K1L_notrunc plane_crossing_share 0.0125 (the others 0 to 6e-6) - expected without
+  truncation, worth a note. Wave 2 unchanged from the 16:30 entry (all still at epoch 5; D1L_self epoch 4 row
+  overflow reads 0.376 on the latest report, not 0 as I wrote at 16:30). Notes only (inbox 24).
+
 ## 2026-10-11 16:30 UTC: 15-minute pass; P01 wave 3 all five reporting (epoch 1); nothing else changed
 
 - No new inbox entry (25 newest, handled), no new to-do step. 45 RUNNING, 20 COMPLETED, 23 FAILED,
@@ -2950,7 +2971,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 16:30 UTC.
+States as of 2026-10-11 16:45 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -2987,7 +3008,7 @@ States as of 2026-10-11 16:30 UTC.
 | lido-fusion_joint-v8-fusion-grad-s73-v9grad20-20261010-eb75977db-1 | v8-fusion-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-07 | FAILED | inbox 17; code eb75977d, scratch init, 20 epochs; ran 04:30-10:14+ UTC, cuDSS ALLOC_FAILED in epoch 6 (49,580 updates), same as v8-local-grad; tick checkpoint at 48,937 on its branch (commit 24218403); resumed by the v9gradmem20 job (inbox 20) |
 | lido-fusion_joint-v8-local-grad-s73-v9grad20-20261010-eb75977db-1 | v8-local-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-06 | FAILED | inbox 17; code eb75977d, scratch init, 20 epochs; ran 04:30-09:01 UTC, cuDSS ALLOC_FAILED in epoch 6 (37,580 updates); epoch-5 checkpoint on its branch (commit dbc29aeb, 29,629 updates); resumed by the v9gradmem20 job (inbox 20) |
 | lido-fusion_joint-v8-fusion-grad-s73-v9gradmem20-20261010-3d0a97e60-1 | v8-fusion-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 20; code 3d0a97e60 (grid cache bounded to 256), resume of report commit 24218403 (epoch 5 + tick, 48,937 updates); submitted 15:59 UTC, training since 17:41 (verified), epoch 6 completed 19:47 |
-| lido-fusion_joint-v8-local-grad-s73-v9gradmem20-20261010-3d0a97e60-1 | v8-local-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 20; code 3d0a97e60 (grid cache bounded to 256), resume of report commit dbc29aeb (epoch 5, 29,629 updates); submitted 15:58 UTC, training since 18:01 (verified), epoch 6 completed 20:02 |
+| lido-fusion_joint-v8-local-grad-s73-v9gradmem20-20261010-3d0a97e60-1 | v8-local-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 20; code 3d0a97e60 (grid cache bounded to 256), resume of report commit dbc29aeb (epoch 5, 29,629 updates); submitted 15:58 UTC, training since 18:01 (verified), epoch 6 completed 20:02; epoch 12 completed 15:08 (loss 0.296); report.json 99.3 MiB at 16:43 - pushes still accepted (GH001 warning only), will be rejected after epoch 13; safety copy on assets migrate/v8-local-grad_s73-v9gradmem20-rescue1/ |
 | lido-fusion_joint-vunet-basic-s73-v9unet20-20261010-eb75977db-1 | vunet-basic (v9_fusion, 16 ch, local grad) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 17; code eb75977d, scratch init; ran 04:30-07:58/08:01 UTC, replaced by inbox 19 (checkpoint resumed) |
 | lido-fusion_joint-vunet-residual-s73-v9unet20-20261010-eb75977db-1 | vunet-residual (v9_fusion, 16 ch) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 17; code eb75977d, scratch init; ran 04:30-07:58/08:01 UTC, replaced by inbox 19 (checkpoint resumed) |
 | lido-fusion_joint-vunet-attention-s73-v9unet20-20261010-eb75977db-1 | vunet-attention (v9_fusion, 16 ch) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 17; code eb75977d, scratch init; ran 04:30-07:58/08:01 UTC, replaced by inbox 19 (checkpoint resumed) |
