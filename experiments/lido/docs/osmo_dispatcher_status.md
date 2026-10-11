@@ -3,6 +3,20 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 20:15 UTC: 15-minute pass; nothing changed; large basic padded U-Net is training again
+
+- No new inbox entry (25 newest, handled), no new to-do step. 43 RUNNING, 22 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 408/440, isaac-lab-l40-07 210/248.
+- Large basic padded U-Net reported again at 20:07 (epoch 9, 118,507 updates) after a 151-minute stage start -
+  the new longest. All eight padded U-Nets are reporting (large 9-10, small 9-10).
+- V9 fusion: both jobs RUNNING in the listing; their branches stay frozen (v8-local-grad at epoch 12, v8-fusion-grad
+  at epoch 11) because the report pushes are rejected; safety copies on assets (`-rescue2` epoch 13, `-rescue1`
+  epoch 12). The question of 20:00 stands.
+- Progress: wave-2 resumes L1ring2 epoch 56 (306,793), scaled 54, L1face/edge48 51, L2face/nopenalty/base/w128 49,
+  heads12/contact_add 48, w256 47, L3face 43, L2ring1 42, L2ring2 40, L3ring1 36. P01: T0 19 (185,782), T1/T2/
+  T2_hand 14, D1L family and C1L 6 (D1L_self 5), K arms 5 (22,884-24,734).
+- P01 diagnostics unchanged (no new epochs). Notes only.
+
 ## 2026-10-11 20:00 UTC: 15-minute pass; v8-fusion-grad's report pushes are now rejected too (epoch 12, 102.1 MB); epoch-12 safety copy on assets - both V9 fusion jobs need an order
 
 - No new inbox entry (25 newest, handled), no new to-do step. 43 RUNNING, 22 COMPLETED, 23 FAILED,
@@ -3212,7 +3226,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 20:00 UTC.
+States as of 2026-10-11 20:15 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
