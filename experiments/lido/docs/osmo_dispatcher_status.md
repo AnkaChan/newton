@@ -3,6 +3,27 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 15:30 UTC: 15-minute pass, nothing changed in the states; V9 v8-local-grad's report.json is at 99 MB - its next report push will be rejected
+
+- No new inbox entry (24 newest, handled), no new to-do step. 40 RUNNING, 20 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 400/440, isaac-lab-l40-07 206/248.
+- V9 v8-local-grad completed epoch 12 at 15:08: 24,733 updates, 3.7 hours, loss 0.296 (epoch 11: 0.306), 8 resets;
+  best still epoch 11 (50.1). Its `report.json` on the branch is now 99 MB (v8-fusion-grad 79 MB): the next report
+  that grows it crosses GitHub's 100 MB limit and from then on nothing of this job is published (the 11:41 warning
+  comes true now; final checkpoints included). Per inbox 22 I do not change the fusion jobs. As a read-only safety
+  measure (same as for the silenced wave-2 jobs this morning) I am pulling the pod's current `latest.pt`,
+  `best_validation.pt` and records into the scratchpad with `osmo workflow rsync download`; the job itself runs on.
+  A resume on a gzip-reporter template needs an order (campaign name; the entry-20/22 procedure applies).
+- P01 wave 2: D1L_L3 training in epoch 6 (17,534); the other D1L arms in their epoch-6 starts (14,383); C1L epoch 5
+  (14,288); D1L_self epoch 5 (10,138). P01 wave 1: T0 133,379 (epoch 15), base_local 157,971 (epoch 17); T1 67,515,
+  T2 66,515, T2_hand 68,815 (epoch 10). Wave-2 resumes: no_translation 556,118 (epoch 52), scaled 488,771 (47),
+  L1ring2 257,778 (49), L1face / edge48 443,618 (42-43), L2face / w128 429,900 (41-42), nopenalty 427,874, base /
+  heads12 415,619 (41), contact_add 415,519, w256 407,269 (40), L3face 378,387 (37), L2ring1 361,600 (36), L2ring2
+  174,271 (35), L3ring1 312,168 (31); all 16 RUNNING. Padded U-Nets: small variable 148,849, large variable
+  126,535 (epoch 10); small attention finished epoch 9 (117,156); large attention 116,148, large residual 113,681,
+  large basic 112,367 (epoch 9); small basic (since 14:49), small residual (14:26) in their epoch-10 starts.
+  v8-fusion-grad epoch 11 (181,713). No new failures.
+
 ## 2026-10-11 15:15 UTC: 15-minute pass, nothing changed; P01 wave 2 losses dropping to 0.28-0.30
 
 - No new inbox entry (24 newest, handled), no new to-do step. 40 RUNNING, 20 COMPLETED, 23 FAILED,
@@ -2829,7 +2850,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 15:15 UTC.
+States as of 2026-10-11 15:30 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
