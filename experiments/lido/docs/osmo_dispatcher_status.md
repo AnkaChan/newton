@@ -3,6 +3,50 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 08:20 UTC: small padded U-Net vunet-basic FAILED and resumed (the seventh); the wave-2 report branches are hitting GitHub's 100 MB file limit - three jobs can no longer publish; template fix; question for Anka
+
+- No new inbox entry (21 newest, handled), no new to-do step. 28 live jobs (27 RUNNING + the new resume), 20
+  COMPLETED, 13 FAILED (all replaced). Quota: isaac-lab-l40-06 396/440, isaac-lab-l40-07 162/248.
+- `lido-fusion_joint-vunet-basic-s73-v9padsmall20-20261010-44d502bc9-1` (small padded U-Net, l40-06) FAILED at
+  07:57 in its epoch-9 start (8 epochs, 96,240 updates): `torch.OutOfMemoryError: CUDA out of memory. Tried to
+  allocate 24.00 MiB ... 13.19 MiB is free` on rank 0 - the seventh padded U-Net, same cause. First failure of this
+  run; resubmitted once as a resume of its last checkpoint (snapshot `snap_padsmall_fail/vunet-basic_s73/` from
+  commit de238628f, verified: epoch 8 + 724 updates, optimizer 143/143, finite, width 8, 20/20) at 08:14:59 UTC with
+  the 04:13 command pattern (`--set-string resume_ref=de238628fcdb96ea90ad2a3f61563cbef83ca769`, pool l40-06) ->
+  `lido-fusion_joint-vunet-basic-s73-v9padsmall20-20261010-44d502bc9-2`, RUNNING within a minute; background
+  check armed. Only large basic (95,516, epoch 8) is still on its first job. Resumes: small residual restored at
+  07:51; large variable past its record (98,895, epoch 9); large residual 93,014, large attention 95,931 (epoch 8);
+  small variable 122,159 (epoch 9); small attention in start-up.
+- NEW PROBLEM, wave 2: `report.json` grows by about 3 MB per epoch (wave-1 final reports: 56-59 MB at 20 epochs;
+  wave-2 branches now 63-99 MB at 22-36 epochs). GitHub rejects any file above 100 MB ("GH001: Large files
+  detected ... pre-receive hook declined"), and the reporter's push is all-or-nothing, so from that epoch on NOTHING
+  of the job is published any more - no progress, no epochs.csv, and not the final `latest.pt`/`best_validation.pt`
+  either (nor a failure report). Already silenced: `lido-train-scaled-s73-60ep-1` (last report 07:23 at epoch 32,
+  96 MB; the pod is at epoch 33, 346,785 updates), `lido-train-L1ring2-s73-60ep-2` (last 07:04, epoch 34, 99 MB)
+  and `lido-train-no_translation-s73-60ep-2` (last 07:26, epoch 36, 97 MB) - their logs show the rejections, the
+  jobs themselves train on. The other 13 wave-2 jobs (63-86 MB, epochs 22-29) reach the limit within about 2-6
+  hours. Fusion jobs: 44-68 MB at 8-10 of 20 epochs (the V9 gradient pair 67-68 MB at epoch 10 - they will cross
+  100 MB around epoch 15 too); P01 13-16 MB.
+  - Template fix (commit below, `experiments/lido/osmo/lido.yaml.j2`): above 40 MB the reporter publishes
+    `report.json.gz` instead of `report.json` (a 96 MB report compresses to 21 MB, enough for 60 epochs), and the
+    migrate step unpacks it. Dry run and bash syntax checked. It helps every job started from now on (resumes
+    included); it cannot reach the 16 running wave-2 jobs, whose reporter is already running.
+  - Rescue channel: `osmo workflow rsync download <job> master <remote>:<local>` works on the running pods (tested
+    read-only: pulled the scaled pod's `progress.json`), so checkpoints and records can be taken out of a silenced
+    pod directly. I am now pulling `checkpoints/latest.pt` + records from the three silenced pods into the
+    scratchpad as a safety copy (read-only, nothing changed in the pods).
+  - Question for Anka / the coordinator (decision needed within a few hours): (a) for the three silenced jobs and,
+    before they cross 100 MB, the other 13: cancel each and resubmit as a `migrate=1` resume from a checkpoint
+    pulled out of its pod (new template, reporting works again, costs the unfinished epoch plus ~1 h start-up each;
+    needs an order because it cancels running jobs), or (b) let them run to epoch 60 and rely on me pulling the
+    final checkpoints out of each pod by rsync before it exits (fragile: the pod ends soon after the final report
+    fails), or (c) something else. The 02:30 question (padded U-Nets to the bounded-cache code) also stands; the
+    V9 gradient pair and the padded U-Nets will hit the same 100 MB wall around epoch 15 unless resumed on the new
+    template (their template lives on `lido-vector-unet`, which I do not change).
+- Other progress: V9 v8-local-grad epoch 10 (139,557 at 08:06), v8-fusion-grad in its epoch-10 start (since
+  07:35). P01: T0 41,094 (epoch 8), base_local 50,189 (8 epochs done). Wave 2 (the 13 still reporting): 22-29
+  epochs done (222k-302k updates), L3ring1 22, L2ring2 25.
+
 ## 2026-10-11 08:00 UTC: small padded U-Net vunet-attention FAILED (GPU out of memory in the epoch-9 start) and resubmitted once as a resume - the sixth padded U-Net
 
 - No new inbox entry (21 newest, handled; the 02:30 question stands - six of the eight padded U-Nets have now failed
@@ -2190,7 +2234,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 08:00 UTC.
+States as of 2026-10-11 08:15 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -2244,7 +2288,8 @@ States as of 2026-10-11 08:00 UTC.
 | lido-fusion_joint-vunet-attention-s73-v9padlarge20-20261010-44d502bc9-2 | vunet-attention (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | RUNNING | resume of the failed job from commit 70c7fa9ba (same code and campaign); submitted 02:29 UTC, running since 02:31, resumed and training (verified 03:43) |
 | lido-fusion_joint-vunet-variable-s73-v9padlarge20-20261010-44d502bc9-1 | vunet-variable (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | FAILED | inbox 19; resumed from v9unet20 commit 6b3d3df1 (3 epochs, 3270 updates); ran 08:00-06:08 UTC, 8 epochs; CUDA out of memory in the epoch-9 start; last checkpoint (epoch 8 + tick, 96,244) at commit 8f59245fe, saved in the scratchpad |
 | lido-fusion_joint-vunet-variable-s73-v9padlarge20-20261010-44d502bc9-2 | vunet-variable (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | RUNNING | resume of the failed job from commit 8f59245fe (same code and campaign); submitted 06:13 UTC |
-| lido-fusion_joint-vunet-basic-s73-v9padsmall20-20261010-44d502bc9-1 | vunet-basic (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 19; resumed from v9small20 commit 7adc9d78 (3 epochs, 3266 updates); submitted 08:01 UTC |
+| lido-fusion_joint-vunet-basic-s73-v9padsmall20-20261010-44d502bc9-1 | vunet-basic (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | FAILED | inbox 19; resumed from v9small20 commit 7adc9d78 (3 epochs, 3266 updates); ran 08:01-07:57 UTC, 8 epochs; CUDA out of memory in the epoch-9 start; last checkpoint (epoch 8 + tick, 96,240) at commit de238628f, saved in the scratchpad |
+| lido-fusion_joint-vunet-basic-s73-v9padsmall20-20261010-44d502bc9-2 | vunet-basic (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | RUNNING | resume of the failed job from commit de238628f (same code and campaign); submitted 08:14 UTC |
 | lido-fusion_joint-vunet-residual-s73-v9padsmall20-20261010-44d502bc9-1 | vunet-residual (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | FAILED | inbox 19; resumed from v9small20 commit 6dac7f75 (3 epochs, 3228 updates); ran 07:59-07:08 UTC, 8 epochs; CUDA out of memory in the epoch-9 start; last checkpoint (epoch 8 + tick, 96,202) at commit 4ed05ad9d, saved in the scratchpad |
 | lido-fusion_joint-vunet-residual-s73-v9padsmall20-20261010-44d502bc9-2 | vunet-residual (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | RUNNING | resume of the failed job from commit 4ed05ad9d (same code and campaign); submitted 07:28 UTC |
 | lido-fusion_joint-vunet-attention-s73-v9padsmall20-20261010-44d502bc9-1 | vunet-attention (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | FAILED | inbox 19; resumed from v9small20 commit b426babb (3 epochs, 2542 updates); ran 08:01-07:39 UTC, 8 epochs; CUDA out of memory in the epoch-9 start; last checkpoint (epoch 8, 95,516) at commit d07af0c3e, saved in the scratchpad |
