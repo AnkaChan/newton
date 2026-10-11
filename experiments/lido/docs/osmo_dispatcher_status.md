@@ -3,6 +3,23 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 09:00 UTC: 15-minute pass; L2face resume resubmitted by hand; waiting for the first fixed resume to report
+
+- Inbox 22 in progress. `lido-train-L2face-s73-60ep-2` (broken template) FAILED at 08:56 as expected; the automatic
+  resubmit's `osmo workflow submit` call failed once (no id returned - a transient client error), so I resubmitted
+  by hand at 08:57: `lido-train-L2face-s73-60ep-3` (l40-07). heads12, nopenalty and base `-60ep-2` are still in
+  start-up and get resubmitted when they fail. The five 08:53-08:54 resubmits are RUNNING (edge48-3 PENDING for two
+  minutes at 08:56, then placed). The coordinator's two newest commits touch only the template test, not the
+  template; the current render still passes `bash -n`.
+- States: 26 RUNNING + 1 PENDING, 20 COMPLETED, 19 FAILED (13 training failures + 6 broken-template resumes),
+  49 FAILED_CANCELED. Quota: isaac-lab-l40-06 388/440, isaac-lab-l40-07 162/248.
+- Still to switch (reports 63-83 MB): w128 29 epochs (289,530 at 08:44), w256 28, contact_add 28, L3face 27,
+  L2ring1 26, L2ring2 26 (8 GPUs), L3ring1 23 - the batch continues once a fixed resume reports.
+- V9 gradient resumes: v8-local-grad completed epoch 10 (141,004 at 08:39), v8-fusion-grad in its epoch-10 start
+  (since 07:35, 85 minutes). P01: T0 48,988 (epoch 8), base_local 59,564 (epoch 10). Padded U-Nets: large residual
+  94,814, large variable 106,195, small variable 124,609; small basic resume restored (96,240 at 08:36); large
+  basic, small residual, small attention in their epoch-9 starts; no new failures.
+
 ## 2026-10-11 08:56 UTC: inbox 22 - the first resumes FAILED at start-up (broken migrate command in the template); fixed, resubmitted; the batch is paused until a resume is verified
 
 - What happened: the three first wave-2 resumes (`scaled-s73-60ep-2`, `L1ring2-s73-60ep-3`,
@@ -2319,7 +2336,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 08:56 UTC.
+States as of 2026-10-11 09:00 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
