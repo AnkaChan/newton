@@ -61,7 +61,7 @@ class TestOsmoTemplate(unittest.TestCase):
                 with tempfile.NamedTemporaryFile("w", suffix=".sh", delete=False) as f:
                     f.write(script)
                     path = f.name
-                res = subprocess.run(["bash", "-n", path], capture_output=True, text=True)
+                res = subprocess.run(["bash", "-n", path], capture_output=True, text=True, check=False)
                 self.assertEqual(res.returncode, 0, f"{overrides}: {res.stderr}")
                 lines = script.splitlines()
                 for i, line in enumerate(lines[:-1]):
