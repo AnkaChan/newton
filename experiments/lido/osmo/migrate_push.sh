@@ -23,6 +23,10 @@ mkdir -p "$WT/migrate/$RUN"
 cp "$RUN_DIR/checkpoints/latest.pt" "$WT/migrate/$RUN/latest.pt"
 for f in report.json progress.json epochs.csv; do
   if [ -f "$RUN_DIR/$f" ]; then cp "$RUN_DIR/$f" "$WT/migrate/$RUN/$f"; fi
+  # GitHub rejects files above 100 MB; a long run's report.json is stored gzip-compressed (lido.yaml.j2 unpacks it)
+  if [ "$f" = report.json ] && [ -f "$WT/migrate/$RUN/$f" ] && [ "$(stat -c %s "$WT/migrate/$RUN/$f")" -gt 41943040 ]; then
+    gzip -c "$WT/migrate/$RUN/$f" > "$WT/migrate/$RUN/$f.gz" && rm -f "$WT/migrate/$RUN/$f"
+  fi
 done
 if [ -f "$RUN_DIR/config.json" ]; then cp "$RUN_DIR/config.json" "$WT/migrate/$RUN/config_$LABEL.json"; fi
 git -C "$WT" add "migrate/$RUN"
