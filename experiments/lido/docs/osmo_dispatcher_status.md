@@ -3,6 +3,19 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 01:26 UTC: 15-minute pass; the L1ring2 resume is training past its saved record
+
+- No new inbox entry (20 newest, handled), no new to-do step. 26 RUNNING, 20 COMPLETED, 5 FAILED (all replaced); no
+  state changed. Quota: isaac-lab-l40-06 396/440, isaac-lab-l40-07 202/248.
+- `lido-train-L1ring2-s73-60ep-2`: first report with new training at 01:16 - 117,014 updates, above the 113,710 the
+  failed run reached, epoch 24 in progress with 23 restored (the background check confirmed it, 47 minutes after
+  the submit). The wave-2 L1ring2 run continues on this job.
+- V9 gradient resumes: epoch 8, v8-local-grad 94,150, v8-fusion-grad 99,208 (01:20). Padded U-Nets (00:42-01:23):
+  large basic (since 00:51), small basic (since 00:42) and large residual (since 01:05) in their epoch-8 starts;
+  small residual (78,186), small attention (79,300), large variable (84,128), small variable (96,897) in epoch 8;
+  large attention in epoch 7 (74,830); no failures. Wave 2 (the other 15): 17-28 epochs done (167k-279k updates;
+  no_translation 28), L3ring1 17, L2ring2 18.
+
 ## 2026-10-11 01:11 UTC: 15-minute pass, nothing changed
 
 - No new inbox entry (20 newest, handled), no new to-do step. 26 RUNNING, 20 COMPLETED, 5 FAILED (all replaced); no
@@ -1723,7 +1736,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 01:11 UTC.
+States as of 2026-10-11 01:26 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -1795,7 +1808,7 @@ States as of 2026-10-11 01:11 UTC.
 | lido-train-w256-s73-60ep-1 | w256 | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 06:11 UTC |
 | lido-train-L3ring1-s73-60ep-1 | L3ring1 | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; submitted 06:11 UTC |
 | lido-train-L1ring2-s73-60ep-1 | L1ring2 | 73 | 8 | isaac-lab-l40-06 | FAILED | wave 2; ran 09:12-00:04 UTC, 23/60 epochs; CUDA out of memory on rank 2 in epoch 24; epoch-23 checkpoint on its branch and on assets:migrate/L1ring2_s73-60ep |
-| lido-train-L1ring2-s73-60ep-2 | L1ring2 | 73 | 8 | isaac-lab-l40-06 | RUNNING | wave 2; resume of the failed run from its epoch-23 checkpoint (migrate=1), reports to osmo/L1ring2_s73-60ep-migrated; submitted 00:29 UTC, running since 00:31 |
+| lido-train-L1ring2-s73-60ep-2 | L1ring2 | 73 | 8 | isaac-lab-l40-06 | RUNNING | wave 2; resume of the failed run from its epoch-23 checkpoint (migrate=1), reports to osmo/L1ring2_s73-60ep-migrated; submitted 00:29 UTC, running since 00:31, resumed and training (verified 01:16) |
 | lido-train-L2ring2-s73-60ep-1 | L2ring2 | 73 | 8 | isaac-lab-l40-06 | RUNNING | wave 2; submitted 09:14 UTC, waited for a node, running by 09:40 UTC |
 | lido-fusion_joint-vunet-basic-s73-vuj20-20261009-181ea2204-1 | vunet-basic (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 11; ran 22:52-00:35 UTC, 2 epochs done; replaced (inbox 13) after its epoch-2 checkpoint was saved to assets |
 | lido-fusion_joint-vunet-basic-s73-vuj20speed-20261009-2f6963a5d-1 | vunet-basic (fusion_joint) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 13, stopped by inbox 16 at 04:30 UTC (epoch 4; snapshot archived); code 2f6963a5, resumes from epoch 2 / 837 updates (snapshot 3006b0c3, assets a97cba34); submitted 00:35 UTC |
