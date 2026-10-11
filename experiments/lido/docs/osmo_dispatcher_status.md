@@ -3,6 +3,21 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 09:56 UTC: 15-minute pass, nothing changed; most wave-2 resumes verified
+
+- No new inbox entry (22 newest, handled), no new to-do step. 28 RUNNING, 20 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 380/440, isaac-lab-l40-07 178/248.
+- Wave-2 resumes with counters above the old pods' last values (genuine training): scaled 359,950 (epoch 36),
+  L1ring2 196,941 (38), no_translation 424,770 (41), L1face 315,092 (32), edge48 315,642 (32), L2face 312,192 (32),
+  heads12 301,281 (30), nopenalty 313,886 (30), base 301,831 (30), w128 302,132 (30) - ten of 16. Resume-time
+  records only so far: w256 (09:32), contact_add (09:51), L3face (09:39); no branch yet: L2ring1, L2ring2, L3ring1
+  (submitted 09:26-09:32). All 16 RUNNING.
+- Padded U-Nets: the small basic (97,591 > 96,240) and small attention (96,467 > 95,516) resumes are training past
+  their records; small residual 102,853, large residual 96,930 (epoch 8), large variable 111,195 (epoch 9), small
+  variable in its epoch-10 start (since 09:33); the large basic resume is in start-up. V9 gradient resumes:
+  v8-local-grad training in epoch 11 (142,605 at 09:52), v8-fusion-grad epoch 10 (151,465). P01: T0 59,489
+  (epoch 9), base_local 73,932 (epoch 11). No new failures.
+
 ## 2026-10-11 09:45 UTC: 15-minute pass; the eighth padded U-Net (large vunet-basic) FAILED and was resumed once; wave-2 resumes training
 
 - No new inbox entry (22 newest, handled), no new to-do step. 27 RUNNING + the new resume, 20 COMPLETED, 23 FAILED,
@@ -2443,7 +2458,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 09:45 UTC.
+States as of 2026-10-11 09:56 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
