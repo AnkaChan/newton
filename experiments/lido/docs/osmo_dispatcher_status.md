@@ -13,7 +13,11 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
   comes true now; final checkpoints included). Per inbox 22 I do not change the fusion jobs. As a read-only safety
   measure (same as for the silenced wave-2 jobs this morning) I am pulling the pod's current `latest.pt`,
   `best_validation.pt` and records into the scratchpad with `osmo workflow rsync download`; the job itself runs on.
-  A resume on a gzip-reporter template needs an order (campaign name; the entry-20/22 procedure applies).
+  Pulled 15:29 and verified: `latest.pt` epoch 12, 189,575 updates, optimizer 109/109, finite, gradient_input
+  local, no U-Net; `best_validation.pt` (epoch 11) alongside; the pod's `report.json` is already 104 MB, so its
+  report pushes are being rejected now (the branch stays at the 15:08 state). The copy is also pushed to
+  `assets:migrate/v8-local-grad_s73-v9gradmem20-rescue1/` (report gzipped). A resume on a gzip-reporter template
+  needs an order (campaign name; the entry-20/22 procedure applies).
 - P01 wave 2: D1L_L3 training in epoch 6 (17,534); the other D1L arms in their epoch-6 starts (14,383); C1L epoch 5
   (14,288); D1L_self epoch 5 (10,138). P01 wave 1: T0 133,379 (epoch 15), base_local 157,971 (epoch 17); T1 67,515,
   T2 66,515, T2_hand 68,815 (epoch 10). Wave-2 resumes: no_translation 556,118 (epoch 52), scaled 488,771 (47),
