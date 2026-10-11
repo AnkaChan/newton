@@ -3,6 +3,30 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 11:41 UTC: 15-minute pass, nothing changed; V9 v8-local-grad completed epoch 11 - and its report.json is at 87 MB
+
+- No new inbox entry (23 newest, handled), no new to-do step. 31 RUNNING, 20 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 380/440, isaac-lab-l40-07 190/248.
+- V9 v8-local-grad completed epoch 11 at 11:26: 23,838 updates, 2.8 hours, loss 0.306 (epoch 10: 0.306), 1 reset,
+  new best selection at epoch 11 (metric 50.1, from 56.8). WARNING for the fusion owners (lido-vector-unet): this
+  job's `report.json` is 87 MB after 11 epochs (about 8 MB per epoch - the fusion reports grow faster than the
+  train jobs' 3 MB), so it reaches GitHub's 100 MB limit during epoch 13, in roughly 4-6 hours, after which nothing
+  more of it is published (final checkpoints included) - the same wall that silenced wave 2 this morning.
+  v8-fusion-grad: 68 MB at epoch 10 (~2 epochs later); the padded U-Nets 55-65 MB at epochs 8-10 (20-epoch runs,
+  they cross the limit around epoch 14-15); P01 23-29 MB at 11-13 of 20 (fine). Per inbox 22 I do not touch the
+  fusion jobs; the fix is the gzip reporter of `experiments/lido/osmo/lido.yaml.j2` (commits 75fe8c51e, a13f9c550)
+  on the `lido-vector-unet` template plus a resume (procedure of inbox 22: pull the pod's checkpoints with
+  `osmo workflow rsync download`, `migrate_push.sh`, or the fusion template's own `initialization=resume` from a
+  pushed report commit) - an order with the campaign names is enough for me to do it.
+- The rest: v8-fusion-grad epoch 10 (159,215). P01: T0 82,532 (epoch 11), base_local 109,087 (epoch 13); T1 / T2 /
+  T2_hand 14,383 (5 epochs done, 11:25). Wave-2 resumes: no_translation 465,882 (epoch 45), scaled 403,918 (39),
+  L1ring2 216,518 (42), L1face/edge48 359,349 (36), nopenalty 347,779, L2face 346,785, w128 339,025, heads12/base
+  335,524 (34), contact_add 332,368, w256 328,368 (33), L3face 311,999 (31), L2ring1 298,031 (30), L2ring2 144,958
+  (30), L3ring1 256,148 (26); all 16 RUNNING. Padded U-Nets: small variable 133,999 (epoch 10), large attention
+  104,748, large variable 115,695, small residual 111,203, small basic 109,891, small attention 108,617 (epoch 9);
+  large basic and large residual resumes still in their epoch-9 starts (100 minutes; alive at 11:23). No new
+  failures.
+
 ## 2026-10-11 11:26 UTC: 15-minute pass, nothing changed
 
 - No new inbox entry (23 newest, handled), no new to-do step. 31 RUNNING, 20 COMPLETED, 23 FAILED,
@@ -2556,7 +2580,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 11:26 UTC.
+States as of 2026-10-11 11:41 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
