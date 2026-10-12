@@ -1,6 +1,6 @@
 # LIDO ablation results
 
-Rebuilt 2026-10-11 16:09 UTC by `experiments/lido/ablation_results_page.py` from the run records on the report branches (plan:
+Rebuilt 2026-10-12 04:20 UTC by `experiments/lido/ablation_results_page.py` from the run records on the report branches (plan:
 `ablation_plan_20261009.md`; live view: https://ankachen.com/artifacts/lido-ablation-20261009/index.html). The
 benchmark results come later and are the final judgement.
 
@@ -62,63 +62,49 @@ Two arms trained the full 20 epochs on one GPU, about 740,000 updates:
 | `heads12 (1 GPU)` | 1 | 20/20 | 166 | 124 | 114 at 4 | 100% | 0.369 |
 | `scaled (1 GPU)` | 1 | 20/20 | 1390 | 364 | 146 at 2 | 94% | 0.481 |
 
-## Wave 2: the same arms with 60 epochs (0 of 32 complete)
+## Wave 2: the same arms with 60 epochs (12 of 16 complete)
 
 | Arm | GPUs | Epochs | Median of last 5 [N] | Min of last 5 [N] | Best eligible [N] at epoch | Rollouts survived | Training loss, last 5 |
 |---|---|---|---|---|---|---|---|
-| `edge48` | 4 | 43/60 | 96 | 81 | 59 at 16 | 99% | 0.386 |
-| `L2face` | 4 | 41/60 | 109 | 98 | 98 at 37 | 100% | 0.371 |
-| `L2ring1` | 4 | 36/60 | 133 | 106 | 106 at 32 | 99% | 0.387 |
-| `L3face` | 4 | 37/60 | 154 | 115 | 88 at 28 | 100% | 0.393 |
-| `base` | 4 | 41/60 | 155 | 127 | 83 at 4 | 99% | 0.384 |
-| `L1ring2` | 8 | 49/60 | 163 | 136 | 104 at 24 | 98% | 0.350 |
-| `heads12` | 4 | 29/60 | 164 | 97 | 94 at 13 | 98% | 0.404 |
-| `L3ring1` | 4 | 30/60 | 175 | 114 | 70 at 13 | 100% | 0.375 |
-| `L3ring1` | 4 | 23/60 | 190 | 100 | 70 at 13 | 100% | 0.417 |
-| `nopenalty` | 4 | 29/60 | 190 | 159 | 137 at 4 | 100% | 0.416 |
-| `w256` | 4 | 28/60 | 197 | 180 | 115 at 18 | 96% | 0.436 |
-| `w256` | 4 | 40/60 | 198 | 159 | 115 at 18 | 98% | 0.384 |
-| `contact_add` | 4 | 40/60 | 200 | 90 | 90 at 38 | 99% | 0.374 |
-| `L1face` | 4 | 43/60 | 203 | 121 | 116 at 16 | 99% | 0.380 |
-| `contact_add` | 4 | 29/60 | 207 | 156 | 125 at 9 | 99% | 0.437 |
-| `heads12` | 4 | 41/60 | 215 | 181 | 94 at 13 | 99% | 0.379 |
-| `L2ring2` | 8 | 35/60 | 216 | 181 | 69 at 23 | 97% | 0.408 |
-| `w128` | 4 | 29/60 | 224 | 154 | 85 at 10 | 100% | 0.442 |
-| `nopenalty` | 4 | 41/60 | 234 | 141 | 113 at 35 | 100% | 0.365 |
-| `w128` | 4 | 41/60 | 237 | 183 | 85 at 10 | 98% | 0.400 |
-| `base` | 4 | 29/60 | 245 | 121 | 83 at 4 | 100% | 0.428 |
-| `L2ring1` | 4 | 27/60 | 254 | 185 | 121 at 8 | 99% | 0.452 |
-| `edge48` | 4 | 30/60 | 261 | 166 | 59 at 16 | 99% | 0.431 |
-| `L2face` | 4 | 29/60 | 263 | 167 | 106 at 7 | 100% | 0.468 |
-| `L3face` | 4 | 27/60 | 294 | 131 | 108 at 12 | 100% | 0.448 |
-| `L1ring2` | 8 | 23/60 | 298 | 129 | 106 at 4 | 97% | 0.466 |
-| `L2ring2` | 8 | 27/60 | 329 | 69 | 69 at 23 | 96% | 0.445 |
-| `L1face` | 4 | 30/60 | 335 | 148 | 116 at 16 | 98% | 0.430 |
-| `scaled` | 4 | 47/60 | 338 | 247 | 105 at 2 | 98% | 0.421 |
-| `scaled` | 4 | 32/60 | 537 | 387 | 105 at 2 | 98% | 0.463 |
-| `no_translation` | 4 | 31/60 | - | - | 234 at 2 | 60% | 0.400 |
-| `no_translation` | 4 | 52/60 | - | - | 234 at 2 | 54% | 0.386 |
+| `L3ring1` | 4 | 46/60 | 107 | 83 | 70 at 13 | 100% | 0.343 |
+| `contact_add` | 4 | 60/60 | 116 | 92 | 89 at 53 | 100% | 0.393 |
+| `L3face` | 4 | 57/60 | 128 | 117 | 83 at 49 | 100% | 0.379 |
+| `edge48` | 4 | 60/60 | 134 | 101 | 59 at 16 | 100% | 0.392 |
+| `base` | 4 | 60/60 | 139 | 130 | 83 at 4 | 99% | 0.388 |
+| `w256` | 4 | 60/60 | 149 | 134 | 96 at 50 | 98% | 0.391 |
+| `L2ring1` | 4 | 54/60 | 153 | 112 | 89 at 45 | 100% | 0.369 |
+| `L2ring2` | 8 | 51/60 | 172 | 118 | 69 at 23 | 98% | 0.385 |
+| `L2face` | 4 | 60/60 | 172 | 145 | 98 at 37 | 100% | 0.393 |
+| `w128` | 4 | 60/60 | 173 | 157 | 85 at 10 | 98% | 0.387 |
+| `L1ring2` | 8 | 60/60 | 181 | 155 | 104 at 24 | 98% | 0.365 |
+| `L1face` | 4 | 60/60 | 196 | 154 | 116 at 16 | 99% | 0.394 |
+| `heads12` | 4 | 60/60 | 199 | 190 | 94 at 13 | 99% | 0.387 |
+| `nopenalty` | 4 | 60/60 | 204 | 140 | 103 at 49 | 100% | 0.379 |
+| `scaled` | 4 | 60/60 | 290 | 276 | 105 at 2 | 99% | 0.447 |
+| `no_translation` | 4 | 60/60 | - | - | 234 at 2 | 53% | 0.386 |
 
 ## What the two waves say
 
 1. **The learned translation module stays, in its absolute mode.** Without it (`no_head` / `no_translation`) about
    half of the validation rollouts fail in both waves; its low metric values are averages over the easy survivors
-   and do not count. In the scaled mode (`scaled`) the residual is 2 to 5 times worse and swings. This is the one
-   firm architectural result.
-2. **A second attention layer is the only change that helps consistently**, by 10 to 20 % in both waves: `L2ring1`
-   against `base`, and `L2face` against `L1face`. With the 27-cell window it costs 1.9 times a base update; with
-   the 7-cell window (`L2face`) it costs 0.9 times and is at least as accurate as base. `L2face` is the best
-   candidate for a cheaper and better network; the benchmark should confirm it first.
-3. **A third layer, the 125-cell window, width 128 or 256, 12 attention heads, edge width 48, the energy penalty,
-   and adding the collision vector make no measurable difference.** Their order flips between the waves, so any gap
-   below about 30 % is noise of this metric. The 125-cell window and width 256 cost 2 to 7 times more for nothing.
-4. **More training helps every arm and keeps the ranking.** The 60-epoch runs sit below their 20-epoch twins, and
-   the 1-GPU runs with 740,000 updates were lower still.
+   and do not count. In the scaled mode (`scaled`) the residual is about 2 times worse at 60 epochs and 5 times
+   worse at 20, and it swings. This is the one firm architectural result.
+2. **No architecture change beats base beyond the noise of this metric.** At 20 epochs a second attention layer
+   looked 10 to 20 % better (`L2ring1`, `L2face`); at 60 epochs `L2face` sits above base (172 against 139 N) and
+   `L2ring1` is about equal. `contact_add` is the lowest complete 60-epoch run (116 N) after being equal to base at
+   20 epochs. The order of the arms changes between the waves and within a run from epoch to epoch, so a gap
+   below about 30 % is noise. The negative results stand: a third layer, the 125-cell window, width 128 or 256,
+   12 attention heads, edge width 48, the energy penalty, and adding the collision vector make no measurable
+   difference, and the 125-cell window and width 256 cost 2 to 7 times more for nothing.
+3. **More training helps every arm.** The 60-epoch runs end 20 to 40 % below their 20-epoch twins (base 139
+   against 172 N), and the swing between epochs shrinks. The budget matters more than any architecture choice
+   tested here.
 
 The validation set is 4 scenes with 128-step rollouts and cannot resolve differences below about 30 %. The
 benchmark scores about 200 states against converged references with confidence intervals and resolves about 0.1
-digits; it is what separates `L2face`, `L2ring1` and `base`. Its two open decisions: the energy skip rule of the
-state set, and the five code fixes of `benchmark_overview_20261009.md`, section 11.
+digits; it decides whether any of `contact_add`, `L2ring1`, `L2face` or `edge48` is really better than base. Its two
+open decisions: the energy skip rule of the state set, and the five code fixes of `benchmark_overview_20261009.md`,
+section 11.
 
 ## Incidents
 

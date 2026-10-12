@@ -113,7 +113,10 @@ def table(entries: list[tuple[str, object, dict]]) -> str:
 
 
 def collect(runs: Path, extra: list[str]):
-    w1, mig, w2, one = [], [], [], []
+    w1, mig, one = [], [], []
+    w2_by_arm: dict[
+        str, tuple
+    ] = {}  # a resumed run's record (-60ep-migrated) holds every epoch; it replaces the first part
     for d in sorted(runs.glob("*_s73*")):
         s = stats(d)
         if not s:
@@ -121,7 +124,9 @@ def collect(runs: Path, extra: list[str]):
         name = d.name.replace("_s73", "")
         arm = name.split("-")[0]
         if "-60ep" in name:
-            w2.append((f"`{arm}`", GPUS_W2.get(arm, 4), s))
+            prev = w2_by_arm.get(arm)
+            if prev is None or (s["done"] or 0) >= (prev[2]["done"] or 0):
+                w2_by_arm[arm] = (f"`{arm}`", GPUS_W2.get(arm, 4), s)
         elif name.endswith("-migrated"):
             mig.append((f"`{name}`", "1 then 4", s))
         elif "-" not in name:
@@ -131,29 +136,31 @@ def collect(runs: Path, extra: list[str]):
         s = stats(Path(path))
         if s:
             one.append((f"`{label}`", 1, s))
-    return w1, mig, w2, one
+    return w1, mig, list(w2_by_arm.values()), one
 
 
 CONCLUSIONS = """## What the two waves say
 
 1. **The learned translation module stays, in its absolute mode.** Without it (`no_head` / `no_translation`) about
    half of the validation rollouts fail in both waves; its low metric values are averages over the easy survivors
-   and do not count. In the scaled mode (`scaled`) the residual is 2 to 5 times worse and swings. This is the one
-   firm architectural result.
-2. **A second attention layer is the only change that helps consistently**, by 10 to 20 % in both waves: `L2ring1`
-   against `base`, and `L2face` against `L1face`. With the 27-cell window it costs 1.9 times a base update; with
-   the 7-cell window (`L2face`) it costs 0.9 times and is at least as accurate as base. `L2face` is the best
-   candidate for a cheaper and better network; the benchmark should confirm it first.
-3. **A third layer, the 125-cell window, width 128 or 256, 12 attention heads, edge width 48, the energy penalty,
-   and adding the collision vector make no measurable difference.** Their order flips between the waves, so any gap
-   below about 30 % is noise of this metric. The 125-cell window and width 256 cost 2 to 7 times more for nothing.
-4. **More training helps every arm and keeps the ranking.** The 60-epoch runs sit below their 20-epoch twins, and
-   the 1-GPU runs with 740,000 updates were lower still.
+   and do not count. In the scaled mode (`scaled`) the residual is about 2 times worse at 60 epochs and 5 times
+   worse at 20, and it swings. This is the one firm architectural result.
+2. **No architecture change beats base beyond the noise of this metric.** At 20 epochs a second attention layer
+   looked 10 to 20 % better (`L2ring1`, `L2face`); at 60 epochs `L2face` sits above base (172 against 139 N) and
+   `L2ring1` is about equal. `contact_add` is the lowest complete 60-epoch run (116 N) after being equal to base at
+   20 epochs. The order of the arms changes between the waves and within a run from epoch to epoch, so a gap
+   below about 30 % is noise. The negative results stand: a third layer, the 125-cell window, width 128 or 256,
+   12 attention heads, edge width 48, the energy penalty, and adding the collision vector make no measurable
+   difference, and the 125-cell window and width 256 cost 2 to 7 times more for nothing.
+3. **More training helps every arm.** The 60-epoch runs end 20 to 40 % below their 20-epoch twins (base 139
+   against 172 N), and the swing between epochs shrinks. The budget matters more than any architecture choice
+   tested here.
 
 The validation set is 4 scenes with 128-step rollouts and cannot resolve differences below about 30 %. The
 benchmark scores about 200 states against converged references with confidence intervals and resolves about 0.1
-digits; it is what separates `L2face`, `L2ring1` and `base`. Its two open decisions: the energy skip rule of the
-state set, and the five code fixes of `benchmark_overview_20261009.md`, section 11.
+digits; it decides whether any of `contact_add`, `L2ring1`, `L2face` or `edge48` is really better than base. Its two
+open decisions: the energy skip rule of the state set, and the five code fixes of `benchmark_overview_20261009.md`,
+section 11.
 """
 
 INCIDENTS = """## Incidents
