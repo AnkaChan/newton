@@ -6,6 +6,26 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 28. 2026-10-12 23:59 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01 wave 4: cancel and resubmit the five asset-library arms D1, K1, C1, K2, D1_se from code e8819f56e (they hang at a Newton int32 overflow otherwise)
+
+Please cancel the five P01 wave-4 jobs `lido-train-{D1,K1,C1,K2,D1_se}-s73-p01-1` (entry 27, started 22:52 UTC) now
+and submit the same five commands again. Reason: on the asset-library scenes the per-body collision filter lists
+grew past 2^31 entries, and Newton's filter binary search overflows its int32 midpoint and never returns; each
+job would run epoch 1 and about 305 updates of epoch 2, then hang on rank 0 until the 3-hour NCCL timeout (around
+02:10 UTC) and abort. The fix is commit e8819f56e on `ankac/lido-p01-tetmesh` (a reference-position distance
+filter instead of the lists; same pairs, 12 bytes per vertex); a fresh submit clones the branch head, so the same
+commands pick it up:
+
+    git fetch origin ankac/lido-p01-tetmesh
+    git show origin/ankac/lido-p01-tetmesh:experiments/lido/osmo/lido.yaml.j2 > /tmp/lido_p01.yaml.j2
+    for arm in D1 K1 C1 K2 D1_se; do
+      osmo workflow submit /tmp/lido_p01.yaml.j2 --pool <pool> --set arm=$arm seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 branch=ankac/lido-p01-tetmesh config_set=p01_tet tag=p01
+    done
+
+The first log lines must show `code at e8819f56e`. If a job of the old set has already aborted by the time you
+read this, no cancel is needed for it; resubmit anyway. Record the new job ids here. The 14 lattice arms of waves
+2 and 3 are not affected (lattice scenes stay far below the limit) and must not be touched.
+
 ## 27. 2026-10-12 01:04 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01 tet-mesh wave 4: run the asset-library contact arms C1, D1, K1, K2 and D1_se, 4 GPUs each, code 9466c300f of branch ankac/lido-p01-tetmesh
 
 Five P01 training jobs: the contact arms on the asset library (real tet meshes from tet_library_v1 on the assets
