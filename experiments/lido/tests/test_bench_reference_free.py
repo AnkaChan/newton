@@ -186,7 +186,9 @@ class TestReferenceFree(unittest.TestCase):
                     scenes=scenes,
                     survivors=sum(s.survived for s in scenes),
                 )
-            return S.CheckpointResult(checkpoint=S.CheckpointInfo(label=label, path=label), passes={}, rollout=roll)
+            return S.CheckpointResult(
+                checkpoint=S.CheckpointInfo(label=label, path=label, sha256=""), passes={}, rollout=roll
+            )
 
         result = S.BenchmarkResult(
             ranking=["a", "b", "c", "d"],
