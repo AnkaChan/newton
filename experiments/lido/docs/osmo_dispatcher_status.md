@@ -3,6 +3,17 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-12 23:45 UTC: 15-minute pass; P01 wave 4 reporting; nothing else changed
+
+- No new inbox entry (27 newest, handled), no new to-do step. 34 RUNNING, 42 COMPLETED, 27 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 392/440, isaac-lab-l40-07 166/248.
+- P01 wave 4 (inbox 27): all five wrote their first report (epoch 1, 411 updates, 23:31-23:34): losses D1 0.732,
+  K1 0.730, C1 0.735, K2 0.730, D1_se 0.739; truncation 0.0036 (C1 0), no plane crossings, no tet penetration,
+  no overflow, ee_filtered 0 at epoch 1. Start-up took 46-49 minutes.
+- LIRO epochs 15-20 of 36 (teacher 15); per-batch losses now 0.014 (ik_fk) to 0.546 (teacher). P01 wave 2/3
+  unchanged (epochs 12-14, D1L_T4 last reported 22:50 - epoch-15 pre-roll). Padded U-Nets: large attention
+  213,357 at 23:39, the other three frozen. v8-fusion-grad epoch 19 (waiter polling, last 23:40).
+
 ## 2026-10-12 23:30 UTC: 15-minute pass; nothing changed
 
 - No new inbox entry (27 newest, handled), no new to-do step. 34 RUNNING, 42 COMPLETED, 27 FAILED,
@@ -710,11 +721,11 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 | liro-train-teacher-s73-liro1-1 | teacher (LIRO Stage 1, campaign liro1, code aa1e901e0) | 73 | 1 | isaac-lab-l40-07 | RUNNING | inbox 26; submitted 22:05-22:12 UTC 10-12; reports to osmo/liro/liro1/teacher_s73 |
 | liro-train-ik_fk-s73-liro1-1 | ik_fk (LIRO Stage 1, campaign liro1, code aa1e901e0) | 73 | 1 | isaac-lab-l40-07 | RUNNING | inbox 26; submitted 22:05-22:12 UTC 10-12; reports to osmo/liro/liro1/ik_fk_s73 |
 | liro-train-reduced_learned-s73-liro1-1 | reduced_learned (LIRO Stage 1, campaign liro1, code aa1e901e0) | 73 | 1 | isaac-lab-l40-07 | RUNNING | inbox 26; submitted 22:05-22:12 UTC 10-12; reports to osmo/liro/liro1/reduced_learned_s73 |
-| lido-train-D1-s73-p01-1 | D1 (P01 tet-mesh wave 4, asset-library contact, p01_tet, code 9466c300f) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 27; P01 branch template; submitted 22:45 UTC 10-12; reports to osmo/D1_s73-p01 |
-| lido-train-K1-s73-p01-1 | K1 (P01 tet-mesh wave 4, asset-library contact, p01_tet, code 9466c300f) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 27; P01 branch template; submitted 22:45 UTC 10-12; reports to osmo/K1_s73-p01 |
-| lido-train-C1-s73-p01-1 | C1 (P01 tet-mesh wave 4, asset-library contact, p01_tet, code 9466c300f) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 27; P01 branch template; submitted 22:45 UTC 10-12; reports to osmo/C1_s73-p01 |
-| lido-train-K2-s73-p01-1 | K2 (P01 tet-mesh wave 4, asset-library contact, p01_tet, code 9466c300f) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 27; P01 branch template; submitted 22:45 UTC 10-12; reports to osmo/K2_s73-p01 |
-| lido-train-D1_se-s73-p01-1 | D1_se (P01 tet-mesh wave 4, asset-library contact, p01_tet, code 9466c300f) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 27; P01 branch template; submitted 22:45 UTC 10-12; reports to osmo/D1_se_s73-p01 |
+| lido-train-D1-s73-p01-1 | D1 (P01 tet-mesh wave 4, asset-library contact, p01_tet, code 9466c300f) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 27; P01 branch template; submitted 22:45 UTC 10-12; first report epoch 1 at 23:31-23:34; reports to osmo/D1_s73-p01 |
+| lido-train-K1-s73-p01-1 | K1 (P01 tet-mesh wave 4, asset-library contact, p01_tet, code 9466c300f) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 27; P01 branch template; submitted 22:45 UTC 10-12; first report epoch 1 at 23:31-23:34; reports to osmo/K1_s73-p01 |
+| lido-train-C1-s73-p01-1 | C1 (P01 tet-mesh wave 4, asset-library contact, p01_tet, code 9466c300f) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 27; P01 branch template; submitted 22:45 UTC 10-12; first report epoch 1 at 23:31-23:34; reports to osmo/C1_s73-p01 |
+| lido-train-K2-s73-p01-1 | K2 (P01 tet-mesh wave 4, asset-library contact, p01_tet, code 9466c300f) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 27; P01 branch template; submitted 22:45 UTC 10-12; first report epoch 1 at 23:31-23:34; reports to osmo/K2_s73-p01 |
+| lido-train-D1_se-s73-p01-1 | D1_se (P01 tet-mesh wave 4, asset-library contact, p01_tet, code 9466c300f) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 27; P01 branch template; submitted 22:45 UTC 10-12; first report epoch 1 at 23:31-23:34; reports to osmo/D1_se_s73-p01 |
   At 12:33 seven are RUNNING, D1L_NK and D1L_T2 (l40-07) PENDING for a node (moved under the 15-minute rule if the
   other pool has 4+ free then); quota after the submits isaac-lab-l40-06 400/440, isaac-lab-l40-07 202/248.
   Report branches `osmo/<arm>_s73-p01`. A background check waits for "code at c6442d0f" in each log and for the
@@ -3330,7 +3341,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-12 23:30 UTC.
+States as of 2026-10-12 23:45 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
