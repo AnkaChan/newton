@@ -3,6 +3,17 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-12 23:30 UTC: 15-minute pass; nothing changed
+
+- No new inbox entry (27 newest, handled), no new to-do step. 34 RUNNING, 42 COMPLETED, 27 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 392/440, isaac-lab-l40-07 166/248.
+- LIRO epochs 13-16 of 36 (teacher 13, the slowest); losses move a lot between reports (base 0.332, art_frame
+  0.280, ik_fk 0.123, reduced_learned 0.029; learned_tr 0.995, no_tr 0.876, all_pair 0.880, gn_anchor 0.881 -
+  per-batch values, not epoch means). P01 wave 4: 40 minutes old, no report branch yet (the P01 start-up with the
+  tet_library fetch took about 40 minutes in waves 2 and 3). P01 wave 2/3 unchanged (epochs 12-14). Padded
+  U-Nets: large attention 213,257 at 23:19, the other three branches frozen. v8-fusion-grad epoch 19 (waiter
+  polling, last 23:23).
+
 ## 2026-10-12 23:20 UTC: 15-minute pass; nothing changed
 
 - No new inbox entry (27 newest, handled), no new to-do step. 34 RUNNING, 42 COMPLETED, 27 FAILED,
@@ -3319,7 +3330,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-12 23:20 UTC.
+States as of 2026-10-12 23:30 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
