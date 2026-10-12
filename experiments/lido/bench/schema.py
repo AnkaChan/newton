@@ -53,9 +53,9 @@ CLIP_MAX = 10.0
 """Upper clip of `rho_K` and `r_K`; a non-finite candidate maps here and sets `failed` (design section 2)."""
 REFERENCE_STATUSES = ("converged", "converged_loose", "stalled", "cycling", "reference_b")
 """`ReferenceCertificate.status`: "reference_b" is the frictionless-load fallback of design section 3."""
-FAILURE_KINDS = ("nonfinite", "blowup_energy", "penetration")
+FAILURE_KINDS = ("nonfinite", "blowup_energy", "penetration", "magnification", "residual")
 """`TierBSceneResult.failure_kind`: the training guards (`blowup_energy_factor`, `reset_penetration_r`) and NaN."""
-EXCLUSION_REASONS = ("multi_minimum", "reference_b", "skipped")
+EXCLUSION_REASONS = ("multi_minimum", "reference_b", "skipped", "settled")
 
 
 # ----------------------------------------------------------------------------------------------- JSON
@@ -219,6 +219,13 @@ class ReferenceSettings(JsonRecord):
     preconditioner: str = "auto"
     """"auto": cuDSS per-body block Hessian, then the fusion `K_s`, then Kron, then Jacobi; or one of these names."""
     clip_max: float = CLIP_MAX
+    # reference-free mode (Anka, 2026-10-12): no exact answer; the force residual and the energy change score the states
+    skip_residual_n: float = 1e-3
+    """Reference-free sets: a harvested state is excluded ("settled") when its start residual is below this (N)."""
+    rollout_max_edge_ratio: float = 4.0
+    """Tier B guard: a scene fails ("magnification") when a body's largest lattice edge-length ratio exceeds this."""
+    rollout_max_residual_n: float = 1e6
+    """Tier B guard: a scene fails ("residual") when the step-end force residual exceeds this (N)."""
 
 
 @dataclass
@@ -374,6 +381,9 @@ class StateRecordMeta(JsonRecord):
     """Leaves the headline (multi-minimum or reference B); stays in the tables with the no-`x*` metric."""
     exclusion_reason: str | None = None
     certificate: ReferenceCertificate | None = None
+    residual_start_n: float | None = None
+    """Reference-free sets: the free-corner force residual at the start candidate (N), the base of the ratios."""
+    energy_start_joule: float | None = None
     """None until the reference is solved."""
 
     @property
@@ -409,6 +419,8 @@ class Manifest(JsonRecord):
     scenes: list[SceneEntry] = field(default_factory=list)
     states: list[StateRecordMeta] = field(default_factory=list)
     multi_minimum_fraction: dict[str, float] = field(default_factory=dict)
+    reference_free: bool = False
+    """Built without the exact references: tier A scores the residual and energy measures (2026-10-12)."""
     """Per regime: the share of states flagged multi-minimum (the pilot's 10 % bound)."""
     set_hash: str | None = None
     """sha256 over the sorted file hashes of the states: the identity of the set in every result."""
@@ -453,6 +465,10 @@ class TierAStateResult(JsonRecord):
     rms_0: float = float("nan")
     """`RMS_free|x_0 - x*|` (cells)."""
     rms_8: float = float("nan")
+    residual_n: dict[int, float] = field(default_factory=dict)
+    """Reference-free measure: the free-corner force residual (N) at the start (key 0) and after K queries."""
+    energy_change: dict[int, float] = field(default_factory=dict)
+    """Reference-free measure: `(E(x_0) - E(x_K)) / |E(x_0)|` per K, the energy removed as a fraction of the start."""
     seconds: float = 0.0
 
 
@@ -502,6 +518,10 @@ class CheckpointSummary(JsonRecord):
     S_own_driver: float | None = None
     driver_split_ok: bool | None = None
     """`|S_other_driver - S| <= R` (design section 4); None when `R` or the split is unknown."""
+    residual_n_8: float | None = None
+    """Class mean of the force residual after 8 queries (N); reference-free sets."""
+    energy_change_8: float | None = None
+    """Class mean of the energy removed by 8 queries as a fraction of the start energy; reference-free sets."""
 
 
 @dataclass
@@ -552,6 +572,10 @@ class TierBSceneResult(JsonRecord):
     """Median over the steps of the step-start residual (N): the set-version check of design section 4."""
     penetration_r_median: float = float("nan")
     pair_count_median: float = float("nan")
+    residual_n_mean: float = float("nan")
+    """Mean over the steps of the step-start residual (N)."""
+    energy_change_median: float = float("nan")
+    """Median over the steps of the energy removed by the step's queries as a fraction of the step-start energy."""
     final_metrics: dict = field(default_factory=dict)
     """`validation.scene_metrics` at the last step."""
     seconds: float = 0.0

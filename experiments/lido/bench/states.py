@@ -40,6 +40,7 @@ from __future__ import annotations
 import dataclasses
 import gc
 import json
+import math
 import os
 import random
 import tempfile
@@ -862,6 +863,26 @@ def _flag_exclusion(meta: StateRecordMeta) -> None:
         meta.excluded, meta.exclusion_reason = False, None
 
 
+def _start_measures(record: StateRecord, grids, aug, step, device, settings: ReferenceSettings) -> None:
+    """Reference-free sets (Anka, 2026-10-12): the force residual (N) and the energy (J) at the start candidate,
+    through `validation.scene_metrics` on the restored batch, written into the record's metadata. A state whose
+    start residual is below `settings.skip_residual_n` has nothing left to solve and is excluded as "settled"."""
+    from ..validation import scene_metrics
+
+    batch = batch_from_record(record, grids, aug, device)
+    try:
+        record.extra["pair_mismatch"] = bool(restore_state(step, batch, record))
+        metrics = scene_metrics(batch)
+    finally:
+        _release(batch)
+        del batch
+    residual = float(metrics["residual_n"])
+    record.meta.residual_start_n = residual
+    record.meta.energy_start_joule = float(metrics["energy_joule"])
+    if not math.isfinite(residual) or residual < float(settings.skip_residual_n):
+        record.meta.excluded, record.meta.exclusion_reason = True, "settled"
+
+
 def _reference_worker(payload: dict) -> list[dict]:
     """Phase 3 on one device: for every slot the first candidate that passes the skip rule gets its reference, the
     final `state_NNNN.pt` and a JSON of its metadata (`STATE_JSON`); when every candidate is skipped the harvest
@@ -898,7 +919,7 @@ def _reference_worker(payload: dict) -> list[dict]:
                         f"slot is (scene {slot['scene_index']}, step {slot['step']}): rebuilt",
                         flush=True,
                     )
-            if references and grids is None:
+            if grids is None:  # the driver's step restores a state for the reference, or for the start measures
                 grids = GridCache(device, getattr(cfg, "context_window", "ring1"))
                 aug = Augmenter(device)
                 step = _restore_step(cfg, device, payload["solver"])
@@ -919,6 +940,7 @@ def _reference_worker(payload: dict) -> list[dict]:
                 record = load_record(raw / name)
                 if not references:
                     chosen = record
+                    _start_measures(record, grids, aug, step, device, settings)
                     break
                 t0 = time.perf_counter()
                 batch = batch_from_record(record, grids, aug, device)
@@ -1148,6 +1170,7 @@ def harvest(
         drivers=infos,
         scenes=[SceneEntry.from_dict(d["entry"]) for d in scene_data],
         states=metas,
+        reference_free=not references,
     )
     manifest.multi_minimum_fraction = multi_minimum_fraction(manifest)
     write_manifest(manifest, out)

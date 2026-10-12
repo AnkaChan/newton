@@ -132,7 +132,7 @@ def _metric_value(state: TierAStateResult, metric: str) -> float | None:
     if metric == "S":
         return state_score(_ratio(state.rho, K))
     if metric == "S_E":
-        return None if state.wall_crossing else state_score(_ratio(state.r, K))
+        return None if (state.wall_crossing or not state.r) else state_score(_ratio(state.r, K))  # no r: reference-free
     if metric == "body":
         median = _body_median(state)
         return None if median is None else state_score(median)
@@ -164,6 +164,12 @@ def group_summary(states: Sequence[TierAStateResult]) -> tuple[float, float, int
     )
 
 
+def _at_headline(values: Mapping[int, float]) -> float:
+    """`values[HEADLINE_K]`, or the value at the largest query count below it (small test sets), else NaN."""
+    keys = [int(k) for k in values if int(k) > 0 and int(k) <= HEADLINE_K]
+    return float(values[max(keys)]) if keys else float("nan")
+
+
 def summarize_pass(
     states: Sequence[TierAStateResult], pass_name: str, *, floors: Mapping[int, float] | None = None
 ) -> CheckpointSummary:
@@ -182,7 +188,7 @@ def summarize_pass(
     classes = [s.size_class for s in headline]
     S, S_E, failed_count, wall_count = group_summary(states)
 
-    if floors is None:
+    if floors is None or not any(f for f in floors.values()):  # reference-free sets have no rho floor
         digits = float("nan")
     else:
         above = [
@@ -211,6 +217,14 @@ def summarize_pass(
         if rows:
             body_class_medians[body_class] = class_mean([m for m, _ in rows], [c for _, c in rows])
 
+    # reference-free measures (2026-10-12): the absolute residual after 8 queries (N) and the energy removed
+    res8 = [(_at_headline(s.residual_n), s.size_class) for s in headline if math.isfinite(_at_headline(s.residual_n))]
+    ec8 = [
+        (_at_headline(s.energy_change), s.size_class) for s in headline if math.isfinite(_at_headline(s.energy_change))
+    ]
+    residual_n_8 = class_mean([v for v, _ in res8], [c for _, c in res8]) if res8 else None
+    energy_change_8 = class_mean([v for v, _ in ec8], [c for _, c in ec8]) if ec8 else None
+
     excluded_count = len(states) - len(headline)
     return CheckpointSummary(
         pass_name=pass_name,
@@ -229,6 +243,8 @@ def summarize_pass(
         regression_fraction=(sum(1 for s in headline if s.regression) / len(headline)) if headline else float("nan"),
         state_count=len(headline),
         scene_count=len({s.scene_index for s in headline}),
+        residual_n_8=residual_n_8,
+        energy_change_8=energy_change_8,
     )
 
 

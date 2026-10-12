@@ -126,11 +126,15 @@ def headline_table(result: BenchmarkResult, manifest: Manifest | None = None) ->
 
         return cell
 
+    reference_free = bool(getattr(manifest, "reference_free", False)) if manifest is not None else False
+    ratio_name = "residual_8 / residual_0" if reference_free else "rho_8"
     row("Rank", lambda ck: str(labels.index(ck.checkpoint.label) + 1))
     row("Eligible", lambda ck: fmt(ck.eligible))
     row(f"G = 10^S ({pass_name}, {PASSES.get(pass_name, pass_name)})", from_summary("G", 4))
-    row("S (log10 rho_8, class mean)", from_summary("S", 4))
+    row(f"S (log10 {ratio_name}, class mean)", from_summary("S", 4))
     row("S 95 % CI (clusters)", lambda ck: _ci_text(getattr(_summary(ck, pass_name), "S_ci", None)))
+    row("Residual after 8 queries, class mean (N)", from_summary("residual_n_8"))
+    row("Energy removed by 8 queries, fraction of the start energy", from_summary("energy_change_8", 4))
     row("Against the leader (S)", lambda ck: _leader_mark(result, ck.checkpoint.label))
     row("Digits above the floor", from_summary("digits_above_floor"))
     row("S_E (log10 r_8, no wall crossings)", from_summary("S_E", 4))
@@ -262,6 +266,8 @@ def tier_b_table(result: BenchmarkResult) -> str:
         "Rest bias mean / max",
         "Momentum drift",
         "Residual median (N)",
+        "Residual mean (N)",
+        "Energy change median",
         "Pair count median",
         "Seconds",
     ]
@@ -279,6 +285,8 @@ def tier_b_table(result: BenchmarkResult) -> str:
         bias = [s.rest_bias_mean for s in b.scenes if s.rest_bias_mean is not None]
         bias_max = [s.rest_bias_max for s in b.scenes if s.rest_bias_max is not None]
         res = [s.residual_n_median for s in b.scenes if math.isfinite(s.residual_n_median)]
+        res_mean = [s.residual_n_mean for s in b.scenes if math.isfinite(s.residual_n_mean)]
+        ec = [s.energy_change_median for s in b.scenes if math.isfinite(s.energy_change_median)]
         pairs = [s.pair_count_median for s in b.scenes if math.isfinite(s.pair_count_median)]
         rows.append(
             [
@@ -293,6 +301,8 @@ def tier_b_table(result: BenchmarkResult) -> str:
                 f"{fmt(sum(bias) / len(bias) if bias else None, 4)} / {fmt(max(bias_max) if bias_max else None, 4)}",
                 fmt(b.momentum_drift, 4),
                 fmt(sum(res) / len(res) if res else None),
+                fmt(sum(res_mean) / len(res_mean) if res_mean else None),
+                fmt(sum(ec) / len(ec) if ec else None, 4),
                 fmt(sum(pairs) / len(pairs) if pairs else None, 0),
                 fmt(b.seconds, 0),
             ]

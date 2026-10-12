@@ -75,6 +75,11 @@ def build_parser() -> argparse.ArgumentParser:
     b.add_argument(
         "--two-start-fraction", type=float, default=None, help="override of the 25 %% second-start subsample"
     )
+    b.add_argument(
+        "--no-reference",
+        action="store_true",
+        help="harvest only, no exact answer: the force residual and the energy change score the states (2026-10-12)",
+    )
 
     r = sub.add_parser("run", help="evaluate checkpoints on a state set, then compare and report")
     r.add_argument("--checkpoints", nargs="+", required=True, metavar="CKPT")
@@ -127,6 +132,7 @@ def cmd_build_states(args: argparse.Namespace) -> int:
         devices=list(args.devices),
         scene_indices=args.scenes,
         two_start_fraction=args.two_start_fraction,
+        references=not args.no_reference,
         **({"set_version": args.set_version} if args.set_version else {}),
     )
     print(f"built {len(manifest.states)} states under {args.out} (set hash {manifest.set_hash})", flush=True)
@@ -240,7 +246,8 @@ def cmd_run(args: argparse.Namespace) -> int:
     if bad:
         print(f"manifest hash check failed on {len(bad)} files ({bad[:5]}...): refusing to score", flush=True)
         return 1
-    if args.skip_drift_guard:
+    reference_free = bool(getattr(manifest, "reference_free", False))
+    if args.skip_drift_guard or reference_free:  # the guard re-checks references; a reference-free set has none
         guard = None
     else:
         guard = drift_guard(args.states, args.devices[0])
@@ -275,6 +282,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         "quick": bool(args.quick),
         "manifest_verified": True,
         "drift_guard_skipped": bool(args.skip_drift_guard),
+        "reference_free": reference_free,
     }
     bench.drift_guard = guard  # None with --skip-drift-guard: the page warns through `drift_guard_skipped`
     bench.wall_seconds = time.perf_counter() - t_start

@@ -355,6 +355,82 @@ def _release(batch) -> None:
         torch.cuda.empty_cache()
 
 
+def evaluate_reference_free(
+    step,
+    batch,
+    record: StateRecord,
+    *,
+    pass_name: str = "A1",
+    K_values: tuple[int, ...] = K_VALUES,
+    restored: bool | None = None,
+) -> TierAStateResult:
+    """One state, one pass, without an exact answer (Anka, 2026-10-12): restore, clear the history for A1, then
+    after every K queries the free-corner force residual in newtons and the energy, through
+    `validation.scene_metrics` on the float32 batch, the same residual the trainer's validation reports. The
+    row's `rho` is the residual after K queries over the start residual (the fraction of the initial error that
+    remains, clipped to `[0, CLIP_MAX]`), so the headline `S`, the bootstrap and the paired tests work unchanged;
+    `residual_n` holds the absolute values (key 0 = start), `energy_change` the energy removed as a fraction of
+    the start energy. `r` stays empty (no `S_E` without a reference), `nu` repeats `rho`."""
+    from ..validation import scene_metrics
+
+    if pass_name not in PASSES:
+        raise ValueError(f"tier A pass must be one of {tuple(PASSES)}, got {pass_name!r}")
+    t0 = time.perf_counter()
+    meta = record.meta
+    mismatch = states.restore_state(step, batch, record) if restored is None else bool(restored)
+    if pass_name == "A1":
+        clear_history(batch)
+    start = scene_metrics(batch)
+    residual_0, E_0 = float(start["residual_n"]), float(start["energy_joule"])
+    wanted = sorted(int(k) for k in K_values)
+    K_max = wanted[-1] if wanted else 0
+    residual_n: dict[int, float] = {0: residual_0}
+    energy_change: dict[int, float] = {}
+    rho: dict[int, float] = {}
+    failed = False
+    E_8 = float("nan")
+    finite = True
+    metrics = start
+    with torch.no_grad():
+        for k in range(1, K_max + 1):
+            if finite:
+                step.commit(batch, step.query(batch))
+                metrics = scene_metrics(batch)
+                finite = bool(metrics.get("finite", True)) and math.isfinite(float(metrics["residual_n"]))
+            if k in wanted:
+                r_k = float(metrics["residual_n"]) if finite else float("nan")
+                E_k = float(metrics["energy_joule"]) if finite else float("nan")
+                residual_n[k] = r_k
+                ratio = r_k / residual_0 if (residual_0 > 0 and math.isfinite(r_k)) else float("nan")
+                rho[k], bad = clip_ratio(ratio, 0.0)
+                failed = failed or bad
+                energy_change[k] = (E_0 - E_k) / abs(E_0) if (E_0 != 0.0 and math.isfinite(E_k)) else float("nan")
+                if k == K_max:
+                    E_8 = E_k
+    return TierAStateResult(
+        index=int(meta.index),
+        scene_index=int(meta.scene_index),
+        size_class=meta.size_class,
+        regime=meta.regime,
+        driver=meta.driver,
+        rho=rho,
+        r={},
+        nu=dict(rho),
+        regression=bool(math.isfinite(E_8) and E_8 > E_0),
+        wall_crossing=False,
+        failed=bool(failed),
+        pair_mismatch=bool(mismatch),
+        excluded=bool(meta.excluded),
+        rho_body=[],
+        body_class=list(meta.body_class),
+        Phi_0=E_0,
+        Phi_8=E_8,
+        residual_n=residual_n,
+        energy_change=energy_change,
+        seconds=time.perf_counter() - t0,
+    )
+
+
 def run_tier_a(
     checkpoint: str | Path,
     set_dir: str | Path,
@@ -393,12 +469,13 @@ def run_tier_a(
     old = physics.DETERMINISTIC
     physics.DETERMINISTIC = True
     deterministic = bool(physics.DETERMINISTIC)  # what the passes ran with, recorded before the restore
+    reference_free = bool(getattr(manifest, "reference_free", False))
     t_start = time.perf_counter()
     try:
         for meta in manifest.states:
             if wanted is not None and int(meta.index) not in wanted:
                 continue
-            if meta.certificate is None:
+            if meta.certificate is None and not reference_free:
                 print(f"tier A: state {meta.index} has no reference, skipped", flush=True)
                 continue
             record = states.load_record(set_dir / meta.file)
@@ -406,19 +483,30 @@ def run_tier_a(
             twin = None
             try:
                 mismatch = states.restore_state(step, batch, record)
-                twin = reference.build_twin(batch)
+                if not reference_free:
+                    twin = reference.build_twin(batch)
                 for k, name in enumerate(passes):
                     t0 = time.perf_counter()
-                    row = evaluate(
-                        step,
-                        batch,
-                        record,
-                        pass_name=name,
-                        settings=settings,
-                        K_values=K_values,
-                        twin=twin,
-                        restored=mismatch if k == 0 else None,  # the first pass reuses the restore above
-                    )
+                    if reference_free:
+                        row = evaluate_reference_free(
+                            step,
+                            batch,
+                            record,
+                            pass_name=name,
+                            K_values=K_values,
+                            restored=mismatch if k == 0 else None,
+                        )
+                    else:
+                        row = evaluate(
+                            step,
+                            batch,
+                            record,
+                            pass_name=name,
+                            settings=settings,
+                            K_values=K_values,
+                            twin=twin,
+                            restored=mismatch if k == 0 else None,  # the first pass reuses the restore above
+                        )
                     rows[name].append(row)
                     seconds[name] += time.perf_counter() - t0
             finally:
@@ -461,6 +549,7 @@ def run_tier_a(
 __all__ = [
     "clear_history",
     "evaluate",
+    "evaluate_reference_free",
     "floor_ratio",
     "load_checkpoint_network",
     "per_body_ratio",
