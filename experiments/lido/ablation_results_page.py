@@ -145,20 +145,22 @@ CONCLUSIONS = """## What the two waves say
    half of the validation rollouts fail in both waves; its low metric values are averages over the easy survivors
    and do not count. In the scaled mode (`scaled`) the residual is about 2 times worse at 60 epochs and 5 times
    worse at 20, and it swings. This is the one firm architectural result.
-2. **No architecture change beats base beyond the noise of this metric.** At 20 epochs a second attention layer
-   looked 10 to 20 % better (`L2ring1`, `L2face`); at 60 epochs `L2face` sits above base (172 against 139 N) and
-   `L2ring1` is about equal. `contact_add` is the lowest complete 60-epoch run (116 N) after being equal to base at
-   20 epochs. The order of the arms changes between the waves and within a run from epoch to epoch, so a gap
-   below about 30 % is noise. The negative results stand: a third layer, the 125-cell window, width 128 or 256,
-   12 attention heads, edge width 48, the energy penalty, and adding the collision vector make no measurable
-   difference, and the 125-cell window and width 256 cost 2 to 7 times more for nothing.
+2. **Depth at the 27-cell window is the one change that may help; everything else is noise.** At 60 epochs the
+   two deeper arms with the 27-cell window end lowest: `L2ring1` 100 N and `L3ring1` 110 N against 139 N for base,
+   20 to 28 % better, and `L2ring1` was also 20 % better at 20 epochs. Two layers at the 7-cell window (`L2face`)
+   did not hold: better at 20 epochs, worse at 60. `contact_add` ends at 116 N after being equal to base at 20
+   epochs. The order of the other arms changes between the waves and from epoch to epoch, so a gap below about
+   30 % is at the edge of what this metric resolves. The negative results stand: the 125-cell window, width 128 or
+   256, 12 attention heads, edge width 48, the energy penalty, and adding the collision vector make no measurable
+   difference, and the 125-cell window and width 256 cost 2 to 7 times more for nothing. A second layer at the
+   27-cell window costs 1.9 times a base update.
 3. **More training helps every arm.** The 60-epoch runs end 20 to 40 % below their 20-epoch twins (base 139
    against 172 N), and the swing between epochs shrinks. The budget matters more than any architecture choice
    tested here.
 
 The validation set is 4 scenes with 128-step rollouts and cannot resolve differences below about 30 %. The
 benchmark scores about 200 states against converged references with confidence intervals and resolves about 0.1
-digits; it decides whether any of `contact_add`, `L2ring1`, `L2face` or `edge48` is really better than base. Its two
+digits; it decides whether `L2ring1`, `L3ring1` or `contact_add` is really better than base. Its two
 open decisions: the energy skip rule of the state set, and the five code fixes of `benchmark_overview_20261009.md`,
 section 11.
 """

@@ -19,6 +19,7 @@ for b in $(git for-each-ref --format='%(refname:short)' refs/remotes/osmo/); do
   run=${b#osmo/}; mkdir -p "$OUT/$run"
   for f in $FILES; do
     path="$b:experiments/lido/docs/osmo_runs/$run/$f"
+    mkdir -p "$OUT/$run"  # another loop may prune directories under $OUT while this runs
     if git cat-file -e "$path" 2>/dev/null; then git show "$path" > "$OUT/$run/$f"
     elif [ "$f" = report.json ] && git cat-file -e "$path.gz" 2>/dev/null; then git show "$path.gz" | gunzip -c > "$OUT/$run/$f"  # long runs publish report.json gzip-compressed (GitHub's 100 MB file limit)
     else rm -f "$OUT/$run/$f"; fi
