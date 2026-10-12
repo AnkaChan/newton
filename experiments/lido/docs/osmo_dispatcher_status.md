@@ -3,6 +3,26 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-12 23:10 UTC: 15-minute pass; nothing changed in the states; all four running padded U-Nets rescued to assets; LIRO reporting
+
+- No new inbox entry (27 newest, handled), no new to-do step. 34 RUNNING, 42 COMPLETED, 27 FAILED,
+  56 FAILED_CANCELED; no state changed since 22:52. Quota: isaac-lab-l40-06 392/440, isaac-lab-l40-07 166/248.
+- Rescue copies of the four running padded U-Nets are on the assets branch, each with latest.pt,
+  best_validation.pt, progress.json, epochs.csv, config and report.json.gz: `migrate/vunet-basic_s73-v9padlarge20-
+  rescue1/` (epoch 12, 210,626 updates at 22:53), `migrate/vunet-attention_s73-v9padlarge20-rescue1/` (epoch 12,
+  212,857), `migrate/vunet-variable_s73-v9padlarge20-rescue1/` (epoch 14, 238,558), `migrate/vunet-attention_s73-
+  v9padsmall20-rescue1/` (epoch 13, 232,615 at 23:00). Two of the four pushes first collided (the four pulls ran
+  in parallel) and were redone one after another. The pods keep training; their branches stay frozen (large
+  attention is the exception: its branch still updates, 213,157 at 22:59, report just under the limit).
+- V9 v8-fusion-grad: epoch 19, still training at 22:58; the end-of-run waiter polls its pod every 4 minutes and
+  pulls the epoch-20 records to `migrate/v8-fusion-grad_s73-v9gradmem20-rescue3/` as soon as they exist.
+- LIRO Stage 1 (inbox 26): nine of ten report; epoch 12-13 of 36 after 50 minutes, losses base 0.511, learned_tr
+  0.573, no_tr 0.510, art_frame 0.584, all_pair 0.715, gn_input 0.451, gn_anchor 0.734, teacher 0.624 (2,303
+  updates - slower, as expected), ik_fk 0.267; reduced_learned has no branch yet. Epoch records carry a
+  selection_metric (gn_anchor 0.184, gn_input 0.195 lowest; ik_fk 2.73, learned_tr 1.54 highest).
+- P01: wave 4 (D1, K1, C1, K2, D1_se) RUNNING, no report yet (start-up). Wave 2/3: C1L epoch 14, D1L family 13-14,
+  D1L_self 12, K arms 12 (counters 107,037-133,379). Diagnostics as in the 23:00 entry.
+
 ## 2026-10-12 23:00 UTC: catch-up pass after a 26-hour stall; inbox 26 (LIRO, 10 jobs) and 27 (P01 wave 4, 5 jobs) done; 20 jobs COMPLETED, 4 padded U-Nets FAILED; fusion results rescued to assets
 
 - Why nothing was written since 20:15 UTC on 2026-10-11: the 20:25 pass read inbox 26 and tried to submit the
@@ -3288,7 +3308,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-12 22:52 UTC.
+States as of 2026-10-12 23:10 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -3336,19 +3356,19 @@ States as of 2026-10-12 22:52 UTC.
 | lido-fusion_joint-vunet-variable-s73-v9small20-20261010-eb75977db-1 | vunet-variable (v9_fusion_small, 8 ch) | 73 | 4 | isaac-lab-l40-06 | FAILED_CANCELED | inbox 17; code eb75977d, scratch init; ran 04:56-08:01 UTC, replaced by inbox 19 (checkpoint resumed) |
 | **inbox 19: padded batching (code 44d502bc9), each resumed from its own V9 checkpoint** | | | | | | |
 | lido-fusion_joint-vunet-basic-s73-v9padlarge20-20261010-44d502bc9-1 | vunet-basic (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | FAILED | inbox 19; resumed from v9unet20 commit a3edff2e (3 epochs, 2542 updates); ran 07:58-09:34 UTC, 8 epochs; CUDA out of memory in the epoch-9 start; last checkpoint (epoch 8, 95,516) at commit 8ae99532b, saved in the scratchpad |
-| lido-fusion_joint-vunet-basic-s73-v9padlarge20-20261010-44d502bc9-2 | vunet-basic (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | RUNNING | resume of the failed job from commit 8ae99532b (same code and campaign); submitted 09:43 UTC |
+| lido-fusion_joint-vunet-basic-s73-v9padlarge20-20261010-44d502bc9-2 | vunet-basic (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | RUNNING | resume of the failed job from commit 8ae99532b (same code and campaign); submitted 09:43 UTC; rescue copy assets migrate/vunet-basic_s73-v9padlarge20-rescue1/ (epoch 12, 23:00 10-12) |
 | lido-fusion_joint-vunet-residual-s73-v9padlarge20-20261010-44d502bc9-1 | vunet-residual (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | FAILED | inbox 19; resumed from v9unet20 commit 52abcd80 (2 epochs, 2251 updates); ran 07:58-02:08 UTC, 7 epochs; CUDA out of memory in the epoch-8 start; last checkpoint (epoch 7 + tick, 74,863) at commit b0c2d3587 on its branch |
 | lido-fusion_joint-vunet-residual-s73-v9padlarge20-20261010-44d502bc9-2 | vunet-residual (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | FAILED | resume of the failed job from commit b0c2d3587 (same code and campaign); submitted 02:29 UTC, resumed and training (verified 03:54); FAILED 15:58 10-12 (second failure, not resubmitted); report pushes rejected before (>100 MB); branch at epoch 11 |
 | lido-fusion_joint-vunet-attention-s73-v9padlarge20-20261010-44d502bc9-1 | vunet-attention (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | FAILED | inbox 19; resumed from v9unet20 commit b9224083 (2 epochs, 2218 updates); ran 07:58-02:16 UTC, 7 epochs; CUDA out of memory in the epoch-8 start; last checkpoint (epoch 7 + tick, 74,830) at commit 70c7fa9ba on its branch |
-| lido-fusion_joint-vunet-attention-s73-v9padlarge20-20261010-44d502bc9-2 | vunet-attention (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | RUNNING | resume of the failed job from commit 70c7fa9ba (same code and campaign); submitted 02:29 UTC, running since 02:31, resumed and training (verified 03:43) |
+| lido-fusion_joint-vunet-attention-s73-v9padlarge20-20261010-44d502bc9-2 | vunet-attention (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | RUNNING | resume of the failed job from commit 70c7fa9ba (same code and campaign); submitted 02:29 UTC, running since 02:31, resumed and training (verified 03:43); rescue copy assets migrate/vunet-attention_s73-v9padlarge20-rescue1/ (epoch 12, 23:00 10-12) |
 | lido-fusion_joint-vunet-variable-s73-v9padlarge20-20261010-44d502bc9-1 | vunet-variable (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | FAILED | inbox 19; resumed from v9unet20 commit 6b3d3df1 (3 epochs, 3270 updates); ran 08:00-06:08 UTC, 8 epochs; CUDA out of memory in the epoch-9 start; last checkpoint (epoch 8 + tick, 96,244) at commit 8f59245fe, saved in the scratchpad |
-| lido-fusion_joint-vunet-variable-s73-v9padlarge20-20261010-44d502bc9-2 | vunet-variable (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | RUNNING | resume of the failed job from commit 8f59245fe (same code and campaign); submitted 06:13 UTC |
+| lido-fusion_joint-vunet-variable-s73-v9padlarge20-20261010-44d502bc9-2 | vunet-variable (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | RUNNING | resume of the failed job from commit 8f59245fe (same code and campaign); submitted 06:13 UTC; rescue copy assets migrate/vunet-variable_s73-v9padlarge20-rescue1/ (epoch 14, 23:00 10-12) |
 | lido-fusion_joint-vunet-basic-s73-v9padsmall20-20261010-44d502bc9-1 | vunet-basic (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | FAILED | inbox 19; resumed from v9small20 commit 7adc9d78 (3 epochs, 3266 updates); ran 08:01-07:57 UTC, 8 epochs; CUDA out of memory in the epoch-9 start; last checkpoint (epoch 8 + tick, 96,240) at commit de238628f, saved in the scratchpad |
 | lido-fusion_joint-vunet-basic-s73-v9padsmall20-20261010-44d502bc9-2 | vunet-basic (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | FAILED | resume of the failed job from commit de238628f (same code and campaign); submitted 08:14 UTC; FAILED 22:15-22:52 10-12 (second failure, not resubmitted); report pushes rejected before (>100 MB); branch at epoch 11 |
 | lido-fusion_joint-vunet-residual-s73-v9padsmall20-20261010-44d502bc9-1 | vunet-residual (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | FAILED | inbox 19; resumed from v9small20 commit 6dac7f75 (3 epochs, 3228 updates); ran 07:59-07:08 UTC, 8 epochs; CUDA out of memory in the epoch-9 start; last checkpoint (epoch 8 + tick, 96,202) at commit 4ed05ad9d, saved in the scratchpad |
 | lido-fusion_joint-vunet-residual-s73-v9padsmall20-20261010-44d502bc9-2 | vunet-residual (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | FAILED | resume of the failed job from commit 4ed05ad9d (same code and campaign); submitted 07:28 UTC; FAILED ~19:33 10-12 (second failure, not resubmitted); report pushes rejected before (>100 MB); branch at epoch 12 |
 | lido-fusion_joint-vunet-attention-s73-v9padsmall20-20261010-44d502bc9-1 | vunet-attention (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | FAILED | inbox 19; resumed from v9small20 commit b426babb (3 epochs, 2542 updates); ran 08:01-07:39 UTC, 8 epochs; CUDA out of memory in the epoch-9 start; last checkpoint (epoch 8, 95,516) at commit d07af0c3e, saved in the scratchpad |
-| lido-fusion_joint-vunet-attention-s73-v9padsmall20-20261010-44d502bc9-2 | vunet-attention (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | RUNNING | resume of the failed job from commit d07af0c3e (same code and campaign); submitted 07:58 UTC |
+| lido-fusion_joint-vunet-attention-s73-v9padsmall20-20261010-44d502bc9-2 | vunet-attention (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | RUNNING | resume of the failed job from commit d07af0c3e (same code and campaign); submitted 07:58 UTC; rescue copy assets migrate/vunet-attention_s73-v9padsmall20-rescue1/ (epoch 13, 23:00 10-12) |
 | lido-fusion_joint-vunet-variable-s73-v9padsmall20-20261010-44d502bc9-1 | vunet-variable (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | FAILED | inbox 19; resumed from v9small20 commit a5c4c53b (3 epochs, 4689 updates); ran 08:01-03:58 UTC, 8 epochs + part of 9; CUDA out of memory in epoch 9; last checkpoint (epoch 8 + tick, 104,408) at commit 4616a4d5e, saved in the scratchpad |
 | lido-fusion_joint-vunet-variable-s73-v9padsmall20-20261010-44d502bc9-2 | vunet-variable (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | FAILED | resume of the failed job from commit 4616a4d5e (same code and campaign); submitted 04:13 UTC, resumed and training (verified 05:28); FAILED 14:57 10-12, SIGTERM (second failure, not resubmitted); report pushes rejected before (>100 MB); branch at epoch 12 |
 | **wave 2 (inbox 18, 60 epochs, config_set ablation_60ep, tag 60ep)** | | | | | | |
