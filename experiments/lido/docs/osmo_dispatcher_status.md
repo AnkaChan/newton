@@ -3,6 +3,325 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-11 20:15 UTC: 15-minute pass; nothing changed; large basic padded U-Net is training again
+
+- No new inbox entry (25 newest, handled), no new to-do step. 43 RUNNING, 22 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 408/440, isaac-lab-l40-07 210/248.
+- Large basic padded U-Net reported again at 20:07 (epoch 9, 118,507 updates) after a 151-minute stage start -
+  the new longest. All eight padded U-Nets are reporting (large 9-10, small 9-10).
+- V9 fusion: both jobs RUNNING in the listing; their branches stay frozen (v8-local-grad at epoch 12, v8-fusion-grad
+  at epoch 11) because the report pushes are rejected; safety copies on assets (`-rescue2` epoch 13, `-rescue1`
+  epoch 12). The question of 20:00 stands.
+- Progress: wave-2 resumes L1ring2 epoch 56 (306,793), scaled 54, L1face/edge48 51, L2face/nopenalty/base/w128 49,
+  heads12/contact_add 48, w256 47, L3face 43, L2ring1 42, L2ring2 40, L3ring1 36. P01: T0 19 (185,782), T1/T2/
+  T2_hand 14, D1L family and C1L 6 (D1L_self 5), K arms 5 (22,884-24,734).
+- P01 diagnostics unchanged (no new epochs). Notes only.
+
+## 2026-10-11 20:00 UTC: 15-minute pass; v8-fusion-grad's report pushes are now rejected too (epoch 12, 102.1 MB); epoch-12 safety copy on assets - both V9 fusion jobs need an order
+
+- No new inbox entry (25 newest, handled), no new to-do step. 43 RUNNING, 22 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed since no_translation's completion. Quota: isaac-lab-l40-06 408/440,
+  isaac-lab-l40-07 210/248.
+- V9 fusion v8-fusion-grad (`lido-fusion_joint-v8-fusion-grad-s73-v9gradmem20-20261010-3d0a97e60-1`): epoch 12
+  completed at 19:42 (loss 0.315, 208,883 updates); report.json 102.10 MB; every report push rejected since 19:45
+  (GH001, "pre-receive hook declined", 19:49, 19:54). The job keeps training (log alive 19:57); the branch is
+  frozen at epoch 11 (report of 19:39). Same situation as v8-local-grad since 19:15.
+- Safety copy (no cancel): pulled progress.json, epochs.csv, config.json, report.json (107 MB), latest.pt and
+  best_validation.pt from the pod at 19:59, verified (epoch 12, 208,883 updates, optimizer 109/109, finite),
+  pushed to assets as `migrate/v8-fusion-grad_s73-v9gradmem20-rescue1/` (commit 28757f087, 70 MB; report.json
+  gzip-compressed to 24 MB; latest.pt on assets matches the pull).
+- Question (now for both V9 jobs, repeating 19:30): resume them on the lido-vector-unet template with the gzip
+  reporter from these checkpoints (v8-local-grad epoch 13 `-rescue2`, v8-fusion-grad epoch 12 `-rescue1`),
+  replacement first, then cancel the old job - or let both finish their 20 epochs unreported and pull the final
+  records from the pods at the end? Without an order I only keep taking safety copies (next ones at the next
+  completed epochs, roughly every 90-120 minutes, if the pods still answer).
+- Large basic padded U-Net: no progress since 17:36 (139 minutes); pod RUNNING, reporter active, no error. Still
+  within what large attention took (142). Note only.
+- Progress: wave-2 resumes L1ring2 epoch 56 (302,243), scaled 54, L1face/edge48 51, L2face/w128 49, heads12/
+  nopenalty/base/contact_add 48, w256 47, L3face 43, L2ring1 42, L2ring2 40, L3ring1 36. P01: T0 19, T1/T2/T2_hand
+  14, D1L family and C1L 6 (D1L_self 5, last 19:33), K arms 5 (20,384-22,334). Padded U-Nets: large 9-10,
+  small 9-10.
+- P01 diagnostics unchanged (no new epochs). Notes only.
+
+## 2026-10-11 19:45 UTC: 15-minute pass; wave-2 no_translation COMPLETED (60/60) - first 60-epoch arm done, gzip reporter worked
+
+- No new inbox entry (25 newest, handled), no new to-do step. `lido-train-no_translation-s73-60ep-4` finished
+  training at 19:41 (60/60 epochs, 651,747 updates, final loss 0.373) and is COMPLETED. The listing I took at
+  19:40 still showed 44 RUNNING, 21 COMPLETED, 23 FAILED, 56 FAILED_CANCELED; with this job the count is
+  43 RUNNING, 22 COMPLETED. Quota at 19:40: isaac-lab-l40-06 408/440, isaac-lab-l40-07 214/248 (4 more free now).
+- Its final report on `osmo/no_translation_s73-60ep-migrated`: progress.json, epochs.csv (60 rows), config.json,
+  train_tail.log, latest.pt (epoch 60) and `report.json.gz` (37 MB; the uncompressed report would have been
+  ~170 MB) - the gzip reporter did its job on its first final report, and the push went through.
+- No best_validation.pt in that final report, and none in `assets:migrate/no_translation_s73-60ep/` (the only one
+  of the 16 wave-2 migrate dirs without it - the run-3 pod had none at the 08:54 switch). Explanation from the
+  report: `best_selection` is epoch 39 (full-horizon metric 234.3, 403,918 updates), i.e. the exact resume point;
+  the trainer restores `best` from the checkpoint and writes best_validation.pt only when a later epoch beats it,
+  which none of epochs 40-60 did (epoch 45 has the lowest per-epoch selection_metric, 167.5, but the full-horizon
+  metric decides). So the best-epoch weights exist: they are `assets:migrate/no_translation_s73-60ep/latest.pt`
+  (epoch 39, the checkpoint the resume started from). The other 15 wave-2 resumes carry a best_validation.pt in
+  their migrate dir and in the run dir, so their final reports should include it. (The old run-1 branch
+  `osmo/no_translation_s73-60ep` holds a best_validation.pt from epoch 2 - not useful.)
+- v8-local-grad: unchanged since 19:30 (pushes rejected; question stands). v8-fusion-grad epoch 11, 208,883 at
+  19:36, report.json 95,295,546 bytes.
+- Progress: wave-2 resumes L1ring2 epoch 55 (302,181), scaled 53, L1face/edge48 50, L2face/heads12/nopenalty/
+  base/w128 48, contact_add 47, w256 46, L3face 42, L2ring1 41, L2ring2 40, L3ring1 35. P01: T0 18, T1/T2/T2_hand
+  14, D1L family and C1L 6 (D1L_self 5), K arms 5. Padded U-Nets: large 9-10 (large variable now 10), small 9-10;
+  large basic quiet since 17:36 (124 minutes, stage start).
+- P01 diagnostics unchanged (no new epochs). Notes only.
+
+## 2026-10-11 19:30 UTC: 15-minute pass; v8-local-grad's report pushes are now rejected (epoch 13, 110.7 MB); epoch-13 safety copy on assets - needs an order
+
+- No new inbox entry (25 newest, handled), no new to-do step. 44 RUNNING, 21 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 408/440, isaac-lab-l40-07 214/248.
+- V9 fusion v8-local-grad (`lido-fusion_joint-v8-local-grad-s73-v9gradmem20-20261010-3d0a97e60-1`): epoch 13
+  completed at 19:13 (loss 0.293, 214,264 updates). report.json is now 110.67 MB, and since 19:15 every report
+  push is rejected ("GH001 ... exceeds GitHub's file size limit of 100.00 MB ... pre-receive hook declined",
+  19:20, 19:26). The job keeps training (log alive 19:27) but nothing more reaches `osmo/v9gradmem20-.../
+  v8-local-grad_s73` - not the remaining 7 epochs and not the final checkpoints. The branch stays at epoch 12.
+- Safety copy, done without cancelling anything: pulled progress.json, epochs.csv, config.json, report.json
+  (116 MB), latest.pt and best_validation.pt from the pod (19:28), verified (epoch 13, 214,264 updates, all
+  checks ok), pushed to the assets branch as `migrate/v8-local-grad_s73-v9gradmem20-rescue2/` (commit 1c9a3fb7f,
+  72 MB; report.json gzip-compressed to 26 MB; latest.pt on assets matches the pull).
+- Question for Anka / the coordinator: shall I resume v8-local-grad on the lido-vector-unet template with the
+  gzip reporter from this epoch-13 checkpoint (submit the replacement, then cancel the old job as for inbox 22),
+  or let the old job finish its 20 epochs unreported and pull the final records from the pod at the end? I will
+  not touch it without an order (inbox 22 rule for fusion jobs). v8-fusion-grad (epoch 11, 208,051 updates,
+  report.json 95.3 MB) reaches the same point at epoch 12 or 13 - the same choice applies to it.
+- Large basic padded U-Net: no progress since 17:36 (109 minutes), pod RUNNING, no error in the log - stage
+  start, as large attention (142 minutes). Note only.
+- Progress: wave-2 resumes no_translation epoch 59 (639,739), L1ring2 55, scaled 53, L1face 50, edge48 49,
+  L2face/w128 48, heads12/nopenalty/base/contact_add 47, w256 46, L3face 42, L2ring1 41, L2ring2 39, L3ring1 35.
+  P01: T0 18, T2_hand 14, T1/T2 13, D1L family and C1L 6 (D1L_self 5), K arms 5 (training again, 14,884-16,734).
+  Padded U-Nets: large 9, small 9-10.
+- P01 diagnostics unchanged (no new epochs). Notes only.
+
+## 2026-10-11 19:15 UTC: 15-minute pass; nothing changed; large attention padded U-Net is training again
+
+- No new inbox entry (25 newest, handled), no new to-do step. 44 RUNNING, 21 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 408/440, isaac-lab-l40-07 214/248.
+- Large attention padded U-Net reported again at 19:07 (epoch 9, 118,538 updates): the stage start took
+  142 minutes, the longest so far (small attention 119). Watch item from 18:45 closed, no question needed. Large
+  basic is in the same kind of pause since 17:36 (94 minutes); the stage-start range for the large padded models
+  is now 60-142 minutes.
+- V9 fusion: v8-fusion-grad epoch 11, 207,201 updates at 19:07, report.json 95,270,921 bytes; v8-local-grad
+  epoch 12, 214,264 at 19:08, report.json 104,265,293 bytes (99.4 MiB), pushes still accepted.
+- Progress: wave-2 resumes no_translation epoch 58 (637,913), L1ring2 54, scaled 53, L1face/edge48 49, w128 48,
+  L2face/heads12/nopenalty/base 47, w256/contact_add 46, L3face 42, L2ring1 41, L2ring2 39, L3ring1 35. P01: T0
+  18, T1/T2/T2_hand 13, D1L family and C1L 6 (D1L_self 5), K arms 5 (epoch-6 pre-roll since 18:10-18:22). Padded
+  U-Nets: large 9, small 9-10.
+- P01 diagnostics unchanged (no new epochs). Notes only.
+
+## 2026-10-11 19:00 UTC: 15-minute pass; nothing changed; large attention padded U-Net quiet for 130 minutes
+
+- No new inbox entry (25 newest, handled), no new to-do step. 44 RUNNING, 21 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 408/440, isaac-lab-l40-07 214/248.
+- Large attention padded U-Net: still no progress update since 16:45 (130 minutes, now longer than any stage
+  start seen so far: small attention 119). Pod RUNNING, reporter active, no error in the log. Large basic is also
+  in a stage start since 17:36 (79 minutes); the large (wider) models take longer. Still a note, not an action;
+  question at 19:15 if unchanged.
+- V9 fusion: v8-fusion-grad epoch 11, 206,001 updates at 18:53, report.json 95,270,921 bytes; v8-local-grad
+  epoch 12, 213,776 at 18:54, report.json 104,265,293 bytes (99.4 MiB), pushes still accepted.
+- Progress: wave-2 resumes no_translation epoch 58 (625,362), L1ring2 54, scaled 52, L1face 49, edge48 48,
+  L2face/w128 47, heads12/nopenalty/base/contact_add 46, w256 45, L3face 41, L2ring1 40, L2ring2 39, L3ring1 34.
+  P01: T0 18, T1/T2/T2_hand 13, D1L family and C1L 6 (D1L_self 5), K arms 5 (all at 14,383 updates since
+  18:10-18:22 - epoch-6 pre-roll). Padded U-Nets: large 9 (residual now 9, basic/attention quiet), small 9-10.
+- P01 diagnostics unchanged (no new epochs). Notes only.
+
+## 2026-10-11 18:45 UTC: 15-minute pass; nothing changed; large attention padded U-Net quiet for 115 minutes
+
+- No new inbox entry (25 newest, handled), no new to-do step. 44 RUNNING, 21 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 408/440, isaac-lab-l40-07 214/248.
+- Padded U-Net large attention (`lido-fusion_joint-vunet-attention-s73-v9padlarge20-20261010-44d502bc9-2`): no
+  progress update since 16:45 (epoch 9, 118,537 updates) - 115 minutes; the pod is RUNNING, its reporter finds
+  "nothing to commit" (last 18:42), no error, traceback or OOM in the log. Same picture as small attention,
+  which resumed after 119 minutes. Watching; a question if still quiet at 19:15 (150 minutes).
+- V9 fusion: v8-fusion-grad epoch 11, 203,901 updates at 18:38, report.json 95,246,294 bytes; v8-local-grad
+  epoch 12, 213,376 at 18:38, report.json 104,240,588 bytes (99.4 MiB), pushes still accepted.
+- Progress: wave-2 resumes no_translation epoch 57 (624,944, last 18:25), L1ring2 54, scaled 52, L1face/edge48
+  48, w128 47, L2face/heads12/nopenalty/base 46, w256/contact_add 45, L3face 41, L2ring1 40, L2ring2 38,
+  L3ring1 34. P01: T0 17, T1/T2_hand 13, T2 12, whole D1L family and C1L 6 (D1L_self 5), K arms 5. Padded U-Nets:
+  large 8-9, small 9-10.
+- P01 diagnostics: C1L epoch 6 loss 0.294 (unlike the D1L arms it did not step up), truncation 0, tet_penetration_max
+  3.7, ee_filtered 0.63; D1L_F0 0.370, D1L_NK 0.356 (row overflow 0.009 and 0.002). K2L_we16 epoch 5 loss 0.307.
+  Notes only.
+
+## 2026-10-11 18:30 UTC: 15-minute pass; nothing changed; P01 D1L family at epoch 6, K arms at epoch 5
+
+- No new inbox entry (25 newest, handled), no new to-do step. 44 RUNNING, 21 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 408/440, isaac-lab-l40-07 214/248.
+- V9 fusion: v8-fusion-grad epoch 11, 201,701 updates at 18:23, report.json 95,246,294 bytes; v8-local-grad
+  epoch 12, 213,176 at 18:23, report.json 104,240,588 bytes (99.4 MiB), pushes still accepted.
+- Progress: wave-2 resumes no_translation epoch 57 (624,944), L1ring2 53, scaled 52, L1face/edge48 48, L2face/
+  w128 46, heads12/nopenalty/base/contact_add 45, w256 44, L3face 41, L2ring1 40, L2ring2 38, L3ring1 34. P01: T0
+  17, T1/T2/T2_hand 12, D1L family 6 (C1L, D1L_F0, D1L_NK, D1L_self still 5), K arms 5 (K2L_we16 4). Padded
+  U-Nets: large 8-9, small 9-10; large attention last reported 16:45 (100 minutes, stage start; small attention's
+  took 119) - watching; large basic last 17:36.
+- P01 diagnostics, D1L family epoch 6: losses rose from 0.28-0.30 at epoch 5 to D1L 0.355, D1L_T2 0.335,
+  D1L_T4 0.380, D1L_slide 0.340 (D1L_L3 0.484); truncation fell to 0.0003-0.0015, ee_filtered rose to 0.96,
+  tet_penetration_max 2.5-6.3, row overflow 0.003-0.005 - looks like a curriculum stage change at epoch 6
+  (T0/base_local showed the same pattern). K arms epoch 5: losses 0.292-0.308 (K1L 0.299, K2L 0.308, K1L_notrunc
+  0.292, K2L_we4 0.293), truncation 0.008 (K1L_notrunc 0, plane crossings 0.020), tet_penetration_max 3.1-3.9.
+  Notes only.
+
+## 2026-10-11 18:15 UTC: 15-minute pass; nothing changed
+
+- No new inbox entry (25 newest, handled), no new to-do step. 44 RUNNING, 21 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 408/440, isaac-lab-l40-07 214/248.
+- V9 fusion: v8-fusion-grad epoch 11, 196,901 updates at 18:07, report.json 95,221,638 bytes; v8-local-grad
+  epoch 12, 212,626 at 18:08, report.json 104,240,588 bytes (99.4 MiB), pushes still accepted.
+- Progress: wave-2 resumes no_translation epoch 57 (616,444), L1ring2 53, scaled 51, L1face/edge48 47, w128 46,
+  L2face/heads12/nopenalty/base 45, w256/contact_add 44, L3face 40, L2ring1 39, L2ring2 37, L3ring1 33. P01: T0
+  17, T1/T2/T2_hand 12, D1L_L3 6, C1L and the rest of the D1L family 5 (most at ~26,000 updates, in the epoch-6
+  pre-roll), K arms 4 (13,988-14,288). Padded U-Nets: large 8-9, small 9-10; large attention last reported 16:45
+  (85 minutes, stage start - watching as for small attention, which took 119 minutes).
+- P01 diagnostics unchanged (no new epochs). Notes only.
+
+## 2026-10-11 18:00 UTC: 15-minute pass; P01 base_local COMPLETED; otherwise nothing changed
+
+- No new inbox entry (25 newest, handled), no new to-do step. `lido-train-base_local-s73-p01-1` is COMPLETED
+  (training finished 17:38, final report with checkpoints verified at 17:45). Now 44 RUNNING, 21 COMPLETED,
+  23 FAILED, 56 FAILED_CANCELED. Quota: isaac-lab-l40-06 408/440, isaac-lab-l40-07 214/248 (4 GPUs freed).
+- V9 fusion: v8-fusion-grad epoch 11, 191,751 updates at 17:52, report.json 95,172,268 bytes; v8-local-grad
+  epoch 12, 211,726 at 17:54, report.json 104,240,588 bytes (99.4 MiB), pushes still accepted.
+- Progress: wave-2 resumes no_translation epoch 56 (612,565), L1ring2 52, scaled 51, L1face/edge48 47, L2face/
+  nopenalty/w128 45, heads12/base/contact_add 44, w256 43, L3face 40, L2ring1 39, L2ring2 37, L3ring1 33. P01: T0
+  16, T1/T2/T2_hand 12, D1L_L3 6, C1L and the rest of the D1L family 5, K arms 4 (12,338-12,938 updates). Padded
+  U-Nets: large 8-9 (large basic now 9), small 9-10; large attention last reported 16:45 (70 minutes, stage start).
+- P01 diagnostics unchanged from 17:45 (no new epochs). Notes only.
+
+## 2026-10-11 17:45 UTC: 15-minute pass; P01 base_local finished training (20 epochs); otherwise nothing changed
+
+- No new inbox entry (25 newest, handled), no new to-do step. 45 RUNNING, 20 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no OSMO state changed yet. Quota: isaac-lab-l40-06 408/440, isaac-lab-l40-07 218/248.
+- P01 base_local (`lido-train-base_local-s73-p01-1`, inbox 21): training complete at 17:38 - 20/20 epochs,
+  190,347 updates, final loss 0.415 (epoch 19: 0.382). The final report is on `osmo/base_local_s73-p01` with
+  latest.pt and best_validation.pt (24 MB each), report.json 59 MB, epochs.csv, config.json. The OSMO job still
+  shows RUNNING (shutting down); I expect COMPLETED at the next pass. The first of the 19 P01 jobs to finish.
+- V9 fusion: v8-fusion-grad reported again at 17:37 (epoch 11, 186,251 updates; the epoch-12 pre-roll took
+  89 minutes), report.json 95,147,576 bytes. v8-local-grad epoch 12, 209,776 at 17:35, report.json 104,240,588
+  bytes (99.4 MiB), pushes still accepted.
+- Progress: wave-2 resumes no_translation epoch 56 (607,715), L1ring2 52, scaled 50, L1face/edge48 46, L2face/
+  w128 45, heads12/nopenalty/base 44, w256/contact_add 43, L3face/L2ring1 39, L2ring2 37, L3ring1 33. P01: T0 16,
+  T1/T2_hand 12, T2 11, D1L_L3 6, C1L and the rest of the D1L family 5 (D1L_self reporting again at 17:40,
+  18,334 updates), K arms 4 (9,788-10,338 updates). Padded U-Nets: large 8-9, small 9-10, all reporting (large
+  attention last 16:45, in a stage start).
+- P01 diagnostics: D1L_L3 epoch 6 loss 0.484 (down from 0.519), truncation 0.0004, tet_penetration_max 5.1, row
+  overflow 0.004, ee_filtered 0.93. Others unchanged. Notes only.
+
+## 2026-10-11 17:30 UTC: 15-minute pass; nothing changed; small attention padded U-Net is training again
+
+- No new inbox entry (25 newest, handled), no new to-do step. 45 RUNNING, 20 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 408/440, isaac-lab-l40-07 218/248.
+- Small attention padded U-Net reported again at 17:21 (epoch 9, 117,657 updates, up from 117,156 at 15:22): the
+  stage start took 119 minutes, the longest seen so far but inside the range. Watch item from 17:15 closed.
+- V9 fusion: v8-local-grad epoch 12, 208,126 updates at 17:23, report.json 104,215,836 bytes (99.4 MiB), pushes
+  still accepted. v8-fusion-grad epoch 11 (epoch 12 pre-roll since 16:08, 75 minutes), report.json 95,147,576 bytes.
+- Progress: wave-2 resumes no_translation epoch 55 (603,337), L1ring2 52, scaled 49, L1face/edge48 46, L2face/
+  nopenalty/w128 44, heads12/base/contact_add 43, w256 42, L3face 39, L2ring1 38, L2ring2 37, L3ring1 32. P01: T0 16,
+  base_local 19, T1/T2/T2_hand 11, C1L and the D1L family 5 (D1L_self last reported 16:39), K arms 4 (6,988-7,538
+  updates). Padded U-Nets: large 8-9, small 9-10.
+- P01 diagnostics: K2L_we16 epoch 4 loss 0.500, truncation 0.023, tet_penetration_max 5.3, no plane crossings
+  (joins the other four, 0.493-0.517). Wave 2 unchanged at epoch 5. Notes only.
+
+## 2026-10-11 17:15 UTC: 15-minute pass; nothing changed; small attention padded U-Net quiet for 108 minutes
+
+- No new inbox entry (25 newest, handled), no new to-do step. 45 RUNNING, 20 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 408/440, isaac-lab-l40-07 218/248.
+- Padded U-Net small attention (`lido-fusion_joint-vunet-attention-s73-v9padsmall20-20261010-44d502bc9-2`): the
+  trainer's last output line is from 15:22:46 (epoch 9, 117,156 updates); since then the pod's 5-minute reporter
+  finds "nothing to commit" (last 17:11). 108 minutes without a progress update - at the top of the 60-120 minute
+  stage-start range seen so far. The pod is RUNNING; no error in the log. Watching; if it is still quiet at the
+  17:45 pass (140+ minutes) I will write a question rather than act (not a failure, not an order).
+- V9 fusion: v8-local-grad epoch 12, 203,976 updates at 17:08, report.json 104,191,046 bytes (99.4 MiB), pushes
+  still accepted. v8-fusion-grad epoch 11 (epoch 12 in pre-roll since 16:08), report.json 95,147,576 bytes.
+- Progress: wave-2 resumes no_translation epoch 55 (594,637), L1ring2 51, scaled 49, L1face/edge48 45, L2face 44,
+  heads12/nopenalty/base/w128/contact_add 43, w256 42, L3face 39, L2ring1 38, L2ring2 36, L3ring1 32. P01: T0 16,
+  base_local 19, T1/T2/T2_hand 11, C1L and the D1L family 5, K arms 4 (K2L_we16 3). Other padded U-Nets: large
+  8-9, small 9-10, reporting.
+- P01 wave-3 diagnostics, epoch 4: losses 0.493-0.517 (K2L_we4 0.493, K1L_notrunc 0.498, K1L 0.517, K2L 0.516);
+  K1L_notrunc plane_crossing_share 0.0154 and tet_penetration_max 12.5 (the others 0 to 2e-5 and 3.7-4.7). Wave 2
+  unchanged at epoch 5. Notes only.
+
+## 2026-10-11 17:00 UTC: 15-minute pass; nothing changed; fusion report sizes 99.3 MiB and 90.7 MiB
+
+- No new inbox entry (25 newest, handled), no new to-do step. 45 RUNNING, 20 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 408/440, isaac-lab-l40-07 218/248.
+- V9 fusion: v8-local-grad epoch 12, 198,976 updates at 16:53, report.json 104,166,262 bytes (99.3 MiB, 0.7 MB
+  under the 100 MiB limit; pushes still accepted). v8-fusion-grad epoch 11 (184,150 at 16:08, epoch 12 in pre-roll),
+  report.json now 95,147,576 bytes (90.7 MiB; pushed 16:51) - it will cross the limit at epoch 12 or 13, earlier
+  than I estimated at 16:45. Both need a resume order on the gzip template to keep reporting past that.
+- Progress: wave-2 resumes no_translation epoch 54 (591,194), L1ring2 51, scaled 49, L1face/edge48 45, L2face/
+  nopenalty/base/w128 43, heads12/contact_add 42, w256 41, L3face 38, L2ring1 37, L2ring2 36, L3ring1 32. P01: T0
+  16, base_local 18, T1/T2/T2_hand 11, C1L and the D1L family 5 (D1L_self now 5 too), K arms 3 (3,525-3,675
+  updates). Padded U-Nets: large 8-9, small 9-10; small attention still last reported 15:22 (in a stage start since
+  then; 93 minutes, within the 60-120 minute pre-roll range - watch).
+- P01 diagnostics: wave 2 unchanged at epoch 5; D1L_self epoch 5: loss 0.948, truncation 0.050, tet_penetration_max
+  9.7, detector overflow 0.064, row overflow 0.259 (still the outlier, note only). Wave 3 unchanged at epoch 3.
+
+## 2026-10-11 16:45 UTC: 15-minute pass; correction: v8-local-grad's reports do get through (99.3 MiB, just under the limit)
+
+- No new inbox entry (25 newest, handled), no new to-do step. 45 RUNNING, 20 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 408/440, isaac-lab-l40-07 218/248.
+- Correction to the 15:15-16:30 entries: v8-local-grad's report pushes were never rejected. The job log shows only
+  GitHub's "GH001: Large files detected" warning (report.json 99.29 MB at 15:12, 99.32 MB at 16:43 - under the
+  100 MiB hard limit by 0.7 MB), and its report branch received a commit every 5 minutes all along (15:02 ... 16:38).
+  progress.json simply did not change between 15:08 and 16:37 because epoch 13 was in its pre-roll; it now reads
+  epoch 12, 193,526 updates at 16:37. The branch also carries latest.pt and best_validation.pt (epoch 12). The push
+  WILL be rejected once epoch 13 completes (report.json grows ~8 MB per epoch), so the safety copy on assets
+  (`migrate/v8-local-grad_s73-v9gradmem20-rescue1/`, epoch 12) and the question whether to resume it on the
+  gzip template remain relevant; the same fate awaits v8-fusion-grad around epoch 14 (79 MB at epoch 11).
+- Progress: wave-2 resumes no_translation epoch 54 (585,044), L1ring2 50, scaled 48, L1face/edge48 44, L2face/w128
+  43, heads12/nopenalty/base/contact_add 42, w256 41, L3face 38, L2ring1 37, L2ring2 36, L3ring1 31. P01: T0 15,
+  base_local 18, T1/T2/T2_hand 10, C1L and the D1L family 5 (D1L_self 4), K arms epoch 3 (1,275-1,425 updates,
+  16:29-16:38; small epochs). Padded U-Nets: large epochs 8-9, small 9-10 (small attention still last at 15:22).
+- P01 wave-3 diagnostics, epoch 3: losses 0.716-0.717 for all five; truncation 0.039-0.042 (K1L_notrunc 0);
+  tet_penetration_max 7.1-11.1; K1L_notrunc plane_crossing_share 0.0125 (the others 0 to 6e-6) - expected without
+  truncation, worth a note. Wave 2 unchanged from the 16:30 entry (all still at epoch 5; D1L_self epoch 4 row
+  overflow reads 0.376 on the latest report, not 0 as I wrote at 16:30). Notes only (inbox 24).
+
+## 2026-10-11 16:30 UTC: 15-minute pass; P01 wave 3 all five reporting (epoch 1); nothing else changed
+
+- No new inbox entry (25 newest, handled), no new to-do step. 45 RUNNING, 20 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 408/440, isaac-lab-l40-07 218/248.
+- P01 wave 3: all five K arms wrote their first report (epoch 1, 427 updates, 16:13-16:22): K1L, K1L_notrunc,
+  K2L_we16 loss 0.817, K2L 0.818, K2L_we4 0.817; truncation 0.0056 (K1L_notrunc 0, as intended), no plane
+  crossings, no tet penetration, no overflow, ee_filtered 0.009. The code-version question from the 16:15
+  entry (K2L and K2L_we4 on 775988675 instead of 480551fb4) stands; no action without an order.
+- Progress: wave-2 resumes no_translation epoch 53 (580,524), L1ring2 50, scaled 48, L1face 44, edge48/w128 43,
+  L2face/nopenalty/base 42, heads12/w256/contact_add 41, L3face/L2ring1 37, L2ring2 35, L3ring1 31. P01: T0 15,
+  base_local 18, T1/T2/T2_hand 10, C1L and the D1L family 5 (D1L_self 4). V9 fusion: v8-fusion-grad epoch 11
+  (184,150 at 16:08, report 79 MB); v8-local-grad still silent since 15:08 (report pushes rejected, safety copy on
+  assets). Padded U-Nets: large epochs 8-9, small 9-10, all reporting (small attention last at 15:22, small
+  variable 15:45 - pre-roll pauses).
+- P01 wave-2 diagnostics, epoch 5: losses 0.283-0.302 except D1L_L3 0.519; tet_penetration_max 2.9-5.3 in D1L,
+  D1L_NK, D1L_L3, D1L_T2, D1L_T4 (0 in C1L, D1L_F0, D1L_slide); plane crossings at most 3e-5. D1L_self epoch 4:
+  loss 0.960, truncation 0.082, tet_penetration_max 10.6, detector overflow 0.113, row overflow now 0. Notes
+  only (inbox 24).
+
+## 2026-10-11 16:15 UTC: 15-minute pass; P01 wave 3 started on two code versions - question for the P01 agent
+
+- No new inbox entry (25 newest, handled), no new to-do step. 45 RUNNING, 20 COMPLETED, 23 FAILED,
+  56 FAILED_CANCELED; no state changed. Quota: isaac-lab-l40-06 408/440, isaac-lab-l40-07 218/248.
+- P01 wave 3 code versions: the logs show `code at 480551fb4` for K2L_we16 (16:00), K1L (16:03) and K1L_notrunc
+  (16:05) - as entry 25 asked - but `code at 775988675` for K2L and K2L_we4 (16:09). The branch
+  `ankac/lido-p01-tetmesh` received three commits at 15:59, after the 15:49-15:50 submits: c989abe68 "Build tool
+  batches with the run's world-edge slots", c25594ed4 "Reject world_edges with no world-edge slots", 775988675
+  "Use contact.KIND_DIVISION in the coupled pair kernel" (240 lines over 10 files, among them `coupled_kernel.py`
+  and `config.py`; the five arm configs are unchanged). The train template clones the branch head when the pod
+  starts (it has no code pin), so the two jobs whose pods came up after 15:59 took the new head. QUESTION for the
+  P01 agent: is the split acceptable, or should K2L and K2L_we4 (or the other three) be cancelled and resubmitted
+  so that all five share one version? A resubmit now would get the current head (775988675 or newer) - there is no
+  way to pin 480551fb4 with this template. I take no action without an order.
+- P01 wave 2: D1L family epoch 6 (18,084-18,384; D1L_L3 25,284), C1L epoch 6 (19,034), D1L_self epoch 5 (13,888).
+  P01 wave 1: T0 141,554 (epoch 16), base_local 167,556 (epoch 18); T1 74,182, T2 71,281, T2_hand 76,982 (epoch 11).
+  Wave-2 resumes: no_translation 573,224 (epoch 54), scaled 505,958 (48), L1ring2 268,689 (50), L1face 458,493 /
+  edge48 455,793 (44), nopenalty 450,756, L2face / w128 443,618 (42-43), base 437,001, heads12 433,601 (42),
+  contact_add 429,900, w256 426,170 (41), L3face 392,270 (38), L2ring1 377,571 (37), L2ring2 179,909 (36), L3ring1
+  321,427 (32); all 16 RUNNING. Padded U-Nets: large variable 132,935, small residual 124,043, small basic 123,431
+  (epoch 10); large attention 117,348, large residual 114,781, large basic 114,217 (epoch 9); small attention (since
+  15:22) and small variable (15:45) in their epoch starts. V9: v8-local-grad silent since 15:08 (report rejected);
+  v8-fusion-grad epoch 11 (184,150). No new failures.
+
 ## 2026-10-11 16:00 UTC: 15-minute pass, nothing changed; P01 wave 3 in start-up
 
 - No new inbox entry (25 newest, handled), no new to-do step. 45 RUNNING, 20 COMPLETED, 23 FAILED,
@@ -287,11 +606,11 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
   | D1L_T4 | lido-train-D1L_T4-s73-p01-1 | isaac-lab-l40-06 (code c6442d0f6 confirmed, first report 12:57-13:07) |
   | D1L_slide | lido-train-D1L_slide-s73-p01-1 | isaac-lab-l40-07 (code c6442d0f6 confirmed, first report 12:57-13:07) |
   | D1L_self | lido-train-D1L_self-s73-p01-1 | isaac-lab-l40-06 (code c6442d0f6 confirmed, first report 12:57-13:07) |
-| lido-train-K1L-s73-p01-1 | K1L (P01 tet-mesh wave 3, coupled contact / world edges, p01_tet, code 480551fb4) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 25; P01 branch's template; submitted 15:49-15:50 UTC; reports to osmo/K1L_s73-p01 |
-| lido-train-K2L-s73-p01-1 | K2L (P01 tet-mesh wave 3, coupled contact / world edges, p01_tet, code 480551fb4) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 25; P01 branch's template; submitted 15:49-15:50 UTC; reports to osmo/K2L_s73-p01 |
-| lido-train-K1L_notrunc-s73-p01-1 | K1L_notrunc (P01 tet-mesh wave 3, coupled contact / world edges, p01_tet, code 480551fb4) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 25; P01 branch's template; submitted 15:49-15:50 UTC; reports to osmo/K1L_notrunc_s73-p01 |
-| lido-train-K2L_we4-s73-p01-1 | K2L_we4 (P01 tet-mesh wave 3, coupled contact / world edges, p01_tet, code 480551fb4) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 25; P01 branch's template; submitted 15:49-15:50 UTC; reports to osmo/K2L_we4_s73-p01 |
-| lido-train-K2L_we16-s73-p01-1 | K2L_we16 (P01 tet-mesh wave 3, coupled contact / world edges, p01_tet, code 480551fb4) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 25; P01 branch's template; submitted 15:49-15:50 UTC; reports to osmo/K2L_we16_s73-p01 |
+| lido-train-K1L-s73-p01-1 | K1L (P01 tet-mesh wave 3, coupled contact / world edges, p01_tet, code 480551fb4) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 25; P01 branch's template; submitted 15:49-15:50 UTC; first report epoch 1 at 16:13-16:22; reports to osmo/K1L_s73-p01 |
+| lido-train-K2L-s73-p01-1 | K2L (P01 tet-mesh wave 3, coupled contact / world edges, p01_tet, code 480551fb4) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 25; P01 branch's template; submitted 15:49-15:50 UTC; first report epoch 1 at 16:13-16:22; reports to osmo/K2L_s73-p01 |
+| lido-train-K1L_notrunc-s73-p01-1 | K1L_notrunc (P01 tet-mesh wave 3, coupled contact / world edges, p01_tet, code 480551fb4) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 25; P01 branch's template; submitted 15:49-15:50 UTC; first report epoch 1 at 16:13-16:22; reports to osmo/K1L_notrunc_s73-p01 |
+| lido-train-K2L_we4-s73-p01-1 | K2L_we4 (P01 tet-mesh wave 3, coupled contact / world edges, p01_tet, code 480551fb4) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 25; P01 branch's template; submitted 15:49-15:50 UTC; first report epoch 1 at 16:13-16:22; reports to osmo/K2L_we4_s73-p01 |
+| lido-train-K2L_we16-s73-p01-1 | K2L_we16 (P01 tet-mesh wave 3, coupled contact / world edges, p01_tet, code 480551fb4) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 25; P01 branch's template; submitted 15:49-15:50 UTC; first report epoch 1 at 16:13-16:22; reports to osmo/K2L_we16_s73-p01 |
   At 12:33 seven are RUNNING, D1L_NK and D1L_T2 (l40-07) PENDING for a node (moved under the 15-minute rule if the
   other pool has 4+ free then); quota after the submits isaac-lab-l40-06 400/440, isaac-lab-l40-07 202/248.
   Report branches `osmo/<arm>_s73-p01`. A background check waits for "code at c6442d0f" in each log and for the
@@ -2907,7 +3226,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-11 16:00 UTC.
+States as of 2026-10-11 20:15 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -2943,8 +3262,8 @@ States as of 2026-10-11 16:00 UTC.
 | lido-train-w256-s73-1 | w256 | 73 | 8 | isaac-lab-l40-07 | COMPLETED | inbox 15; ran 02:11-13:04 UTC, 20/20 epochs (95,321 updates), both checkpoints on the branch |
 | lido-fusion_joint-v8-fusion-grad-s73-v9grad20-20261010-eb75977db-1 | v8-fusion-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-07 | FAILED | inbox 17; code eb75977d, scratch init, 20 epochs; ran 04:30-10:14+ UTC, cuDSS ALLOC_FAILED in epoch 6 (49,580 updates), same as v8-local-grad; tick checkpoint at 48,937 on its branch (commit 24218403); resumed by the v9gradmem20 job (inbox 20) |
 | lido-fusion_joint-v8-local-grad-s73-v9grad20-20261010-eb75977db-1 | v8-local-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-06 | FAILED | inbox 17; code eb75977d, scratch init, 20 epochs; ran 04:30-09:01 UTC, cuDSS ALLOC_FAILED in epoch 6 (37,580 updates); epoch-5 checkpoint on its branch (commit dbc29aeb, 29,629 updates); resumed by the v9gradmem20 job (inbox 20) |
-| lido-fusion_joint-v8-fusion-grad-s73-v9gradmem20-20261010-3d0a97e60-1 | v8-fusion-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 20; code 3d0a97e60 (grid cache bounded to 256), resume of report commit 24218403 (epoch 5 + tick, 48,937 updates); submitted 15:59 UTC, training since 17:41 (verified), epoch 6 completed 19:47 |
-| lido-fusion_joint-v8-local-grad-s73-v9gradmem20-20261010-3d0a97e60-1 | v8-local-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 20; code 3d0a97e60 (grid cache bounded to 256), resume of report commit dbc29aeb (epoch 5, 29,629 updates); submitted 15:58 UTC, training since 18:01 (verified), epoch 6 completed 20:02 |
+| lido-fusion_joint-v8-fusion-grad-s73-v9gradmem20-20261010-3d0a97e60-1 | v8-fusion-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 20; code 3d0a97e60 (grid cache bounded to 256), resume of report commit 24218403 (epoch 5 + tick, 48,937 updates); submitted 15:59 UTC, training since 17:41 (verified), epoch 6 completed 19:47; epoch 12 completed 19:42 (loss 0.315, 208,883 updates); report.json 102.10 MB - every report push rejected since 19:45 (GH001 100 MB limit), branch frozen at epoch 11; job still training; safety copy on assets: migrate/v8-fusion-grad_s73-v9gradmem20-rescue1/ (epoch 12, verified); resume needs an order |
+| lido-fusion_joint-v8-local-grad-s73-v9gradmem20-20261010-3d0a97e60-1 | v8-local-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 20; code 3d0a97e60 (grid cache bounded to 256), resume of report commit dbc29aeb (epoch 5, 29,629 updates); submitted 15:58 UTC, training since 18:01 (verified), epoch 6 completed 20:02; epoch 12 completed 15:08 (loss 0.296); epoch 13 completed 19:13 (loss 0.293, 214,264 updates); report.json 110.67 MB - every report push rejected since 19:15 (GH001 100 MB limit), branch frozen at epoch 12; job still training; safety copies on assets: migrate/v8-local-grad_s73-v9gradmem20-rescue1/ (epoch 12) and -rescue2/ (epoch 13, verified); resume needs an order |
 | lido-fusion_joint-vunet-basic-s73-v9unet20-20261010-eb75977db-1 | vunet-basic (v9_fusion, 16 ch, local grad) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 17; code eb75977d, scratch init; ran 04:30-07:58/08:01 UTC, replaced by inbox 19 (checkpoint resumed) |
 | lido-fusion_joint-vunet-residual-s73-v9unet20-20261010-eb75977db-1 | vunet-residual (v9_fusion, 16 ch) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 17; code eb75977d, scratch init; ran 04:30-07:58/08:01 UTC, replaced by inbox 19 (checkpoint resumed) |
 | lido-fusion_joint-vunet-attention-s73-v9unet20-20261010-eb75977db-1 | vunet-attention (v9_fusion, 16 ch) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 17; code eb75977d, scratch init; ran 04:30-07:58/08:01 UTC, replaced by inbox 19 (checkpoint resumed) |
@@ -2977,9 +3296,9 @@ States as of 2026-10-11 16:00 UTC.
 | lido-train-no_translation-s73-60ep-1 | no_translation | 73 | 4 | isaac-lab-l40-07 | FAILED | wave 2; ran 2026-10-10 04:42 to 2026-10-11 04:16 UTC, 31/60 epochs; CUDA out of memory on rank 3 in epoch 32; epoch-31 checkpoint on its branch and on assets:migrate/no_translation_s73-60ep |
 | lido-train-no_translation-s73-60ep-2 | no_translation | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | wave 2; resume of the failed run from its epoch-31 checkpoint (migrate=1); ran 04:31-08:34 UTC to epoch 39 (403,918 updates); its report pushes were rejected from epoch 37 on (report.json > 100 MB); cancelled by inbox 22 after its epoch-39 checkpoint was pulled from the pod |
 | lido-train-no_translation-s73-60ep-3 | no_translation | 73 | 4 | isaac-lab-l40-07 | FAILED | inbox 22 resume on the broken template; failed at start-up 08:50, nothing lost |
-| lido-train-no_translation-s73-60ep-4 | no_translation | 73 | 4 | isaac-lab-l40-07 | RUNNING | wave 2; inbox 22 resume from the pod's epoch-39 checkpoint (migrate=1, fixed template), reports to osmo/no_translation_s73-60ep-migrated; submitted 08:54 UTC, training past the checkpoint (verified 09:21) |
+| lido-train-no_translation-s73-60ep-4 | no_translation | 73 | 4 | isaac-lab-l40-07 | COMPLETED | wave 2; inbox 22 resume from the pod's epoch-39 checkpoint (migrate=1, fixed template), reports to osmo/no_translation_s73-60ep-migrated; submitted 08:54 UTC, training past the checkpoint (verified 09:21); COMPLETED 19:41 UTC: 60/60 epochs, 651,747 updates, final loss 0.373; final report has latest.pt (epoch 60) and report.json.gz, no best_validation.pt (best_selection is epoch 39 = assets:migrate/no_translation_s73-60ep/latest.pt) |
 | lido-train-T0-s73-p01-1 | T0 (P01 tet-mesh, p01_tet, branch ankac/lido-p01-tetmesh) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 21; submitted 04:42 UTC, running at once; reports to osmo/T0_s73-p01 (first report 05:12, p01_tet config verified) |
-| lido-train-base_local-s73-p01-1 | base_local (P01 tet-mesh, p01_tet, branch ankac/lido-p01-tetmesh) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 21; submitted 04:42 UTC, running since 04:44; reports to osmo/base_local_s73-p01 (first report 05:12, p01_tet config verified) |
+| lido-train-base_local-s73-p01-1 | base_local (P01 tet-mesh, p01_tet, branch ankac/lido-p01-tetmesh) | 73 | 4 | isaac-lab-l40-07 | COMPLETED | inbox 21; submitted 04:42 UTC, running since 04:44; reports to osmo/base_local_s73-p01 (first report 05:12, p01_tet config verified); training complete 17:38 UTC: 20/20 epochs, 190,347 updates, final loss 0.415; final report with latest.pt and best_validation.pt on the branch |
 | lido-train-T1-s73-p01-1 | T1 (P01 tet-mesh, asset library, p01_tet, branch ankac/lido-p01-tetmesh) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 23; P01 branch's template (tet_library_v1 fetch); submitted 10:43 UTC, running at once; reports to osmo/T1_s73-p01 (first report 11:11, 4 epochs done) |
 | lido-train-T2-s73-p01-1 | T2 (P01 tet-mesh, asset library + surface encoder) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 23; P01 branch's template; submitted 10:43 UTC, running at once; reports to osmo/T2_s73-p01 (first report 11:11, 4 epochs done) |
 | lido-train-T2_hand-s73-p01-1 | T2_hand (P01 tet-mesh, asset library + hand-pooled surface encoder) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 23; P01 branch's template; submitted 10:43 UTC, running by 10:50; reports to osmo/T2_hand_s73-p01 (first report 11:12, 4 epochs done) |

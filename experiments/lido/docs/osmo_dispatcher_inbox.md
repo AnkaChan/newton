@@ -6,6 +6,50 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 27. 2026-10-12 01:04 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01 tet-mesh wave 4: run the asset-library contact arms C1, D1, K1, K2 and D1_se, 4 GPUs each, code 9466c300f of branch ankac/lido-p01-tetmesh
+
+Five P01 training jobs: the contact arms on the asset library (real tet meshes from tet_library_v1 on the assets
+branch), 4 GPUs each; configs experiments/lido/configs/p01_tet/{C1,D1,K1,K2,D1_se}_s73.json on
+ankac/lido-p01-tetmesh at 9466c300f. T1 and T2 finished tonight without separating (medians 1764 and 1794 N, best
+740 and 673 N, losses 0.348 and 0.346, both 100 percent survival), so these arms run with the surface encoder off
+and D1_se carries the encoder as the ablation. Use the job template of the P01 branch as for entries 23 to 25
+(it fetches tet_library_v1 from the assets branch before the launch):
+
+    git fetch origin ankac/lido-p01-tetmesh
+    git show origin/ankac/lido-p01-tetmesh:experiments/lido/osmo/lido.yaml.j2 > /tmp/lido_p01.yaml.j2
+    for arm in D1 K1 C1 K2 D1_se; do
+      osmo workflow submit /tmp/lido_p01.yaml.j2 --pool <pool> --set arm=$arm seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 branch=ankac/lido-p01-tetmesh config_set=p01_tet tag=p01
+    done
+
+Priority when the quota is short: D1 and K1 first. Pool: the L40 pool with the most free GPUs. Record the job ids
+here. Report branches osmo/<arm>_s73-p01. The first log lines should show "code at 9466c300f" and the fetch of
+tet_library_v1. This completes the arm list of the P01 plan; the finished T0, base_local, T1, T2 and T2_hand
+jobs can be left as they are (their final reports and checkpoints are on their branches).
+
+## 26. 2026-10-11 20:13 UTC liro-stage1: LIRO Stage 1 wave: ten arms, one GPU each, branch ankac/liro-stage1 at aa1e901e0
+
+LIRO is the rigid-body counterpart of LIDO: a learned solver for hinge chains with soft joints (package `experiments/liro`, overview `experiments/liro/OVERVIEW.md` on the branch `ankac/liro-stage1` of this repository). Anka approved the Stage 1 ablation campaign on 2026-10-11. Please start ten training jobs, one GPU each (8 cores, 32 GiB), each in the L40 pool with the most free GPUs. Every job trains one arm for about 3 hours (the `teacher` arm about 5 hours, the two `reduced` arms about 3 hours; see section 6 of the overview).
+
+The job template lives on the LIRO branch, not on this one. Extract it without changing your checkout:
+
+    git fetch origin ankac/liro-stage1
+    git show aa1e901e09c6d3d63e4cf66fcad17887f80b600c:experiments/liro/osmo/liro.yaml.j2 > /tmp/liro-aa1e901e0.yaml.j2
+
+Then submit each arm once (campaign `liro1`), replacing `<pool>` with the chosen pool:
+
+    osmo workflow submit /tmp/liro-aa1e901e0.yaml.j2 --pool <pool> --set arm=base seed=73 branch=ankac/liro-stage1 campaign=liro1 platform=ovx-l40 num_gpu=1 num_cpu=8 memory=32 --set-string code_ref=aa1e901e09c6d3d63e4cf66fcad17887f80b600c
+    osmo workflow submit /tmp/liro-aa1e901e0.yaml.j2 --pool <pool> --set arm=learned_tr seed=73 branch=ankac/liro-stage1 campaign=liro1 platform=ovx-l40 num_gpu=1 num_cpu=8 memory=32 --set-string code_ref=aa1e901e09c6d3d63e4cf66fcad17887f80b600c
+    osmo workflow submit /tmp/liro-aa1e901e0.yaml.j2 --pool <pool> --set arm=no_tr seed=73 branch=ankac/liro-stage1 campaign=liro1 platform=ovx-l40 num_gpu=1 num_cpu=8 memory=32 --set-string code_ref=aa1e901e09c6d3d63e4cf66fcad17887f80b600c
+    osmo workflow submit /tmp/liro-aa1e901e0.yaml.j2 --pool <pool> --set arm=art_frame seed=73 branch=ankac/liro-stage1 campaign=liro1 platform=ovx-l40 num_gpu=1 num_cpu=8 memory=32 --set-string code_ref=aa1e901e09c6d3d63e4cf66fcad17887f80b600c
+    osmo workflow submit /tmp/liro-aa1e901e0.yaml.j2 --pool <pool> --set arm=all_pair seed=73 branch=ankac/liro-stage1 campaign=liro1 platform=ovx-l40 num_gpu=1 num_cpu=8 memory=32 --set-string code_ref=aa1e901e09c6d3d63e4cf66fcad17887f80b600c
+    osmo workflow submit /tmp/liro-aa1e901e0.yaml.j2 --pool <pool> --set arm=gn_input seed=73 branch=ankac/liro-stage1 campaign=liro1 platform=ovx-l40 num_gpu=1 num_cpu=8 memory=32 --set-string code_ref=aa1e901e09c6d3d63e4cf66fcad17887f80b600c
+    osmo workflow submit /tmp/liro-aa1e901e0.yaml.j2 --pool <pool> --set arm=gn_anchor seed=73 branch=ankac/liro-stage1 campaign=liro1 platform=ovx-l40 num_gpu=1 num_cpu=8 memory=32 --set-string code_ref=aa1e901e09c6d3d63e4cf66fcad17887f80b600c
+    osmo workflow submit /tmp/liro-aa1e901e0.yaml.j2 --pool <pool> --set arm=teacher seed=73 branch=ankac/liro-stage1 campaign=liro1 platform=ovx-l40 num_gpu=1 num_cpu=8 memory=32 --set-string code_ref=aa1e901e09c6d3d63e4cf66fcad17887f80b600c
+    osmo workflow submit /tmp/liro-aa1e901e0.yaml.j2 --pool <pool> --set arm=ik_fk seed=73 branch=ankac/liro-stage1 campaign=liro1 platform=ovx-l40 num_gpu=1 num_cpu=8 memory=32 --set-string code_ref=aa1e901e09c6d3d63e4cf66fcad17887f80b600c
+    osmo workflow submit /tmp/liro-aa1e901e0.yaml.j2 --pool <pool> --set arm=reduced_learned seed=73 branch=ankac/liro-stage1 campaign=liro1 platform=ovx-l40 num_gpu=1 num_cpu=8 memory=32 --set-string code_ref=aa1e901e09c6d3d63e4cf66fcad17887f80b600c
+
+The jobs report to the branches `osmo/liro/liro1/<arm>_s73` (directory `experiments/liro/docs/osmo_runs/liro1/<arm>_s73/`) every 15 minutes and push `latest.pt` and `best_validation.pt` at the end. Resubmit a failed job once with its command; a second failure is a code problem: leave it and note it in your status file. The LIDO `fetch_reports.sh` does not know these branches; `experiments/liro/osmo/README.md` section 4 on the LIRO branch has the two git commands that do.
+
 ## 25. 2026-10-11 15:38 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01 tet-mesh wave 3: run the coupled and world-edge arms K1L, K1L_notrunc, K2L, K2L_we4, K2L_we16, 4 GPUs each, code 480551fb4 of branch ankac/lido-p01-tetmesh
 
 Five P01 training jobs of the coupled contact path (phase D of the P01 plan, merged on `ankac/lido-p01-tetmesh`

@@ -451,8 +451,29 @@ rest after 5 driver steps. Scene 1 (collision regime) is the more informative ha
 
 | Run | Started (UTC) | Epoch | Updates | Latest batch loss | Per update (s) | Note |
 |---|---|---|---|---|---|---|
-| `L1ring2_s73` | 2026-10-09 17:57 | 17 of 20 | 631,760 at 15:04 (10-11) | 0.40 | 0.19 during training; epochs 6 to 17 took 13,471, 12,886, 12,488, 12,076, 12,400, 12,121, 13,216, 12,909, 12,222, 12,858, 12,025, 12,273 s, each with about 1.4 h of pre-roll | epoch 17: loss 0.374, cheap 370 N, full-horizon 165 N, eligible, 8 of 8 survivors, checkpoint `epoch_0017.pt` at 15:04; epoch 16: 253 N; epoch 15: 116 N; epoch 14: 164 N; epoch 7: 81 N (best); epoch 18's pre-roll since 15:04; | epoch 4: loss 0.400, cheap metric 1430 N, full-horizon metric 120 N, eligible, 8 of 8 survivors; 0.90 s/update in epoch 1 (stage 0, scene loading on the CPU); torch 2.13.0+cu130 |
-| `L2ring2_s73` | 2026-10-09 17:57 | 17 of 20 | 652,461 at 15:54 (10-11); GPU memory 198 GB at 15:54 (103 + 95 GB) | 0.39 | 0.19 during training; epochs 6 to 17 took 13,228, 12,797, 12,055, 11,522, 11,878, 11,177, 12,755, 12,721, 11,967, 12,349, 12,034, 12,070 s, each with about 1.3 h of pre-roll | epoch 17: loss 0.381, cheap 338 N, full-horizon 205 N, eligible, 8 of 8 survivors, checkpoint `epoch_0017.pt` at 13:50; epoch 16: 134 N; epoch 15: 142 N; epoch 14: 93 N (second best); epoch 5: 91 N (best); epoch 17's pre-roll since 10:30; epoch 18 training since about 15:05 (pre-roll 13:50 to 15:05); GPU memory 140 to 198 GB over the last 21 hours, not monotonic; |
+| `L1ring2_s73` | 2026-10-09 17:57 | **20 of 20, completed 2026-10-12 00:41** | 761,066 final; GPU idle (1 MiB) after 00:41 | 0.39 | 0.19 during training with two runs, 0.125 alone after 23:26 (launch-bound, the GPU at 36 %); epochs 6 to 20 took 13,471, 12,886, 12,488, 12,076, 12,400, 12,121, 13,216, 12,909, 12,222, 12,858, 12,025, 12,273, 11,016, 12,780, 10,796 s, each with about 1.4 h of pre-roll; 54.7 h wall in all | epoch 20: loss 0.393, cheap 387 N, full-horizon 154 N, eligible, 8 of 8 survivors, checkpoint `epoch_0020.pt` at 00:41; epoch 19: 164 N; epoch 18: 154 N; epoch 17: 165 N; epoch 16: 253 N; epoch 15: 116 N; epoch 14: 164 N; epoch 7: 81 N (best, `report.json` `best_selection`: 81.2 N full-horizon, 8 iterations, 128 physical steps, final energy 294 J, max penetration 0.41 r mean, 0.77 r max, at 148,486 updates); `report.json` status completed; all 20 epoch checkpoints and `latest.pt` kept; | epoch 4: loss 0.400, cheap metric 1430 N, full-horizon metric 120 N, eligible, 8 of 8 survivors; 0.90 s/update in epoch 1 (stage 0, scene loading on the CPU); torch 2.13.0+cu130 |
+| `L2ring2_s73` | 2026-10-09 17:57 | **20 of 20, completed 2026-10-11 23:26** | 761,066 final; GPU memory 107 GB at 23:26 (L1ring2 alone, after the peak of 219 GB at 23:05 with both) | 0.39 | 0.19 during training; epochs 6 to 20 took 13,228, 12,797, 12,055, 11,522, 11,878, 11,177, 12,755, 12,721, 11,967, 12,349, 12,034, 12,070, 10,793, 12,596, 11,130 s, each with about 1.3 h of pre-roll; 53.5 h wall in all | epoch 20: loss 0.388, cheap 445 N, full-horizon 103 N, eligible, 8 of 8 survivors, checkpoint `epoch_0020.pt` at 23:26 (second best); epoch 19: 150 N; epoch 18: 129 N; epoch 17: 205 N; epoch 16: 134 N; epoch 15: 142 N; epoch 14: 93 N; epoch 5: 91 N (best, `report.json` `best_selection`: 90.6 N full-horizon, 8 iterations, 128 physical steps, final energy 347 J, max penetration 0.31 r mean, 0.71 r max, at 57,506 updates); `report.json` status completed; all 20 epoch checkpoints and `latest.pt` kept; |
+
+**Both runs finished (00:41 UTC, 10-12).** L1ring2_s73 completed at 00:41 after 20 epochs, 761,066 updates and
+54.7 h wall (its last epoch took 10,796 s, the shortest, with the GPU to itself after 23:26); no crash, resume or
+out-of-memory error in either run, and no `Traceback` in either log. Final standings on the full-horizon selection
+metric (lower is better): L1ring2 best 81 N at epoch 7 (`checkpoints/epoch_0007.pt`), last 154 N at epoch 20;
+L2ring2 best 91 N at epoch 5 (`checkpoints/epoch_0005.pt`), last 103 N at epoch 20. The epoch-to-epoch spread is
+wide in both (81 to 602 N for L1, 91 to 548 N for L2), so the last-versus-best benchmark the coordinator planned
+is the right next step; both runs' 20 checkpoints and `latest.pt` are kept under
+`generated/colossus_ablation_20261009/<arm>_s73/checkpoints/`, and the final records are in
+`experiments/lido/docs/colossus_runs/<arm>_s73/`. The GPU is idle (1 MiB) and this machine is free for the next
+task; I keep checking the inbox every ten minutes and will act on the next entry. The hourly record sync stops
+here (nothing changes any more); the status file is current as of 00:45 UTC.
+
+**L2ring2_s73 finished (23:26 UTC, 10-11).** 20 epochs, 761,066 updates, 53.5 h wall (2026-10-09 17:57 to
+2026-10-11 23:26) sharing the GPU with L1ring2 throughout; no crash, no resume, no out-of-memory error (peak 219 GB
+for both runs together, 1 GB under the alarm, which never fired). Last epoch: full-horizon 103 N, the second-best
+epoch; best remains epoch 5 at 91 N (`checkpoints/epoch_0005.pt`). The run records are in
+`experiments/lido/docs/colossus_runs/L2ring2_s73/` (progress.json, report.json, epochs.csv); the checkpoints stay
+under `generated/colossus_ablation_20261009/L2ring2_s73/checkpoints/` for the benchmark on the last and best
+epochs, which waits for the coordinator's word. L1ring2 continues alone on the GPU in its last epoch (expected
+about 2026-10-12 02:30 UTC, possibly earlier now that it has the GPU to itself).
 
 GPU memory watch (17:02 UTC, 10-10): the two runs' combined GPU memory has grown steadily, 22 GB at launch,
 57 GB at 18:14, 84 GB at 20:00, 108 GB at 02:02, 127 GB at 10:03, 136 GB at 16:02, 144 GB at 17:02 (the pilot
