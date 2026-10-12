@@ -450,20 +450,19 @@ def run_tier_a(
     is given. Returns the checkpoint info, the pass results by name and the manifest. States without a reference
     are skipped with a message."""
     from ..augment import Augmenter
-    from ..config import TrainConfig
     from ..grid import GridCache
 
     set_dir = Path(set_dir)
     manifest = states.load_manifest(set_dir)
     settings = settings or manifest.reference_settings
-    cfg = TrainConfig.from_dict(manifest.config)
     device = torch.device(device)
     for name in passes:
         if name not in PASSES:
             raise ValueError(f"tier A pass must be one of {tuple(PASSES)}, got {name!r}")
     wanted = None if state_indices is None else {int(i) for i in state_indices}
-    _net, _cfg, step, info = load_checkpoint_network(checkpoint, device, translation=translation, solver=solver)
-    grids, aug = GridCache(device, getattr(cfg, "context_window", "ring1")), Augmenter(device)
+    _net, ck_cfg, step, info = load_checkpoint_network(checkpoint, device, translation=translation, solver=solver)
+    # the neighbourhood is the checkpoint's own (ring1, ring2 or face arms), not the set's harvest config
+    grids, aug = GridCache(device, getattr(ck_cfg, "context_window", "ring1")), Augmenter(device)
     rows: dict[str, list[TierAStateResult]] = {name: [] for name in passes}
     seconds: dict[str, float] = dict.fromkeys(passes, 0.0)
     old = physics.DETERMINISTIC

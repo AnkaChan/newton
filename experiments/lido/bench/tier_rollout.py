@@ -267,8 +267,9 @@ def run_tier_b(
     if scene_indices is not None:
         indices = [int(i) for i in scene_indices if scene_sets.scene_class(int(i)) in classes]
     t_start = time.perf_counter()
-    _net, _dcfg, step, info = load_checkpoint_network(checkpoint, device, translation=translation, solver=solver)
-    grids, aug = GridCache(device, getattr(cfg, "context_window", "ring1")), Augmenter(device)
+    _net, ck_cfg, step, info = load_checkpoint_network(checkpoint, device, translation=translation, solver=solver)
+    # the neighbourhood is the checkpoint's own (ring1, ring2 or face arms), not the scene config's
+    grids, aug = GridCache(device, getattr(ck_cfg, "context_window", "ring1")), Augmenter(device)
     drift_index = momentum_scene_index(indices) if momentum else None
     scenes: list[TierBSceneResult] = []
     drift = None
