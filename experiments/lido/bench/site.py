@@ -252,9 +252,25 @@ def tier_a_table(result: BenchmarkResult, pass_name: str) -> str:
     return table_html(headers, rows, caption=f"Tier A, pass {pass_name} ({PASSES.get(pass_name, pass_name)})")
 
 
+def ranked_tier_b(result: BenchmarkResult) -> list[str]:
+    """The tier B order (2026-10-12): the checkpoints with rollouts by survivors (more first), then by the mean
+    over their scenes of the step-mean residual (less first), ties in tier A order; checkpoints without rollouts
+    follow in tier A order. Tier A and tier B are summarised separately, so each table ranks by its own numbers."""
+    tier_a = _ranked(result)
+    with_rollout = [label for label in tier_a if result.checkpoints[label].rollout is not None]
+
+    def key(label: str):
+        b = result.checkpoints[label].rollout
+        res = [s.residual_n_mean for s in b.scenes if math.isfinite(s.residual_n_mean)]
+        return (-int(b.survivors), sum(res) / len(res) if res else float("inf"), tier_a.index(label))
+
+    return sorted(with_rollout, key=key) + [label for label in tier_a if label not in with_rollout]
+
+
 def tier_b_table(result: BenchmarkResult) -> str:
     """Compact tier B table: survivors, failure kinds and steps, penetration, inverted cells, edge ratios, rest bias."""
     headers = [
+        "Rank",
         "Checkpoint",
         "Survivors",
         "Failures (scene: kind at step)",
@@ -272,11 +288,11 @@ def tier_b_table(result: BenchmarkResult) -> str:
         "Seconds",
     ]
     rows = []
-    for label in _ranked(result):
+    for rank, label in enumerate(ranked_tier_b(result), start=1):
         ck = result.checkpoints[label]
         b = ck.rollout
         if b is None:
-            rows.append([label] + ["not run"] + [MISSING] * (len(headers) - 2))
+            rows.append([str(rank), label] + ["not run"] + [MISSING] * (len(headers) - 3))
             continue
         failures = [f"{s.scene_index}: {s.failure_kind} at {s.failure_step}" for s in b.scenes if not s.survived]
         pen = [s.penetration_max_r for s in b.scenes]
@@ -290,6 +306,7 @@ def tier_b_table(result: BenchmarkResult) -> str:
         pairs = [s.pair_count_median for s in b.scenes if math.isfinite(s.pair_count_median)]
         rows.append(
             [
+                str(rank),
                 label,
                 f"{b.survivors} / {len(b.scenes)}",
                 "; ".join(failures) or "none",
@@ -307,7 +324,7 @@ def tier_b_table(result: BenchmarkResult) -> str:
                 fmt(b.seconds, 0),
             ]
         )
-    return table_html(headers, rows, caption="Tier B rollouts")
+    return table_html(headers, rows, caption="Tier B rollouts (ranked by survivors, then the residual mean)")
 
 
 def speed_table(result: BenchmarkResult) -> str:

@@ -162,6 +162,46 @@ class TestReferenceFree(unittest.TestCase):
             self.assertIn(kind, S.FAILURE_KINDS)
         self.assertIn("settled", S.EXCLUSION_REASONS)
 
+    def test_tier_b_ranking(self):
+        """Tier B ranks by its own numbers: survivors first, then the mean of the step-mean residual; checkpoints
+        without rollouts last. Tier A's order only breaks ties."""
+
+        def scene(i: int, survived: bool, res_mean: float) -> S.TierBSceneResult:
+            return S.TierBSceneResult(
+                scene_index=i,
+                size_class="8k",
+                regime="training",
+                steps=300,
+                survived=survived,
+                residual_n_mean=res_mean,
+            )
+
+        def ck(label: str, scenes=None) -> S.CheckpointResult:
+            roll = None
+            if scenes is not None:
+                roll = S.TierBResult(
+                    steps=300,
+                    queries_per_step=8,
+                    translation="run",
+                    scenes=scenes,
+                    survivors=sum(s.survived for s in scenes),
+                )
+            return S.CheckpointResult(checkpoint=S.CheckpointInfo(label=label, path=label), passes={}, rollout=roll)
+
+        result = S.BenchmarkResult(
+            ranking=["a", "b", "c", "d"],
+            checkpoints={
+                "a": ck("a", [scene(0, True, 50.0), scene(1, False, 10.0)]),  # one survivor
+                "b": ck("b", [scene(0, True, 30.0), scene(1, True, 40.0)]),  # two survivors, mean 35 N
+                "c": ck("c", [scene(0, True, 20.0), scene(1, True, 20.0)]),  # two survivors, mean 20 N: first
+                "d": ck("d"),  # no rollout: last
+            },
+        )
+        self.assertEqual(site.ranked_tier_b(result), ["c", "b", "a", "d"])
+        html = site.tier_b_table(result)
+        self.assertIn("ranked by survivors", html)
+        self.assertLess(html.index(">c<"), html.index(">b<"))
+
 
 if __name__ == "__main__":
     unittest.main()
