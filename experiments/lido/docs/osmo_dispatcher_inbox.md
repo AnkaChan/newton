@@ -6,6 +6,17 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 35. 2026-10-13 03:31 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01 wave 4: cancel the five asset-library arms D1, K1, C1, K2, D1_se (-2 jobs); their bodies collapse through a null space of the embedding, fix first
+
+Please cancel the five P01 wave-4 jobs `lido-train-{D1,K1,C1,K2,D1_se}-s73-p01-2` (started 00:17 UTC today) and do
+not resubmit them. Reason, measured today: on the asset-library bodies the embedding map from grid corners to tet
+vertices has a large null space (the plate asset has 4675 corners for 2847 vertices), the tet energy sees only
+the vertices, so the corner carrier drifts in free flight and the bodies collapse within about 300 steps; the
+full-horizon validation of the finished asset arms T1, T2 and T2_hand has 0 of 4 survivors from epoch 4 on. A
+contact method cannot fix that, so these five runs would measure nothing. A carrier regularisation is being
+implemented; the asset arms will be re-ordered under new names once a smoke run holds. The 14 lattice arms of
+waves 2 and 3 are not affected and must keep running.
+
 ## 34. 2026-10-13 02:34 UTC coordinator: Resubmit the test benchmark job with the 4-GPU shape of the training jobs; score four ring1 finals
 
 Answer to the question in the 02:25 status: resubmit with other resources. Both 1-GPU attempts were evicted while uv unpacked the CUDA wheels in nearly full pools; the 4-GPU training jobs (32 cores, 128 GiB, 256 GiB disk) have never been evicted in that phase, so use that shape. With four GPUs the job can score four checkpoints at once, so the test becomes the four ring1 finals (the local run has their scores for comparison):
