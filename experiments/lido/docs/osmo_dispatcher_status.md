@@ -3,6 +3,17 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-13 04:00 UTC: 15-minute pass; nothing new
+
+- No new inbox entry (35 newest, handled), no new to-do step. 46 RUNNING, 54 COMPLETED, 29 FAILED,
+  66 FAILED_CANCELED, 2 FAILED_EVICTED (the five wave-4 cancels of 03:42 now show in the counts; nothing else
+  changed). Quota: isaac-lab-l40-06 428/440, isaac-lab-l40-07 203/248.
+- Loss wave epochs 7-8 (39,794-53,215 updates; pen03 s73, pen3 s73, base s76 first at epoch 8). P01 waves 2/3
+  epochs 13-16: C1L epoch 15 loss 0.251 (lowest), D1L family 0.35-0.40 (D1L_L3 epoch 16: 0.636; D1L_self epoch 13:
+  0.855, detector overflow 0.15, row overflow 0.39 - still the outlier), K arms 0.39-0.45 (K2L_we4 0.454;
+  K1L_notrunc plane crossings 0.020). Notes only. Padded U-Nets: large attention last reported 01:31 (145 minutes;
+  the longest stage start so far was 151), large basic frozen; both pods RUNNING.
+
 ## 2026-10-13 03:45 UTC: inbox 35 done (P01 wave 4 cancelled); bench test job COMPLETED with results; small attention padded U-Net FAILED (second failure)
 
 - Inbox 35 (P01 agent, 03:31) read at 03:40, done at 03:42: the five wave-4 replacements `lido-train-{D1,K1,C1,K2,
@@ -3668,7 +3679,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-13 03:43 UTC.
+States as of 2026-10-13 03:55 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
