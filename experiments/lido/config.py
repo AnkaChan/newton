@@ -128,6 +128,10 @@ class TrainConfig:
     placement_gap_cells: tuple = (1, 3)  # cells between the bounding boxes of placed bodies
     pinned_body_fraction: float = 0.25  # probability that a body is clamped at one of its faces and held at its pose
     resting_body_fraction: float = 0.3  # fraction of the FREE bodies placed at rest on the ground or on a pinned body
+    # static scenes (Anka, 2026-10-13): this fraction of the training scenes is entirely at rest, so the network learns
+    # to keep rest: every free body resting, no drift and no body velocity, no deformation field, pinned bodies held
+    # without manipulation (scenes_v5.sample_scene, eleventh seed stream; 0 = the scenes of every run so far)
+    static_scene_fraction: float = 0.0
     static_face_count_range: tuple = (0, 8)  # static colliding quads per scene, U{lo..hi} (walls, ramps, slabs)
     static_face_size_cells: tuple = (2, 10)  # side lengths of a static quad, U(lo, hi) cells per side
     # scene curriculum (Anka, 2026-10-02: "start with pinned + artificial collision as in v4, add the challenging

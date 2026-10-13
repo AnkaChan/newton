@@ -299,6 +299,39 @@ class TestSampleScene(unittest.TestCase):
         self.assertTrue(all(b.pinned for b in every.bodies))
         self.assertFalse(any(b.resting for b in every.bodies))  # only free bodies rest
 
+    def test_static_scenes(self):
+        """`static_scene_fraction` 1 (Anka, 2026-10-13): every scene is at rest: no drift, no body velocity, no
+        deformation or velocity field, every free body resting, every pinned body held; `placement["static_scene"]`
+        records it. The fraction 0 keeps the scenes of the earlier configs (eleventh seed stream), and a fraction
+        between gives a mix."""
+        static_cfg = dataclasses.replace(CFG, static_scene_fraction=1.0)
+        for seed in range(4):
+            sc = S.sample_scene(MASTER, seed, static_cfg)
+            self.assertTrue(sc.placement.get("static_scene", False))
+            self.assertEqual(tuple(sc.drift), (0.0, 0.0, 0.0))
+            self.assertGreater(len(sc.bodies), 3)
+            for b in sc.bodies:
+                self.assertEqual(tuple(b.velocity), (0.0, 0.0, 0.0))
+                self.assertEqual((b.perturbation_scale, b.strength, b.velocity_dt), (0.0, 0.0, 0.0))
+                if b.pinned:
+                    self.assertEqual(b.manipulation["kind"], "held")
+                else:
+                    self.assertTrue(b.resting)
+        plain = S.sample_scene(MASTER, 0, CFG)
+        self.assertNotIn("static_scene", plain.placement)
+        self.assertGreater(sum(abs(v) for v in plain.drift), 0.0)
+        half = dataclasses.replace(CFG, static_scene_fraction=0.5)
+        flags = [S.sample_scene(MASTER, seed, half).placement.get("static_scene", False) for seed in range(30)]
+        self.assertTrue(0.2 < sum(flags) / len(flags) < 0.8, flags)
+        # a non-static scene of the mixed config is the plain scene: the other streams are untouched
+        for seed in range(30):
+            if not flags[seed]:
+                self.assertEqual(
+                    dataclasses.asdict(S.sample_scene(MASTER, seed, half)),
+                    dataclasses.asdict(S.sample_scene(MASTER, seed, CFG)),
+                )
+                break
+
     def test_resting_bodies(self):
         h = CFG.cell_size
         scenes = [S.sample_scene(MASTER, seed, CFG) for seed in range(20)]

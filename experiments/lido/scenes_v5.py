@@ -51,6 +51,12 @@ tilted box rises past the resting body's edge). The grown-bounding-box rule stil
 that is not its support; against the inflated boxes of its supports a separating-axis test verifies that the boxes do
 not intersect (`boxes_overlap`).
 
+Static scenes (Anka, 2026-10-13; eleventh seed stream): with probability `cfg.static_scene_fraction` a scene is
+entirely at rest, so the network learns to keep rest over long sequences: drift speed 0 (so every body velocity
+is 0), no deformation or velocity field (perturbation_scale, strength, velocity_dt = 0), every free body resting
+and every pinned body held without manipulation; `placement["static_scene"]` (True, else absent) records it. Every other stream
+draws as before, so the scenes of a config with the fraction 0 are unchanged.
+
 Static faces (Anka, 2026-10-02; sixth seed stream): `static_face_count` in U{cfg.static_face_count_range} planar
 quads per scene (walls, ramps, slabs) as fixed contact partners: side lengths U(cfg.static_face_size_cells) cells,
 a uniform random unit normal (normalised standard normal) and an in-plane rotation U(0, 2 pi), the centre uniform
@@ -884,9 +890,13 @@ def sample_scene(
         rng_beams,
         rng_pin_specs,
         rng_manip,
+        rng_static,
     ) = (
-        np.random.default_rng(s) for s in ss.spawn(10)
+        np.random.default_rng(s) for s in ss.spawn(11)
     )  # child k of a SeedSequence is the same however many are spawned
+    # static scene (Anka, 2026-10-13; eleventh stream): the whole scene at rest, so the network learns to keep rest.
+    # Every other stream draws exactly as before, so a non-static scene is unchanged by this option.
+    static = float(rng_static.random()) < float(getattr(cfg, "static_scene_fraction", 0.0))
     beam_fraction, beam_sides, beam_pin = _beam_settings(cfg)
     pin_weights, manipulation_weights = _pin_settings(cfg)
     h, dt = float(cfg.cell_size), float(cfg.time_step)
@@ -898,6 +908,8 @@ def sample_scene(
     direction[1] *= DRIFT_VERTICAL_SCALE
     direction = _unit(direction)
     speed = float(rng_scene.uniform(*cfg.drift_speed_range))
+    if static:
+        speed = 0.0  # drawn as always, then zeroed: no drift and (below) no body velocity noise
     drift = speed * direction
     kappa_drawn = _log_uniform(rng_scene, *cfg.contact_kappa_range)
     beta = float(rng_scene.uniform(*cfg.contact_beta_range))
@@ -947,6 +959,8 @@ def sample_scene(
         strength = float(rng_bodies.uniform(*cfg.strength_range))
         velocity_dt = float(rng_bodies.uniform(*cfg.velocity_dt_range))
         noise = float(rng_bodies.uniform(0.0, speed)) * _unit(rng_bodies.normal(size=3))
+        if static:
+            perturbation_scale, strength, velocity_dt = 0.0, 0.0, 0.0  # no deformation or velocity field at rest
         seed = int(rng_bodies.integers(0, 2**63 - 1))
         drawn.append(
             {
@@ -988,6 +1002,8 @@ def sample_scene(
         up = pinning.hanging_face(spec) if manip["kind"] == "hanging" else None
         if manip["kind"] == "hanging" and up is None:
             manip = {"kind": "held"}  # a points pin has no face to turn upward: held instead
+        if static:
+            manip, up = {"kind": "held"}, None  # a static scene holds its pinned bodies still
         if not pinned:
             spec, manip, up = None, None, None
         pins.append("none" if spec is None else FACE_PINS[int(spec["face"])] if spec["mode"] == "face" else "spec")
@@ -998,7 +1014,7 @@ def sample_scene(
     resting = []
     for pin in pins:
         u, face, yaw = float(rng_rest.random()), int(rng_rest.integers(0, 6)), float(rng_rest.uniform(0.0, 2 * math.pi))
-        rest = pin == "none" and u < float(mix.resting_fraction)
+        rest = pin == "none" and (static or u < float(mix.resting_fraction))  # a static scene rests every free body
         resting.append(rest)
         if rest:
             quats[-len(pins) + len(resting) - 1] = face_down_quaternion(face, yaw)
@@ -1024,6 +1040,8 @@ def sample_scene(
         half_sides=half_sides,
         clearance=clearance,
     )
+    if static:
+        placement["static_scene"] = True  # absent for every other scene, so their records are unchanged
     # static faces after every body (own stream): rejected against the bodies' boxes grown by at least one cell
     grown = np.maximum(FACE_GROWTH_CELLS * h, clearance)[:, None]
     centres_np = np.asarray(centres, dtype=float)
