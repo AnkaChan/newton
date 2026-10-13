@@ -250,5 +250,6 @@
   "context_window": "ring1",
   "contact_fusion": "add",
   "gradient_input": "local",
-  "static_scene_fraction": 0.1
+  "static_scene_fraction": 0.1,
+  "translation_cells": "all"
 }

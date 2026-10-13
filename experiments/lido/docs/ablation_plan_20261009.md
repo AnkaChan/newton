@@ -311,8 +311,14 @@ training runs of the best combination with 2 and 3 layers, and then for three ch
   no body velocity, no deformation field, every free body resting, pinned bodies held), so the network learns to
   keep rest; `L2combo_nostatic` is the control without them.
 
+**Restart of 2026-10-13 (Anka):** the learned translation of v7 and v8 read only the contact cells' embeddings, a
+design detail never put to her ("the global translation is related to the global inertia and stiffness; we should
+read all the tokens"). The nine runs were stopped after 8 to 15 hours; `L2combo_s73-combo` stays running as the
+selective-token reference, and all nine arms restart with `translation_cells` "all" (every cell's embedding feeds
+the head) under the tag `comboall`, report branches `osmo/<arm>_s<seed>-comboall`, the same follow-up rule.
+
 The combination: `context_window` ring1, `num_layers` 2 or 3, `contact_fusion` "add", the absolute translation
-module, width 192, 6 heads, edge width 24 (the base sizes), the current loss (the loss ablation decides the loss
+module reading all cells (`translation_cells` "all"), width 192, 6 heads, edge width 24 (the base sizes), the current loss (the loss ablation decides the loss
 later), `gradient_input` "local" (Anka: much cheaper than the fusion gradient). Arms `L2combo`, `L3combo`,
 `L2combo_nostatic`, seeds 73, 75, 76 (nine jobs; L3combo on 8 GPUs, the others on 4). Config set
 `experiments/lido/configs/ablation_combo/`, tag `combo`, report branches `osmo/<arm>_s<seed>-combo`, cooldown
