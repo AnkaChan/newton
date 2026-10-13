@@ -3,6 +3,31 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-13 01:15 UTC: 15-minute pass; five more LIRO arms COMPLETED; large variable padded U-Net FAILED (second failure, not resubmitted); loss wave reporting
+
+- No new inbox entry (33 newest, handled), no new to-do step. 57 RUNNING, 49 COMPLETED, 28 FAILED,
+  61 FAILED_CANCELED. Quota: isaac-lab-l40-06 436/440, isaac-lab-l40-07 232/248.
+- LIRO: base, art_frame, all_pair, gn_input, gn_anchor COMPLETED (36/36 epochs, 51,243 updates each; final
+  reports with latest.pt and best_validation.pt). Final loss / best epoch (selection metric): base 0.280 / 36
+  (0.034), art_frame 0.218 / 36 (0.015), all_pair 0.277 / 35 (0.037), gn_input 0.234 / 29 (0.027), gn_anchor
+  0.301 / 32 (0.055); earlier learned_tr 28 (0.106), no_tr 31 (0.068). Still running: ik_fk epoch 33, reduced_learned
+  31, teacher 25.
+- `lido-fusion_joint-vunet-variable-s73-v9padlarge20-20261010-44d502bc9-2` FAILED between 00:55 and 01:10 - the
+  second failure of this run (first: OOM at epoch 9 on 10-11), so it is not resubmitted. The log window I could
+  fetch ends at 00:38 and shows only the rejected report pushes (report.json above 100 MB since 10-12); the trainer's
+  own failure line is outside the window. Its branch holds epoch 11; my rescue copy
+  `assets:migrate/vunet-variable_s73-v9padlarge20-rescue1/` holds epoch 14 (238,558 updates, 22:52 on 10-12).
+  Five of the eight padded U-Nets have now failed twice; the open question (resume on the gzip template or drop)
+  covers all five.
+- Loss wave: 15 of 30 report (epoch 4, ~5,000 updates, 00:57-01:03) - all nine seed-73 jobs plus pen03/penlinear/
+  change/floor10 s75 and base/floor01 s76, i.e. the ones in isaac-lab-l40-07. The 15 in isaac-lab-l40-06 (base/
+  pen3/scalefloor/floor01/cellweight s75, pen03/penlinear/change/floor10 s76, pen0 s73/s76) and the four l40-07 pen0/
+  s76 stragglers have no branch yet at 55 minutes - watching; a check of their logs next pass if still silent.
+- P01 wave-4 replacements all report now (D1, K1, K2 epoch 2 at 00:56-00:57, C1 epoch 2, D1_se epoch 3 at 01:10,
+  3,575 updates) - past the point where the `-1` jobs hung (305 updates into epoch 2). P01 waves 2/3: epochs 12-15.
+  Bench test job RUNNING (12 minutes; no result branch yet). Large attention padded U-Net 215,307 at 01:08;
+  v8-fusion-grad epoch 19 (waiter polling, 01:10).
+
 ## 2026-10-13 01:00 UTC: inbox 33 done (benchmark test job); first two LIRO arms COMPLETED
 
 - Inbox 33 (coordinator, 00:51) read at 00:55, done at 00:58: `lido-bench-bench-s0-1`, 1 GPU, isaac-lab-l40-07
@@ -787,13 +812,13 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 | lido-train-K1L_notrunc-s73-p01-1 | K1L_notrunc (P01 tet-mesh wave 3, coupled contact / world edges, p01_tet, code 480551fb4) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 25; P01 branch's template; submitted 15:49-15:50 UTC; first report epoch 1 at 16:13-16:22; reports to osmo/K1L_notrunc_s73-p01 |
 | lido-train-K2L_we4-s73-p01-1 | K2L_we4 (P01 tet-mesh wave 3, coupled contact / world edges, p01_tet, code 480551fb4) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 25; P01 branch's template; submitted 15:49-15:50 UTC; first report epoch 1 at 16:13-16:22; reports to osmo/K2L_we4_s73-p01 |
 | lido-train-K2L_we16-s73-p01-1 | K2L_we16 (P01 tet-mesh wave 3, coupled contact / world edges, p01_tet, code 480551fb4) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 25; P01 branch's template; submitted 15:49-15:50 UTC; first report epoch 1 at 16:13-16:22; reports to osmo/K2L_we16_s73-p01 |
-| liro-train-base-s73-liro1-1 | base (LIRO Stage 1, campaign liro1, code aa1e901e0) | 73 | 1 | isaac-lab-l40-07 | RUNNING | inbox 26; submitted 22:05-22:12 UTC 10-12; reports to osmo/liro/liro1/base_s73 |
+| liro-train-base-s73-liro1-1 | base (LIRO Stage 1, campaign liro1, code aa1e901e0) | 73 | 1 | isaac-lab-l40-07 | COMPLETED | inbox 26; submitted 22:05-22:12 UTC 10-12; reports to osmo/liro/liro1/base_s73; COMPLETED ~01:00 UTC 10-13: 36/36 epochs, final loss 0.280, best epoch 36 (metric 0.034); final report with both checkpoints |
 | liro-train-learned_tr-s73-liro1-1 | learned_tr (LIRO Stage 1, campaign liro1, code aa1e901e0) | 73 | 1 | isaac-lab-l40-07 | COMPLETED | inbox 26; submitted 22:05-22:12 UTC 10-12; reports to osmo/liro/liro1/learned_tr_s73; COMPLETED ~00:50 UTC 10-13: 36/36 epochs, 51,243 updates, final loss 0.324, best epoch 28 (metric 0.106); final report with both checkpoints |
 | liro-train-no_tr-s73-liro1-1 | no_tr (LIRO Stage 1, campaign liro1, code aa1e901e0) | 73 | 1 | isaac-lab-l40-07 | COMPLETED | inbox 26; submitted 22:05-22:12 UTC 10-12; reports to osmo/liro/liro1/no_tr_s73; COMPLETED ~00:50 UTC 10-13: 36/36 epochs, 51,243 updates, final loss 0.275, best epoch 31 (metric 0.068); final report with both checkpoints |
-| liro-train-art_frame-s73-liro1-1 | art_frame (LIRO Stage 1, campaign liro1, code aa1e901e0) | 73 | 1 | isaac-lab-l40-07 | RUNNING | inbox 26; submitted 22:05-22:12 UTC 10-12; reports to osmo/liro/liro1/art_frame_s73 |
-| liro-train-all_pair-s73-liro1-1 | all_pair (LIRO Stage 1, campaign liro1, code aa1e901e0) | 73 | 1 | isaac-lab-l40-07 | RUNNING | inbox 26; submitted 22:05-22:12 UTC 10-12; reports to osmo/liro/liro1/all_pair_s73 |
-| liro-train-gn_input-s73-liro1-1 | gn_input (LIRO Stage 1, campaign liro1, code aa1e901e0) | 73 | 1 | isaac-lab-l40-07 | RUNNING | inbox 26; submitted 22:05-22:12 UTC 10-12; reports to osmo/liro/liro1/gn_input_s73 |
-| liro-train-gn_anchor-s73-liro1-1 | gn_anchor (LIRO Stage 1, campaign liro1, code aa1e901e0) | 73 | 1 | isaac-lab-l40-07 | RUNNING | inbox 26; submitted 22:05-22:12 UTC 10-12; reports to osmo/liro/liro1/gn_anchor_s73 |
+| liro-train-art_frame-s73-liro1-1 | art_frame (LIRO Stage 1, campaign liro1, code aa1e901e0) | 73 | 1 | isaac-lab-l40-07 | COMPLETED | inbox 26; submitted 22:05-22:12 UTC 10-12; reports to osmo/liro/liro1/art_frame_s73; COMPLETED ~01:00 UTC 10-13: 36/36 epochs, final loss 0.218, best epoch 36 (metric 0.015); final report with both checkpoints |
+| liro-train-all_pair-s73-liro1-1 | all_pair (LIRO Stage 1, campaign liro1, code aa1e901e0) | 73 | 1 | isaac-lab-l40-07 | COMPLETED | inbox 26; submitted 22:05-22:12 UTC 10-12; reports to osmo/liro/liro1/all_pair_s73; COMPLETED ~01:00 UTC 10-13: 36/36 epochs, final loss 0.277, best epoch 35 (metric 0.037); final report with both checkpoints |
+| liro-train-gn_input-s73-liro1-1 | gn_input (LIRO Stage 1, campaign liro1, code aa1e901e0) | 73 | 1 | isaac-lab-l40-07 | COMPLETED | inbox 26; submitted 22:05-22:12 UTC 10-12; reports to osmo/liro/liro1/gn_input_s73; COMPLETED ~01:00 UTC 10-13: 36/36 epochs, final loss 0.234, best epoch 29 (metric 0.027); final report with both checkpoints |
+| liro-train-gn_anchor-s73-liro1-1 | gn_anchor (LIRO Stage 1, campaign liro1, code aa1e901e0) | 73 | 1 | isaac-lab-l40-07 | COMPLETED | inbox 26; submitted 22:05-22:12 UTC 10-12; reports to osmo/liro/liro1/gn_anchor_s73; COMPLETED ~01:00 UTC 10-13: 36/36 epochs, final loss 0.301, best epoch 32 (metric 0.055); final report with both checkpoints |
 | liro-train-teacher-s73-liro1-1 | teacher (LIRO Stage 1, campaign liro1, code aa1e901e0) | 73 | 1 | isaac-lab-l40-07 | RUNNING | inbox 26; submitted 22:05-22:12 UTC 10-12; reports to osmo/liro/liro1/teacher_s73 |
 | liro-train-ik_fk-s73-liro1-1 | ik_fk (LIRO Stage 1, campaign liro1, code aa1e901e0) | 73 | 1 | isaac-lab-l40-07 | RUNNING | inbox 26; submitted 22:05-22:12 UTC 10-12; reports to osmo/liro/liro1/ik_fk_s73 |
 | liro-train-reduced_learned-s73-liro1-1 | reduced_learned (LIRO Stage 1, campaign liro1, code aa1e901e0) | 73 | 1 | isaac-lab-l40-07 | RUNNING | inbox 26; submitted 22:05-22:12 UTC 10-12; reports to osmo/liro/liro1/reduced_learned_s73 |
@@ -3453,7 +3478,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-13 00:59 UTC.
+States as of 2026-10-13 01:10 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -3507,7 +3532,7 @@ States as of 2026-10-13 00:59 UTC.
 | lido-fusion_joint-vunet-attention-s73-v9padlarge20-20261010-44d502bc9-1 | vunet-attention (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | FAILED | inbox 19; resumed from v9unet20 commit b9224083 (2 epochs, 2218 updates); ran 07:58-02:16 UTC, 7 epochs; CUDA out of memory in the epoch-8 start; last checkpoint (epoch 7 + tick, 74,830) at commit 70c7fa9ba on its branch |
 | lido-fusion_joint-vunet-attention-s73-v9padlarge20-20261010-44d502bc9-2 | vunet-attention (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | RUNNING | resume of the failed job from commit 70c7fa9ba (same code and campaign); submitted 02:29 UTC, running since 02:31, resumed and training (verified 03:43); rescue copy assets migrate/vunet-attention_s73-v9padlarge20-rescue1/ (epoch 12, 23:00 10-12) |
 | lido-fusion_joint-vunet-variable-s73-v9padlarge20-20261010-44d502bc9-1 | vunet-variable (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | FAILED | inbox 19; resumed from v9unet20 commit 6b3d3df1 (3 epochs, 3270 updates); ran 08:00-06:08 UTC, 8 epochs; CUDA out of memory in the epoch-9 start; last checkpoint (epoch 8 + tick, 96,244) at commit 8f59245fe, saved in the scratchpad |
-| lido-fusion_joint-vunet-variable-s73-v9padlarge20-20261010-44d502bc9-2 | vunet-variable (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | RUNNING | resume of the failed job from commit 8f59245fe (same code and campaign); submitted 06:13 UTC; rescue copy assets migrate/vunet-variable_s73-v9padlarge20-rescue1/ (epoch 14, 23:00 10-12) |
+| lido-fusion_joint-vunet-variable-s73-v9padlarge20-20261010-44d502bc9-2 | vunet-variable (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | FAILED | resume of the failed job from commit 8f59245fe (same code and campaign); submitted 06:13 UTC; rescue copy assets migrate/vunet-variable_s73-v9padlarge20-rescue1/ (epoch 14, 23:00 10-12); FAILED 00:55-01:10 10-13 (second failure, not resubmitted); report pushes rejected since 10-12; branch at epoch 11, rescue copy epoch 14 on assets |
 | lido-fusion_joint-vunet-basic-s73-v9padsmall20-20261010-44d502bc9-1 | vunet-basic (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | FAILED | inbox 19; resumed from v9small20 commit 7adc9d78 (3 epochs, 3266 updates); ran 08:01-07:57 UTC, 8 epochs; CUDA out of memory in the epoch-9 start; last checkpoint (epoch 8 + tick, 96,240) at commit de238628f, saved in the scratchpad |
 | lido-fusion_joint-vunet-basic-s73-v9padsmall20-20261010-44d502bc9-2 | vunet-basic (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | FAILED | resume of the failed job from commit de238628f (same code and campaign); submitted 08:14 UTC; FAILED 22:15-22:52 10-12 (second failure, not resubmitted); report pushes rejected before (>100 MB); branch at epoch 11 |
 | lido-fusion_joint-vunet-residual-s73-v9padsmall20-20261010-44d502bc9-1 | vunet-residual (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | FAILED | inbox 19; resumed from v9small20 commit 6dac7f75 (3 epochs, 3228 updates); ran 07:59-07:08 UTC, 8 epochs; CUDA out of memory in the epoch-9 start; last checkpoint (epoch 8 + tick, 96,202) at commit 4ed05ad9d, saved in the scratchpad |
