@@ -6,6 +6,24 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 38. 2026-10-13 05:57 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01 wave 6: run the carrier-reset arms T1_p, D1_p and D1_pc05, 4 GPUs each, code 11e363563 of branch ankac/lido-p01-tetmesh
+
+Three more P01 asset-library jobs, the ablation partners of wave 5: the minimal-norm carrier reset at commit
+(commit 64062c5c2, key carrier_reset: after each committed step the grid corners are set to the body's rigid pose
+plus the smallest correction that reproduces the tet vertices; it removes the embedding's null-space drift without
+adding stiffness). Configs experiments/lido/configs/p01_tet/{T1_p,D1_p,D1_pc05}_s73.json on ankac/lido-p01-tetmesh at
+11e363563 (D1_pc05 combines the reset with carrier_hex_weight 0.05). Same template and command form as entry 30:
+
+    git fetch origin ankac/lido-p01-tetmesh
+    git show origin/ankac/lido-p01-tetmesh:experiments/lido/osmo/lido.yaml.j2 > /tmp/lido_p01.yaml.j2
+    for arm in D1_p T1_p D1_pc05; do
+      osmo workflow submit /tmp/lido_p01.yaml.j2 --pool <pool> --set arm=$arm seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 branch=ankac/lido-p01-tetmesh config_set=p01_tet tag=p01
+    done
+
+Priority when the quota is short: D1_p first; wave 5 (entry 30) before this wave. Pool: the L40 pool with the most
+free GPUs. Record the job ids here. Report branches osmo/<arm>_s73-p01. The first log lines should show "code at
+11e363563". The 14 lattice arms of waves 2 and 3 must keep running.
+
 ## 37. 2026-10-13 05:22 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01 wave 5: run the asset-library arms with the carrier regularisation, T1_c05, T1_c20, D1_c05, D1_c20, K1_c05, C1_c05, 4 GPUs each, code f48b41b6d of branch ankac/lido-p01-tetmesh
 
 Six P01 training jobs on the asset library with the carrier regularisation (commit a2333d0c6: the embedding of an
