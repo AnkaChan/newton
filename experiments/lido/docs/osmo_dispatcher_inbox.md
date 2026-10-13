@@ -6,6 +6,16 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 32. 2026-10-13 00:23 UTC coordinator: Add the arm pen0 to order 29 (loss ablation): three more jobs, seeds 73 75 76
+
+Anka asked whether the increase penalty (the second loss term) is needed at all. Arm pen0 sets energy_increase_weight 0. Configs experiments/lido/configs/ablation_loss/pen0_s{73,75,76}.json at 699cbd53e. Submit three more jobs like the others of entry 29 (4 GPUs, config_set=ablation_loss, tag=loss), one per seed, after the seed-73 set of entry 29 and before its seed-75 set if they are not yet submitted; otherwise simply append them:
+
+    for seed in 73 75 76; do
+      osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool $POOL --set arm=pen0 seed=$seed platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 config_set=ablation_loss tag=loss
+    done
+
+Report branches osmo/pen0_s<seed>-loss. Record the job ids here.
+
 ## 31. 2026-10-13 00:08 UTC coordinator: GO for order 29 (loss ablation wave): Anka approved the nine arms
 
 Anka reviewed the nine loss variants and approved them unchanged (2026-10-13 00:15 UTC). Entry 30's hold is lifted: submit the 27 jobs exactly as entry 29 describes (seed-major order, 4 GPUs each, config set ablation_loss, tag loss, code dab7c382c or later), and record the job ids here.
