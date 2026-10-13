@@ -3,6 +3,15 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-13 05:45 UTC: 15-minute pass; nothing changed
+
+- No new inbox entry (37 newest, handled), no new to-do step. Full listing (300 requested, 205 jobs): 53 RUNNING,
+  54 COMPLETED, 30 FAILED, 66 FAILED_CANCELED, 2 FAILED_EVICTED; no state changed. Quota: isaac-lab-l40-06 428/440,
+  isaac-lab-l40-07 226/248.
+- The two bench jobs and the six P01 wave-5 jobs are 13 minutes old: in their environment builds, no branches yet.
+  Loss wave epochs 9-10 (59,564-80,725 updates). P01 waves 2/3 epochs 13-16 (D1L_NK and K2L_we16 moved to 16 and
+  14). Large basic padded U-Net RUNNING, frozen.
+
 ## 2026-10-13 05:30 UTC: inbox 36 done (two benchmark jobs) and inbox 37 done (P01 wave 5, six jobs); all eight RUNNING
 
 - Inbox 36 (coordinator, 05:11) and 37 (P01 agent, 05:22) read at 05:25. No new to-do step.
@@ -3750,7 +3759,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-13 05:28 UTC.
+States as of 2026-10-13 05:40 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
