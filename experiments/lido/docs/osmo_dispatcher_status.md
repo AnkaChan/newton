@@ -3,6 +3,27 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-13 03:45 UTC: inbox 35 done (P01 wave 4 cancelled); bench test job COMPLETED with results; small attention padded U-Net FAILED (second failure)
+
+- Inbox 35 (P01 agent, 03:31) read at 03:40, done at 03:42: the five wave-4 replacements `lido-train-{D1,K1,C1,K2,
+  D1_se}-s73-p01-2` cancelled, not resubmitted (the asset-library bodies collapse through a null space of the
+  embedding; the arms will be re-ordered under new names after a fix). States at 03:43: D1_se-s73-p01-2:FAILED_CANCELED K2-s73-p01-2:FAILED_CANCELED C1-s73-p01-2:FAILED_CANCELED K1-s73-p01-2:FAILED_CANCELED D1-s73-p01-2:FAILED_CANCELED . The 14 lattice
+  arms of waves 2/3 untouched. No new to-do step.
+- `lido-bench-bench-s0-3` (inbox 34) COMPLETED: results pushed at 03:32 to `osmo/bench-test-20261013` under
+  `experiments/lido/docs/osmo_bench/test-20261013/` (benchmark.json, index.html, gpu0-3.log): schema 1, code
+  commit bbe88a544, device NVIDIA L40, torch 2.11.0+cu128, state set bench/states_20261012 (manifest verified),
+  tiers A and B, quick mode, deterministic, compile mode max-autotune-no-cudagraphs. 50 minutes from submit to
+  results with the 4-GPU shape; no eviction. The OSMO benchmark path works.
+- `lido-fusion_joint-vunet-attention-s73-v9padsmall20-20261010-44d502bc9-2` FAILED between 03:25 and 03:40 - second
+  failure (first: OOM at epoch 9 on 10-11), not resubmitted. Its log window shows only rejected report pushes
+  (report.json 112-124 MB) up to 02:48; the trainer's own failure line is outside the window. Branch at epoch 11;
+  rescue copy `assets:migrate/vunet-attention_s73-v9padsmall20-rescue1/` at epoch 13 (23:00 on 10-12). Six of the
+  eight padded U-Nets have now failed twice; large basic and large attention still run (branches frozen /
+  last 01:31). The open question (resume on the gzip template or drop) covers all six.
+- Counts at 03:40: 51 RUNNING, 54 COMPLETED, 29 FAILED, 61 FAILED_CANCELED, 2 FAILED_EVICTED (before the five
+  cancels). Quota: isaac-lab-l40-06 428/440, isaac-lab-l40-07 224/248 (20 GPUs freed by the cancels).
+- Loss wave epoch 7 everywhere (34,318-52,821 updates). P01 waves 2/3 epochs 13-16 (D1L_L3 first at 16).
+
 ## 2026-10-13 03:30 UTC: 15-minute pass; nothing changed
 
 - No new inbox entry (34 newest, handled), no new to-do step. 53 RUNNING (incl. the bench job), 53 COMPLETED,
@@ -994,11 +1015,11 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 | lido-train-C1-s73-p01-1 | C1 (P01 tet-mesh wave 4, asset-library contact, p01_tet, code 9466c300f) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 27; P01 branch template; submitted 22:45 UTC 10-12; first report epoch 1 at 23:31-23:34; reports to osmo/C1_s73-p01; cancelled 00:14 10-13 (inbox 28: hangs at a Newton int32 filter overflow on code 9466c300f), replaced by lido-train-C1-s73-p01-2 |
 | lido-train-K2-s73-p01-1 | K2 (P01 tet-mesh wave 4, asset-library contact, p01_tet, code 9466c300f) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 27; P01 branch template; submitted 22:45 UTC 10-12; first report epoch 1 at 23:31-23:34; reports to osmo/K2_s73-p01; cancelled 00:14 10-13 (inbox 28: hangs at a Newton int32 filter overflow on code 9466c300f), replaced by lido-train-K2-s73-p01-2 |
 | lido-train-D1_se-s73-p01-1 | D1_se (P01 tet-mesh wave 4, asset-library contact, p01_tet, code 9466c300f) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 27; P01 branch template; submitted 22:45 UTC 10-12; first report epoch 1 at 23:31-23:34; reports to osmo/D1_se_s73-p01; cancelled 00:14 10-13 (inbox 28: hangs at a Newton int32 filter overflow on code 9466c300f), replaced by lido-train-D1_se-s73-p01-2 |
-| lido-train-D1-s73-p01-2 | D1 (P01 tet-mesh wave 4, asset-library contact, p01_tet, code e8819f56e) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 28; replacement of the -1 job; P01 branch template; submitted 00:12-00:14 UTC 10-13; reports to osmo/D1_s73-p01 |
-| lido-train-K1-s73-p01-2 | K1 (P01 tet-mesh wave 4, asset-library contact, p01_tet, code e8819f56e) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 28; replacement of the -1 job; P01 branch template; submitted 00:12-00:14 UTC 10-13; reports to osmo/K1_s73-p01 |
-| lido-train-C1-s73-p01-2 | C1 (P01 tet-mesh wave 4, asset-library contact, p01_tet, code e8819f56e) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 28; replacement of the -1 job; P01 branch template; submitted 00:12-00:14 UTC 10-13; reports to osmo/C1_s73-p01 |
-| lido-train-K2-s73-p01-2 | K2 (P01 tet-mesh wave 4, asset-library contact, p01_tet, code e8819f56e) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 28; replacement of the -1 job; P01 branch template; submitted 00:12-00:14 UTC 10-13; reports to osmo/K2_s73-p01 |
-| lido-train-D1_se-s73-p01-2 | D1_se (P01 tet-mesh wave 4, asset-library contact, p01_tet, code e8819f56e) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 28; replacement of the -1 job; P01 branch template; submitted 00:12-00:14 UTC 10-13; reports to osmo/D1_se_s73-p01 |
+| lido-train-D1-s73-p01-2 | D1 (P01 tet-mesh wave 4, asset-library contact, p01_tet, code e8819f56e) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 28; replacement of the -1 job; P01 branch template; submitted 00:12-00:14 UTC 10-13; reports to osmo/D1_s73-p01; cancelled 03:42 10-13 (inbox 35: bodies collapse through the embedding null space; not resubmitted, re-ordered later under new names) |
+| lido-train-K1-s73-p01-2 | K1 (P01 tet-mesh wave 4, asset-library contact, p01_tet, code e8819f56e) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 28; replacement of the -1 job; P01 branch template; submitted 00:12-00:14 UTC 10-13; reports to osmo/K1_s73-p01; cancelled 03:42 10-13 (inbox 35: bodies collapse through the embedding null space; not resubmitted, re-ordered later under new names) |
+| lido-train-C1-s73-p01-2 | C1 (P01 tet-mesh wave 4, asset-library contact, p01_tet, code e8819f56e) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 28; replacement of the -1 job; P01 branch template; submitted 00:12-00:14 UTC 10-13; reports to osmo/C1_s73-p01; cancelled 03:42 10-13 (inbox 35: bodies collapse through the embedding null space; not resubmitted, re-ordered later under new names) |
+| lido-train-K2-s73-p01-2 | K2 (P01 tet-mesh wave 4, asset-library contact, p01_tet, code e8819f56e) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 28; replacement of the -1 job; P01 branch template; submitted 00:12-00:14 UTC 10-13; reports to osmo/K2_s73-p01; cancelled 03:42 10-13 (inbox 35: bodies collapse through the embedding null space; not resubmitted, re-ordered later under new names) |
+| lido-train-D1_se-s73-p01-2 | D1_se (P01 tet-mesh wave 4, asset-library contact, p01_tet, code e8819f56e) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 28; replacement of the -1 job; P01 branch template; submitted 00:12-00:14 UTC 10-13; reports to osmo/D1_se_s73-p01; cancelled 03:42 10-13 (inbox 35: bodies collapse through the embedding null space; not resubmitted, re-ordered later under new names) |
 | lido-train-base-s73-loss-1 | base (loss ablation, ablation_loss, 60 epochs, code dab7c382c or later) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 29/31; submitted 00:15-00:17 UTC 10-13; reports to osmo/base_s73-loss |
 | lido-train-pen03-s73-loss-1 | pen03 (loss ablation, ablation_loss, 60 epochs, code dab7c382c or later) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 29/31; submitted 00:15-00:17 UTC 10-13; reports to osmo/pen03_s73-loss |
 | lido-train-pen3-s73-loss-1 | pen3 (loss ablation, ablation_loss, 60 epochs, code dab7c382c or later) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 29/31; submitted 00:15-00:17 UTC 10-13; reports to osmo/pen3_s73-loss |
@@ -1031,7 +1052,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 | lido-train-pen0-s76-loss-1 | pen0 (loss ablation, no increase penalty, ablation_loss, 60 epochs, code 699cbd53e or later) | 76 | 4 | isaac-lab-l40-06 | RUNNING | inbox 32; submitted 00:26 UTC 10-13, PENDING until ~00:35; reports to osmo/pen0_s76-loss |
 | lido-bench-bench-s0-1 | bench (benchmark test, states_20261012, L2ring1_s73-60ep-migrated latest.pt, tiers A B, quick, name test-20261013) | 0 | 1 | isaac-lab-l40-07 | FAILED_EVICTED | inbox 33; submitted 00:58 UTC 10-13; results to osmo/bench-test-20261013; evicted 01:25-01:40 during the environment build (no error line); resubmitted once as lido-bench-bench-s0-2 |
 | lido-bench-bench-s0-2 | bench (benchmark test, states_20261012, L2ring1_s73-60ep-migrated latest.pt, tiers A B, quick, name test-20261013) | 0 | 1 | isaac-lab-l40-07 | FAILED_EVICTED | inbox 33; resubmit of the evicted -1 job, same command and pool; submitted 01:42 UTC 10-13; results to osmo/bench-test-20261013; evicted 02:10-02:25 during the environment build (second failure, not resubmitted; question in the 02:30 entry) |
-| lido-bench-bench-s0-3 | bench (benchmark test, states_20261012, four ring1 finals base/nopenalty/L2ring1/contact_add latest.pt, tiers A B, quick, name test-20261013) | 0 | 4 | isaac-lab-l40-07 | RUNNING | inbox 34; 4-GPU shape after two 1-GPU evictions; submitted 02:42 UTC 10-13; results to osmo/bench-test-20261013 |
+| lido-bench-bench-s0-3 | bench (benchmark test, states_20261012, four ring1 finals base/nopenalty/L2ring1/contact_add latest.pt, tiers A B, quick, name test-20261013) | 0 | 4 | isaac-lab-l40-07 | COMPLETED | inbox 34; 4-GPU shape after two 1-GPU evictions; submitted 02:42 UTC 10-13; results to osmo/bench-test-20261013; COMPLETED 03:32 10-13, results on osmo/bench-test-20261013 (experiments/lido/docs/osmo_bench/test-20261013/) |
   At 12:33 seven are RUNNING, D1L_NK and D1L_T2 (l40-07) PENDING for a node (moved under the 15-minute rule if the
   other pool has 4+ free then); quota after the submits isaac-lab-l40-06 400/440, isaac-lab-l40-07 202/248.
   Report branches `osmo/<arm>_s73-p01`. A background check waits for "code at c6442d0f" in each log and for the
@@ -3647,7 +3668,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-13 03:25 UTC.
+States as of 2026-10-13 03:43 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -3707,7 +3728,7 @@ States as of 2026-10-13 03:25 UTC.
 | lido-fusion_joint-vunet-residual-s73-v9padsmall20-20261010-44d502bc9-1 | vunet-residual (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | FAILED | inbox 19; resumed from v9small20 commit 6dac7f75 (3 epochs, 3228 updates); ran 07:59-07:08 UTC, 8 epochs; CUDA out of memory in the epoch-9 start; last checkpoint (epoch 8 + tick, 96,202) at commit 4ed05ad9d, saved in the scratchpad |
 | lido-fusion_joint-vunet-residual-s73-v9padsmall20-20261010-44d502bc9-2 | vunet-residual (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | FAILED | resume of the failed job from commit 4ed05ad9d (same code and campaign); submitted 07:28 UTC; FAILED ~19:33 10-12 (second failure, not resubmitted); report pushes rejected before (>100 MB); branch at epoch 12 |
 | lido-fusion_joint-vunet-attention-s73-v9padsmall20-20261010-44d502bc9-1 | vunet-attention (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | FAILED | inbox 19; resumed from v9small20 commit b426babb (3 epochs, 2542 updates); ran 08:01-07:39 UTC, 8 epochs; CUDA out of memory in the epoch-9 start; last checkpoint (epoch 8, 95,516) at commit d07af0c3e, saved in the scratchpad |
-| lido-fusion_joint-vunet-attention-s73-v9padsmall20-20261010-44d502bc9-2 | vunet-attention (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | RUNNING | resume of the failed job from commit d07af0c3e (same code and campaign); submitted 07:58 UTC; rescue copy assets migrate/vunet-attention_s73-v9padsmall20-rescue1/ (epoch 13, 23:00 10-12) |
+| lido-fusion_joint-vunet-attention-s73-v9padsmall20-20261010-44d502bc9-2 | vunet-attention (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | FAILED | resume of the failed job from commit d07af0c3e (same code and campaign); submitted 07:58 UTC; rescue copy assets migrate/vunet-attention_s73-v9padsmall20-rescue1/ (epoch 13, 23:00 10-12); FAILED 03:25-03:40 10-13 (second failure, not resubmitted); report pushes rejected since 10-12; branch at epoch 11, rescue copy epoch 13 on assets |
 | lido-fusion_joint-vunet-variable-s73-v9padsmall20-20261010-44d502bc9-1 | vunet-variable (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | FAILED | inbox 19; resumed from v9small20 commit a5c4c53b (3 epochs, 4689 updates); ran 08:01-03:58 UTC, 8 epochs + part of 9; CUDA out of memory in epoch 9; last checkpoint (epoch 8 + tick, 104,408) at commit 4616a4d5e, saved in the scratchpad |
 | lido-fusion_joint-vunet-variable-s73-v9padsmall20-20261010-44d502bc9-2 | vunet-variable (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | FAILED | resume of the failed job from commit 4616a4d5e (same code and campaign); submitted 04:13 UTC, resumed and training (verified 05:28); FAILED 14:57 10-12, SIGTERM (second failure, not resubmitted); report pushes rejected before (>100 MB); branch at epoch 12 |
 | **wave 2 (inbox 18, 60 epochs, config_set ablation_60ep, tag 60ep)** | | | | | | |
