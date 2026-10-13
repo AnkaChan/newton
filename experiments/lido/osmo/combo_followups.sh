@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# The follow-up jobs of the open-ended combination runs (Anka, 2026-10-13; README section 11): for every epoch
+# checkpoint epoch_NNNN.pt that a combination run has pushed to its report branch osmo/<arm>_s<seed>-combo, print
+# (1) the cooldown job when the branch osmo/<arm>_s<seed>-cool<N> does not exist yet: a 4-GPU training job that starts
+#     from that checkpoint and lowers the learning rate from the constant 1.4e-4 to 1e-6 over 5 epochs (the trainer's
+#     cosine anchored at epoch N: --override schedule_start_epoch=N schedule_epochs=6 max_epochs=N+5), and
+# (2) the benchmark job when the cooldown run has finished (its branch holds latest.pt) and the branch
+#     osmo/bench-<arm>_s<seed>-e<N> does not exist yet: the raw epoch-N network and the cooled one on states_20261012.
+# Idempotent: the existing branches are the record, so the dispatcher runs it at every pass and submits what it prints.
+# Usage: bash experiments/lido/osmo/combo_followups.sh <pool> [repo-url]      (prints commands; run them with | bash -x)
+set -euo pipefail
+POOL=${1:?usage: combo_followups.sh <pool> [repo-url]}; REPO=${2:-git@github.com:AnkaChan/newton-lido.git}
+STATES=${LIDO_BENCH_STATES:-states_20261012}; TAG=${LIDO_COMBO_TAG:-combo}
+refs=$(git ls-remote --heads "$REPO" 'osmo/*' | awk '{print $2}' | sed 's|refs/heads/||')
+for br in $(echo "$refs" | grep -E "^osmo/[A-Za-z0-9_]+_s[0-9]+-${TAG}$"); do
+  run=${br#osmo/}; arm=${run%%_s*}; rest=${run#*_s}; seed=${rest%%-*}
+  files=$(git ls-remote "$REPO" "refs/heads/$br" >/dev/null && git fetch -q "$REPO" "+refs/heads/$br:refs/remotes/combo/$run" && git ls-tree --name-only "refs/remotes/combo/$run" "experiments/lido/docs/osmo_runs/$run/" | grep -oE 'epoch_[0-9]+\.pt$' || true)
+  for f in $files; do
+    n=$((10#${f#epoch_} + 0)); n=${n%.pt}; n=$((10#$(echo "$f" | grep -oE '[0-9]+')))
+    cool="osmo/${arm}_s${seed}-cool${n}"; bench="osmo/bench-${arm}_s${seed}-e${n}"
+    if ! echo "$refs" | grep -qx "$cool"; then
+      echo "osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool $POOL --set job=train arm=$arm seed=$seed platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 config_set=ablation_combo tag=cool${n} init_branch=$br init_file=$f args=\"--override schedule_start_epoch=$n schedule_epochs=6 max_epochs=$((n + 5))\""
+    elif ! echo "$refs" | grep -qx "$bench"; then
+      git fetch -q "$REPO" "+refs/heads/$cool:refs/remotes/combo/${arm}_s${seed}-cool${n}"
+      if git cat-file -e "refs/remotes/combo/${arm}_s${seed}-cool${n}:experiments/lido/docs/osmo_runs/${arm}_s${seed}-cool${n}/latest.pt" 2>/dev/null; then
+        echo "osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool $POOL --set job=bench arm=bench seed=$seed platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 args=\"--set $STATES --runs $run ${arm}_s${seed}-cool${n} --files $f latest.pt --tiers A B --quick --name ${arm}_s${seed}-e${n}\""
+      fi
+    fi
+  done
+done

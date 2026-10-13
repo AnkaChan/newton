@@ -29,9 +29,11 @@ option per arm: `pen0`, `pen03`, `pen3` (`energy_increase_weight` 0, 0.3, 3), `p
 section "Loss ablation". Submit through the OSMO dispatcher with `LIDO_CONFIG_SET=ablation_loss LIDO_TAG=loss`
 (`osmo/README.md` section 3).
 
-## `ablation_combo/`: the best combination at 2 and 3 layers (2026-10-13)
+## `ablation_combo/`: the best combination at 2 and 3 layers, open-ended (2026-10-13)
 
-The 60-epoch base config with `num_layers` 2 (`L2combo`) or 3 (`L3combo`), `context_window` ring1,
-`contact_fusion` "add", `gradient_input` "local", 150 epochs (cosine over 150), seeds 73, 75, 76. Reasons: `docs/ablation_plan_20261009.md`,
-section "Combination runs". Submit with `LIDO_CONFIG_SET=ablation_combo LIDO_TAG=combo`.
-
+`L2combo`, `L3combo` and the control `L2combo_nostatic`, seeds 73, 75, 76: the 60-epoch base config with
+`num_layers` 2 or 3, `context_window` ring1, `contact_fusion` "add", `gradient_input` "local",
+`static_scene_fraction` 0.1 (0 for the control), and the open-ended schedule: constant learning rate 1.4e-4
+(`schedule_epochs` 1), `max_epochs` 400, `checkpoint_interval` 20. Cooldown jobs reuse these configs with
+`--override schedule_start_epoch=N schedule_epochs=6 max_epochs=N+5`. Reasons: `docs/ablation_plan_20261009.md`,
+section "Combination runs"; the job scheme: `osmo/README.md` section 11.

@@ -49,6 +49,8 @@ workflow:
         LIDO_MIGRATE: "{{ migrate }}"
         LIDO_TAG: "{{ tag }}"
         LIDO_KEEP_EPOCHS: "{{ keep_epochs }}"
+        LIDO_INIT_BRANCH: "{{ init_branch }}"
+        LIDO_INIT_FILE: "{{ init_file }}"
         NCCL_P2P_DISABLE: "1"
         NCCL_DEBUG: WARN
         TORCH_NCCL_ASYNC_ERROR_HANDLING: "1"
@@ -128,9 +130,14 @@ workflow:
             fi
             tail -n 200 "${RUN}/logs/train.log" > "${dst}/train_tail.log" 2>/dev/null || true
             if [ "$1" = "final" ]; then for f in latest.pt best_validation.pt; do [ -f "${RUN}/checkpoints/$f" ] && cp "${RUN}/checkpoints/$f" "${dst}/"; done; fi
-            # keep_epochs (2026-10-13): the epoch checkpoints named in LIDO_KEEP_EPOCHS ("60 100") go with the final report,
-            # so one long run can be benchmarked at several epochs (the trainer saves epoch_NNNN.pt every checkpoint_interval)
-            if [ "$1" = "final" ]; then for e in ${LIDO_KEEP_EPOCHS}; do f=$(printf 'epoch_%04d.pt' "$e"); [ -f "${RUN}/checkpoints/$f" ] && cp "${RUN}/checkpoints/$f" "${dst}/"; done; fi
+            # keep_epochs (2026-10-13): the epoch checkpoints named in LIDO_KEEP_EPOCHS ("60 100"), or every epoch_NNNN.pt the
+            # trainer saved ("all", every checkpoint_interval epochs), go with every report as they appear, so a long run
+            # is benchmarked at several epochs while it trains (the combination runs, every 20 epochs)
+            if [ "${LIDO_KEEP_EPOCHS}" = "all" ]; then
+              for f in "${RUN}"/checkpoints/epoch_*.pt; do [ -f "$f" ] && [ ! -f "${dst}/$(basename "$f")" ] && cp "$f" "${dst}/"; done
+            else
+              for e in ${LIDO_KEEP_EPOCHS}; do f=$(printf 'epoch_%04d.pt' "$e"); [ -f "${RUN}/checkpoints/$f" ] && [ ! -f "${dst}/$f" ] && cp "${RUN}/checkpoints/$f" "${dst}/"; done
+            fi
             git add -f "${dst}" && git -c commit.gpgsign=false commit -q -m "osmo ${LIDO_ARM}_s${LIDO_SEED}: report $(date -u +%Y-%m-%dT%H:%MZ)" || true
             git push -q -f origin "HEAD:refs/heads/${REPORT_BRANCH}" || echo "[WARN] report push failed"
           }
@@ -146,6 +153,15 @@ workflow:
               && for f in report.json progress.json epochs.csv; do [ -f "${MIG}/$f" ] && cp "${MIG}/$f" "${RUN}/$f"; done \
               && { [ ! -f "${MIG}/report.json.gz" ] || gunzip -c "${MIG}/report.json.gz" > "${RUN}/report.json"; } \
               && git rm -rq --cached "${MIG}/" >/dev/null 2>&1; rm -rf migrate
+          fi
+          if [ -n "${LIDO_INIT_BRANCH}" ] && [ ! -f "${RUN}/checkpoints/latest.pt" ]; then
+            # a run that continues another run's checkpoint (2026-10-13, the cooldown jobs): init_branch names the report
+            # branch (osmo/<run>), init_file the checkpoint there (epoch_0020.pt); it becomes this run's latest.pt and the
+            # trainer resumes from it under this job's config and overrides (args: --override schedule_start_epoch=20 ...)
+            INIT_RUN="${LIDO_INIT_BRANCH#osmo/}"
+            echo "[INFO] starting from ${LIDO_INIT_BRANCH}:${LIDO_INIT_FILE}"
+            git fetch -q origin "${LIDO_INIT_BRANCH}" && mkdir -p "${RUN}/checkpoints" \
+              && git show "FETCH_HEAD:experiments/lido/docs/osmo_runs/${INIT_RUN}/${LIDO_INIT_FILE}" > "${RUN}/checkpoints/latest.pt"
           fi
           if [ "${LIDO_JOB}" = "train" ]; then
             RESUME=()
@@ -194,3 +210,5 @@ default-values:
   migrate: ""
   tag: ""
   keep_epochs: ""
+  init_branch: ""
+  init_file: "latest.pt"

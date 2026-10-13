@@ -254,3 +254,25 @@ The order for the dispatcher (section 9) is one submit command with `job=bench`;
 per checkpoint (192 states, two passes), a quick tier B about 11 minutes per checkpoint. With 8 GPUs, 60 checkpoints
 take about one hour. The job needs no shared file system: everything comes from and goes back to the repository.
 
+## 11. Open-ended runs: constant learning rate, cooldown copies, a benchmark every 20 epochs (2026-10-13)
+
+Anka's scheme for the combination runs: the main run never stops (constant learning rate 1.4e-4, `schedule_epochs` 1,
+`max_epochs` 400 as a formality; she stops it), it saves a checkpoint every 20 epochs (`checkpoint_interval` 20) and
+the job pushes every one of them as it appears (`keep_epochs=all`). Every 20 epochs two follow-up jobs give the
+curve its points:
+
+| Job | What |
+|---|---|
+| cooldown `tag=cool<N>` | a 4-GPU training job that starts from `epoch_<N>.pt` of the main run (`init_branch=osmo/<run> init_file=epoch_00N0.pt`) and lowers the rate from 1.4e-4 to 1e-6 over 5 epochs (`args="--override schedule_start_epoch=N schedule_epochs=6 max_epochs=N+5"`, the trainer's cosine anchored at epoch N). Its `latest.pt` is the "cooled" network of epoch N. A checkpoint taken at the constant rate is noisy; the cooled one is that moment's true level (the WSD schedule: MiniCPM 2024, Hägele et al. 2024). |
+| benchmark `name=<run>-e<N>` | scores the raw epoch-N network and the cooled one on `states_20261012` (section 10). |
+
+`combo_followups.sh <pool>` prints the commands that are due, using the branches as the record (a cooldown is due when
+`osmo/<run>-cool<N>` does not exist, a benchmark when the cooldown's `latest.pt` exists and `osmo/bench-<run>-e<N>`
+does not), so the dispatcher runs it at every pass and submits what it prints:
+
+    bash experiments/lido/osmo/combo_followups.sh <pool> | bash -x
+
+Cost: the cooldown is 5 of every 20 epochs, about 25 percent on top of the main runs; a benchmark job is about 40
+minutes including the environment build. The trainer's `--override KEY=VALUE` applies config changes after
+`--config` (JSON values), which is how the cooldown jobs reuse the main run's config.
+

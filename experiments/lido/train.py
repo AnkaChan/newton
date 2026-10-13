@@ -479,6 +479,29 @@ def train(
     return best
 
 
+def apply_overrides(cfg: TrainConfig, overrides: list[str]) -> TrainConfig:
+    """`cfg` with `key=value` overrides (2026-10-13, the cooldown jobs: `schedule_start_epoch=20 schedule_epochs=6
+    max_epochs=25` on the main run's config). The value is parsed as JSON when it is valid JSON (numbers, booleans,
+    lists), else kept as a string; an unknown key is an error, like an unknown config key."""
+    import dataclasses as dc
+    import json as js
+
+    names = {f.name for f in dc.fields(cfg)}
+    changes = {}
+    for item in overrides:
+        if "=" not in item:
+            raise ValueError(f"override must be key=value, got {item!r}")
+        key, raw = item.split("=", 1)
+        if key not in names:
+            raise KeyError(f"unknown config key in override: {key!r}")
+        try:
+            value = js.loads(raw)
+        except ValueError:
+            value = raw
+        changes[key] = value
+    return dc.replace(cfg, **changes) if changes else cfg
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", required=True)
@@ -488,8 +511,15 @@ def main():
         "--init-from", default=None, help="checkpoint whose network weights initialise the run (no optimizer state)"
     )
     ap.add_argument("--max-updates", type=int, default=None)
+    ap.add_argument(
+        "--override",
+        nargs="*",
+        default=[],
+        metavar="KEY=VALUE",
+        help="config overrides applied after --config (JSON values), e.g. schedule_start_epoch=20 schedule_epochs=6",
+    )
     args = ap.parse_args()
-    cfg = TrainConfig.load(args.config)
+    cfg = apply_overrides(TrainConfig.load(args.config), args.override)
     rank = int(os.environ.get("RANK", "0"))
     world = int(os.environ.get("WORLD_SIZE", "1"))
     train(cfg, args.run_dir, args.resume, rank, world, args.max_updates, init_from=args.init_from)

@@ -51,6 +51,15 @@ class TestOsmoTemplate(unittest.TestCase):
         {"arm": "no_head", "migrate": "1"},
         {"job": "bench"},
         {"arm": "L3combo", "tag": "combo", "config_set": "ablation_combo", "keep_epochs": "60 100"},
+        {"arm": "L3combo", "tag": "combo", "config_set": "ablation_combo", "keep_epochs": "all"},
+        {
+            "arm": "L3combo",
+            "tag": "cool20",
+            "config_set": "ablation_combo",
+            "init_branch": "osmo/L3combo_s73-combo",
+            "init_file": "epoch_0020.pt",
+            "args": "--override schedule_start_epoch=20 schedule_epochs=6 max_epochs=25",
+        },
     )
 
     def test_renders_and_scripts_pass_bash_syntax_check(self):
@@ -84,6 +93,13 @@ class TestOsmoTemplate(unittest.TestCase):
         text = "".join(run_scripts(doc))
         self.assertIn("LIDO_KEEP_EPOCHS", yaml.safe_dump(doc))
         self.assertIn("epoch_%04d.pt", text)
+
+    def test_init_branch_starts_from_another_run(self):
+        doc = render(arm="L3combo", tag="cool20", init_branch="osmo/L3combo_s73-combo", init_file="epoch_0020.pt")
+        text = "".join(run_scripts(doc))
+        self.assertIn("LIDO_INIT_BRANCH", yaml.safe_dump(doc))
+        self.assertIn("starting from", text)
+        self.assertIn("lido-train-L3combo-s73-cool20", yaml.safe_dump(doc))
 
     def test_tag_and_migrate_shape_the_names(self):
         doc = render(arm="base", tag="60ep", migrate="1")

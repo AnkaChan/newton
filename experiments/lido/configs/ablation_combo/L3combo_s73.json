@@ -24,7 +24,7 @@
   "batch_size": 16,
   "pool_multiplier": 4,
   "queries_per_epoch": 8192,
-  "max_epochs": 150,
+  "max_epochs": 400,
   "stage_epochs": 10,
   "stage_patience": 2,
   "stage_descent_rate": 0.8,
@@ -47,7 +47,7 @@
   "validation_iterations": 32,
   "validation_physical_steps": 8,
   "validation_physical_iterations": 2,
-  "checkpoint_interval": 1,
+  "checkpoint_interval": 20,
   "early_stopping": false,
   "youngs_modulus_range": [
     1000.0,
@@ -202,7 +202,7 @@
   "inversion_lambda_factor": 10.0,
   "scene_count": 96,
   "checkpoint_minutes": 30.0,
-  "schedule_epochs": 150,
+  "schedule_epochs": 1,
   "tick_updates": 4000,
   "tick_scene_count": 4,
   "learned_translation": true,
@@ -249,5 +249,6 @@
   "num_layers": 3,
   "context_window": "ring1",
   "contact_fusion": "add",
-  "gradient_input": "local"
+  "gradient_input": "local",
+  "static_scene_fraction": 0.1
 }

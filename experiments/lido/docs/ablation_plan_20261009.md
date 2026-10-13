@@ -299,13 +299,24 @@ whole step (all K queries, backpropagated through the committed states).
 ## Combination runs (Anka, 2026-10-13)
 
 After the reference-free benchmark of the 60-epoch arms (results page `lido-benchmark-20261012`), Anka asked for
-training runs of the best combination with 2 and 3 layers. The combination: `context_window` ring1, `num_layers`
-2 or 3, `contact_fusion` "add", the absolute translation module, width 192, 6 heads, edge width 24 (the base
-sizes), the current loss (the loss ablation decides the loss later), `gradient_input` "local". Three seeds each
-(73, 75, 76), 150 epochs with the cosine over 150 (Anka, 2026-10-13: the 60-epoch runs were still improving; the
-epoch-60 and epoch-100 checkpoints are kept, `keep_epochs`, so one run is benchmarked at 60, 100 and 150). Config set
-`experiments/lido/configs/ablation_combo/`
-(`L2combo_s<seed>.json`, `L3combo_s<seed>.json`), tag `combo`, report branches `osmo/<arm>_s<seed>-combo`.
+training runs of the best combination with 2 and 3 layers, and then for three changes to how they train:
+
+- **No stop.** The 60-epoch runs were still improving (base loss 0.398 at 20 epochs, 0.371 at 60; L3ring1 0.428 to
+  0.358), so the runs do not end: constant learning rate 1.4e-4 (`schedule_epochs` 1), `max_epochs` 400 as a
+  formality, a checkpoint every 20 epochs pushed to the report branch (`checkpoint_interval` 20, `keep_epochs=all`).
+- **Cooldown copies and a benchmark every 20 epochs.** A constant-rate checkpoint is noisy, so every 20 epochs a
+  separate job copies the checkpoint and lowers the rate to 1e-6 over 5 epochs (the WSD schedule); the raw and the
+  cooled network are both scored on the shared state set. `osmo/README.md` section 11.
+- **Static scenes.** 10 percent of the training scenes are entirely at rest (`static_scene_fraction` 0.1: no drift,
+  no body velocity, no deformation field, every free body resting, pinned bodies held), so the network learns to
+  keep rest; `L2combo_nostatic` is the control without them.
+
+The combination: `context_window` ring1, `num_layers` 2 or 3, `contact_fusion` "add", the absolute translation
+module, width 192, 6 heads, edge width 24 (the base sizes), the current loss (the loss ablation decides the loss
+later), `gradient_input` "local" (Anka: much cheaper than the fusion gradient). Arms `L2combo`, `L3combo`,
+`L2combo_nostatic`, seeds 73, 75, 76 (nine jobs; L3combo on 8 GPUs, the others on 4). Config set
+`experiments/lido/configs/ablation_combo/`, tag `combo`, report branches `osmo/<arm>_s<seed>-combo`, cooldown
+branches `osmo/<arm>_s<seed>-cool<N>`, benchmark branches `osmo/bench-<arm>_s<seed>-e<N>`.
 
 Why these: on the shared benchmark states the residual left after 8 queries is 10.0 % for base (1 layer), 9.2 %
 for 2 layers and 8.3 % for 3 layers at ring1, a monotone effect; a 2- or 3-layer network reaches base's 8-query
@@ -314,4 +325,3 @@ w256, heads12 and edge48 do not help; contact "add" equals "concat" and is simpl
 translation modules fail in rollouts. The best-validation checkpoints of the arms were mostly far worse than the
 final ones on the benchmark (the 4-scene validation metric picked mid-training checkpoints), so the final
 checkpoints are the ones to compare.
-
