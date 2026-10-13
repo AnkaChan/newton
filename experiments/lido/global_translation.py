@@ -79,6 +79,23 @@ NEG = -1e30  # masked attention score (the package's convention, network.py)
 READOUT_WIDTHS = {"absolute": 3, "scaled": 1}
 
 
+def all_cells(pairs: Pairs | None, cell_obj_all: Tensor) -> tuple[Tensor, Tensor, Tensor]:
+    """Every cell of the batch as the read-out's input (Anka, 2026-10-13): the translation of a body depends on its
+    whole inertial and elastic state, so the head reads all cell embeddings, not only the contact cells. Returns
+    (cells [C] = 0..C-1, bodies [C] = `cell_obj_all`, counts [C] the valid contact tokens of each cell, zero for
+    most). The shape is static, so this path needs no host synchronisation."""
+    C = cell_obj_all.shape[0]
+    cells = torch.arange(C, device=cell_obj_all.device)
+    if pairs is None or pairs.cell is None or pairs.cell.numel() == 0:
+        return cells, cell_obj_all, torch.zeros(C, dtype=torch.long, device=cell_obj_all.device)
+    counts = torch.bincount(pairs.cell[pairs.valid], minlength=C)
+    return cells, cell_obj_all, counts
+
+
+CELL_SETS = ("contact", "all")
+"""`translation_cells`: which cells feed the learned translation, `contact_cells` or `all_cells`."""
+
+
 def contact_cells(pairs: Pairs, cell_obj_all: Tensor) -> tuple[Tensor, Tensor, Tensor]:
     """Cells that hold at least one valid contact token at this query: the element tokens of section 13.
 

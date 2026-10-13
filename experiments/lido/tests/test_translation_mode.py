@@ -21,7 +21,7 @@ from torch import nn
 from experiments.lido import contact, physics
 from experiments.lido.config import TrainConfig
 from experiments.lido.fusion import Fusion
-from experiments.lido.global_translation import READOUT_WIDTHS, GlobalTranslation, contact_cells
+from experiments.lido.global_translation import READOUT_WIDTHS, GlobalTranslation, all_cells, contact_cells
 from experiments.lido.network import Net, adapt_state_dict
 from experiments.lido.step import TRANSLATION_MODES, Step, translation_features, translation_options
 from experiments.lido.tests.test_body_contact import two_boxes
@@ -102,6 +102,39 @@ def head_inputs(b, net, out):
     kin, body_kin = translation_features(b, xd, cells, cell_body, counts, c_x, c_rig, picard, M)
     raw = net.translation(out.hidden[cells], kin, cell_body, body_kin, b.free_objects)
     return raw, c_x, c_rig, picard
+
+
+class TestTranslationCells(unittest.TestCase):
+    """`translation_cells` (Anka, 2026-10-13): "all" feeds every cell to the read-out instead of the contact cells."""
+
+    def test_option_reaches_the_step(self):
+        opts = translation_options(config(translation_cells="all"))
+        self.assertEqual(opts["translation_cells"], "all")
+        self.assertEqual(translation_options(config())["translation_cells"], "contact")
+        with self.assertRaises(ValueError):
+            Step(network(), Fusion(), translation="learned", translation_cells="some")
+
+    def test_all_cells_read_out_runs_and_differs_from_the_contact_one(self):
+        net = network("absolute", random_head=True)
+        b = prepared(learned_step(net, "absolute", translation_cells="all"), stacked_scene())
+        out = hidden_for(b)
+        step_all = learned_step(net, "absolute", translation_cells="all")
+        step_contact = learned_step(net, "absolute", translation_cells="contact")
+        c_all, pic_all = step_all.learned_centroid_target(b, b.x, out)
+        c_contact, pic_contact = step_contact.learned_centroid_target(b, b.x, out)
+        self.assertTrue(torch.isfinite(c_all).all())
+        torch.testing.assert_close(pic_all, pic_contact)  # the Picard constant does not depend on the cell set
+        cells, _bodies, counts = all_cells(b.pairs, b.cell_obj)
+        self.assertEqual(cells.numel(), b.C)
+        self.assertGreater(int((counts > 0).sum()), 0)
+        self.assertLess(int((counts > 0).sum()), b.C)  # some cells hold no token: the two read-outs see different sets
+        shift_all, shift_contact = c_all - physics.centroid(b, b.x), c_contact - physics.centroid(b, b.x)
+        self.assertFalse(torch.allclose(shift_all, shift_contact))
+        cap = step_all.translation_cap_factor * float(net.step_cap)
+        self.assertTrue(bool((shift_all.norm(dim=-1) <= cap * (1 + 1e-6)).all()))
+        pinned = ~b.free_objects
+        if bool(pinned.any()):
+            self.assertTrue(torch.allclose(shift_all[pinned], torch.zeros_like(shift_all[pinned])))
 
 
 class TestAbsoluteUnchanged(unittest.TestCase):
@@ -293,6 +326,7 @@ class TestConfig(unittest.TestCase):
                 "translation_cap_factor": 2.0,
                 "translation_mode": "scaled",
                 "translation_scale_max": 1.5,
+                "translation_cells": "contact",
             },
         )
         self.assertEqual(translation_options(cfg, "implicit_contact")["translation"], "implicit_contact")

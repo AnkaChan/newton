@@ -14,6 +14,7 @@ from experiments.lido.global_translation import (
     BODY_KIN_WIDTH,
     KIN_WIDTH,
     GlobalTranslation,
+    all_cells,
     contact_cells,
     segment_attention_pool,
 )
@@ -45,6 +46,29 @@ def small_module(seed=0, width=24, heads=3, slots=2, layers=1, randomise_head=Tr
         nn.init.normal_(m.head.weight)
         nn.init.normal_(m.head.bias)
     return m
+
+
+class TestAllCells(unittest.TestCase):
+    """`all_cells` (Anka, 2026-10-13): every cell feeds the read-out; the token counts agree with `contact_cells`."""
+
+    def test_every_cell_with_matching_counts(self):
+        cell_obj = torch.tensor([0, 0, 0, 1, 1, 2, 2, 2])
+        pairs = make_pairs(
+            torch.tensor([1, 1, 4, 6, 6, 6, 2]), torch.tensor([True, True, True, True, False, True, True])
+        )
+        cells, bodies, counts = all_cells(pairs, cell_obj)
+        self.assertEqual(cells.tolist(), list(range(8)))
+        self.assertEqual(bodies.tolist(), cell_obj.tolist())
+        self.assertEqual(counts.tolist(), [0, 2, 1, 0, 1, 0, 2, 0])
+        c_cells, c_bodies, c_counts = contact_cells(pairs, cell_obj)
+        self.assertEqual(counts[c_cells].tolist(), c_counts.tolist())
+        self.assertEqual(bodies[c_cells].tolist(), c_bodies.tolist())
+
+    def test_without_pairs(self):
+        cell_obj = torch.tensor([0, 0, 1])
+        for pairs in (None, make_pairs(torch.zeros(0, dtype=torch.long), torch.zeros(0, dtype=torch.bool))):
+            cells, bodies, counts = all_cells(pairs, cell_obj)
+            self.assertEqual((cells.tolist(), bodies.tolist(), counts.tolist()), ([0, 1, 2], [0, 0, 1], [0, 0, 0]))
 
 
 class TestContactCells(unittest.TestCase):

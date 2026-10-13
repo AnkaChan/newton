@@ -37,3 +37,12 @@ section "Loss ablation". Submit through the OSMO dispatcher with `LIDO_CONFIG_SE
 (`schedule_epochs` 1), `max_epochs` 400, `checkpoint_interval` 20. Cooldown jobs reuse these configs with
 `--override schedule_start_epoch=N schedule_epochs=6 max_epochs=N+5`. Reasons: `docs/ablation_plan_20261009.md`,
 section "Combination runs"; the job scheme: `osmo/README.md` section 11.
+
+## The learned translation's cells (`translation_cells`, 2026-10-13)
+
+Anka, 2026-10-13: the learned global translation must read every cell of a body, not only the cells in contact,
+because the translation depends on the body's whole inertia and stiffness. The v7 design (contact cells only) was
+the agents' choice and was never approved. `"translation_cells": "all"` is the rule for every new config; the
+configs of the 2026-10-09 ablation and the loss ablation keep `"contact"` (their checkpoints were trained with it;
+a checkpoint whose config lacks the key is `"contact"`).
+

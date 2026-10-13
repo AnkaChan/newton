@@ -38,7 +38,7 @@ from . import hex as hx
 from .features import edge_features, features, node_features
 from .frames import frames
 from .fusion import Fusion
-from .global_translation import READOUT_WIDTHS, contact_cells
+from .global_translation import CELL_SETS, READOUT_WIDTHS, all_cells, contact_cells
 from .grid import reference_rotation
 from .structs import QueryOutput
 
@@ -132,6 +132,7 @@ def translation_options(cfg, translation: str | None = None) -> dict:
         "translation_cap_factor": getattr(cfg, "translation_cap_factor", 4.0),
         "translation_mode": getattr(cfg, "translation_mode", "absolute"),
         "translation_scale_max": getattr(cfg, "translation_scale_max", 2.0),
+        "translation_cells": getattr(cfg, "translation_cells", "contact"),
     }
 
 
@@ -150,6 +151,7 @@ class Step:
         translation_cap_factor: float = 4.0,
         translation_mode: str = "absolute",
         translation_scale_max: float = 2.0,
+        translation_cells: str = "contact",
     ):
         if translation not in TRANSLATIONS:
             raise ValueError(f"translation must be one of {TRANSLATIONS}, got {translation!r}")
@@ -157,6 +159,9 @@ class Step:
             raise ValueError(f"translation_mode must be one of {TRANSLATION_MODES}, got {translation_mode!r}")
         if translation_scale_max <= 0.0:
             raise ValueError(f"translation_scale_max must be > 0, got {translation_scale_max}")
+        if translation_cells not in CELL_SETS:
+            raise ValueError(f"translation_cells must be one of {CELL_SETS}, got {translation_cells!r}")
+        self.translation_cells = translation_cells  # "contact": the v7 contact cells; "all": every cell (2026-10-13)
         if translation_step_max < 0.0:
             raise ValueError(f"translation_step_max must be >= 0 (0 = unbounded), got {translation_step_max}")
         if translation_step_factor < 0.0:
@@ -246,9 +251,12 @@ class Step:
     def learned_centroid_target(self, batch, x: Tensor, out) -> tuple[Tensor, Tensor]:
         """(c_t [O,3], Picard constant [O]) of the free objects from the learned head (v7, spec section 13).
 
-        `global_translation.GlobalTranslation` reads the embeddings of the cells that hold contact tokens
-        (`contact_cells`) and their kinematics in the body frame (`translation_features`) and emits one raw vector
-        per body; bodies without contact cells and pinned bodies get raw = 0 exactly. The meaning of raw follows
+        `global_translation.GlobalTranslation` reads cell embeddings and their kinematics in the body frame
+        (`translation_features`) and emits one raw vector per body. Which cells: `translation_cells` "contact" (v7:
+        the cells that hold contact tokens, `contact_cells`; bodies without contact cells get raw = 0 exactly) or
+        "all" (every cell of the batch, `all_cells`; Anka, 2026-10-13: the translation depends on the body's whole
+        inertia and stiffness, so every body with cells gets a read-out). Pinned bodies get raw = 0 exactly in both.
+        The meaning of raw follows
         `translation_mode`:
           "absolute": raw [O,3] in the body frame; the bounded increment t = R_ref raw / sqrt(1 + |raw|^2) x cap,
                       cap = translation_cap_factor x the per-cell step cap, and c_t = c(x_k) + t. A body in free
@@ -282,7 +290,10 @@ class Step:
             else:
                 ke_sum, _ = contact.active_stiffness(batch, xd)
                 picard = (ke_sum / M_tot).masked_fill(~batch.free_objects, 0.0)
-            cells, cell_body, counts = contact_cells(batch.pairs, batch.cell_obj)
+            if self.translation_cells == "all":  # every cell, static shape (Anka, 2026-10-13)
+                cells, cell_body, counts = all_cells(batch.pairs, batch.cell_obj)
+            else:  # v7: the cells holding a contact token (data-dependent shape, host synchronisation)
+                cells, cell_body, counts = contact_cells(batch.pairs, batch.cell_obj)
             kin, body_kin = translation_features(batch, xd, cells, cell_body, counts, c_x, c_rig, picard, M_tot)
             batch.picard_constant.copy_(picard)
         hidden = out.hidden[cells]
