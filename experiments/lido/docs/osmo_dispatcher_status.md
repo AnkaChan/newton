@@ -3,6 +3,10 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-13 20:30 UTC: nothing changed
+
+No new inbox entry. 258 jobs: 51 RUNNING, 65 COMPLETED, 35 FAILED, 105 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING. Pool usage isaac-lab-l40-06 432/440, isaac-lab-l40-07 217/248. combo_followups.sh (tag combo and comboall): nothing due. No comboall or loss2 report branch yet (comboall 45 min old, loss2 25-30 min). Progress: P01 lattice arms epochs 17-19, wave 5 epochs 10-11; combo reference L2combo s73 ep 16. Open questions unchanged (P01 wave 6, padded campaign).
+
 ## 2026-10-13 20:15 UTC: nothing changed; comboall and loss2 all RUNNING
 
 No new inbox entry (42 is the highest, handled). 258 jobs: 51 RUNNING, 65 COMPLETED, 35 FAILED, 105 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING. Pool usage isaac-lab-l40-06 432/440, isaac-lab-l40-07 221/248. combo_followups.sh (tag combo and comboall): nothing due. No comboall or loss2 report branch yet (first reports usually 40-75 min after start; comboall started 19:42-19:45, loss2 19:58-20:03). Code check for inbox 41/42: the log stream returns only the first 14-18 lines inside the 25 s window (package install, before the clone), so the "code at" line cannot be read this way; I will read config.json from each report branch when it appears (translation_cells must be "all") and record it. Progress: P01 lattice arms epochs 17-19 (K2L's last report 19:21, job RUNNING, report lag), wave 5 epochs 10-11; combo reference L2combo s73 ep 15. Open questions unchanged (P01 wave 6, padded campaign).
@@ -4348,7 +4352,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-13 20:10 UTC.
+States as of 2026-10-13 20:25 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
