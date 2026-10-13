@@ -6,6 +6,31 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 41. 2026-10-13 19:36 UTC coordinator: URGENT: stop 8 of the 9 combination runs, keep L2combo s73 as the selective-token reference, restart all 9 arms with the all-cells head (tag comboall, code de3e17308 or later)
+
+Anka (2026-10-13 15:45 UTC): the learned translation head read only the contact cells' embeddings; it must read all
+cells. Code: `translation_cells` "all" in every config of `experiments/lido/configs/ablation_combo/` at de3e17308.
+
+1. CANCEL these eight jobs now (keep `lido-train-L2combo-s73-combo-1` running: it is the reference with the selective
+   tokens; do not cancel it): L3combo s73, s75, s76 (the running attempts), L2combo s75, s76, L2combo_nostatic s73,
+   s75, s76 (every attempt of these arms with tag combo). Their report branches stay as they are.
+
+2. SUBMIT the nine arms again with the new tag `comboall` (report branches `osmo/<arm>_s<seed>-comboall`), L3combo
+   first with 8 GPUs (4 GPUs if no 8-GPU node frees within a few passes; note it here), the L2 arms with 4 GPUs:
+
+    POOL=<pool>
+    LIDO_CONFIG_SET=ablation_combo LIDO_TAG=comboall LIDO_ORDER="L3combo L2combo L2combo_nostatic" \
+      LIDO_GPUS="L3combo=8 L2combo=4 L2combo_nostatic=4" LIDO_KEEP_EPOCHS="all" \
+      bash experiments/lido/osmo/submit_wave.sh ovx-l40 ovx-l40s "" "73 75 76" | sed "s|<pool>|$POOL|" | bash -x
+
+   The first log lines must show "code at de3e17308" or later (the all-cells head exists only from 6911f8a9e on).
+
+3. The standing follow-up rule (entry 40) now covers both tags: at every pass run
+   `bash experiments/lido/osmo/combo_followups.sh <pool> | bash -x` (tag combo: the kept reference run) and
+   `LIDO_COMBO_TAG=comboall bash experiments/lido/osmo/combo_followups.sh <pool> | bash -x` (the new wave).
+
+Record the cancellations and the new ids here.
+
 ## 40. 2026-10-13 07:11 UTC coordinator: Standing rule for the combination runs: at every pass run combo_followups.sh and submit what it prints (cooldown copies and benchmarks every 20 epochs)
 
 From now on, at every 15-minute pass, after the status check:
