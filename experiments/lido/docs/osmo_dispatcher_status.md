@@ -3,6 +3,11 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-13 22:45 UTC: nothing changed; lecoscale s75 still PENDING
+
+No new inbox entry. 263 jobs: 40 RUNNING, 1 PENDING, 66 COMPLETED, 35 FAILED, 119 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state. lido-train-L2combo_lecoscale-s75-comboall-1 PENDING since 22:15 (25 min); isaac-lab-l40-06 440/440 and isaac-lab-l40-07 245/248 (3 free), so the move rule (other pool with 4+ free) still does not apply; it stays queued on 07. Pool usage isaac-lab-l40-06 440/440, isaac-lab-l40-07 245/248. combo_followups.sh (tag combo and comboall): nothing due. No branch yet for L2combo_unitdir s73/s75 (57 min on isaac-lab-l40-06; the 06 jobs have taken about 75 min to first report today) or L2combo_lecoscale s73 (41 min).
+Progress: P01 lattice arms epochs 18-19, wave 5 epochs 11-12; combo reference L2combo s73 ep 18; comboall L3combo s73/s75 ep 7, L2combo s73/s75 ep 6, L2combo_nostatic s73 ep 6, s75 ep 7; loss2 seeds 73/75 ep 6-7 of 60. Open questions unchanged (P01 wave 6, padded campaign).
+
 ## 2026-10-13 22:30 UTC: L2combo_lecoscale s75 PENDING (no quota to move it); otherwise nothing changed
 
 No new inbox entry (46 is the highest, handled). 263 jobs: 40 RUNNING, 1 PENDING, 66 COMPLETED, 35 FAILED, 119 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state. lido-train-L2combo_lecoscale-s75-comboall-1 PENDING since 22:15 (10 min): other users' jobs took the quota the inbox 45/46 cancels freed on isaac-lab-l40-07 (201/248 at 22:17, 248/248 at 22:25), and isaac-lab-l40-06 is 440/440, so the PENDING rule (move when the other pool has 4+ free) has nowhere to move it; it stays queued on 07 and will start when quota frees there (or I move it when 06 frees 4, which the six P01 lattice arms at epochs 18-19 will do). Pool usage isaac-lab-l40-06 440/440, isaac-lab-l40-07 248/248. combo_followups.sh (tag combo and comboall): nothing due. No branch yet for L2combo_unitdir s73/s75 (started 21:43) or L2combo_lecoscale s73 (21:59).
@@ -4412,7 +4417,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-13 22:25 UTC.
+States as of 2026-10-13 22:40 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
