@@ -191,7 +191,8 @@ cooldown copies and a benchmark every 20 epochs) and the loss ablation (30 jobs,
 ## Where the inference time goes (profile of 2026-10-13, dedicated L40, eager network)
 
 `experiments/lido/profile_step.py` times every stage of a query and of the step with device synchronisations
-(`generated/benchmark_20261012/profile/`, pseudo-code with shares in `pseudo_code.txt`). One scene per size
+(`generated/benchmark_20261012/profile/`, pseudo-code with shares in `pseudo_code.txt`; page
+https://ankachen.com/artifacts/lido-inference-profile-20261013/index.html). One scene per size
 class, 3 steps of 8 queries. Milliseconds per query unless stated:
 
 | Cells | Network | Query total (ms) | Attention layers | Features | Translation module | Fusion solve | Physics kernels | Step total (ms, 8 queries + advance) | Advance (contact detection, prepare) |
