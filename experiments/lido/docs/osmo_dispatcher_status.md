@@ -3,6 +3,22 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-13 09:45 UTC: L3combo s76 (4 GPUs) FAILED on a git clone error, resubmitted once; nothing else changed
+
+- No new inbox entry (40 newest, handled), no new to-do step. 213 jobs at 09:40: 57 RUNNING, 56 COMPLETED, 31 FAILED,
+  67 FAILED_CANCELED, 2 FAILED_EVICTED. Quota: isaac-lab-l40-06 432/440, isaac-lab-l40-07 248/248.
+  `combo_followups.sh isaac-lab-l40-07 origin`: nothing due.
+- `lido-train-L3combo-s76-combo-2` FAILED at 09:28, one hour after its start: the repository clone died on the
+  GitHub side ("fetch-pack: unexpected disconnect while reading sideband packet", "fatal: early EOF", "fatal:
+  fetch-pack: invalid index-pack output", exit status 128) - the clone hung for an hour and then broke; nothing
+  ran. A network failure, not a template or code cause; first failure of this run, so resubmitted once with the
+  same command and pool: `lido-train-L3combo-s76-combo-3` (4 GPUs, isaac-lab-l40-06), submitted 09:43, state RUNNING
+  at 09:44. If it fails again I leave it and ask.
+- Combo: L3combo s73/s75 epoch 6 (13,452 / 12,646 updates), L2combo s73 epoch 5 (25,734). Five combo jobs wait for
+  quota. P01 wave 6 still at epoch 0 (3 hours; note of 08:45 stands). P01 wave 5 epochs 5-9 (T1_c05/T1_c20 at 9;
+  D1_c05 first at 6); waves 2/3 epochs 15-17 (D1L_NK 17; K2L_we4/K2L_we16 now 15). Loss wave epochs 14-15
+  (122,836-144,254 updates). Large basic padded U-Net RUNNING, frozen.
+
 ## 2026-10-13 09:30 UTC: 15-minute pass; nothing changed
 
 - No new inbox entry (40 newest, handled), no new to-do step. 213 jobs listed: 58 RUNNING, 56 COMPLETED, 30 FAILED,
@@ -1350,7 +1366,8 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 | lido-train-L3combo-s73-combo-1 | L3combo (combination run, 3 layers, ablation_combo, open-ended, keep_epochs=all, code 5ccfc9787 or later) | 73 | 8 | isaac-lab-l40-07 | RUNNING | inbox 39; submitted 07:27 UTC 10-13; first report 08:14-08:18; reports to osmo/L3combo_s73-combo |
 | lido-train-L3combo-s75-combo-1 | L3combo (combination run, 3 layers, ablation_combo, open-ended, keep_epochs=all, code 5ccfc9787 or later) | 75 | 8 | isaac-lab-l40-07 | RUNNING | inbox 39; submitted 07:27 UTC 10-13; first report 08:14-08:18; reports to osmo/L3combo_s75-combo |
 | lido-train-L3combo-s76-combo-1 | L3combo (combination run, 3 layers, ablation_combo, open-ended, keep_epochs=all, code 5ccfc9787 or later) | 76 | 8 | isaac-lab-l40-06 | FAILED_CANCELED | inbox 39; submitted 07:27 UTC 10-13; PENDING at 07:28 (8-GPU node); reports to osmo/L3combo_s76-combo; cancelled 08:27 after an hour PENDING (no 8-GPU node), replaced by lido-train-L3combo-s76-combo-2 with 4 GPUs |
-| lido-train-L3combo-s76-combo-2 | L3combo (combination run, 3 layers, ablation_combo, open-ended, keep_epochs=all, code 5ccfc9787 or later; 4-GPU fallback) | 76 | 4 | isaac-lab-l40-06 | RUNNING | inbox 39 fallback; submitted 08:27 UTC 10-13; reports to osmo/L3combo_s76-combo |
+| lido-train-L3combo-s76-combo-2 | L3combo (combination run, 3 layers, ablation_combo, open-ended, keep_epochs=all, code 5ccfc9787 or later; 4-GPU fallback) | 76 | 4 | isaac-lab-l40-06 | FAILED | inbox 39 fallback; submitted 08:27 UTC 10-13; reports to osmo/L3combo_s76-combo; FAILED 09:28 10-13: git clone broke after an hour (fetch-pack early EOF, exit 128); resubmitted once as lido-train-L3combo-s76-combo-3 |
+| lido-train-L3combo-s76-combo-3 | L3combo (combination run, 3 layers, ablation_combo, open-ended, keep_epochs=all, code 5ccfc9787 or later; 4-GPU fallback) | 76 | 4 | isaac-lab-l40-06 | RUNNING | inbox 39; one resubmit of the -2 job after its clone failure; submitted 09:43 UTC 10-13; reports to osmo/L3combo_s76-combo |
 | lido-train-L2combo-s73-combo-1 | L2combo (combination run, 2 layers, ablation_combo, open-ended, keep_epochs=all, code 5ccfc9787 or later) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 39; submitted 07:27 UTC 10-13; first report 08:41 (epoch 3); reports to osmo/L2combo_s73-combo |
   At 12:33 seven are RUNNING, D1L_NK and D1L_T2 (l40-07) PENDING for a node (moved under the 15-minute rule if the
   other pool has 4+ free then); quota after the submits isaac-lab-l40-06 400/440, isaac-lab-l40-07 202/248.
@@ -3967,7 +3984,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-13 09:25 UTC.
+States as of 2026-10-13 09:44 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
