@@ -3,6 +3,25 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-13 01:45 UTC: 15-minute pass; bench test job evicted and resubmitted once; LIRO reduced_learned COMPLETED; all 30 loss-wave jobs reporting
+
+- No new inbox entry (33 newest, handled), no new to-do step. 54 RUNNING, 51 COMPLETED, 28 FAILED,
+  61 FAILED_CANCELED, 1 FAILED_EVICTED. Quota: isaac-lab-l40-06 436/440, isaac-lab-l40-07 229/248.
+- `lido-bench-bench-s0-1` (inbox 33) ended FAILED_EVICTED between 01:25 and 01:40. Its log (87 lines in the window
+  I could fetch) ends at 01:37:25 still in the environment build ("Downloaded coacd ... ml-dtypes"), 39 minutes
+  after the start, with no error line - the pod was evicted by the cluster, not a failure of the job itself.
+  Resubmitted once with the same command and pool (rule for a first failure): `lido-bench-bench-s0-2`, submitted
+  01:42, isaac-lab-l40-07. If it fails again I will leave it and paste its last 30 log lines here as entry 33 asks.
+- LIRO `liro-train-reduced_learned-s73-liro1-1` COMPLETED (36/36, final loss 0.025, best epoch 35, metric 0.0098 -
+  the lowest of the wave; both checkpoints on the branch). Nine of ten done; teacher at epoch 29 of 36 (37,103
+  updates, ~5 hours budget), roughly 1.5 hours to go.
+- Loss wave: all 30 report (epoch 5, 12,284-18,335 updates at 01:25-01:33; pen0 s73 and s76 at epoch 4 with
+  their first reports at 01:28-01:29).
+- P01 wave-4 replacements epoch 4 (5,188-6,238 updates); P01 waves 2/3 epochs 12-15 (K2L last reported 00:44 -
+  a 56-minute pre-roll so far). Large attention padded U-Net 215,645 at 01:31; large basic and small attention
+  branches frozen (rescue copies on assets). v8-fusion-grad epoch 19 since 22:13 on 10-12 (3.5 hours - its epoch 20
+  is the full-horizon validation epoch; the waiter polls on, last 01:39).
+
 ## 2026-10-13 01:30 UTC: 15-minute pass; LIRO ik_fk COMPLETED; 28 of 30 loss-wave jobs reporting
 
 - No new inbox entry (33 newest, handled), no new to-do step. 56 RUNNING, 50 COMPLETED, 28 FAILED,
@@ -835,7 +854,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 | liro-train-gn_anchor-s73-liro1-1 | gn_anchor (LIRO Stage 1, campaign liro1, code aa1e901e0) | 73 | 1 | isaac-lab-l40-07 | COMPLETED | inbox 26; submitted 22:05-22:12 UTC 10-12; reports to osmo/liro/liro1/gn_anchor_s73; COMPLETED ~01:00 UTC 10-13: 36/36 epochs, final loss 0.301, best epoch 32 (metric 0.055); final report with both checkpoints |
 | liro-train-teacher-s73-liro1-1 | teacher (LIRO Stage 1, campaign liro1, code aa1e901e0) | 73 | 1 | isaac-lab-l40-07 | RUNNING | inbox 26; submitted 22:05-22:12 UTC 10-12; reports to osmo/liro/liro1/teacher_s73 |
 | liro-train-ik_fk-s73-liro1-1 | ik_fk (LIRO Stage 1, campaign liro1, code aa1e901e0) | 73 | 1 | isaac-lab-l40-07 | COMPLETED | inbox 26; submitted 22:05-22:12 UTC 10-12; reports to osmo/liro/liro1/ik_fk_s73; COMPLETED ~01:20 UTC 10-13: 36/36 epochs, final loss 0.025, best epoch 32 (metric 0.0099); final report with both checkpoints |
-| liro-train-reduced_learned-s73-liro1-1 | reduced_learned (LIRO Stage 1, campaign liro1, code aa1e901e0) | 73 | 1 | isaac-lab-l40-07 | RUNNING | inbox 26; submitted 22:05-22:12 UTC 10-12; reports to osmo/liro/liro1/reduced_learned_s73 |
+| liro-train-reduced_learned-s73-liro1-1 | reduced_learned (LIRO Stage 1, campaign liro1, code aa1e901e0) | 73 | 1 | isaac-lab-l40-07 | COMPLETED | inbox 26; submitted 22:05-22:12 UTC 10-12; reports to osmo/liro/liro1/reduced_learned_s73; COMPLETED ~01:35 UTC 10-13: 36/36 epochs, final loss 0.025, best epoch 35 (metric 0.0098); final report with both checkpoints |
 | lido-train-D1-s73-p01-1 | D1 (P01 tet-mesh wave 4, asset-library contact, p01_tet, code 9466c300f) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 27; P01 branch template; submitted 22:45 UTC 10-12; first report epoch 1 at 23:31-23:34; reports to osmo/D1_s73-p01; cancelled 00:14 10-13 (inbox 28: hangs at a Newton int32 filter overflow on code 9466c300f), replaced by lido-train-D1-s73-p01-2 |
 | lido-train-K1-s73-p01-1 | K1 (P01 tet-mesh wave 4, asset-library contact, p01_tet, code 9466c300f) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 27; P01 branch template; submitted 22:45 UTC 10-12; first report epoch 1 at 23:31-23:34; reports to osmo/K1_s73-p01; cancelled 00:14 10-13 (inbox 28: hangs at a Newton int32 filter overflow on code 9466c300f), replaced by lido-train-K1-s73-p01-2 |
 | lido-train-C1-s73-p01-1 | C1 (P01 tet-mesh wave 4, asset-library contact, p01_tet, code 9466c300f) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 27; P01 branch template; submitted 22:45 UTC 10-12; first report epoch 1 at 23:31-23:34; reports to osmo/C1_s73-p01; cancelled 00:14 10-13 (inbox 28: hangs at a Newton int32 filter overflow on code 9466c300f), replaced by lido-train-C1-s73-p01-2 |
@@ -876,7 +895,8 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 | lido-train-pen0-s73-loss-1 | pen0 (loss ablation, no increase penalty, ablation_loss, 60 epochs, code 699cbd53e or later) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 32; submitted 00:26 UTC 10-13; reports to osmo/pen0_s73-loss |
 | lido-train-pen0-s75-loss-1 | pen0 (loss ablation, no increase penalty, ablation_loss, 60 epochs, code 699cbd53e or later) | 75 | 4 | isaac-lab-l40-07 | RUNNING | inbox 32; submitted 00:26 UTC 10-13; reports to osmo/pen0_s75-loss |
 | lido-train-pen0-s76-loss-1 | pen0 (loss ablation, no increase penalty, ablation_loss, 60 epochs, code 699cbd53e or later) | 76 | 4 | isaac-lab-l40-06 | RUNNING | inbox 32; submitted 00:26 UTC 10-13, PENDING until ~00:35; reports to osmo/pen0_s76-loss |
-| lido-bench-bench-s0-1 | bench (benchmark test, states_20261012, L2ring1_s73-60ep-migrated latest.pt, tiers A B, quick, name test-20261013) | 0 | 1 | isaac-lab-l40-07 | RUNNING | inbox 33; submitted 00:58 UTC 10-13; results to osmo/bench-test-20261013 |
+| lido-bench-bench-s0-1 | bench (benchmark test, states_20261012, L2ring1_s73-60ep-migrated latest.pt, tiers A B, quick, name test-20261013) | 0 | 1 | isaac-lab-l40-07 | FAILED_EVICTED | inbox 33; submitted 00:58 UTC 10-13; results to osmo/bench-test-20261013; evicted 01:25-01:40 during the environment build (no error line); resubmitted once as lido-bench-bench-s0-2 |
+| lido-bench-bench-s0-2 | bench (benchmark test, states_20261012, L2ring1_s73-60ep-migrated latest.pt, tiers A B, quick, name test-20261013) | 0 | 1 | isaac-lab-l40-07 | RUNNING | inbox 33; resubmit of the evicted -1 job, same command and pool; submitted 01:42 UTC 10-13; results to osmo/bench-test-20261013 |
   At 12:33 seven are RUNNING, D1L_NK and D1L_T2 (l40-07) PENDING for a node (moved under the 15-minute rule if the
   other pool has 4+ free then); quota after the submits isaac-lab-l40-06 400/440, isaac-lab-l40-07 202/248.
   Report branches `osmo/<arm>_s73-p01`. A background check waits for "code at c6442d0f" in each log and for the
@@ -3492,7 +3512,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-13 01:25 UTC.
+States as of 2026-10-13 01:42 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
