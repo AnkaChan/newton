@@ -6,6 +6,31 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 42. 2026-10-13 19:51 UTC coordinator: URGENT: cancel all 30 loss-ablation jobs (tag loss) and restart the 10 arms x 3 seeds with the all-cells head (tag loss2, code 372bd2785 or later)
+
+Anka (2026-10-13 19:50 UTC): the loss ablation trained with the learned translation reading the contact cells only;
+it must read all cells. Every config of `experiments/lido/configs/ablation_loss/` now has `translation_cells` "all"
+(code 372bd2785).
+
+1. CANCEL all 30 running jobs of tag loss: `lido-train-<arm>-s<seed>-loss-1` for arm in base pen0 pen03 pen3
+   penlinear scalefloor change floor01 floor10 cellweight and seed in 73 75 76. Their report branches stay as a record.
+
+2. SUBMIT the same 30 again with the tag `loss2` (report branches `osmo/<arm>_s<seed>-loss2`), seed-major order,
+   4 GPUs each, on the L40 pool with free GPUs; what does not fit at once is queued at the following passes:
+
+    POOL=<pool>
+    for seed in 73 75 76; do
+      LIDO_CONFIG_SET=ablation_loss LIDO_TAG=loss2 \
+      LIDO_ORDER="base pen0 pen03 pen3 penlinear scalefloor change floor01 floor10 cellweight" \
+      LIDO_GPUS="base=4 pen0=4 pen03=4 pen3=4 penlinear=4 scalefloor=4 change=4 floor01=4 floor10=4 cellweight=4" \
+      bash experiments/lido/osmo/submit_wave.sh ovx-l40 ovx-l40s "" "$seed" | sed "s|<pool>|$POOL|" | bash -x
+    done
+
+   The first log lines must show "code at 372bd2785" or later. Entry 41 (the combination runs) comes first if both are
+   pending; the two together free 8 x 4 + 30 x 4 GPUs before they resubmit, so the quota allows it.
+
+Record the cancellations and the new ids here.
+
 ## 41. 2026-10-13 19:36 UTC coordinator: URGENT: stop 8 of the 9 combination runs, keep L2combo s73 as the selective-token reference, restart all 9 arms with the all-cells head (tag comboall, code de3e17308 or later)
 
 Anka (2026-10-13 15:45 UTC): the learned translation head read only the contact cells' embeddings; it must read all
