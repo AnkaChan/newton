@@ -151,7 +151,9 @@ class TestReferenceFree(unittest.TestCase):
         }
         self.assertEqual(tier_rollout.survival(base, cfg), (True, None))
         self.assertEqual(tier_rollout.survival({**base, "finite": False}, cfg), (False, "nonfinite"))
-        self.assertEqual(tier_rollout.survival({**base, "penetration_r": 0.9}, cfg), (False, "penetration"))
+        self.assertEqual(tier_rollout.survival({**base, "penetration_r": 0.9}, cfg), (True, None))  # reported only
+        strict = S.ReferenceSettings(rollout_fail_on_penetration=True)
+        self.assertEqual(tier_rollout.survival({**base, "penetration_r": 0.9}, cfg, strict), (False, "penetration"))
         self.assertEqual(
             tier_rollout.survival({**base, "edge_ratio_max": [1.0, 4.5]}, cfg), (True, None)
         )  # one stretched edge

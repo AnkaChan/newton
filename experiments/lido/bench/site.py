@@ -276,6 +276,8 @@ def tier_b_table(result: BenchmarkResult) -> str:
         "Failures (scene: kind at step)",
         "Steps",
         "Max penetration (r)",
+        "Penetration at step end, max (r)",
+        "Steps above the penetration limit",
         "Inverted cells (final, sum)",
         "Edge ratio P99 (worst)",
         "Edge ratio max (worst)",
@@ -296,6 +298,8 @@ def tier_b_table(result: BenchmarkResult) -> str:
             continue
         failures = [f"{s.scene_index}: {s.failure_kind} at {s.failure_step}" for s in b.scenes if not s.survived]
         pen = [s.penetration_max_r for s in b.scenes]
+        pen_end = [s.penetration_end_max_r for s in b.scenes if math.isfinite(s.penetration_end_max_r)]
+        over = [s.penetration_over_fraction for s in b.scenes if math.isfinite(s.penetration_over_fraction)]
         p99 = [s.edge_ratio_p99 for s in b.scenes if math.isfinite(s.edge_ratio_p99)]
         pmax = [s.edge_ratio_max for s in b.scenes if math.isfinite(s.edge_ratio_max)]
         bias = [s.rest_bias_mean for s in b.scenes if s.rest_bias_mean is not None]
@@ -312,6 +316,8 @@ def tier_b_table(result: BenchmarkResult) -> str:
                 "; ".join(failures) or "none",
                 str(b.steps),
                 fmt(max(pen) if pen else None),
+                fmt(max(pen_end) if pen_end else None),
+                fmt(sum(over) / len(over) if over else None, 3),
                 str(sum(s.inverted_cells for s in b.scenes)),
                 fmt(max(p99) if p99 else None),
                 fmt(max(pmax) if pmax else None),

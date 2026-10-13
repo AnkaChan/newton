@@ -228,6 +228,10 @@ class ReferenceSettings(JsonRecord):
     stayed below 3.3; 10 marks a real explosion (2026-10-13)."""
     rollout_max_residual_n: float = 1e6
     """Tier B guard: a scene fails ("residual") when the step-end force residual exceeds this (N)."""
+    rollout_fail_on_penetration: bool = False
+    """Tier B: whether a step-end penetration above the config's `reset_penetration_r` ends the scene ("penetration").
+    Anka (2026-10-13): penetration is reported, not a failure; only an exploded scene stops (magnification, residual,
+    NaN). True restores the training guard's behaviour."""
 
 
 @dataclass
@@ -576,6 +580,11 @@ class TierBSceneResult(JsonRecord):
     pair_count_median: float = float("nan")
     residual_n_mean: float = float("nan")
     """Mean over the steps of the step-start residual (N)."""
+    penetration_end_max_r: float = float("nan")
+    """Largest step-end penetration over the steps (sample radii): the network's own output states, unlike
+    `penetration_max_r`, which also counts the inertial step-start states."""
+    penetration_over_fraction: float = float("nan")
+    """Fraction of the steps whose step-end penetration exceeds the config's `reset_penetration_r` (NaN when 0 = off)."""
     energy_change_median: float = float("nan")
     """Median over the steps of the energy removed by the step's queries as a fraction of the step-start energy."""
     final_metrics: dict = field(default_factory=dict)

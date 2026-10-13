@@ -314,7 +314,9 @@ class TestEndToEnd(unittest.TestCase):
         blown = {**ok, "energy_floor_ratio": 10.0 * cfg.blowup_energy_factor}
         self.assertEqual(tier_rollout.survival(blown, cfg), (False, "blowup_energy"))
         deep = {**ok, "penetration_r": cfg.reset_penetration_r + 1.0}
-        self.assertEqual(tier_rollout.survival(deep, cfg), (False, "penetration"))
+        self.assertEqual(tier_rollout.survival(deep, cfg), (True, None))  # penetration is reported, not a failure
+        strict = S.ReferenceSettings(rollout_fail_on_penetration=True)
+        self.assertEqual(tier_rollout.survival(deep, cfg, strict), (False, "penetration"))
         self.assertEqual(
             tier_rollout.schedule_processes(["cuda:1", "cuda:2", "cuda:3"]),
             [("cuda:1", ["128k"]), ("cuda:2", ["8k"]), ("cuda:3", ["32k"])],

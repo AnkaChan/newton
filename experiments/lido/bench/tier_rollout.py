@@ -53,11 +53,11 @@ def survival(metrics: dict, cfg, settings=None) -> tuple[bool, str | None]:
     ratio = metrics.get("energy_floor_ratio")
     if ratio is not None and (not math.isfinite(float(ratio)) or float(ratio) > float(cfg.blowup_energy_factor)):
         return False, "nonfinite" if not math.isfinite(float(ratio)) else "blowup_energy"
+    guards = settings or ReferenceSettings()
     limit = float(getattr(cfg, "reset_penetration_r", 0.0))
     penetration = float(metrics.get("penetration_r", 0.0))
-    if limit > 0.0 and not penetration <= limit:
+    if bool(getattr(guards, "rollout_fail_on_penetration", False)) and limit > 0.0 and not penetration <= limit:
         return False, "penetration"
-    guards = settings or ReferenceSettings()
     edge = metrics.get("edge_ratio_max")
     worst_edge = (
         _worst(edge) if isinstance(edge, (list, tuple)) else (float(edge) if edge is not None else float("nan"))
@@ -112,6 +112,7 @@ def rollout_scene(
     residuals: list[float] = []
     energy_changes: list[float] = []
     penetrations: list[float] = []
+    pen_end: list[float] = []  # step-end penetration, the network's own output state
     pair_counts: list[float] = []
     pen_max = 0.0
     survived, failure_kind, failure_step, completed = True, None, None, 0
@@ -127,6 +128,7 @@ def rollout_scene(
             for _ in range(int(queries_per_step)):
                 step.commit(batch, step.query(batch))
             metrics = _step_metrics(batch)
+            pen_end.append(float(metrics["penetration_r"]))
             if math.isfinite(float(metrics["penetration_r"])):
                 pen_max = max(pen_max, float(metrics["penetration_r"]))
             else:
@@ -166,6 +168,12 @@ def rollout_scene(
         if any(math.isfinite(v) for v in residuals)
         else float("nan"),
         energy_change_median=_median(energy_changes),
+        penetration_end_max_r=max((v for v in pen_end if math.isfinite(v)), default=float("nan")),
+        penetration_over_fraction=(
+            sum(1 for v in pen_end if math.isfinite(v) and v > float(cfg.reset_penetration_r)) / len(pen_end)
+            if pen_end and float(getattr(cfg, "reset_penetration_r", 0.0)) > 0.0
+            else float("nan")
+        ),
         final_metrics=final,
         seconds=time.perf_counter() - t0,
     )
