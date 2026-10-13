@@ -77,11 +77,18 @@ class TrainConfig:
     budget_cap: int = 2048
     growth_stages: tuple = ((1, 8), (2, 16), (4, 32), (8, 64), (16, 128), (32, 128))
     growth_stage_epochs: int = 2
-    max_epochs: int = 48
+    # the default training path (Anka, 2026-10-13): a constant learning rate, no practical epoch cap (she stops the run),
+    # a checkpoint every 20 epochs, and separate cooldown copies (cooldown_from_epoch) that lower the rate to lr_final over
+    # cooldown_epochs epochs from a kept checkpoint; the cosine schedule stays for fixed-length runs (lr_schedule "cosine")
+    max_epochs: int = 400
     iteration_counts: tuple = (1, 2, 4, 8, 16, 32)
     # optimisation
     learning_rate: float = 1e-4
-    lr_schedule: str = "cosine"
+    lr_schedule: str = "constant"  # "constant" (the default path) or "cosine" over schedule_epochs (0 = max_epochs)
+    cooldown_epochs: int = 5  # length of a cooldown copy: cosine from learning_rate to lr_final over this many epochs
+    # > 0 makes this run a cooldown copy of another run: it resumes from that run's checkpoint of this epoch and ends
+    # at cooldown_from_epoch + cooldown_epochs (train.effective_config); passed as --override cooldown_from_epoch=N
+    cooldown_from_epoch: int = 0
     lr_final: float = 2.5e-5
     # linear warm-up (2026-10-07): over the run's first this many updates the rate rises from 0.1 x the epoch's cosine
     # value to that value, then the cosine schedule continues unchanged (train.learning_rate); 0 = off
@@ -270,7 +277,9 @@ class TrainConfig:
     seed: int = 73
     device: str = "cuda"
     log_every: int = 50
-    checkpoint_interval: int = 5
+    checkpoint_interval: int = (
+        20  # epoch_NNNN.pt every this many epochs (the cooldown copies and the benchmarks read them)
+    )
     checkpoint_minutes: float = 0.0  # rank 0 also rewrites checkpoints/latest.pt every this many minutes inside an epoch (a resume replays the epoch); 0 = off (Anka, 2026-10-02: epochs of 3 h)
     verbose: bool = True
     # accepted legacy keys of the v4 JSON (ignored)
@@ -294,6 +303,10 @@ class TrainConfig:
     def __post_init__(self):
         if self.gradient_input not in ("fusion", "local"):
             raise ValueError(f"gradient_input must be 'fusion' or 'local', got {self.gradient_input!r}")
+        if self.lr_schedule not in ("constant", "cosine"):
+            raise ValueError(f"lr_schedule must be 'constant' or 'cosine', got {self.lr_schedule!r}")
+        if self.cooldown_from_epoch < 0 or self.cooldown_epochs < 1:
+            raise ValueError("cooldown_from_epoch must be >= 0 and cooldown_epochs >= 1")
 
     @staticmethod
     def from_dict(d: dict) -> TrainConfig:

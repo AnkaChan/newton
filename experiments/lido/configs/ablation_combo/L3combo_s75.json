@@ -116,7 +116,7 @@
   "contact_max_pairs": 4,
   "contact_tokens_per_cell": 24,
   "contact_friction_epsilon": 0.01,
-  "lr_schedule": "cosine",
+  "lr_schedule": "constant",
   "lr_final": 1e-06,
   "weight_decay": 1e-06,
   "gradient_clip_norm": 1.0,

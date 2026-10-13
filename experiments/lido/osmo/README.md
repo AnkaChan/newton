@@ -256,14 +256,15 @@ take about one hour. The job needs no shared file system: everything comes from 
 
 ## 11. Open-ended runs: constant learning rate, cooldown copies, a benchmark every 20 epochs (2026-10-13)
 
-Anka's scheme for the combination runs: the main run never stops (constant learning rate 1.4e-4, `schedule_epochs` 1,
-`max_epochs` 400 as a formality; she stops it), it saves a checkpoint every 20 epochs (`checkpoint_interval` 20) and
-the job pushes every one of them as it appears (`keep_epochs=all`). Every 20 epochs two follow-up jobs give the
+Anka's scheme, since 2026-10-13 the trainer's default path (`TrainConfig`: `lr_schedule` "constant", `max_epochs` 400 as a
+formality, `checkpoint_interval` 20, `cooldown_epochs` 5, `cooldown_from_epoch` for a cooldown copy): the main run never
+stops (she stops it), it saves a checkpoint every 20 epochs and the job pushes every one of them as it appears
+(`keep_epochs=all`, now the template's default). Every 20 epochs two follow-up jobs give the
 curve its points:
 
 | Job | What |
 |---|---|
-| cooldown `tag=cool<N>` | a 4-GPU training job that starts from `epoch_<N>.pt` of the main run (`init_branch=osmo/<run> init_file=epoch_00N0.pt`) and lowers the rate from 1.4e-4 to 1e-6 over 5 epochs (`args="--override schedule_start_epoch=N schedule_epochs=6 max_epochs=N+5"`, the trainer's cosine anchored at epoch N). Its `latest.pt` is the "cooled" network of epoch N. A checkpoint taken at the constant rate is noisy; the cooled one is that moment's true level (the WSD schedule: MiniCPM 2024, Hägele et al. 2024). |
+| cooldown `tag=cool<N>` | a 4-GPU training job that starts from `epoch_<N>.pt` of the main run (`init_branch=osmo/<run> init_file=epoch_00N0.pt`) and lowers the rate from the constant rate to `lr_final` over the config's `cooldown_epochs` (5) epochs (`args="--override cooldown_from_epoch=N"`, the trainer's cooldown path; it ends at N + 5 by itself). Its `latest.pt` is the "cooled" network of epoch N. A checkpoint taken at the constant rate is noisy; the cooled one is that moment's true level (the WSD schedule: MiniCPM 2024, Hägele et al. 2024). |
 | benchmark `name=<run>-e<N>` | scores the raw epoch-N network and the cooled one on `states_20261012` (section 10). |
 
 `combo_followups.sh <pool>` prints the commands that are due, using the branches as the record (a cooldown is due when

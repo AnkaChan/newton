@@ -51,3 +51,12 @@ every config written before 2026-10-13 now carries `"translation_cells": "contac
 checkpoints were trained with that cell set, and `rollout.load_network` fills in `"contact"` for a saved checkpoint
 config without the key. The trainer refuses to resume a checkpoint under the other cell set.
 
+## The default training path (`lr_schedule`, `cooldown_from_epoch`, 2026-10-13)
+
+Anka: the constant learning rate with cooldown copies is a path of `TrainConfig`, and the default. `TrainConfig()`
+now means: `lr_schedule` "constant", `max_epochs` 400 as a formality, `checkpoint_interval` 20, `cooldown_epochs` 5.
+A cooldown copy is the same config with `--override cooldown_from_epoch=N`: it resumes from the main run's
+`epoch_N.pt` and lowers the rate to `lr_final` over `cooldown_epochs` epochs, ending at N + 5 by itself
+(`train.effective_config`). The cosine schedule stays for fixed-length runs (`lr_schedule` "cosine"); every config
+written before this date carries its schedule keys explicitly, so it behaves as before.
+

@@ -65,9 +65,31 @@ def warmup_factor(updates_done: int, cfg: TrainConfig) -> float:
     return 0.1 + 0.9 * updates_done / warmup
 
 
+def schedule_lr(epoch: int, cfg: TrainConfig) -> float:
+    """The epoch's rate before the warm-up factor. A cooldown copy (`cooldown_from_epoch` > 0) runs the cosine from
+    `learning_rate` at that epoch to `lr_final` at `cooldown_from_epoch + cooldown_epochs`; otherwise "constant" is
+    `learning_rate` for every epoch (the default path, 2026-10-13) and "cosine" is `cosine_lr`."""
+    start = int(getattr(cfg, "cooldown_from_epoch", 0) or 0)
+    if start > 0:
+        length = max(1, int(getattr(cfg, "cooldown_epochs", 5)))
+        t = min(1.0, max(0.0, (epoch - start) / length))
+        return cfg.lr_final + 0.5 * (cfg.learning_rate - cfg.lr_final) * (1 + math.cos(math.pi * t))
+    if getattr(cfg, "lr_schedule", "constant") == "constant":
+        return cfg.learning_rate
+    return cosine_lr(epoch, cfg)
+
+
+def effective_config(cfg: TrainConfig) -> TrainConfig:
+    """The config a run trains with: a cooldown copy ends at `cooldown_from_epoch + cooldown_epochs`."""
+    start = int(getattr(cfg, "cooldown_from_epoch", 0) or 0)
+    if start > 0:
+        return dataclasses.replace(cfg, max_epochs=start + int(cfg.cooldown_epochs))
+    return cfg
+
+
 def learning_rate(epoch: int, updates_done: int, cfg: TrainConfig) -> float:
-    """The rate of the next update: the epoch's cosine value times the warm-up factor of the updates done so far."""
-    return cosine_lr(epoch, cfg) * warmup_factor(updates_done, cfg)
+    """The rate of the next update: the epoch's scheduled value times the warm-up factor of the updates done so far."""
+    return schedule_lr(epoch, cfg) * warmup_factor(updates_done, cfg)
 
 
 def step_cap(cfg: TrainConfig, advanced_epochs: int) -> float:
@@ -153,6 +175,7 @@ def train(
     *,
     init_from: str | None = None,
 ):
+    cfg = effective_config(cfg)  # a cooldown copy ends at cooldown_from_epoch + cooldown_epochs
     device = torch.device(cfg.device if world == 1 else f"cuda:{rank}")
     if device.type == "cuda":
         device = torch.device("cuda", device.index if device.index is not None else 0)
