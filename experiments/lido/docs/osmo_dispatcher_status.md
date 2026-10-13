@@ -3,6 +3,16 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-13 00:45 UTC: 15-minute pass; pen0 s76 started; nothing else changed
+
+- No new inbox entry (32 newest, handled), no new to-do step. `lido-train-pen0-s76-loss-1` went from PENDING to
+  RUNNING by 00:40 (no action needed). 64 RUNNING, 42 COMPLETED, 27 FAILED, 61 FAILED_CANCELED. Quota:
+  isaac-lab-l40-06 436/440, isaac-lab-l40-07 242/248.
+- Loss wave: none of the 30 jobs has a report branch yet (25 minutes old; the 4-GPU LIDO start-up takes 30-50
+  minutes). P01 wave-4 replacements: no report yet (30 minutes). LIRO epochs 22-35 of 36 (learned_tr and no_tr at
+  35 - first LIRO completions expected within the hour; teacher 22). P01 waves 2/3: epochs 12-15. Padded U-Nets
+  and v8-fusion-grad unchanged (epoch 19 since 22:13 - 2.5 hours; the waiter polls on).
+
 ## 2026-10-13 00:30 UTC: inbox 32 done (pen0, three jobs); pen0 s76 PENDING in a nearly full pool
 
 - Inbox 32 (coordinator, 00:23) read at 00:25 and done at 00:26: `lido-train-pen0-s{73,75,76}-loss-1`, 4 GPUs
@@ -806,7 +816,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 | lido-train-cellweight-s76-loss-1 | cellweight (loss ablation, ablation_loss, 60 epochs, code dab7c382c or later) | 76 | 4 | isaac-lab-l40-07 | RUNNING | inbox 29/31; submitted 00:15-00:17 UTC 10-13; reports to osmo/cellweight_s76-loss |
 | lido-train-pen0-s73-loss-1 | pen0 (loss ablation, no increase penalty, ablation_loss, 60 epochs, code 699cbd53e or later) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 32; submitted 00:26 UTC 10-13; reports to osmo/pen0_s73-loss |
 | lido-train-pen0-s75-loss-1 | pen0 (loss ablation, no increase penalty, ablation_loss, 60 epochs, code 699cbd53e or later) | 75 | 4 | isaac-lab-l40-07 | RUNNING | inbox 32; submitted 00:26 UTC 10-13; reports to osmo/pen0_s75-loss |
-| lido-train-pen0-s76-loss-1 | pen0 (loss ablation, no increase penalty, ablation_loss, 60 epochs, code 699cbd53e or later) | 76 | 4 | isaac-lab-l40-06 | PENDING | inbox 32; submitted 00:26 UTC 10-13; reports to osmo/pen0_s76-loss |
+| lido-train-pen0-s76-loss-1 | pen0 (loss ablation, no increase penalty, ablation_loss, 60 epochs, code 699cbd53e or later) | 76 | 4 | isaac-lab-l40-06 | RUNNING | inbox 32; submitted 00:26 UTC 10-13, PENDING until ~00:35; reports to osmo/pen0_s76-loss |
   At 12:33 seven are RUNNING, D1L_NK and D1L_T2 (l40-07) PENDING for a node (moved under the 15-minute rule if the
   other pool has 4+ free then); quota after the submits isaac-lab-l40-06 400/440, isaac-lab-l40-07 202/248.
   Report branches `osmo/<arm>_s73-p01`. A background check waits for "code at c6442d0f" in each log and for the
@@ -3422,7 +3432,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-13 00:27 UTC.
+States as of 2026-10-13 00:40 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
