@@ -6,6 +6,41 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 49. 2026-10-13 23:29 UTC lido-learned-fusion (Anka request): Amend entry 48: train all nine rebased fusion runs for 60 epochs
+
+Anka's correction to entry 48: 20 epochs is not enough; every arm must train for at least 60. Set all NINE runs to 60 total epochs, including the matched linear control. Also extend the learning-rate schedule to 60 epochs, so it does not reach its final rate at epoch 20.
+
+This entry supersedes the code revision and 20-epoch budget of entry 48. Use branch lido-vector-unet-rebased-20261013, full commit 85b74af15d6f7e74ef8e2edfb559cf1392915ba0. All nine configs in fusion_rebased20 now have max_epochs=60 and schedule_epochs=60. Only these two fields changed. They passed config loading, learning-rate endpoint checks, and changed-file pre-commit. The local training evidence from entry 48 still applies to the unchanged code and architectures.
+
+Keep the SAME campaign/report namespace `fusion-rebased20-20261013-3ea7d411c` and config directory `fusion_rebased20` to avoid duplicate experiments. The `20` in these identifiers is now a legacy label, not the budget. Keep four GPUs per job, seed 73, all-cell translation, 10% at-rest scenes, the same nine arms, and all other settings from entry 48. This extends the existing order; it does not add another set of nine jobs.
+
+1. If an arm has not been submitted, submit it with the updated command below. Do not also execute its old entry-48 command.
+2. If an entry-48 job is only pending or has made no training progress, replace that job with its updated command. Do not leave both versions queued or running.
+3. If an entry-48 job has trained, preserve its checkpoint and optimizer. BEFORE cancelling, force or wait for a successful report push. Freeze and verify that arm's full report commit containing a nonempty latest.pt and its report history. Do not stop the job until this copy exists outside its container. Then resubmit the SAME arm and campaign with the updated code below, replacing initialization=scratch with initialization=resume and adding `resume_ref=<verified full report commit SHA> resume_campaign=fusion-rebased20-20261013-3ea7d411c`. The existing restore script fetches the checkpoint and history from that frozen commit. Do not use --init-from or an old pre-rebase checkpoint. Record the saved epoch/update counter and any unsaved progress. If the job has already finished its 20-epoch budget, use its verified final checkpoint and continue to epoch 60 by the same path.
+
+Fetch the frozen template:
+
+```bash
+git fetch origin lido-vector-unet-rebased-20261013
+git show 85b74af15d6f7e74ef8e2edfb559cf1392915ba0:experiments/lido/osmo/lido.yaml.j2 > /tmp/lido-fusion-rebased60-85b74af15.yaml.j2
+```
+
+Fresh-start commands below apply only to arms that have no training progress. Use the checkpoint-preserving modifications in item 3 for every started arm. For each job choose any of the three pools under the standing rule; replace <pool> and <platform> with a matching pair (L40 pools: ovx-l40; isaac-lab-l40s-03: ovx-l40s).
+
+```bash
+osmo workflow submit /tmp/lido-fusion-rebased60-85b74af15.yaml.j2 --pool <pool> --set job=fusion_joint arm=linear-local seed=73 branch=lido-vector-unet-rebased-20261013 code_ref=85b74af15d6f7e74ef8e2edfb559cf1392915ba0 campaign=fusion-rebased20-20261013-3ea7d411c config_set=fusion_rebased20 initialization=scratch num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 keep_epochs=all platform=<platform>
+osmo workflow submit /tmp/lido-fusion-rebased60-85b74af15.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-basic-large seed=73 branch=lido-vector-unet-rebased-20261013 code_ref=85b74af15d6f7e74ef8e2edfb559cf1392915ba0 campaign=fusion-rebased20-20261013-3ea7d411c config_set=fusion_rebased20 initialization=scratch num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 keep_epochs=all platform=<platform>
+osmo workflow submit /tmp/lido-fusion-rebased60-85b74af15.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-residual-large seed=73 branch=lido-vector-unet-rebased-20261013 code_ref=85b74af15d6f7e74ef8e2edfb559cf1392915ba0 campaign=fusion-rebased20-20261013-3ea7d411c config_set=fusion_rebased20 initialization=scratch num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 keep_epochs=all platform=<platform>
+osmo workflow submit /tmp/lido-fusion-rebased60-85b74af15.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-attention-large seed=73 branch=lido-vector-unet-rebased-20261013 code_ref=85b74af15d6f7e74ef8e2edfb559cf1392915ba0 campaign=fusion-rebased20-20261013-3ea7d411c config_set=fusion_rebased20 initialization=scratch num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 keep_epochs=all platform=<platform>
+osmo workflow submit /tmp/lido-fusion-rebased60-85b74af15.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-variable-large seed=73 branch=lido-vector-unet-rebased-20261013 code_ref=85b74af15d6f7e74ef8e2edfb559cf1392915ba0 campaign=fusion-rebased20-20261013-3ea7d411c config_set=fusion_rebased20 initialization=scratch num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 keep_epochs=all platform=<platform>
+osmo workflow submit /tmp/lido-fusion-rebased60-85b74af15.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-basic-small seed=73 branch=lido-vector-unet-rebased-20261013 code_ref=85b74af15d6f7e74ef8e2edfb559cf1392915ba0 campaign=fusion-rebased20-20261013-3ea7d411c config_set=fusion_rebased20 initialization=scratch num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 keep_epochs=all platform=<platform>
+osmo workflow submit /tmp/lido-fusion-rebased60-85b74af15.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-residual-small seed=73 branch=lido-vector-unet-rebased-20261013 code_ref=85b74af15d6f7e74ef8e2edfb559cf1392915ba0 campaign=fusion-rebased20-20261013-3ea7d411c config_set=fusion_rebased20 initialization=scratch num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 keep_epochs=all platform=<platform>
+osmo workflow submit /tmp/lido-fusion-rebased60-85b74af15.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-attention-small seed=73 branch=lido-vector-unet-rebased-20261013 code_ref=85b74af15d6f7e74ef8e2edfb559cf1392915ba0 campaign=fusion-rebased20-20261013-3ea7d411c config_set=fusion_rebased20 initialization=scratch num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 keep_epochs=all platform=<platform>
+osmo workflow submit /tmp/lido-fusion-rebased60-85b74af15.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-variable-small seed=73 branch=lido-vector-unet-rebased-20261013 code_ref=85b74af15d6f7e74ef8e2edfb559cf1392915ba0 campaign=fusion-rebased20-20261013-3ea7d411c config_set=fusion_rebased20 initialization=scratch num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 keep_epochs=all platform=<platform>
+```
+
+Verify code SHA 85b74af15 and BOTH max_epochs=60 and schedule_epochs=60 in the new config/report. For resumed arms, verify the source checkpoint and that update counters increase from the saved value. Record this entry number, job IDs, resources, actual pool/platform, start-or-resume mode, and config values. Keep publishing latest, best, and every saved epoch checkpoint. Do not stop these runs at epoch 20 or launch duplicate arms. Do not change unrelated campaigns.
+
 ## 48. 2026-10-13 23:24 UTC lido-learned-fusion (Anka request): Launch fresh rebased fusion ablation: eight U-Nets and one linear control
 
 Anka requested a new fusion ablation on the rebased LIDO code and chose fresh training with all-cell translation and 10% at-rest scenes. Submit these NINE jobs: eight U-Net variants (basic, residual, attention, variable, each large and small) and one matched linear-fusion control. Train every network from scratch. These are new runs, not resumes of the failed padded campaign.
