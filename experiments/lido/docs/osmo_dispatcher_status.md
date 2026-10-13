@@ -3,6 +3,15 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-13 22:00 UTC: inbox 44: L2combo_unitdir s76 cancelled, L2combo_lecoscale s73 submitted, s75 waits for quota
+
+Inbox 44 (21:53 UTC: Anka's two-seed rule, seeds 73 and 75 only, a third only when the two disagree; cancel L2combo_unitdir s76; add arm L2combo_lecoscale, correction_direction "body_rms" (LeCO form), two 4-GPU jobs, tag comboall, code ea0b8d429 or later). Checked: ea0b8d429 is an ancestor of the pushed branch head; experiments/lido/configs/ablation_combo/L2combo_lecoscale_s{73,75}.json carry correction_direction "body_rms" and translation_cells "all". Commands from submit_wave.sh (LIDO_CONFIG_SET=ablation_combo LIDO_TAG=comboall LIDO_ORDER=L2combo_lecoscale LIDO_GPUS=L2combo_lecoscale=4 LIDO_KEEP_EPOCHS=all, seeds 73 75), issued one by one.
+1. 21:57 cancelled lido-train-L2combo_unitdir-s76-comboall-1 (message "inbox 44: two-seed rule, drop the third seed"); FAILED_CANCELED at 21:58. Both pools were full (06 440/440, 07 248/248), so no replacement could go in before the cancel.
+2. 21:59, quota isaac-lab-l40-06 436/440: submitted lido-train-L2combo_lecoscale-s73-comboall-1 on isaac-lab-l40-06.
+3. L2combo_lecoscale s75: no quota anywhere (06 440/440 after step 2, 07 248/248); queued, will submit at the first pass with 4 free GPUs (six P01 lattice arms are at epochs 18-19 of 20 and will free 4 each). Code check for both arms: config.json on the report branch when it appears (correction_direction must be "body_rms"; same for the unitdir arms: "unit").
+
+261 jobs: 52 RUNNING, 66 COMPLETED, 35 FAILED, 106 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING. Pool usage at 22:00: isaac-lab-l40-06 440/440, isaac-lab-l40-07 248/248. combo_followups.sh (tag combo and comboall): nothing due. Progress: P01 lattice arms epochs 18-19 (K1L_notrunc, K2L_we16, D1_c20 last reports 21:08/20:58/21:11, jobs RUNNING, report lag), wave 5 epochs 10-12; combo reference L2combo s73 ep 17; comboall L3combo ep 6, L2 arms ep 5-6, unitdir s73/s75 no branch yet (started 21:43); loss2 ep 5-6 of 60. Anka's 21:53 commit 230ea0ac8 is a TODO note, not an order. Open questions unchanged (P01 wave 6, padded campaign).
+
 ## 2026-10-13 21:45 UTC: inbox 43 done: L2combo_unitdir s73/s75/s76 submitted (comboall); P01 D1L_F0 COMPLETED
 
 Inbox 43 (21:40 UTC: add arm L2combo_unitdir, correction_direction "unit", three 4-GPU jobs, tag comboall, code ff436fb44 or later). Checked: ff436fb44 is an ancestor of the pushed branch head; the three configs experiments/lido/configs/ablation_combo/L2combo_unitdir_s{73,75,76}.json carry correction_direction "unit" and translation_cells "all". Commands from submit_wave.sh (LIDO_CONFIG_SET=ablation_combo LIDO_TAG=comboall LIDO_ORDER=L2combo_unitdir LIDO_GPUS=L2combo_unitdir=4 LIDO_KEEP_EPOCHS=all, seeds 73 75 76), issued one by one. Quota at 21:42: isaac-lab-l40-06 428/440 (12 free), isaac-lab-l40-07 248/248, so all three went to isaac-lab-l40-06 at 21:43: lido-train-L2combo_unitdir-s73-comboall-1, lido-train-L2combo_unitdir-s75-comboall-1, lido-train-L2combo_unitdir-s76-comboall-1; all RUNNING at 21:44. Report branches osmo/L2combo_unitdir_s<seed>-comboall (the comboall follow-up rule covers them). Code check: the log window does not reach the clone line; I will read config.json from each branch when it appears (correction_direction must be "unit", which exists only from ff436fb44).
@@ -1772,7 +1781,9 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 | lido-train-L2combo_nostatic-s76-comboall-1 | L2combo_nostatic (combination run without static scenes, 2 layers, all-cells translation head, ablation_combo, open-ended, keep_epochs=all, code de3e17308 or later) | 76 | 4 | isaac-lab-l40-07 | RUNNING | inbox 41; submitted 19:45 UTC 10-13; RUNNING at 19:46; reports to osmo/L2combo_nostatic_s76-comboall; first report 20:35 (ep 3); config translation_cells all. |
 | lido-train-L2combo_unitdir-s73-comboall-1 | L2combo_unitdir (combination run, 2 layers, correction_direction unit, all-cells translation head, ablation_combo, open-ended, keep_epochs=all, code ff436fb44 or later) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 43; submitted 21:43 UTC 10-13; RUNNING at 21:44; reports to osmo/L2combo_unitdir_s73-comboall |
 | lido-train-L2combo_unitdir-s75-comboall-1 | L2combo_unitdir (combination run, 2 layers, correction_direction unit, all-cells translation head, ablation_combo, open-ended, keep_epochs=all, code ff436fb44 or later) | 75 | 4 | isaac-lab-l40-06 | RUNNING | inbox 43; submitted 21:43 UTC 10-13; RUNNING at 21:44; reports to osmo/L2combo_unitdir_s75-comboall |
-| lido-train-L2combo_unitdir-s76-comboall-1 | L2combo_unitdir (combination run, 2 layers, correction_direction unit, all-cells translation head, ablation_combo, open-ended, keep_epochs=all, code ff436fb44 or later) | 76 | 4 | isaac-lab-l40-06 | RUNNING | inbox 43; submitted 21:43 UTC 10-13; RUNNING at 21:44; reports to osmo/L2combo_unitdir_s76-comboall |
+| lido-train-L2combo_unitdir-s76-comboall-1 | L2combo_unitdir (combination run, 2 layers, correction_direction unit, all-cells translation head, ablation_combo, open-ended, keep_epochs=all, code ff436fb44 or later) | 76 | 4 | isaac-lab-l40-06 | FAILED_CANCELED | inbox 43; submitted 21:43 UTC 10-13; RUNNING at 21:44; reports to osmo/L2combo_unitdir_s76-comboall; cancelled 21:57 UTC 10-13 per inbox 44 (two-seed rule). |
+| lido-train-L2combo_lecoscale-s73-comboall-1 | L2combo_lecoscale (combination run, 2 layers, correction_direction body_rms (LeCO form), all-cells translation head, ablation_combo, open-ended, keep_epochs=all, code ea0b8d429 or later) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 44; submitted 21:59 UTC 10-13; reports to osmo/L2combo_lecoscale_s73-comboall |
+| (L2combo_lecoscale s75, not yet submitted) | L2combo_lecoscale (combination run, 2 layers, correction_direction body_rms (LeCO form), all-cells translation head, ablation_combo, open-ended, keep_epochs=all, code ea0b8d429 or later) | 75 | 4 | - | QUEUED | inbox 44; waiting for 4 free GPUs in either pool (both full at 22:00); will report to osmo/L2combo_lecoscale_s75-comboall |
   At 12:33 seven are RUNNING, D1L_NK and D1L_T2 (l40-07) PENDING for a node (moved under the 15-minute rule if the
   other pool has 4+ free then); quota after the submits isaac-lab-l40-06 400/440, isaac-lab-l40-07 202/248.
   Report branches `osmo/<arm>_s73-p01`. A background check waits for "code at c6442d0f" in each log and for the
@@ -4388,7 +4399,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-13 21:44 UTC.
+States as of 2026-10-13 22:00 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
