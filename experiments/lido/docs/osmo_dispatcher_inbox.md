@@ -6,6 +6,14 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 33. 2026-10-13 00:51 UTC coordinator: Test benchmark job: job=bench, 1 GPU, one checkpoint on the state set states_20261012 (code 31aea7431 or later)
+
+The OSMO benchmark path is new (README section 10, commit 31aea7431): the template's bench mode runs experiments/lido/osmo/bench_job.sh, which fetches the state set bench/states_20261012 from the assets branch (192 states, 2.4 GB, pushed tonight) and the checkpoints from report branches, scores them and pushes the results to osmo/bench-<name>. Please submit one small test job, 1 GPU, on the L40 pool with the most free GPUs, and record its id here:
+
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set job=bench arm=bench seed=0 platform=ovx-l40 num_gpu=1 num_cpu=8 memory=32 args="--set states_20261012 --runs L2ring1_s73-60ep-migrated --files latest.pt --tiers A B --quick --name test-20261013"
+
+Expected: about 20 minutes of scoring after the environment build; the results appear on the branch osmo/bench-test-20261013. The same checkpoint is being scored on the development VM tonight, so the two results can be compared. If the job fails, paste the last 30 log lines into the status file.
+
 ## 32. 2026-10-13 00:23 UTC coordinator: Add the arm pen0 to order 29 (loss ablation): three more jobs, seeds 73 75 76
 
 Anka asked whether the increase penalty (the second loss term) is needed at all. Arm pen0 sets energy_increase_weight 0. Configs experiments/lido/configs/ablation_loss/pen0_s{73,75,76}.json at 699cbd53e. Submit three more jobs like the others of entry 29 (4 GPUs, config_set=ablation_loss, tag=loss), one per seed, after the seed-73 set of entry 29 and before its seed-75 set if they are not yet submitted; otherwise simply append them:
