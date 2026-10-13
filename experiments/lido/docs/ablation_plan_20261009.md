@@ -280,6 +280,7 @@ physical floor (body weight times one cell).
 | Arm | Option | Question |
 |---|---|---|
 | `base` | the current loss, `w` 1 | the control, three seeds give the run-to-run spread |
+| `pen0` | `energy_increase_weight` 0: no increase penalty (added 2026-10-13 on Anka's question) | is the second term needed at all; the single-seed `nopenalty` arm of 2026-10-09 was inconclusive |
 | `pen03` | `energy_increase_weight` 0.3 | is a weaker increase penalty enough |
 | `pen3` | `energy_increase_weight` 3 | does a stronger penalty help the long rollouts |
 | `penlinear` | `bounded_increase` false (the linear relu penalty of the design document) | does the asinh bound on the penalty matter |

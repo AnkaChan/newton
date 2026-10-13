@@ -23,7 +23,7 @@ The trainer refuses to resume a checkpoint under the other scheme.
 ## `ablation_loss/`: the loss ablation (2026-10-13)
 
 The 60-epoch base config of `ablation_60ep/` with `gradient_input` "local", three seeds (73, 75, 76) and one loss
-option per arm: `pen03`, `pen3` (`energy_increase_weight` 0.3, 3), `penlinear` (`bounded_increase` false),
+option per arm: `pen0`, `pen03`, `pen3` (`energy_increase_weight` 0, 0.3, 3), `penlinear` (`bounded_increase` false),
 `scalefloor` (`loss_scale` "floor"), `change` (`loss_form` "change"), `floor01`, `floor10` (`loss_floor_scale` 0.1,
 10), `cellweight` (`loss_body_weight` "cells"), plus `base`. Arms and questions: `docs/ablation_plan_20261009.md`,
 section "Loss ablation". Submit through the OSMO dispatcher with `LIDO_CONFIG_SET=ablation_loss LIDO_TAG=loss`
