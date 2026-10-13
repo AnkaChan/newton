@@ -3,6 +3,17 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-13 07:15 UTC: 15-minute pass; P01 wave 6 started training; nothing else changed
+
+- No new inbox entry (38 newest, handled), no new to-do step. 208 jobs listed: 54 RUNNING, 56 COMPLETED, 30 FAILED,
+  66 FAILED_CANCELED, 2 FAILED_EVICTED; no state changed. Quota: isaac-lab-l40-06 428/440, isaac-lab-l40-07 230/248.
+- P01 wave 6 (D1_p, T1_p, D1_pc05): branches exist with the start-of-training report (epoch 0, 1 update, 06:43-06:45;
+  no epoch record yet). Wave 5: T1_c05/T1_c20 epoch 5 (loss 0.445 / 0.458, 25,734 / 25,934 updates), D1_c05 0.576,
+  D1_c20 0.572, K1_c05 0.579, C1_c05 0.545 at epoch 4 (8,538-9,888); truncation 0.0074-0.0076 on the D1/K1 arms
+  (0 on T1 and C1), no plane crossings, no tet penetration, overflow below 3e-5, ee_filtered 0.02-0.05 - clean.
+  P01 waves 2/3 epochs 14-16. Loss wave epochs 11-12 (82,677-104,187 updates). Large basic padded U-Net RUNNING,
+  frozen.
+
 ## 2026-10-13 07:00 UTC: 15-minute pass; nothing changed
 
 - No new inbox entry (38 newest, handled), no new to-do step. 208 jobs listed: 54 RUNNING, 56 COMPLETED, 30 FAILED,
@@ -1208,9 +1219,9 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 | lido-train-D1_c20-s73-p01-1 | D1_c20 (P01 tet-mesh wave 5, asset library with carrier regularisation, p01_tet, code f48b41b6d) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 37; P01 branch template; submitted 05:27 UTC 10-13; first report 06:11-06:12; reports to osmo/D1_c20_s73-p01 |
 | lido-train-K1_c05-s73-p01-1 | K1_c05 (P01 tet-mesh wave 5, asset library with carrier regularisation, p01_tet, code f48b41b6d) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 37; P01 branch template; submitted 05:27 UTC 10-13; first report 06:11-06:12; reports to osmo/K1_c05_s73-p01 |
 | lido-train-C1_c05-s73-p01-1 | C1_c05 (P01 tet-mesh wave 5, asset library with carrier regularisation, p01_tet, code f48b41b6d) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 37; P01 branch template; submitted 05:27 UTC 10-13; first report 06:11-06:12; reports to osmo/C1_c05_s73-p01 |
-| lido-train-D1_p-s73-p01-1 | D1_p (P01 tet-mesh wave 6, asset library with carrier reset, p01_tet, code a01f2ad47 = head past the ordered 11e363563) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 38; P01 branch template; submitted 06:13 UTC 10-13; reports to osmo/D1_p_s73-p01 |
-| lido-train-T1_p-s73-p01-1 | T1_p (P01 tet-mesh wave 6, asset library with carrier reset, p01_tet, code a01f2ad47 = head past the ordered 11e363563) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 38; P01 branch template; submitted 06:13 UTC 10-13; reports to osmo/T1_p_s73-p01 |
-| lido-train-D1_pc05-s73-p01-1 | D1_pc05 (P01 tet-mesh wave 6, asset library with carrier reset, p01_tet, code a01f2ad47 = head past the ordered 11e363563) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 38; P01 branch template; submitted 06:13 UTC 10-13; reports to osmo/D1_pc05_s73-p01 |
+| lido-train-D1_p-s73-p01-1 | D1_p (P01 tet-mesh wave 6, asset library with carrier reset, p01_tet, code a01f2ad47 = head past the ordered 11e363563) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 38; P01 branch template; submitted 06:13 UTC 10-13; training since 06:43-06:45; reports to osmo/D1_p_s73-p01 |
+| lido-train-T1_p-s73-p01-1 | T1_p (P01 tet-mesh wave 6, asset library with carrier reset, p01_tet, code a01f2ad47 = head past the ordered 11e363563) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 38; P01 branch template; submitted 06:13 UTC 10-13; training since 06:43-06:45; reports to osmo/T1_p_s73-p01 |
+| lido-train-D1_pc05-s73-p01-1 | D1_pc05 (P01 tet-mesh wave 6, asset library with carrier reset, p01_tet, code a01f2ad47 = head past the ordered 11e363563) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 38; P01 branch template; submitted 06:13 UTC 10-13; training since 06:43-06:45; reports to osmo/D1_pc05_s73-p01 |
   At 12:33 seven are RUNNING, D1L_NK and D1L_T2 (l40-07) PENDING for a node (moved under the 15-minute rule if the
   other pool has 4+ free then); quota after the submits isaac-lab-l40-06 400/440, isaac-lab-l40-07 202/248.
   Report branches `osmo/<arm>_s73-p01`. A background check waits for "code at c6442d0f" in each log and for the
@@ -3826,7 +3837,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-13 06:55 UTC.
+States as of 2026-10-13 07:10 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
