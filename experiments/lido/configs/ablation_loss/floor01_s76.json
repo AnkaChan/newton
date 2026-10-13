@@ -248,5 +248,5 @@
   "spare_scene_count": 16,
   "gradient_input": "local",
   "loss_floor_scale": 0.1,
-  "translation_cells": "contact"
+  "translation_cells": "all"
 }

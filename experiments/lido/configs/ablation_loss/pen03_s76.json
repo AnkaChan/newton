@@ -247,5 +247,5 @@
   "continue_failed_jobs": true,
   "spare_scene_count": 16,
   "gradient_input": "local",
-  "translation_cells": "contact"
+  "translation_cells": "all"
 }
