@@ -3,6 +3,20 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-13 06:30 UTC: 15-minute pass; P01 wave 5 reporting; nothing else changed
+
+- No new inbox entry (38 newest, handled), no new to-do step. 208 jobs listed: 56 RUNNING, 54 COMPLETED, 30 FAILED,
+  66 FAILED_CANCELED, 2 FAILED_EVICTED (the three wave-6 jobs RUNNING; nothing else changed). Quota:
+  isaac-lab-l40-06 428/440, isaac-lab-l40-07 238/248 - both pools within 10-12 GPUs of their quota.
+- P01 wave 5 (inbox 37): all six report (06:11-06:12). T1_c05 and T1_c20 epoch 4 (4,688 / 4,438 updates; losses
+  0.607 / 0.612), D1_c05, D1_c20, K1_c05, C1_c05 epoch 2 (1,078-1,128 updates; losses 0.713-0.727); truncation
+  0.009-0.010 (T1 arms and C1_c05 0), no plane crossings, no tet penetration, no overflow, ee_filtered 0 - clean
+  starts. The code line of the template is not in train_tail.log (it holds the trainer's output only), so I cannot
+  confirm "code at f48b41b6d" from the branches; the template clones before the environment build, and the branch
+  head was f48b41b6d when the six started. Wave 6 (D1_p, T1_p, D1_pc05): 12 minutes old, no branches yet.
+- Bench jobs finals/bests: 58 minutes old, no result branches yet (expected 1.5-2 hours plus the build). Loss wave
+  epochs 10-11 (71,281-92,977 updates). P01 waves 2/3 epochs 14-16. Large basic padded U-Net RUNNING, frozen.
+
 ## 2026-10-13 06:15 UTC: inbox 38 done (P01 wave 6, three jobs); nothing else changed
 
 - Inbox 38 (P01 agent, 05:57) read at 06:10, done at 06:13: `lido-train-{D1_p,T1_p,D1_pc05}-s73-p01-1`, 4 GPUs
@@ -1164,12 +1178,12 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 | lido-bench-bench-s0-3 | bench (benchmark test, states_20261012, four ring1 finals base/nopenalty/L2ring1/contact_add latest.pt, tiers A B, quick, name test-20261013) | 0 | 4 | isaac-lab-l40-07 | COMPLETED | inbox 34; 4-GPU shape after two 1-GPU evictions; submitted 02:42 UTC 10-13; results to osmo/bench-test-20261013; COMPLETED 03:32 10-13, results on osmo/bench-test-20261013 (experiments/lido/docs/osmo_bench/test-20261013/) |
 | lido-bench-finals-s0-1 | finals (benchmark, 8 remaining 60-epoch finals latest.pt: L3face base edge48 heads12 scaled w128 no_translation w256, tiers A B, quick, name finals-20261013) | 0 | 4 | isaac-lab-l40-07 | RUNNING | inbox 36; submitted 05:27 UTC 10-13; results to osmo/bench-finals-20261013 |
 | lido-bench-bests-s0-1 | bests (benchmark, 16 best_validation.pt networks of the 60-epoch wave, tier A, name bests-20261013) | 0 | 4 | isaac-lab-l40-07 | RUNNING | inbox 36; submitted 05:27 UTC 10-13; results to osmo/bench-bests-20261013 |
-| lido-train-T1_c05-s73-p01-1 | T1_c05 (P01 tet-mesh wave 5, asset library with carrier regularisation, p01_tet, code f48b41b6d) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 37; P01 branch template; submitted 05:27 UTC 10-13; reports to osmo/T1_c05_s73-p01 |
-| lido-train-D1_c05-s73-p01-1 | D1_c05 (P01 tet-mesh wave 5, asset library with carrier regularisation, p01_tet, code f48b41b6d) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 37; P01 branch template; submitted 05:27 UTC 10-13; reports to osmo/D1_c05_s73-p01 |
-| lido-train-T1_c20-s73-p01-1 | T1_c20 (P01 tet-mesh wave 5, asset library with carrier regularisation, p01_tet, code f48b41b6d) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 37; P01 branch template; submitted 05:27 UTC 10-13; reports to osmo/T1_c20_s73-p01 |
-| lido-train-D1_c20-s73-p01-1 | D1_c20 (P01 tet-mesh wave 5, asset library with carrier regularisation, p01_tet, code f48b41b6d) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 37; P01 branch template; submitted 05:27 UTC 10-13; reports to osmo/D1_c20_s73-p01 |
-| lido-train-K1_c05-s73-p01-1 | K1_c05 (P01 tet-mesh wave 5, asset library with carrier regularisation, p01_tet, code f48b41b6d) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 37; P01 branch template; submitted 05:27 UTC 10-13; reports to osmo/K1_c05_s73-p01 |
-| lido-train-C1_c05-s73-p01-1 | C1_c05 (P01 tet-mesh wave 5, asset library with carrier regularisation, p01_tet, code f48b41b6d) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 37; P01 branch template; submitted 05:27 UTC 10-13; reports to osmo/C1_c05_s73-p01 |
+| lido-train-T1_c05-s73-p01-1 | T1_c05 (P01 tet-mesh wave 5, asset library with carrier regularisation, p01_tet, code f48b41b6d) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 37; P01 branch template; submitted 05:27 UTC 10-13; first report 06:11-06:12; reports to osmo/T1_c05_s73-p01 |
+| lido-train-D1_c05-s73-p01-1 | D1_c05 (P01 tet-mesh wave 5, asset library with carrier regularisation, p01_tet, code f48b41b6d) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 37; P01 branch template; submitted 05:27 UTC 10-13; first report 06:11-06:12; reports to osmo/D1_c05_s73-p01 |
+| lido-train-T1_c20-s73-p01-1 | T1_c20 (P01 tet-mesh wave 5, asset library with carrier regularisation, p01_tet, code f48b41b6d) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 37; P01 branch template; submitted 05:27 UTC 10-13; first report 06:11-06:12; reports to osmo/T1_c20_s73-p01 |
+| lido-train-D1_c20-s73-p01-1 | D1_c20 (P01 tet-mesh wave 5, asset library with carrier regularisation, p01_tet, code f48b41b6d) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 37; P01 branch template; submitted 05:27 UTC 10-13; first report 06:11-06:12; reports to osmo/D1_c20_s73-p01 |
+| lido-train-K1_c05-s73-p01-1 | K1_c05 (P01 tet-mesh wave 5, asset library with carrier regularisation, p01_tet, code f48b41b6d) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 37; P01 branch template; submitted 05:27 UTC 10-13; first report 06:11-06:12; reports to osmo/K1_c05_s73-p01 |
+| lido-train-C1_c05-s73-p01-1 | C1_c05 (P01 tet-mesh wave 5, asset library with carrier regularisation, p01_tet, code f48b41b6d) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 37; P01 branch template; submitted 05:27 UTC 10-13; first report 06:11-06:12; reports to osmo/C1_c05_s73-p01 |
 | lido-train-D1_p-s73-p01-1 | D1_p (P01 tet-mesh wave 6, asset library with carrier reset, p01_tet, code a01f2ad47 = head past the ordered 11e363563) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 38; P01 branch template; submitted 06:13 UTC 10-13; reports to osmo/D1_p_s73-p01 |
 | lido-train-T1_p-s73-p01-1 | T1_p (P01 tet-mesh wave 6, asset library with carrier reset, p01_tet, code a01f2ad47 = head past the ordered 11e363563) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 38; P01 branch template; submitted 06:13 UTC 10-13; reports to osmo/T1_p_s73-p01 |
 | lido-train-D1_pc05-s73-p01-1 | D1_pc05 (P01 tet-mesh wave 6, asset library with carrier reset, p01_tet, code a01f2ad47 = head past the ordered 11e363563) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 38; P01 branch template; submitted 06:13 UTC 10-13; reports to osmo/D1_pc05_s73-p01 |
@@ -3788,7 +3802,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-13 06:14 UTC.
+States as of 2026-10-13 06:25 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
