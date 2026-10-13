@@ -6,7 +6,8 @@
 # credentials blocks). Submit from a machine with the osmo CLI and pool access, for example:
 #
 #   osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set arm=L2face seed=73 platform=ovx-l40
-#   osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set job=bench num_gpu=1 platform=ovx-l40
+#   osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --set job=bench arm=bench seed=0 num_gpu=8 platform=ovx-l40 \
+#     args="--set states_20261012 --runs base_s73-loss base_s75-loss --tiers A B --quick --name loss-20261013"
 #
 # Defaults (2026-10-09, Anka: 8 GPUs per job): num_gpu 8, num_cpu 64, memory 256 GiB, storage 64 GiB per GPU (OSMO allows a job only its GPU share of the node disk; override with storage=), configs from
 # experiments/lido/configs/ablation_8gpu (the 24-hour regime plus continue_failed_jobs and 16 spare scenes).
@@ -158,10 +159,10 @@ workflow:
             echo "[INFO] training exited with ${STATUS}"
             exit "${STATUS}"
           elif [ "${LIDO_JOB}" = "bench" ]; then
-            # the benchmark reference build and runs: see experiments/lido/bench; checkpoints from the assets branch
-            git fetch -q origin assets && git checkout -q origin/assets -- v8/
-            .venv/bin/python -m experiments.lido.bench ${LIDO_EXTRA_ARGS} 2>&1 | tee -a "${RUN}/logs/bench.log"
-            report final
+            # the benchmark job (README section 10): bench_job.sh fetches the state set from the assets branch and the
+            # checkpoints from report branches, scores over this job's GPUs and pushes the results to osmo/bench-<name>
+            bash experiments/lido/osmo/bench_job.sh ${LIDO_EXTRA_ARGS} 2>&1 | tee -a "${RUN}/logs/bench.log"
+            exit "${PIPESTATUS[0]}"
           else
             echo "unknown job ${LIDO_JOB}" >&2; exit 2
           fi

@@ -68,6 +68,16 @@ class TestOsmoTemplate(unittest.TestCase):
                     if line.rstrip().endswith("\\"):
                         self.assertTrue(lines[i + 1].strip(), f"{overrides}: blank line after a continued line {i + 1}")
 
+    def test_osmo_scripts_pass_bash_syntax_check(self):
+        """Every shell script next to the template parses (bench_job.sh, push_states.sh, fetch_bench.sh, ...)."""
+        for path in sorted(TEMPLATE.parent.glob("*.sh")):
+            res = subprocess.run(["bash", "-n", str(path)], capture_output=True, text=True, check=False)
+            self.assertEqual(res.returncode, 0, f"{path.name}: {res.stderr}")
+
+    def test_bench_job_calls_the_driver(self):
+        doc = render(job="bench", args="--set states_20261012 --runs base_s73-loss --name t")
+        self.assertIn("experiments/lido/osmo/bench_job.sh", "".join(run_scripts(doc)))
+
     def test_tag_and_migrate_shape_the_names(self):
         doc = render(arm="base", tag="60ep", migrate="1")
         text = yaml.safe_dump(doc)

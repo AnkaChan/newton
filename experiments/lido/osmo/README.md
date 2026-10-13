@@ -229,3 +229,27 @@ plain words first, then the command. One order per entry; several entries are fi
 - At epoch 6 the 4-GPU arms of the 24-hour regime were on pace to finish in a few hours, not in 8 to 20.
 - Not yet seen: the state words of a finished and of a queued job in `osmo workflow list`, and whether the client
   has a JSON output.
+
+## 10. Benchmark jobs (2026-10-13)
+
+A benchmark job scores trained networks on a state set with `experiments/lido/bench` (the reference-free mode of
+2026-10-12: the force residual and the energy change on shared states, the rollouts with the failure criteria).
+The pieces:
+
+| Piece | What |
+|---|---|
+| `push_states.sh <set-dir> <name>` | puts a state set (manifest and `state_NNNN.pt`, not `raw/`) on the `assets` branch under `bench/<name>/`, in chunks of 40 files per push. The set of 2026-10-12 is `bench/states_20261012` (192 states, 2.4 GB). |
+| `bench_job.sh` | runs inside the job: fetches the set and the checkpoints (`latest.pt`, `best_validation.pt` from the report branches `osmo/<run>`), scores with one process per GPU, merges, pushes the results (small JSON and the page, no checkpoints) to `osmo/bench-<name>`. |
+| `fetch_bench.sh <name> <out-dir>` | fetches those results to the development VM; `uv run -m experiments.lido.bench report --out <out-dir> --publish-slug <slug>` then publishes the page from here. |
+
+The order for the dispatcher (section 9) is one submit command with `job=bench`; `arm` and `seed` only name the job:
+
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set job=bench arm=bench seed=0 platform=ovx-l40 \
+      num_gpu=8 num_cpu=64 memory=256 \
+      args="--set states_20261012 --runs base_s73-loss base_s75-loss base_s76-loss --tiers A B --quick --name loss-20261013"
+
+`--runs` takes report-branch names without the `osmo/` prefix; `--files latest.pt` restricts the checkpoints;
+`--tiers A` skips the rollouts; `--quick` keeps the 8k-cell rollouts only. Cost on one L40: tier A about 7 minutes
+per checkpoint (192 states, two passes), a quick tier B about 11 minutes per checkpoint. With 8 GPUs, 60 checkpoints
+take about one hour. The job needs no shared file system: everything comes from and goes back to the repository.
+
