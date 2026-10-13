@@ -48,6 +48,7 @@ workflow:
         LIDO_CONFIG_SET: "{{ config_set }}"
         LIDO_MIGRATE: "{{ migrate }}"
         LIDO_TAG: "{{ tag }}"
+        LIDO_KEEP_EPOCHS: "{{ keep_epochs }}"
         NCCL_P2P_DISABLE: "1"
         NCCL_DEBUG: WARN
         TORCH_NCCL_ASYNC_ERROR_HANDLING: "1"
@@ -127,6 +128,9 @@ workflow:
             fi
             tail -n 200 "${RUN}/logs/train.log" > "${dst}/train_tail.log" 2>/dev/null || true
             if [ "$1" = "final" ]; then for f in latest.pt best_validation.pt; do [ -f "${RUN}/checkpoints/$f" ] && cp "${RUN}/checkpoints/$f" "${dst}/"; done; fi
+            # keep_epochs (2026-10-13): the epoch checkpoints named in LIDO_KEEP_EPOCHS ("60 100") go with the final report,
+            # so one long run can be benchmarked at several epochs (the trainer saves epoch_NNNN.pt every checkpoint_interval)
+            if [ "$1" = "final" ]; then for e in ${LIDO_KEEP_EPOCHS}; do f=$(printf 'epoch_%04d.pt' "$e"); [ -f "${RUN}/checkpoints/$f" ] && cp "${RUN}/checkpoints/$f" "${dst}/"; done; fi
             git add -f "${dst}" && git -c commit.gpgsign=false commit -q -m "osmo ${LIDO_ARM}_s${LIDO_SEED}: report $(date -u +%Y-%m-%dT%H:%MZ)" || true
             git push -q -f origin "HEAD:refs/heads/${REPORT_BRANCH}" || echo "[WARN] report push failed"
           }
@@ -189,3 +193,4 @@ default-values:
   config_set: ablation_8gpu
   migrate: ""
   tag: ""
+  keep_epochs: ""

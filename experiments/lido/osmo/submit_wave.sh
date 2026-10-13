@@ -8,6 +8,7 @@
 #   LIDO_TAG         report-branch suffix for a repeat of an arm, passed as tag=<tag> (default none)
 #   LIDO_ORDER       the arms in submit order (default: the first wave's list)
 #   LIDO_GPUS        GPU counts as "arm=n arm=n ..." (default: the first wave's table)
+#   LIDO_KEEP_EPOCHS epoch checkpoints to push with the final report, e.g. "60 100" (default none)
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 L40=${1:-ovx-l40}; RING2=${2:-ovx-l40s}; GO=${3:-}; SEEDS=${4:-73}  # one seed only (Anka, 2026-10-09)
@@ -24,6 +25,7 @@ for arm in $ORDER; do
     cmd="osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set arm=$arm seed=$seed platform=$platform num_gpu=$n num_cpu=$((8 * n)) memory=$((32 * n))"
     [ "$CONFIG_SET" != ablation_8gpu ] && cmd="$cmd config_set=$CONFIG_SET"
     [ -n "$TAG" ] && cmd="$cmd tag=$TAG"
+    [ -n "${LIDO_KEEP_EPOCHS:-}" ] && cmd="$cmd keep_epochs=\"$LIDO_KEEP_EPOCHS\""  # epoch checkpoints pushed with the final report
     if [ "$GO" = "--go" ]; then echo "+ $cmd"; eval "$cmd"; else echo "$cmd"; fi
   done
 done

@@ -32,6 +32,6 @@ section "Loss ablation". Submit through the OSMO dispatcher with `LIDO_CONFIG_SE
 ## `ablation_combo/`: the best combination at 2 and 3 layers (2026-10-13)
 
 The 60-epoch base config with `num_layers` 2 (`L2combo`) or 3 (`L3combo`), `context_window` ring1,
-`contact_fusion` "add", `gradient_input` "local", seeds 73, 75, 76. Reasons: `docs/ablation_plan_20261009.md`,
+`contact_fusion` "add", `gradient_input` "local", 150 epochs (cosine over 150), seeds 73, 75, 76. Reasons: `docs/ablation_plan_20261009.md`,
 section "Combination runs". Submit with `LIDO_CONFIG_SET=ablation_combo LIDO_TAG=combo`.
 

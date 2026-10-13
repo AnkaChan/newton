@@ -50,6 +50,7 @@ class TestOsmoTemplate(unittest.TestCase):
         {"arm": "base", "tag": "60ep", "config_set": "ablation_60ep", "migrate": "1"},
         {"arm": "no_head", "migrate": "1"},
         {"job": "bench"},
+        {"arm": "L3combo", "tag": "combo", "config_set": "ablation_combo", "keep_epochs": "60 100"},
     )
 
     def test_renders_and_scripts_pass_bash_syntax_check(self):
@@ -77,6 +78,12 @@ class TestOsmoTemplate(unittest.TestCase):
     def test_bench_job_calls_the_driver(self):
         doc = render(job="bench", args="--set states_20261012 --runs base_s73-loss --name t")
         self.assertIn("experiments/lido/osmo/bench_job.sh", "".join(run_scripts(doc)))
+
+    def test_keep_epochs_reaches_the_final_report(self):
+        doc = render(arm="L3combo", tag="combo", keep_epochs="60 100")
+        text = "".join(run_scripts(doc))
+        self.assertIn("LIDO_KEEP_EPOCHS", yaml.safe_dump(doc))
+        self.assertIn("epoch_%04d.pt", text)
 
     def test_tag_and_migrate_shape_the_names(self):
         doc = render(arm="base", tag="60ep", migrate="1")

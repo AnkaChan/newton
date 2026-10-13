@@ -302,7 +302,9 @@ After the reference-free benchmark of the 60-epoch arms (results page `lido-benc
 training runs of the best combination with 2 and 3 layers. The combination: `context_window` ring1, `num_layers`
 2 or 3, `contact_fusion` "add", the absolute translation module, width 192, 6 heads, edge width 24 (the base
 sizes), the current loss (the loss ablation decides the loss later), `gradient_input` "local". Three seeds each
-(73, 75, 76), 60 epochs in the 24-hour regime. Config set `experiments/lido/configs/ablation_combo/`
+(73, 75, 76), 150 epochs with the cosine over 150 (Anka, 2026-10-13: the 60-epoch runs were still improving; the
+epoch-60 and epoch-100 checkpoints are kept, `keep_epochs`, so one run is benchmarked at 60, 100 and 150). Config set
+`experiments/lido/configs/ablation_combo/`
 (`L2combo_s<seed>.json`, `L3combo_s<seed>.json`), tag `combo`, report branches `osmo/<arm>_s<seed>-combo`.
 
 Why these: on the shared benchmark states the residual left after 8 queries is 10.0 % for base (1 layer), 9.2 %

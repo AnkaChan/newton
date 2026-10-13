@@ -24,6 +24,11 @@ for b in $(git for-each-ref --format='%(refname:short)' refs/remotes/osmo/); do
     elif [ "$f" = report.json ] && git cat-file -e "$path.gz" 2>/dev/null; then git show "$path.gz" | gunzip -c > "$OUT/$run/$f"  # long runs publish report.json gzip-compressed (GitHub's 100 MB file limit)
     else rm -f "$OUT/$run/$f"; fi
   done
+  if [ "$CKPT" = 1 ]; then  # epoch checkpoints kept by keep_epochs (epoch_0060.pt, ...)
+    for f in $(git ls-tree --name-only "$b:experiments/lido/docs/osmo_runs/$run/" 2>/dev/null | grep -E '^epoch_[0-9]+\.pt$'); do
+      git show "$b:experiments/lido/docs/osmo_runs/$run/$f" > "$OUT/$run/$f"
+    done
+  fi
   n=$((n + 1))
 done
 echo "fetched $n report branches into $OUT"

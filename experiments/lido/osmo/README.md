@@ -70,6 +70,7 @@ OSMO reads a workflow file; ours is a Jinja template (the `.j2` suffix keeps the
 | `migrate` | empty | `1`: continue a run migrated from another machine (section 6) |
 | `tag` | empty | a suffix for a repeat of an arm: `-<tag>` on the job name and the report branch (second wave: `60ep`) |
 | `report_minutes` | `15` | minutes between report pushes |
+| `keep_epochs` | `""` | epoch checkpoints pushed with the final report, e.g. `"60 100"` (`epoch_0060.pt`, `epoch_0100.pt`), so one long run is benchmarked at several epochs; `fetch_reports.sh --checkpoints` fetches them |
 | `cache_user`, `master_port` | `ankac`, `29500` | the shared file system path (`/mnt/amlfs-*/home/<user>`, not mounted on the L40 nodes) and the port of the training processes |
 
 The workflow name is `lido-<job>-<arm>-s<seed>`; OSMO appends `-<n>` and that is the job id
