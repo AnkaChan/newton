@@ -3,6 +3,19 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-13 01:55 UTC: V9 v8-fusion-grad COMPLETED (20/20); epoch-20 checkpoints not recoverable, final records saved
+
+- `lido-fusion_joint-v8-fusion-grad-s73-v9gradmem20-20261010-3d0a97e60-1` finished training at 01:39 (20/20 epochs,
+  394,131 updates, final loss 0.308; epochs 13-20: 0.299, 0.348, 0.363, 0.323, 0.320, 0.297, 0.302, 0.308) and is
+  COMPLETED. Its branch stays frozen at epoch 11 (report pushes rejected since 19:45 on 10-12). The waiter saw
+  epoch 20 at 01:43 and pulled progress.json, epochs.csv and config.json, but the pod exited before latest.pt,
+  best_validation.pt and report.json came down - the epoch-20 weights are lost. What exists: the epoch-19
+  checkpoints and gzip report in `assets:migrate/v8-fusion-grad_s73-v9gradmem20-rescue2/`, plus the final
+  `final_epochs.csv` and `final_progress.json` added there now (commit 214e63e7f). Same picture as v8-local-grad
+  (epoch-13 copy). Both V9 fusion jobs are over; the "resume on the gzip template" question for them is moot
+  unless Anka wants the last epochs re-run.
+- States otherwise as at 01:42; no new inbox entry.
+
 ## 2026-10-13 01:45 UTC: 15-minute pass; bench test job evicted and resubmitted once; LIRO reduced_learned COMPLETED; all 30 loss-wave jobs reporting
 
 - No new inbox entry (33 newest, handled), no new to-do step. 54 RUNNING, 51 COMPLETED, 28 FAILED,
@@ -3512,7 +3525,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-13 01:42 UTC.
+States as of 2026-10-13 01:50 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -3548,7 +3561,7 @@ States as of 2026-10-13 01:42 UTC.
 | lido-train-w256-s73-1 | w256 | 73 | 8 | isaac-lab-l40-07 | COMPLETED | inbox 15; ran 02:11-13:04 UTC, 20/20 epochs (95,321 updates), both checkpoints on the branch |
 | lido-fusion_joint-v8-fusion-grad-s73-v9grad20-20261010-eb75977db-1 | v8-fusion-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-07 | FAILED | inbox 17; code eb75977d, scratch init, 20 epochs; ran 04:30-10:14+ UTC, cuDSS ALLOC_FAILED in epoch 6 (49,580 updates), same as v8-local-grad; tick checkpoint at 48,937 on its branch (commit 24218403); resumed by the v9gradmem20 job (inbox 20) |
 | lido-fusion_joint-v8-local-grad-s73-v9grad20-20261010-eb75977db-1 | v8-local-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-06 | FAILED | inbox 17; code eb75977d, scratch init, 20 epochs; ran 04:30-09:01 UTC, cuDSS ALLOC_FAILED in epoch 6 (37,580 updates); epoch-5 checkpoint on its branch (commit dbc29aeb, 29,629 updates); resumed by the v9gradmem20 job (inbox 20) |
-| lido-fusion_joint-v8-fusion-grad-s73-v9gradmem20-20261010-3d0a97e60-1 | v8-fusion-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 20; code 3d0a97e60 (grid cache bounded to 256), resume of report commit 24218403 (epoch 5 + tick, 48,937 updates); submitted 15:59 UTC, training since 17:41 (verified), epoch 6 completed 19:47; epoch 12 completed 19:42 (loss 0.315, 208,883 updates); report.json 102.10 MB - every report push rejected since 19:45 (GH001 100 MB limit), branch frozen at epoch 11; job still training; safety copy on assets: migrate/v8-fusion-grad_s73-v9gradmem20-rescue1/ (epoch 12, verified); resume needs an order; epoch 19/20 at 22:13 10-12; safety copy assets migrate/v8-fusion-grad_s73-v9gradmem20-rescue2/ (epoch 19, verified) |
+| lido-fusion_joint-v8-fusion-grad-s73-v9gradmem20-20261010-3d0a97e60-1 | v8-fusion-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-06 | COMPLETED | inbox 20; code 3d0a97e60 (grid cache bounded to 256), resume of report commit 24218403 (epoch 5 + tick, 48,937 updates); submitted 15:59 UTC, training since 17:41 (verified), epoch 6 completed 19:47; epoch 12 completed 19:42 (loss 0.315, 208,883 updates); report.json 102.10 MB - every report push rejected since 19:45 (GH001 100 MB limit), branch frozen at epoch 11; job still training; safety copy on assets: migrate/v8-fusion-grad_s73-v9gradmem20-rescue1/ (epoch 12, verified); resume needs an order; epoch 19/20 at 22:13 10-12; safety copy assets migrate/v8-fusion-grad_s73-v9gradmem20-rescue2/ (epoch 19, verified); COMPLETED 01:39-01:45 10-13: 20/20 epochs, 394,131 updates, final loss 0.308; branch frozen at epoch 11; epoch-19 checkpoints + final epochs.csv/progress.json on assets -rescue2; epoch-20 weights lost |
 | lido-fusion_joint-v8-local-grad-s73-v9gradmem20-20261010-3d0a97e60-1 | v8-local-grad (v9_gradient, no U-Net) | 73 | 4 | isaac-lab-l40-06 | COMPLETED | inbox 20; code 3d0a97e60 (grid cache bounded to 256), resume of report commit dbc29aeb (epoch 5, 29,629 updates); submitted 15:58 UTC, training since 18:01 (verified), epoch 6 completed 20:02; epoch 12 completed 15:08 (loss 0.296); epoch 13 completed 19:13 (loss 0.293, 214,264 updates); report.json 110.67 MB - every report push rejected since 19:15 (GH001 100 MB limit), branch frozen at epoch 12; job still training; safety copies on assets: migrate/v8-local-grad_s73-v9gradmem20-rescue1/ (epoch 12) and -rescue2/ (epoch 13, verified); resume needs an order; COMPLETED on 10-12 with the branch frozen at epoch 12; only the epoch-13 safety copy (assets -rescue2) survives |
 | lido-fusion_joint-vunet-basic-s73-v9unet20-20261010-eb75977db-1 | vunet-basic (v9_fusion, 16 ch, local grad) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 17; code eb75977d, scratch init; ran 04:30-07:58/08:01 UTC, replaced by inbox 19 (checkpoint resumed) |
 | lido-fusion_joint-vunet-residual-s73-v9unet20-20261010-eb75977db-1 | vunet-residual (v9_fusion, 16 ch) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 17; code eb75977d, scratch init; ran 04:30-07:58/08:01 UTC, replaced by inbox 19 (checkpoint resumed) |
