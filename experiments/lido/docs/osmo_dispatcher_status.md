@@ -3,6 +3,26 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-13 05:30 UTC: inbox 36 done (two benchmark jobs) and inbox 37 done (P01 wave 5, six jobs); all eight RUNNING
+
+- Inbox 36 (coordinator, 05:11) and 37 (P01 agent, 05:22) read at 05:25. No new to-do step.
+- Inbox 36 done (05:27): `lido-bench-finals-s0-1` (8 remaining 60-epoch finals, latest.pt, tiers A B, quick,
+  name finals-20261013) and `lido-bench-bests-s0-1` (16 best_validation.pt networks, tier A, name bests-20261013),
+  4 GPUs / 32 cores / 128 GiB each, both in isaac-lab-l40-07 (54 free GPUs against 12 in l40-06), template of this
+  branch at beec75953 (bench_job.sh and the rendered script pass `bash -n`). Both RUNNING at 05:28. Results expected
+  in 1.5-2 hours on `osmo/bench-finals-20261013` and `osmo/bench-bests-20261013`; an evicted one gets one resubmit
+  on the other pool (entry 36).
+- Inbox 37 done (05:27): the six P01 wave-5 jobs `lido-train-{T1_c05,D1_c05,T1_c20,D1_c20,K1_c05,C1_c05}-s73-p01-1`,
+  4 GPUs each, P01 branch head f48b41b6d (= the ordered commit; configs present; template unchanged since 00:12,
+  `bash -n` clean), all in isaac-lab-l40-07, submitted in the order T1_c05, D1_c05 first as asked. All six RUNNING
+  at 05:28. Report branches `osmo/<arm>_s73-p01`; the first log lines should show "code at f48b41b6d" (I will read
+  the first reports' code lines when the branches exist). The 14 lattice arms untouched.
+- Quota after the eight submits: isaac-lab-l40-06 428/440, isaac-lab-l40-07 226/248. The job listing now holds
+  more than 200 entries, so my `--count 200` listing dropped the oldest jobs this pass (the counts it gave, 53
+  RUNNING / 52 COMPLETED / 29 FAILED / 64 FAILED_CANCELED, are incomplete); from the next pass on I list 300.
+- Progress at 05:25: loss wave epochs 8-10 (59,539-77,425 updates); P01 waves 2/3 epochs 13-16; large basic padded
+  U-Net RUNNING, frozen.
+
 ## 2026-10-13 05:15 UTC: 15-minute pass; nothing changed
 
 - No new inbox entry (35 newest, handled), no new to-do step. 45 RUNNING, 54 COMPLETED, 30 FAILED,
@@ -1107,6 +1127,14 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 | lido-bench-bench-s0-1 | bench (benchmark test, states_20261012, L2ring1_s73-60ep-migrated latest.pt, tiers A B, quick, name test-20261013) | 0 | 1 | isaac-lab-l40-07 | FAILED_EVICTED | inbox 33; submitted 00:58 UTC 10-13; results to osmo/bench-test-20261013; evicted 01:25-01:40 during the environment build (no error line); resubmitted once as lido-bench-bench-s0-2 |
 | lido-bench-bench-s0-2 | bench (benchmark test, states_20261012, L2ring1_s73-60ep-migrated latest.pt, tiers A B, quick, name test-20261013) | 0 | 1 | isaac-lab-l40-07 | FAILED_EVICTED | inbox 33; resubmit of the evicted -1 job, same command and pool; submitted 01:42 UTC 10-13; results to osmo/bench-test-20261013; evicted 02:10-02:25 during the environment build (second failure, not resubmitted; question in the 02:30 entry) |
 | lido-bench-bench-s0-3 | bench (benchmark test, states_20261012, four ring1 finals base/nopenalty/L2ring1/contact_add latest.pt, tiers A B, quick, name test-20261013) | 0 | 4 | isaac-lab-l40-07 | COMPLETED | inbox 34; 4-GPU shape after two 1-GPU evictions; submitted 02:42 UTC 10-13; results to osmo/bench-test-20261013; COMPLETED 03:32 10-13, results on osmo/bench-test-20261013 (experiments/lido/docs/osmo_bench/test-20261013/) |
+| lido-bench-finals-s0-1 | finals (benchmark, 8 remaining 60-epoch finals latest.pt: L3face base edge48 heads12 scaled w128 no_translation w256, tiers A B, quick, name finals-20261013) | 0 | 4 | isaac-lab-l40-07 | RUNNING | inbox 36; submitted 05:27 UTC 10-13; results to osmo/bench-finals-20261013 |
+| lido-bench-bests-s0-1 | bests (benchmark, 16 best_validation.pt networks of the 60-epoch wave, tier A, name bests-20261013) | 0 | 4 | isaac-lab-l40-07 | RUNNING | inbox 36; submitted 05:27 UTC 10-13; results to osmo/bench-bests-20261013 |
+| lido-train-T1_c05-s73-p01-1 | T1_c05 (P01 tet-mesh wave 5, asset library with carrier regularisation, p01_tet, code f48b41b6d) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 37; P01 branch template; submitted 05:27 UTC 10-13; reports to osmo/T1_c05_s73-p01 |
+| lido-train-D1_c05-s73-p01-1 | D1_c05 (P01 tet-mesh wave 5, asset library with carrier regularisation, p01_tet, code f48b41b6d) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 37; P01 branch template; submitted 05:27 UTC 10-13; reports to osmo/D1_c05_s73-p01 |
+| lido-train-T1_c20-s73-p01-1 | T1_c20 (P01 tet-mesh wave 5, asset library with carrier regularisation, p01_tet, code f48b41b6d) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 37; P01 branch template; submitted 05:27 UTC 10-13; reports to osmo/T1_c20_s73-p01 |
+| lido-train-D1_c20-s73-p01-1 | D1_c20 (P01 tet-mesh wave 5, asset library with carrier regularisation, p01_tet, code f48b41b6d) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 37; P01 branch template; submitted 05:27 UTC 10-13; reports to osmo/D1_c20_s73-p01 |
+| lido-train-K1_c05-s73-p01-1 | K1_c05 (P01 tet-mesh wave 5, asset library with carrier regularisation, p01_tet, code f48b41b6d) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 37; P01 branch template; submitted 05:27 UTC 10-13; reports to osmo/K1_c05_s73-p01 |
+| lido-train-C1_c05-s73-p01-1 | C1_c05 (P01 tet-mesh wave 5, asset library with carrier regularisation, p01_tet, code f48b41b6d) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 37; P01 branch template; submitted 05:27 UTC 10-13; reports to osmo/C1_c05_s73-p01 |
   At 12:33 seven are RUNNING, D1L_NK and D1L_T2 (l40-07) PENDING for a node (moved under the 15-minute rule if the
   other pool has 4+ free then); quota after the submits isaac-lab-l40-06 400/440, isaac-lab-l40-07 202/248.
   Report branches `osmo/<arm>_s73-p01`. A background check waits for "code at c6442d0f" in each log and for the
@@ -3722,7 +3750,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-13 05:10 UTC.
+States as of 2026-10-13 05:28 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
