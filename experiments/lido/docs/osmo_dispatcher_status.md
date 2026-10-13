@@ -3,6 +3,10 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-13 19:15 UTC: nothing changed
+
+No new inbox entry. 219 jobs: 55 RUNNING, 60 COMPLETED, 35 FAILED, 67 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING. Pool usage isaac-lab-l40-06 432/440, isaac-lab-l40-07 233/248 (our freed slots stay free; nothing waiting, no order). combo_followups.sh: nothing due. Progress: P01 lattice arms epochs 17-19 (six D1L arms still at epoch 19), wave 5 epochs 9-10; loss wave epochs 24-28 of 60; combo L3combo s73 ep 18, s75 ep 19, s76 ep 11, L2combo s73 ep 14, s75 ep 11, s76 ep 12, L2combo_nostatic s73 ep 12, s75/s76 ep 9. Open questions unchanged (P01 wave 6, padded campaign).
+
 ## 2026-10-13 19:00 UTC: nothing changed
 
 No new inbox entry. 219 jobs: 55 RUNNING, 60 COMPLETED, 35 FAILED, 67 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING. Pool usage isaac-lab-l40-06 432/440, isaac-lab-l40-07 233/248 (our freed slots stay free; nothing waiting, no order). combo_followups.sh: nothing due. Progress: P01 lattice arms epochs 17-19 (six D1L arms at epoch 19, completions due within the hour), wave 5 epochs 9-10 (K1_c05 last report 18:11, job RUNNING, report lag); loss wave epochs 24-28 of 60; combo L3combo s73/s75 ep 18, s76 ep 11, L2combo s73 ep 14, s75 ep 11, s76 ep 12, L2combo_nostatic s73 ep 11, s75/s76 ep 9. Open questions unchanged (P01 wave 6, padded campaign).
@@ -4270,7 +4274,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-13 18:55 UTC.
+States as of 2026-10-13 19:10 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
