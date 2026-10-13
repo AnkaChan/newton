@@ -6,6 +6,13 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 47. 2026-10-13 23:02 UTC coordinator: Cancel every seed-75 job (tags comboall and loss2): the cluster is at capacity, one seed per arm from now on
+
+Anka (2026-10-13 22:35 UTC): the cluster is at capacity; every arm runs with seed 73 only. CANCEL all seed-75 jobs:
+- tag comboall: lido-train-L3combo-s75-comboall-1, lido-train-L2combo-s75-comboall-1, lido-train-L2combo_nostatic-s75-comboall-1, lido-train-L2combo_unitdir-s75-comboall-1, lido-train-L2combo_lecoscale-s75-comboall-1 (pending: cancel it before it starts);
+- tag loss2: lido-train-<arm>-s75-loss2-1 for arm in base pen0 pen03 pen3 penlinear scalefloor change floor01 floor10 cellweight.
+Keep every seed-73 job and the reference lido-train-L2combo-s73-combo-1. The standing follow-up rule now covers the seed-73 runs only. From now on, new launches have one seed. Record the cancellations here.
+
 ## 46. 2026-10-13 22:07 UTC coordinator: Cancel the seed-76 jobs of the combination wave too (tag comboall): every wave runs with two seeds
 
 Anka (2026-10-13): all three-seed waves are reduced to two. In addition to entry 45 (loss2), CANCEL the three seed-76 combination jobs `lido-train-L3combo-s76-comboall-1`, `lido-train-L2combo-s76-comboall-1` and `lido-train-L2combo_nostatic-s76-comboall-1`. Keep seeds 73 and 75 of every arm. The standing follow-up rule (cooldown copies and benchmarks every 20 epochs) now covers the seed-73 and seed-75 runs only; the seed-76 configs stay in the repository for a later third seed when two results disagree. Record the cancellations here.
