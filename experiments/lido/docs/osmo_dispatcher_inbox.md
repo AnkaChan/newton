@@ -6,6 +6,28 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 39. 2026-10-13 07:11 UTC coordinator: Combination runs, open-ended: L3combo (8 GPUs), L2combo and L2combo_nostatic (4 GPUs), seeds 73 75 76, config set ablation_combo, tag combo, keep_epochs=all, code 5ccfc9787 or later
+
+Anka (2026-10-13): train the best combination of the 2026-10-09 ablation with 2 and 3 layers, three seeds each, and
+do not stop: constant learning rate 1.4e-4, max_epochs 400 as a formality (she stops the runs), a checkpoint every
+20 epochs pushed as it appears (keep_epochs=all). 10 percent static scenes; L2combo_nostatic is the control without
+them. The combination: ring1 window, contact "add", local gradient, absolute translation, base sizes, current loss.
+Configs `experiments/lido/configs/ablation_combo/{L2combo,L3combo,L2combo_nostatic}_s{73,75,76}.json` at 5ccfc9787;
+the scheme is `experiments/lido/osmo/README.md` section 11, the reasons `docs/ablation_plan_20261009.md` section
+"Combination runs". Nine jobs: L3combo with 8 GPUs (about 49 minutes per epoch), L2combo and L2combo_nostatic with
+4 GPUs (about 41 minutes per epoch). Submit L3combo first (8-GPU nodes are scarce); if no 8-GPU node frees within a
+few passes, submit L3combo with 4 GPUs and note it here. Tag `combo`, report branches `osmo/<arm>_s<seed>-combo`.
+
+    POOL=<pool>
+    LIDO_CONFIG_SET=ablation_combo LIDO_TAG=combo LIDO_ORDER="L3combo L2combo L2combo_nostatic" \
+      LIDO_GPUS="L3combo=8 L2combo=4 L2combo_nostatic=4" LIDO_KEEP_EPOCHS="all" \
+      bash experiments/lido/osmo/submit_wave.sh ovx-l40 ovx-l40s "" "73 75 76" | sed "s|<pool>|$POOL|" | bash -x
+
+Each command has the form `osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool $POOL --set arm=<arm>
+seed=<seed> platform=ovx-l40 num_gpu=<n> num_cpu=<8n> memory=<32n> config_set=ablation_combo tag=combo
+keep_epochs="all"`. Record the job ids here. The first log lines should show "code at 5ccfc9787" or later. These runs
+replace the earlier combination entry (the one that waited for the benchmark); nothing from it was submitted.
+
 ## 38. 2026-10-13 05:57 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01 wave 6: run the carrier-reset arms T1_p, D1_p and D1_pc05, 4 GPUs each, code 11e363563 of branch ankac/lido-p01-tetmesh
 
 Three more P01 asset-library jobs, the ablation partners of wave 5: the minimal-norm carrier reset at commit
