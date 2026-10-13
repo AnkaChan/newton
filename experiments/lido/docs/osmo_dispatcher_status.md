@@ -3,6 +3,29 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-13 07:30 UTC: inbox 39 started (combination runs: 4 of 9 submitted, 5 wait for quota); inbox 40 (standing rule) in force
+
+- Inbox 39 and 40 (coordinator, 07:11) read at 07:25. No new to-do step.
+- Inbox 39, submitted 07:27 (branch head bc99f4621, 5ccfc9787 is an ancestor; the nine configs present; the
+  template renders with keep_epochs="all" and passes `bash -n`; commands as printed by `submit_wave.sh`):
+  `lido-train-L3combo-s73-combo-1` and `-s75-` (8 GPUs / 64 cores / 256 GiB, isaac-lab-l40-07) RUNNING;
+  `lido-train-L3combo-s76-combo-1` (8 GPUs, isaac-lab-l40-06) PENDING at 07:28 - the quota has room for it (432/440
+  before it starts), but no 8-GPU node seems free; per entry 39 I wait a few passes and resubmit it with 4 GPUs if
+  no node frees. `lido-train-L2combo-s73-combo-1` (4 GPUs, isaac-lab-l40-06) RUNNING. Not yet submitted for lack of
+  quota (both pools full: isaac-lab-l40-06 432/440 with the pending 8-GPU job counting on start, isaac-lab-l40-07
+  246/248): L2combo s75 and s76, L2combo_nostatic s73, s75 and s76 (20 GPUs). They go in, in that order, as
+  completions free quota (the LIRO and bench jobs are done; the next completions are the P01 waves 2/3 in about a
+  day, and the loss wave later).
+- Inbox 40 (standing rule): `combo_followups.sh` is now part of every pass. Its default repository URL is the ssh
+  form `git@github.com:...`, which this machine cannot use (no ssh key); with the optional second argument
+  `origin` (the https remote) it works: `bash experiments/lido/osmo/combo_followups.sh <pool> origin`. Run at
+  07:27: nothing due (no combo branch has an epoch checkpoint yet; the first L3combo checkpoint is ~16 hours away,
+  the first L2combo one ~14 hours). No change to the script needed.
+- 212 jobs listed at 07:28: 57 RUNNING, 1 PENDING, 56 COMPLETED, 30 FAILED, 66 FAILED_CANCELED, 2 FAILED_EVICTED.
+- Progress at 07:25: P01 wave 6 at epoch 0 (start-of-training reports), wave 5 epochs 4-6 (T1_c05/T1_c20 at 6), waves
+  2/3 epochs 14-17 (D1L_L3 first at 17). Loss wave epochs 11-13 (82,677-109,886 updates; base s76 first at 13).
+  Large basic padded U-Net RUNNING, frozen.
+
 ## 2026-10-13 07:15 UTC: 15-minute pass; P01 wave 6 started training; nothing else changed
 
 - No new inbox entry (38 newest, handled), no new to-do step. 208 jobs listed: 54 RUNNING, 56 COMPLETED, 30 FAILED,
@@ -1222,6 +1245,10 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 | lido-train-D1_p-s73-p01-1 | D1_p (P01 tet-mesh wave 6, asset library with carrier reset, p01_tet, code a01f2ad47 = head past the ordered 11e363563) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 38; P01 branch template; submitted 06:13 UTC 10-13; training since 06:43-06:45; reports to osmo/D1_p_s73-p01 |
 | lido-train-T1_p-s73-p01-1 | T1_p (P01 tet-mesh wave 6, asset library with carrier reset, p01_tet, code a01f2ad47 = head past the ordered 11e363563) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 38; P01 branch template; submitted 06:13 UTC 10-13; training since 06:43-06:45; reports to osmo/T1_p_s73-p01 |
 | lido-train-D1_pc05-s73-p01-1 | D1_pc05 (P01 tet-mesh wave 6, asset library with carrier reset, p01_tet, code a01f2ad47 = head past the ordered 11e363563) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 38; P01 branch template; submitted 06:13 UTC 10-13; training since 06:43-06:45; reports to osmo/D1_pc05_s73-p01 |
+| lido-train-L3combo-s73-combo-1 | L3combo (combination run, 3 layers, ablation_combo, open-ended, keep_epochs=all, code 5ccfc9787 or later) | 73 | 8 | isaac-lab-l40-07 | RUNNING | inbox 39; submitted 07:27 UTC 10-13; reports to osmo/L3combo_s73-combo |
+| lido-train-L3combo-s75-combo-1 | L3combo (combination run, 3 layers, ablation_combo, open-ended, keep_epochs=all, code 5ccfc9787 or later) | 75 | 8 | isaac-lab-l40-07 | RUNNING | inbox 39; submitted 07:27 UTC 10-13; reports to osmo/L3combo_s75-combo |
+| lido-train-L3combo-s76-combo-1 | L3combo (combination run, 3 layers, ablation_combo, open-ended, keep_epochs=all, code 5ccfc9787 or later) | 76 | 8 | isaac-lab-l40-06 | PENDING | inbox 39; submitted 07:27 UTC 10-13; PENDING at 07:28 (8-GPU node); reports to osmo/L3combo_s76-combo |
+| lido-train-L2combo-s73-combo-1 | L2combo (combination run, 2 layers, ablation_combo, open-ended, keep_epochs=all, code 5ccfc9787 or later) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 39; submitted 07:27 UTC 10-13; reports to osmo/L2combo_s73-combo |
   At 12:33 seven are RUNNING, D1L_NK and D1L_T2 (l40-07) PENDING for a node (moved under the 15-minute rule if the
   other pool has 4+ free then); quota after the submits isaac-lab-l40-06 400/440, isaac-lab-l40-07 202/248.
   Report branches `osmo/<arm>_s73-p01`. A background check waits for "code at c6442d0f" in each log and for the
@@ -3837,7 +3864,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-13 07:10 UTC.
+States as of 2026-10-13 07:28 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
