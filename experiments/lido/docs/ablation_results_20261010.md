@@ -221,9 +221,17 @@ class, 3 steps of 8 queries. Milliseconds per query unless stated:
   residual with 4 queries; at 128k that is 4 x 100 = 400 ms against 8 x 65 = 520 ms, and at 32k 149 against 233 ms.
   Two layers with fewer queries are cheaper than one layer with more, but the earlier statement that the physics
   dominates a query was wrong: the attention layers dominate from 32k cells on.
-- The next speed-ups, in order: the translation module's host round trips (about 9 ms x 8 queries per step), the
-  feature assembly, the broad phase of contact detection at 128k; the network itself only through a cheaper
-  attention layer.
+- **First fix (commit 7ea383c4d, same day).** The pair geometry of the contact tokens ran as a torch chain of about
+  500 small kernels, 4 ms per call whatever the pair count, and the same chain served the translation module's
+  contact stiffness and the Picard check. The Warp kernel that the capacity layout already used (0.2 ms, equal to
+  float32 rounding) now serves the compact layout too. Per query: features 6.5 to 2.3 ms, translation module 8.6
+  to 4.4 ms; per step: Picard check 5.2 to 1.1 ms. The 8k query went from 22 to 13 ms (base) and the step from
+  182 to 108 ms; at 32k from 29 to 21 ms per query; at 128k from 65 to 60 ms (the remaining feature cost there is
+  the edge and node features, real GPU work). Profiles before and after: `generated/benchmark_20261012/profile/`
+  and `profile_v2/`; page https://ankachen.com/artifacts/lido-inference-profile-20261013/index.html.
+- The next speed-ups, in order: the translation module's remaining host round trips (4.4 ms x 8 queries per step),
+  the edge and node features at 128k (Warp kernels writing the feature tensors directly), the broad phase of
+  contact detection at 128k; the network itself only through a cheaper attention layer.
 
 ## Incidents
 
