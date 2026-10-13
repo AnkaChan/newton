@@ -3,6 +3,13 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-13 19:30 UTC: P01 D1L and D1L_NK COMPLETED
+
+No new inbox entry. 219 jobs: 53 RUNNING, 62 COMPLETED, 35 FAILED, 67 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING.
+- lido-train-D1L-s73-p01-1 (wave 2, isaac-lab-l40-07): COMPLETED, 20/20 epochs, status completed 19:12, final record (best_validation.pt, latest.pt, report.json, epochs.csv, train_tail.log) on osmo/D1L_s73-p01. epochs.csv validation_final_max_penetration_r: epoch 20 0.998 (lowest 0.960 at epoch 3).
+- lido-train-D1L_NK-s73-p01-1 (wave 2, isaac-lab-l40-07): COMPLETED, 20/20 epochs, status completed 19:11, same file set on osmo/D1L_NK_s73-p01. epochs.csv validation_final_max_penetration_r: epoch 20 0.998 (lowest 0.960 at epoch 3). D1L and D1L_NK have identical epochs.csv validation columns (a note for the P01 agent; the dispatcher does not interpret it).
+P01 tally: 6 of 14 lattice arms done, 2 of 6 wave-5 arms done; 9 lattice + 4 wave-5 still running. Pool usage isaac-lab-l40-06 432/440, isaac-lab-l40-07 225/248 (16 of ours freed in total; nothing waiting, no order, slots stay free). combo_followups.sh: nothing due. Progress: P01 lattice arms epochs 17-19 (D1L_F0's last report 18:35, job RUNNING, report lag), wave 5 epochs 9-11; loss wave epochs 25-28 of 60; combo L3combo s73 ep 18, s75 ep 19, s76 ep 12, L2combo s73 ep 15, s75/s76 ep 12, L2combo_nostatic s73 ep 12, s75/s76 ep 10. Open questions unchanged (P01 wave 6, padded campaign).
+
 ## 2026-10-13 19:15 UTC: nothing changed
 
 No new inbox entry. 219 jobs: 55 RUNNING, 60 COMPLETED, 35 FAILED, 67 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING. Pool usage isaac-lab-l40-06 432/440, isaac-lab-l40-07 233/248 (our freed slots stay free; nothing waiting, no order). combo_followups.sh: nothing due. Progress: P01 lattice arms epochs 17-19 (six D1L arms still at epoch 19), wave 5 epochs 9-10; loss wave epochs 24-28 of 60; combo L3combo s73 ep 18, s75 ep 19, s76 ep 11, L2combo s73 ep 14, s75 ep 11, s76 ep 12, L2combo_nostatic s73 ep 12, s75/s76 ep 9. Open questions unchanged (P01 wave 6, padded campaign).
@@ -4274,7 +4281,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-13 19:10 UTC.
+States as of 2026-10-13 19:25 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -4351,9 +4358,9 @@ States as of 2026-10-13 19:10 UTC.
 | lido-train-T2-s73-p01-1 | T2 (P01 tet-mesh, asset library + surface encoder) | 73 | 4 | isaac-lab-l40-07 | COMPLETED | inbox 23; P01 branch's template; submitted 10:43 UTC, running at once; reports to osmo/T2_s73-p01 (first report 11:11, 4 epochs done); COMPLETED 00:57 10-12 UTC: 20/20 epochs, final loss 0.332; final report with both checkpoints |
 | lido-train-T2_hand-s73-p01-1 | T2_hand (P01 tet-mesh, asset library + hand-pooled surface encoder) | 73 | 4 | isaac-lab-l40-07 | COMPLETED | inbox 23; P01 branch's template; submitted 10:43 UTC, running by 10:50; reports to osmo/T2_hand_s73-p01 (first report 11:12, 4 epochs done); COMPLETED 00:29 10-12 UTC: 20/20 epochs, final loss 0.344; final report with both checkpoints |
 | lido-train-C1L-s73-p01-1 | C1L (P01 tet-mesh wave 2, tet-surface contact, p01_tet, code c6442d0f6) | 73 | 4 | isaac-lab-l40-06 | COMPLETED | inbox 24; P01 branch's template; submitted 12:30-12:32 UTC; reports to osmo/C1L_s73-p01; COMPLETED 17:41 UTC 10-13, 20/20 epochs, final record on the branch. |
-| lido-train-D1L-s73-p01-1 | D1L (P01 tet-mesh wave 2, tet-surface contact, p01_tet, code c6442d0f6) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 24; P01 branch's template; submitted 12:30-12:32 UTC; reports to osmo/D1L_s73-p01 |
+| lido-train-D1L-s73-p01-1 | D1L (P01 tet-mesh wave 2, tet-surface contact, p01_tet, code c6442d0f6) | 73 | 4 | isaac-lab-l40-07 | COMPLETED | inbox 24; P01 branch's template; submitted 12:30-12:32 UTC; reports to osmo/D1L_s73-p01; COMPLETED 19:12 UTC 10-13, 20/20 epochs, final record on the branch. |
 | lido-train-D1L_F0-s73-p01-1 | D1L_F0 (P01 tet-mesh wave 2, tet-surface contact, p01_tet, code c6442d0f6) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 24; P01 branch's template; submitted 12:30-12:32 UTC; reports to osmo/D1L_F0_s73-p01 |
-| lido-train-D1L_NK-s73-p01-1 | D1L_NK (P01 tet-mesh wave 2, tet-surface contact, p01_tet, code c6442d0f6) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 24; P01 branch's template; submitted 12:30-12:32 UTC; reports to osmo/D1L_NK_s73-p01 |
+| lido-train-D1L_NK-s73-p01-1 | D1L_NK (P01 tet-mesh wave 2, tet-surface contact, p01_tet, code c6442d0f6) | 73 | 4 | isaac-lab-l40-07 | COMPLETED | inbox 24; P01 branch's template; submitted 12:30-12:32 UTC; reports to osmo/D1L_NK_s73-p01; COMPLETED 19:11 UTC 10-13, 20/20 epochs, final record on the branch. |
 | lido-train-D1L_L3-s73-p01-1 | D1L_L3 (P01 tet-mesh wave 2, tet-surface contact, p01_tet, code c6442d0f6) | 73 | 4 | isaac-lab-l40-06 | COMPLETED | inbox 24; P01 branch's template; submitted 12:30-12:32 UTC; reports to osmo/D1L_L3_s73-p01; training finished 16:44 UTC 10-13 (20/20 epochs, status completed on the branch), job still RUNNING at 16:55.; COMPLETED by 17:10 UTC 10-13. |
 | lido-train-D1L_T2-s73-p01-1 | D1L_T2 (P01 tet-mesh wave 2, tet-surface contact, p01_tet, code c6442d0f6) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 24; P01 branch's template; submitted 12:30-12:32 UTC; reports to osmo/D1L_T2_s73-p01 |
 | lido-train-D1L_T4-s73-p01-1 | D1L_T4 (P01 tet-mesh wave 2, tet-surface contact, p01_tet, code c6442d0f6) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 24; P01 branch's template; submitted 12:30-12:32 UTC; reports to osmo/D1L_T4_s73-p01 |
