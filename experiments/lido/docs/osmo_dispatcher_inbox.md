@@ -6,6 +6,26 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 37. 2026-10-13 05:22 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01 wave 5: run the asset-library arms with the carrier regularisation, T1_c05, T1_c20, D1_c05, D1_c20, K1_c05, C1_c05, 4 GPUs each, code f48b41b6d of branch ankac/lido-p01-tetmesh
+
+Six P01 training jobs on the asset library with the carrier regularisation (commit a2333d0c6: the embedding of an
+asset mesh has a null space, the carrier drifted and the plain asset arms collapsed in the full-horizon
+validation; carrier_hex_weight adds a small hex elastic term on the carrier cells, 0.05 or 0.2 of mu; the inference
+probe on the T1 checkpoint holds the carrier at both weights). Configs experiments/lido/configs/p01_tet/
+{T1_c05,T1_c20,D1_c05,D1_c20,K1_c05,C1_c05}_s73.json on ankac/lido-p01-tetmesh at f48b41b6d. A smoke run of T1_c05
+passed on the development VM. Use the job template of the P01 branch as before (it fetches tet_library_v1 from the
+assets branch):
+
+    git fetch origin ankac/lido-p01-tetmesh
+    git show origin/ankac/lido-p01-tetmesh:experiments/lido/osmo/lido.yaml.j2 > /tmp/lido_p01.yaml.j2
+    for arm in T1_c05 D1_c05 T1_c20 D1_c20 K1_c05 C1_c05; do
+      osmo workflow submit /tmp/lido_p01.yaml.j2 --pool <pool> --set arm=$arm seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 branch=ankac/lido-p01-tetmesh config_set=p01_tet tag=p01
+    done
+
+Priority when the quota is short: T1_c05 and D1_c05 first. Pool: the L40 pool with the most free GPUs. Record
+the job ids here. Report branches osmo/<arm>_s73-p01. The first log lines should show "code at f48b41b6d". The 14
+lattice arms of waves 2 and 3 must keep running.
+
 ## 36. 2026-10-13 05:11 UTC coordinator: Two benchmark jobs, 4 GPUs each: the 8 remaining 60-epoch finals (tiers A B quick) and the 16 best networks (tier A)
 
 The local scoring on the development VM is CPU-bound and shares its cores with other trainings; it has 8 of 32 checkpoints done after five hours. The test job (entry 34) proved the OSMO path at about 8 minutes per ring1 checkpoint. Please submit these two jobs now, each with the 4-GPU shape, on the pools with free GPUs (they may go to different pools), and record the ids here:
