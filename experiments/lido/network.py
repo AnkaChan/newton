@@ -31,7 +31,13 @@ USE_WARP = (
     True  # CUDA tensors go through the Warp kernels of csr_attention.py; the torch path below stays the reference
 )
 EDGE_MODULES = ("a02", "pair")
-CONTACT_FUSIONS = ("concat", "add")  # how the pooled collision vector joins the node features (Anka, 2026-10-09)
+CONTACT_FUSIONS = ("concat", "add")
+CORRECTION_DIRECTIONS = ("squash", "unit")
+"""`Net.correction`: how the head's raw 21-vector becomes the correction (config `correction_direction`)."""
+UNIT_DIRECTION_EPS = 1e-3
+"""The "unit" direction is raw / sqrt(|raw|^2 + eps^2): length 1 once |raw| >> eps, 0 at the zero-initialised start."""
+UNIT_DIRECTION_STEP_BIAS = -5.3
+"""Initial bias of the step head in the "unit" form: sigmoid(-5.3) = 0.005 of the step cap, a fresh network barely moves."""  # how the pooled collision vector joins the node features (Anka, 2026-10-09)
 
 
 def zero_init(layer: nn.Linear) -> nn.Linear:
@@ -267,6 +273,7 @@ class Net(nn.Module):
         translation_mode: str = "absolute",
         contact_fusion: str = "concat",
         gradient_input: str = "fusion",
+        correction_direction: str = "squash",
     ):
         super().__init__()
         if contact_fusion not in CONTACT_FUSIONS:
@@ -274,6 +281,11 @@ class Net(nn.Module):
         if gradient_input not in ("fusion", "local"):
             raise ValueError(f"gradient_input must be 'fusion' or 'local', got {gradient_input!r}")
         self.gradient_input = gradient_input  # read by Step: how the input gradient is formed (V9, 2026-10-10)
+        if correction_direction not in CORRECTION_DIRECTIONS:
+            raise ValueError(
+                f"correction_direction must be one of {CORRECTION_DIRECTIONS}, got {correction_direction!r}"
+            )
+        self.correction_direction = correction_direction
         if edge_module not in EDGE_MODULES:
             raise ValueError(f"edge_module must be one of {EDGE_MODULES}, got {edge_module!r}")
         if edge_encoder_layers not in (1, 2):
@@ -319,6 +331,10 @@ class Net(nn.Module):
         self.output_norm = nn.LayerNorm(width)
         self.correction_head = zero_init(nn.Linear(width, 3 * MODE_COUNT))
         self.step_head = zero_init(nn.Linear(width, 1))
+        if correction_direction == "unit":
+            # the unit direction has length 1 from the first query, so the fresh network's displacement is the step
+            # alone: start the step head at a small fraction of the cap instead of sigmoid(0) = 1/2 of it
+            nn.init.constant_(self.step_head.bias, UNIT_DIRECTION_STEP_BIAS)
         # v7 (design spec section 13): the free bodies' translation read out of the contact cells' embeddings by a
         # global transformer over per-body slot tokens (Step.learned_centroid_target); None keeps the Newton step
         self.translation = None
@@ -359,10 +375,18 @@ class Net(nn.Module):
         for layer in getattr(self, "_compiled_layers", None) or self.layers:
             x, e = layer(x, e, edges, edge_offsets, cond)
         y = self.output_norm(x)
-        raw = self.correction_head(y)
-        corr = raw / torch.sqrt(1.0 + (raw * raw).sum(-1, keepdim=True))  # bounded 21-vector, old layout [3,7]
+        corr = self.correction(self.correction_head(y))  # 21-vector, old layout [3,7]
         step = self.step_cap * torch.sigmoid(self.step_head(y)).squeeze(-1)
         return NetOutput(corr=unpack(corr), step=step, hidden=x)
+
+    def correction(self, raw: Tensor) -> Tensor:
+        """The correction vector of a cell from the head's raw 21-vector: "squash" raw / sqrt(1 + |raw|^2), bounded
+        but with a norm of its own; "unit" raw / sqrt(|raw|^2 + eps^2), length 1 wherever |raw| >> eps, so the
+        magnitude of the displacement is the step head's alone (Anka, 2026-10-13)."""
+        sq = (raw * raw).sum(-1, keepdim=True)
+        if self.correction_direction == "unit":
+            return raw / torch.sqrt(sq + UNIT_DIRECTION_EPS * UNIT_DIRECTION_EPS)
+        return raw / torch.sqrt(1.0 + sq)
 
     def compile_layers(
         self, edge_encoder: bool = False, fullgraph: bool = False, dynamic: bool = False, **kwargs
@@ -404,6 +428,7 @@ class Net(nn.Module):
             translation_mode=str(getattr(cfg, "translation_mode", "absolute")),
             contact_fusion=str(getattr(cfg, "contact_fusion", "concat")),
             gradient_input=str(getattr(cfg, "gradient_input", "fusion")),
+            correction_direction=str(getattr(cfg, "correction_direction", "squash")),
         )
 
 

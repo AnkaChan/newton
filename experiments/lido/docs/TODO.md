@@ -6,6 +6,11 @@ is `osmo_dispatcher_todo.md`. Newest first. Format: date added, who asked, the i
 
 ## Open
 
+0. **2026-10-13, Anka: LeCO's output form as an arm**, once `L2combo_unitdir` (unit direction per cell) has shown its
+   effect: RMS-normalise the correction field over the body's free cells and keep one log step length per body across
+   the queries of a step, changed multiplicatively by a pooled head with growth and shrink rates and clamped at the
+   step cap (LeCO `core/model.py`; per-vertex scales caused "artificial strain" there). About a day of work.
+
 1. **2026-10-13, Anka: delete the contact-cells read-out of the learned translation.** `translation_cells` "contact"
    (the v7 and v8 heads read only the embeddings of the cells holding a contact token) was an unapproved design
    mistake and must not be kept: remove the option, `global_translation.contact_cells`, the branch in

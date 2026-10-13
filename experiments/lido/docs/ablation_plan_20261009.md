@@ -322,6 +322,13 @@ read all the tokens"). The nine runs were stopped after 8 to 15 hours; `L2combo_
 selective-token reference, and all nine arms restart with `translation_cells` "all" (every cell's embedding feeds
 the head) under the tag `comboall`, report branches `osmo/<arm>_s<seed>-comboall`, the same follow-up rule.
 
+**Added arm `L2combo_unitdir` (Anka, 2026-10-13, option 1 of the output-form question):** the correction's 21-vector
+is normalised to length 1 per cell (`correction_direction` "unit"), so the displacement's magnitude is the step
+head's alone; the squashed form of v1 to v8 (`raw / sqrt(1 + |raw|^2)`) still carries a norm of its own, so two
+magnitudes multiplied. The step head starts at sigmoid(-5.3) = 0.005 of the cap, so a fresh network barely moves,
+as the zero-initialised squash form did. LeCO's fuller form (RMS-normalised field, one adaptive log-scale per body)
+stays on the to-do list. Three seeds, 4 GPUs, tag `comboall`.
+
 The combination: `context_window` ring1, `num_layers` 2 or 3, `contact_fusion` "add", the absolute translation
 module reading all cells (`translation_cells` "all"), width 192, 6 heads, edge width 24 (the base sizes), the current loss (the loss ablation decides the loss
 later), `gradient_input` "local" (Anka: much cheaper than the fusion gradient). Arms `L2combo`, `L3combo`,

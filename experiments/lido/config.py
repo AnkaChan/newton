@@ -42,6 +42,11 @@ class TrainConfig:
     # through the fusion matrix (every run up to the 2026-10-09 ablation); "local": the gradient projected onto the
     # local modes (2 x P_modes), no projection solve. New configs use "local"; a checkpoint without the key is "fusion".
     gradient_input: str = "fusion"
+    # the correction's direction and magnitude (Anka, 2026-10-13, option 1): "squash" = raw / sqrt(1 + |raw|^2), a
+    # bounded 21-vector whose norm still carries magnitude, times the per-cell step (v1 to v8); "unit" = the 21-vector
+    # normalised to length 1 per cell, so the magnitude is the step head's alone (its bias starts at
+    # network.UNIT_DIRECTION_STEP_BIAS, so a fresh network barely moves, as the zero-initialised squash form did)
+    correction_direction: str = "squash"
     max_step_size: float = 0.05
     step_cap_start: float = 0.1  # the step cap starts at this fraction of max_step_size (Anka, 2026-10-02)
     step_cap_ramp_epochs: int = 8  # ... and reaches max_step_size after this many advancing epochs
