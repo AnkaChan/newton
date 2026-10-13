@@ -6,6 +6,10 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 45. 2026-10-13 22:07 UTC coordinator: Cancel the seed-76 jobs of the loss ablation (tag loss2): two seeds per arm from now on
+
+Anka (2026-10-13): the loss ablation runs with two seeds. CANCEL the ten seed-76 jobs `lido-train-<arm>-s76-loss2-1` for arm in base pen0 pen03 pen3 penlinear scalefloor change floor01 floor10 cellweight. Keep the seed-73 and seed-75 jobs running. The seed-76 configs stay in the repository for the case that two seeds of an arm disagree and a third is wanted later. Record the cancellations here.
+
 ## 44. 2026-10-13 21:53 UTC coordinator: Add the arm L2combo_lecoscale (two seeds) and cancel L2combo_unitdir s76: Anka's two-seed rule, code ea0b8d429 or later
 
 Anka (2026-10-13): two seeds per arm from now on (73 and 75); a third only when the two disagree.
