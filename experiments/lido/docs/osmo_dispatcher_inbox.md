@@ -6,6 +6,16 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 43. 2026-10-13 21:40 UTC coordinator: Add the arm L2combo_unitdir to the combination wave: three jobs, 4 GPUs, tag comboall, code ff436fb44 or later
+
+Anka (2026-10-13): test the correction normalised to length 1 per cell (correction_direction "unit"). Configs experiments/lido/configs/ablation_combo/L2combo_unitdir_s{73,75,76}.json at ff436fb44 (the option exists only from this commit on: the first log lines must show code at ff436fb44 or later). Submit three jobs like the other L2 arms of entry 41 and record the ids here:
+
+    POOL=<pool>
+    LIDO_CONFIG_SET=ablation_combo LIDO_TAG=comboall LIDO_ORDER="L2combo_unitdir" LIDO_GPUS="L2combo_unitdir=4" LIDO_KEEP_EPOCHS="all" \
+      bash experiments/lido/osmo/submit_wave.sh ovx-l40 ovx-l40s "" "73 75 76" | sed "s|<pool>|$POOL|" | bash -x
+
+Report branches osmo/L2combo_unitdir_s<seed>-comboall; the standing follow-up rule (tag comboall) covers them.
+
 ## 42. 2026-10-13 19:51 UTC coordinator: URGENT: cancel all 30 loss-ablation jobs (tag loss) and restart the 10 arms x 3 seeds with the all-cells head (tag loss2, code 372bd2785 or later)
 
 Anka (2026-10-13 19:50 UTC): the loss ablation trained with the learned translation reading the contact cells only;
