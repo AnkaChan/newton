@@ -663,17 +663,12 @@ def _body_geometry(batch, x: Tensor, pairs: Pairs, xs: Tensor, p: Tensor, n: Ten
 
 def _geometry(batch, x: Tensor, pairs: Pairs):
     """Per pair at x: sample position xs, partner point p, partner normal n, gap = (xs - p) . n, r_total and the
-    step displacement delta (relative to the partner's material point for body pairs). Capacity-layout rows on
-    float32 CUDA without a graph on x go through the Warp kernel (`contact_kernel.pair_geometry_warp`: one launch
-    over the 4-5 rows per sample instead of a torch chain over all of them, padded rows zero)."""
-    if (
-        USE_WARP
-        and USE_WARP_GEOMETRY
-        and x.is_cuda
-        and x.dtype == torch.float32
-        and pairs.padded
-        and not x.requires_grad
-    ):
+    step displacement delta (relative to the partner's material point for body pairs). On float32 CUDA without a
+    graph on x the rows go through the Warp kernel (`contact_kernel.pair_geometry_warp`), compact and capacity
+    layouts alike (2026-10-13: the torch chain cost 4 ms per call whatever the pair count, 85 percent of the
+    contact-token time; the kernel 0.2 ms, equal to float32 rounding and to the closest-point convention of the
+    energy kernel). The torch chain stays for the CPU, float64 and autograd cases."""
+    if USE_WARP and USE_WARP_GEOMETRY and x.is_cuda and x.dtype == torch.float32 and not x.requires_grad:
         xs, p, n, gap, delta = contact_kernel.pair_geometry_warp(batch, x, pairs)
         return xs, p, n, gap, torch.full_like(gap, R_SAMPLE), delta
     xs = x[batch.sample_corners[pairs.sample]].mean(1)
