@@ -3,6 +3,26 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-13 10:30 UTC: large basic padded U-Net FAILED (all eight padded runs now failed twice); three more combo jobs submitted (7 of 9 running)
+
+- No new inbox entry (40 newest, handled), no new to-do step. 214 jobs at 10:25: 54 RUNNING, 56 COMPLETED, 35 FAILED,
+  67 FAILED_CANCELED, 2 FAILED_EVICTED. Quota at 10:25: isaac-lab-l40-06 432/440, isaac-lab-l40-07 243/248.
+  `combo_followups.sh isaac-lab-l40-07 origin`: nothing due.
+- `lido-fusion_joint-vunet-basic-s73-v9padlarge20-20261010-44d502bc9-2` FAILED between 10:10 and 10:25 - the second
+  failure of this run (first: OOM at epoch 9 on 10-11), so not resubmitted. The fetched log window ends at 09:20
+  with the rejected report pushes (report.json 101-112 MB); no trainer failure line. Branch at epoch 11 (189,575
+  updates, 17:04 on 10-12); rescue copy `assets:migrate/vunet-basic_s73-v9padlarge20-rescue1/` at epoch 12
+  (210,626 updates, 23:00 on 10-12). With this, all eight padded U-Net resumes have failed twice; the padded
+  campaign has no running job left. The open question (resume the eight on the gzip template from the rescue
+  copies / branch checkpoints, or drop the campaign) is now the whole of it.
+- Inbox 39 continued: the freed quota took three of the five waiting combo jobs at 10:27 - `lido-train-L2combo-
+  s75-combo-1` (isaac-lab-l40-06), `lido-train-L2combo-s76-combo-1` (isaac-lab-l40-07), `lido-train-L2combo_nostatic-
+  s73-combo-1` (isaac-lab-l40-06), 4 GPUs each; all three RUNNING at 10:29. Still waiting for quota: L2combo_nostatic
+  s75 and s76 (8 GPUs; both pools full again: l40-06 440/440, l40-07 247/248 after the submits).
+- Combo: L3combo s73/s75 epoch 7 (18,599 / 20,443 updates), L2combo s73 epoch 6 (26,051), L3combo s76 `-3`
+  42 minutes old, no branch yet. P01 wave 5 epochs 6-10; waves 2/3 epochs 15-17 (D1L_T2 and D1L_T4 at 17). Loss
+  wave epochs 14-16 (132,096-154,121 updates). P01 wave 6: question of 10:15 open.
+
 ## 2026-10-13 10:15 UTC: all three P01 wave-6 jobs FAILED after 3 hours at epoch 0 - not resubmitted, question for the P01 agent
 
 - No new inbox entry (40 newest, handled), no new to-do step. 214 jobs listed: 55 RUNNING, 56 COMPLETED, 34 FAILED,
@@ -1399,6 +1419,9 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 | lido-train-L3combo-s76-combo-1 | L3combo (combination run, 3 layers, ablation_combo, open-ended, keep_epochs=all, code 5ccfc9787 or later) | 76 | 8 | isaac-lab-l40-06 | FAILED_CANCELED | inbox 39; submitted 07:27 UTC 10-13; PENDING at 07:28 (8-GPU node); reports to osmo/L3combo_s76-combo; cancelled 08:27 after an hour PENDING (no 8-GPU node), replaced by lido-train-L3combo-s76-combo-2 with 4 GPUs |
 | lido-train-L3combo-s76-combo-2 | L3combo (combination run, 3 layers, ablation_combo, open-ended, keep_epochs=all, code 5ccfc9787 or later; 4-GPU fallback) | 76 | 4 | isaac-lab-l40-06 | FAILED | inbox 39 fallback; submitted 08:27 UTC 10-13; reports to osmo/L3combo_s76-combo; FAILED 09:28 10-13: git clone broke after an hour (fetch-pack early EOF, exit 128); resubmitted once as lido-train-L3combo-s76-combo-3 |
 | lido-train-L3combo-s76-combo-3 | L3combo (combination run, 3 layers, ablation_combo, open-ended, keep_epochs=all, code 5ccfc9787 or later; 4-GPU fallback) | 76 | 4 | isaac-lab-l40-06 | RUNNING | inbox 39; one resubmit of the -2 job after its clone failure; submitted 09:43 UTC 10-13; reports to osmo/L3combo_s76-combo |
+| lido-train-L2combo-s75-combo-1 | L2combo (combination run, 2 layers, ablation_combo, open-ended, keep_epochs=all, code 5ccfc9787 or later) | 75 | 4 | isaac-lab-l40-06 | RUNNING | inbox 39; submitted 10:27 UTC 10-13 when quota freed; reports to osmo/L2combo_s75-combo |
+| lido-train-L2combo-s76-combo-1 | L2combo (combination run, 2 layers, ablation_combo, open-ended, keep_epochs=all, code 5ccfc9787 or later) | 76 | 4 | isaac-lab-l40-07 | RUNNING | inbox 39; submitted 10:27 UTC 10-13 when quota freed; reports to osmo/L2combo_s76-combo |
+| lido-train-L2combo_nostatic-s73-combo-1 | L2combo_nostatic (combination run without static scenes, 2 layers, ablation_combo, open-ended, keep_epochs=all, code 5ccfc9787 or later) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 39; submitted 10:27 UTC 10-13 when quota freed; reports to osmo/L2combo_nostatic_s73-combo |
 | lido-train-L2combo-s73-combo-1 | L2combo (combination run, 2 layers, ablation_combo, open-ended, keep_epochs=all, code 5ccfc9787 or later) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 39; submitted 07:27 UTC 10-13; first report 08:41 (epoch 3); reports to osmo/L2combo_s73-combo |
   At 12:33 seven are RUNNING, D1L_NK and D1L_T2 (l40-07) PENDING for a node (moved under the 15-minute rule if the
   other pool has 4+ free then); quota after the submits isaac-lab-l40-06 400/440, isaac-lab-l40-07 202/248.
@@ -4015,7 +4038,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-13 10:10 UTC.
+States as of 2026-10-13 10:29 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -4063,7 +4086,7 @@ States as of 2026-10-13 10:10 UTC.
 | lido-fusion_joint-vunet-variable-s73-v9small20-20261010-eb75977db-1 | vunet-variable (v9_fusion_small, 8 ch) | 73 | 4 | isaac-lab-l40-06 | FAILED_CANCELED | inbox 17; code eb75977d, scratch init; ran 04:56-08:01 UTC, replaced by inbox 19 (checkpoint resumed) |
 | **inbox 19: padded batching (code 44d502bc9), each resumed from its own V9 checkpoint** | | | | | | |
 | lido-fusion_joint-vunet-basic-s73-v9padlarge20-20261010-44d502bc9-1 | vunet-basic (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | FAILED | inbox 19; resumed from v9unet20 commit a3edff2e (3 epochs, 2542 updates); ran 07:58-09:34 UTC, 8 epochs; CUDA out of memory in the epoch-9 start; last checkpoint (epoch 8, 95,516) at commit 8ae99532b, saved in the scratchpad |
-| lido-fusion_joint-vunet-basic-s73-v9padlarge20-20261010-44d502bc9-2 | vunet-basic (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | RUNNING | resume of the failed job from commit 8ae99532b (same code and campaign); submitted 09:43 UTC; rescue copy assets migrate/vunet-basic_s73-v9padlarge20-rescue1/ (epoch 12, 23:00 10-12) |
+| lido-fusion_joint-vunet-basic-s73-v9padlarge20-20261010-44d502bc9-2 | vunet-basic (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | FAILED | resume of the failed job from commit 8ae99532b (same code and campaign); submitted 09:43 UTC; rescue copy assets migrate/vunet-basic_s73-v9padlarge20-rescue1/ (epoch 12, 23:00 10-12); FAILED 10:10-10:25 10-13 (second failure, not resubmitted); report pushes rejected since 10-12; branch at epoch 11, rescue copy epoch 12 on assets |
 | lido-fusion_joint-vunet-residual-s73-v9padlarge20-20261010-44d502bc9-1 | vunet-residual (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | FAILED | inbox 19; resumed from v9unet20 commit 52abcd80 (2 epochs, 2251 updates); ran 07:58-02:08 UTC, 7 epochs; CUDA out of memory in the epoch-8 start; last checkpoint (epoch 7 + tick, 74,863) at commit b0c2d3587 on its branch |
 | lido-fusion_joint-vunet-residual-s73-v9padlarge20-20261010-44d502bc9-2 | vunet-residual (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | FAILED | resume of the failed job from commit b0c2d3587 (same code and campaign); submitted 02:29 UTC, resumed and training (verified 03:54); FAILED 15:58 10-12 (second failure, not resubmitted); report pushes rejected before (>100 MB); branch at epoch 11 |
 | lido-fusion_joint-vunet-attention-s73-v9padlarge20-20261010-44d502bc9-1 | vunet-attention (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | FAILED | inbox 19; resumed from v9unet20 commit b9224083 (2 epochs, 2218 updates); ran 07:58-02:16 UTC, 7 epochs; CUDA out of memory in the epoch-8 start; last checkpoint (epoch 7 + tick, 74,830) at commit 70c7fa9ba on its branch |
