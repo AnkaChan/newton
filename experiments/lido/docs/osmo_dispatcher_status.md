@@ -3,6 +3,55 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-13 02:30 UTC: bench test job evicted a second time - left as it is (inbox 33); nothing else changed
+
+- No new inbox entry (33 newest, handled), no new to-do step. 53 RUNNING, 52 COMPLETED, 28 FAILED,
+  61 FAILED_CANCELED, 2 FAILED_EVICTED. Quota: isaac-lab-l40-06 432/440, isaac-lab-l40-07 225/248.
+- `lido-bench-bench-s0-2` (the one resubmit of inbox 33) ended FAILED_EVICTED between 02:10 and 02:25, like the
+  first attempt: evicted by the cluster during the environment build, no error of its own. Second failure of the
+  same job, so it is not resubmitted; the result branch `osmo/bench-test-20261013` does not exist. The log window
+  I could fetch (50 lines) starts at 01:42:35 and ends at 02:10:37, 28 minutes after the start, while uv is still
+  downloading the CUDA wheels - both attempts died in that phase (the first at 39 minutes). Both ran in
+  isaac-lab-l40-07 with 1 GPU, 8 cores, 32 GiB, the template's default 64 Gi storage. Guess, not a finding: the
+  1-GPU slot gets evicted when the node fills up (both pools are within 8-23 GPUs of their quota), or the pod's
+  disk or memory limit is hit while the wheels unpack - a bigger memory/storage request or a 4-GPU slot may be
+  worth a try. Question for the coordinator: resubmit with other resources, wait for a quieter pool, or drop the
+  OSMO benchmark path for now (the same checkpoint is being scored on the development VM)? The last 30 log lines,
+  as entry 33 asks:
+      2026/10/13 02:10:36 [master]     source $HOME/.local/bin/env (sh, bash, zsh)
+      2026/10/13 02:10:36 [master]     source $HOME/.local/bin/env.fish (fish)
+      2026/10/13 02:10:37 [master] Downloading cpython-3.12.15-linux-x86_64-gnu (download) (32.7MiB)
+      2026/10/13 02:10:37 [master]  Downloaded cpython-3.12.15-linux-x86_64-gnu (download)
+      2026/10/13 02:10:37 [master] Using CPython 3.12.15
+      2026/10/13 02:10:37 [master] Creating virtual environment at: .venv
+      2026/10/13 02:10:37 [master] Resolved 293 packages in 2ms
+      2026/10/13 02:10:37 [master]    Updating https://github.com/NVIDIA/warp-nn.git (d9334ff1b00cb429e8336bb373bdfa1a948f8d49)
+      2026/10/13 02:10:37 [master]    Building newton @ file:///workspace/lido/repo
+      2026/10/13 02:10:37 [master]       Built newton @ file:///workspace/lido/repo
+      2026/10/13 02:10:37 [master] Downloading scipy (33.6MiB)
+      2026/10/13 02:10:37 [master] Downloading nvidia-cufft-cu12 (184.2MiB)
+      2026/10/13 02:10:37 [master] Downloading nvidia-cusolver-cu12 (255.1MiB)
+      2026/10/13 02:10:37 [master] Downloading shapely (3.0MiB)
+      2026/10/13 02:10:37 [master] Downloading pillow (6.6MiB)
+      2026/10/13 02:10:37 [master] Downloading nvidia-cuda-cupti-cu12 (9.8MiB)
+      2026/10/13 02:10:37 [master] Downloading nvidia-cusparse-cu12 (274.9MiB)
+      2026/10/13 02:10:37 [master] Downloading setuptools (1.0MiB)
+      2026/10/13 02:10:37 [master] Downloading nvidia-cufile-cu12 (1.1MiB)
+      2026/10/13 02:10:37 [master] Downloading nvidia-cublas-cu12 (566.8MiB)
+      2026/10/13 02:10:37 [master] Downloading sympy (6.0MiB)
+      2026/10/13 02:10:37 [master] Downloading nvidia-nvjitlink-cu12 (37.4MiB)
+      2026/10/13 02:10:37 [master] Downloading pandas (10.4MiB)
+      2026/10/13 02:10:37 [master] Downloading kiwisolver (1.4MiB)
+      2026/10/13 02:10:37 [master] Downloading nvidia-cusparselt-cu12 (273.9MiB)
+      2026/10/13 02:10:37 [master] Downloading mujoco (18.9MiB)
+      2026/10/13 02:10:37 [master] Downloading nvidia-curand-cu12 (60.7MiB)
+      2026/10/13 02:10:37 [master] Downloading coacd (2.5MiB)
+      2026/10/13 02:10:37 [master] Downloading nvidia-nvshmem-cu12 (132.7MiB)
+      2026/10/13 02:10:37 [master] Downloading virtualenv (7.3MiB)
+- LIRO teacher epoch 34 of 36 (47,798 updates, 02:14). Loss wave epochs 5-6 (22,248-27,802 updates). P01 wave-4
+  replacements epoch 4-5 (C1 first at 5; 14,038-14,383). P01 waves 2/3 epochs 13-15 (K1L_notrunc 14). Padded
+  U-Nets: large attention last 01:31 (pre-roll), the other two frozen.
+
 ## 2026-10-13 02:15 UTC: 15-minute pass; nothing changed
 
 - No new inbox entry (33 newest, handled), no new to-do step. 54 RUNNING, 52 COMPLETED, 28 FAILED,
@@ -930,7 +979,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 | lido-train-pen0-s75-loss-1 | pen0 (loss ablation, no increase penalty, ablation_loss, 60 epochs, code 699cbd53e or later) | 75 | 4 | isaac-lab-l40-07 | RUNNING | inbox 32; submitted 00:26 UTC 10-13; reports to osmo/pen0_s75-loss |
 | lido-train-pen0-s76-loss-1 | pen0 (loss ablation, no increase penalty, ablation_loss, 60 epochs, code 699cbd53e or later) | 76 | 4 | isaac-lab-l40-06 | RUNNING | inbox 32; submitted 00:26 UTC 10-13, PENDING until ~00:35; reports to osmo/pen0_s76-loss |
 | lido-bench-bench-s0-1 | bench (benchmark test, states_20261012, L2ring1_s73-60ep-migrated latest.pt, tiers A B, quick, name test-20261013) | 0 | 1 | isaac-lab-l40-07 | FAILED_EVICTED | inbox 33; submitted 00:58 UTC 10-13; results to osmo/bench-test-20261013; evicted 01:25-01:40 during the environment build (no error line); resubmitted once as lido-bench-bench-s0-2 |
-| lido-bench-bench-s0-2 | bench (benchmark test, states_20261012, L2ring1_s73-60ep-migrated latest.pt, tiers A B, quick, name test-20261013) | 0 | 1 | isaac-lab-l40-07 | RUNNING | inbox 33; resubmit of the evicted -1 job, same command and pool; submitted 01:42 UTC 10-13; results to osmo/bench-test-20261013 |
+| lido-bench-bench-s0-2 | bench (benchmark test, states_20261012, L2ring1_s73-60ep-migrated latest.pt, tiers A B, quick, name test-20261013) | 0 | 1 | isaac-lab-l40-07 | FAILED_EVICTED | inbox 33; resubmit of the evicted -1 job, same command and pool; submitted 01:42 UTC 10-13; results to osmo/bench-test-20261013; evicted 02:10-02:25 during the environment build (second failure, not resubmitted; question in the 02:30 entry) |
   At 12:33 seven are RUNNING, D1L_NK and D1L_T2 (l40-07) PENDING for a node (moved under the 15-minute rule if the
   other pool has 4+ free then); quota after the submits isaac-lab-l40-06 400/440, isaac-lab-l40-07 202/248.
   Report branches `osmo/<arm>_s73-p01`. A background check waits for "code at c6442d0f" in each log and for the
@@ -3546,7 +3595,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-13 02:10 UTC.
+States as of 2026-10-13 02:25 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
