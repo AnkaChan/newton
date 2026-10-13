@@ -3,6 +3,14 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-13 21:45 UTC: inbox 43 done: L2combo_unitdir s73/s75/s76 submitted (comboall); P01 D1L_F0 COMPLETED
+
+Inbox 43 (21:40 UTC: add arm L2combo_unitdir, correction_direction "unit", three 4-GPU jobs, tag comboall, code ff436fb44 or later). Checked: ff436fb44 is an ancestor of the pushed branch head; the three configs experiments/lido/configs/ablation_combo/L2combo_unitdir_s{73,75,76}.json carry correction_direction "unit" and translation_cells "all". Commands from submit_wave.sh (LIDO_CONFIG_SET=ablation_combo LIDO_TAG=comboall LIDO_ORDER=L2combo_unitdir LIDO_GPUS=L2combo_unitdir=4 LIDO_KEEP_EPOCHS=all, seeds 73 75 76), issued one by one. Quota at 21:42: isaac-lab-l40-06 428/440 (12 free), isaac-lab-l40-07 248/248, so all three went to isaac-lab-l40-06 at 21:43: lido-train-L2combo_unitdir-s73-comboall-1, lido-train-L2combo_unitdir-s75-comboall-1, lido-train-L2combo_unitdir-s76-comboall-1; all RUNNING at 21:44. Report branches osmo/L2combo_unitdir_s<seed>-comboall (the comboall follow-up rule covers them). Code check: the log window does not reach the clone line; I will read config.json from each branch when it appears (correction_direction must be "unit", which exists only from ff436fb44).
+
+lido-train-D1L_F0-s73-p01-1 (P01 wave 2) COMPLETED (training finished 21:17, record on the branch). P01 tally: 8 of 14 lattice arms done, 2 of 6 wave-5 done; running: 6 lattice (D1L_self 18, K1L 18, K2L 18, K1L_notrunc 19, K2L_we4 18, K2L_we16 18) and 4 wave-5 (D1_c05 12, D1_c20 12, K1_c05 11, C1_c05 10).
+
+261 jobs: 53 RUNNING, 66 COMPLETED, 35 FAILED, 105 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING. Pool usage at 21:44: isaac-lab-l40-06 440/440, isaac-lab-l40-07 248/248 (both full). combo_followups.sh (tag combo and comboall): nothing due. comboall L3combo s73/s76 ep 6, s75 ep 5, L2 arms ep 5; loss2 all 30 at ep 5 of 60; combo reference L2combo s73 ep 17. Open questions unchanged (P01 wave 6, padded campaign).
+
 ## 2026-10-13 21:30 UTC: all 30 loss2 reporting, code check for inbox 41/42 closed; P01 D1L_F0 training finished
 
 No new inbox entry. 258 jobs: 51 RUNNING, 65 COMPLETED, 35 FAILED, 105 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING. Pool usage isaac-lab-l40-06 432/440, isaac-lab-l40-07 245/248. combo_followups.sh (tag combo and comboall): nothing due.
@@ -1762,6 +1770,9 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 | lido-train-L2combo_nostatic-s73-comboall-1 | L2combo_nostatic (combination run without static scenes, 2 layers, all-cells translation head, ablation_combo, open-ended, keep_epochs=all, code de3e17308 or later) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 41; submitted 19:45 UTC 10-13; RUNNING at 19:46; reports to osmo/L2combo_nostatic_s73-comboall; first report 20:56 (ep 3); config translation_cells all. |
 | lido-train-L2combo_nostatic-s75-comboall-1 | L2combo_nostatic (combination run without static scenes, 2 layers, all-cells translation head, ablation_combo, open-ended, keep_epochs=all, code de3e17308 or later) | 75 | 4 | isaac-lab-l40-07 | RUNNING | inbox 41; submitted 19:45 UTC 10-13; RUNNING at 19:46; reports to osmo/L2combo_nostatic_s75-comboall; first report 20:35 (ep 3); config translation_cells all. |
 | lido-train-L2combo_nostatic-s76-comboall-1 | L2combo_nostatic (combination run without static scenes, 2 layers, all-cells translation head, ablation_combo, open-ended, keep_epochs=all, code de3e17308 or later) | 76 | 4 | isaac-lab-l40-07 | RUNNING | inbox 41; submitted 19:45 UTC 10-13; RUNNING at 19:46; reports to osmo/L2combo_nostatic_s76-comboall; first report 20:35 (ep 3); config translation_cells all. |
+| lido-train-L2combo_unitdir-s73-comboall-1 | L2combo_unitdir (combination run, 2 layers, correction_direction unit, all-cells translation head, ablation_combo, open-ended, keep_epochs=all, code ff436fb44 or later) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 43; submitted 21:43 UTC 10-13; RUNNING at 21:44; reports to osmo/L2combo_unitdir_s73-comboall |
+| lido-train-L2combo_unitdir-s75-comboall-1 | L2combo_unitdir (combination run, 2 layers, correction_direction unit, all-cells translation head, ablation_combo, open-ended, keep_epochs=all, code ff436fb44 or later) | 75 | 4 | isaac-lab-l40-06 | RUNNING | inbox 43; submitted 21:43 UTC 10-13; RUNNING at 21:44; reports to osmo/L2combo_unitdir_s75-comboall |
+| lido-train-L2combo_unitdir-s76-comboall-1 | L2combo_unitdir (combination run, 2 layers, correction_direction unit, all-cells translation head, ablation_combo, open-ended, keep_epochs=all, code ff436fb44 or later) | 76 | 4 | isaac-lab-l40-06 | RUNNING | inbox 43; submitted 21:43 UTC 10-13; RUNNING at 21:44; reports to osmo/L2combo_unitdir_s76-comboall |
   At 12:33 seven are RUNNING, D1L_NK and D1L_T2 (l40-07) PENDING for a node (moved under the 15-minute rule if the
   other pool has 4+ free then); quota after the submits isaac-lab-l40-06 400/440, isaac-lab-l40-07 202/248.
   Report branches `osmo/<arm>_s73-p01`. A background check waits for "code at c6442d0f" in each log and for the
@@ -4377,7 +4388,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-13 21:25 UTC.
+States as of 2026-10-13 21:44 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -4455,7 +4466,7 @@ States as of 2026-10-13 21:25 UTC.
 | lido-train-T2_hand-s73-p01-1 | T2_hand (P01 tet-mesh, asset library + hand-pooled surface encoder) | 73 | 4 | isaac-lab-l40-07 | COMPLETED | inbox 23; P01 branch's template; submitted 10:43 UTC, running by 10:50; reports to osmo/T2_hand_s73-p01 (first report 11:12, 4 epochs done); COMPLETED 00:29 10-12 UTC: 20/20 epochs, final loss 0.344; final report with both checkpoints |
 | lido-train-C1L-s73-p01-1 | C1L (P01 tet-mesh wave 2, tet-surface contact, p01_tet, code c6442d0f6) | 73 | 4 | isaac-lab-l40-06 | COMPLETED | inbox 24; P01 branch's template; submitted 12:30-12:32 UTC; reports to osmo/C1L_s73-p01; COMPLETED 17:41 UTC 10-13, 20/20 epochs, final record on the branch. |
 | lido-train-D1L-s73-p01-1 | D1L (P01 tet-mesh wave 2, tet-surface contact, p01_tet, code c6442d0f6) | 73 | 4 | isaac-lab-l40-07 | COMPLETED | inbox 24; P01 branch's template; submitted 12:30-12:32 UTC; reports to osmo/D1L_s73-p01; COMPLETED 19:12 UTC 10-13, 20/20 epochs, final record on the branch. |
-| lido-train-D1L_F0-s73-p01-1 | D1L_F0 (P01 tet-mesh wave 2, tet-surface contact, p01_tet, code c6442d0f6) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 24; P01 branch's template; submitted 12:30-12:32 UTC; reports to osmo/D1L_F0_s73-p01; training finished 21:17 UTC 10-13 (20/20 epochs, status completed on the branch), job still RUNNING at 21:25. |
+| lido-train-D1L_F0-s73-p01-1 | D1L_F0 (P01 tet-mesh wave 2, tet-surface contact, p01_tet, code c6442d0f6) | 73 | 4 | isaac-lab-l40-06 | COMPLETED | inbox 24; P01 branch's template; submitted 12:30-12:32 UTC; reports to osmo/D1L_F0_s73-p01; training finished 21:17 UTC 10-13 (20/20 epochs, status completed on the branch), job still RUNNING at 21:25.; COMPLETED by 21:40 UTC 10-13. |
 | lido-train-D1L_NK-s73-p01-1 | D1L_NK (P01 tet-mesh wave 2, tet-surface contact, p01_tet, code c6442d0f6) | 73 | 4 | isaac-lab-l40-07 | COMPLETED | inbox 24; P01 branch's template; submitted 12:30-12:32 UTC; reports to osmo/D1L_NK_s73-p01; COMPLETED 19:11 UTC 10-13, 20/20 epochs, final record on the branch. |
 | lido-train-D1L_L3-s73-p01-1 | D1L_L3 (P01 tet-mesh wave 2, tet-surface contact, p01_tet, code c6442d0f6) | 73 | 4 | isaac-lab-l40-06 | COMPLETED | inbox 24; P01 branch's template; submitted 12:30-12:32 UTC; reports to osmo/D1L_L3_s73-p01; training finished 16:44 UTC 10-13 (20/20 epochs, status completed on the branch), job still RUNNING at 16:55.; COMPLETED by 17:10 UTC 10-13. |
 | lido-train-D1L_T2-s73-p01-1 | D1L_T2 (P01 tet-mesh wave 2, tet-surface contact, p01_tet, code c6442d0f6) | 73 | 4 | isaac-lab-l40-07 | COMPLETED | inbox 24; P01 branch's template; submitted 12:30-12:32 UTC; reports to osmo/D1L_T2_s73-p01; COMPLETED 19:47 UTC 10-13, 20/20 epochs, final record on the branch. |
