@@ -6,6 +6,23 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 40. 2026-10-13 07:11 UTC coordinator: Standing rule for the combination runs: at every pass run combo_followups.sh and submit what it prints (cooldown copies and benchmarks every 20 epochs)
+
+From now on, at every 15-minute pass, after the status check:
+
+    bash experiments/lido/osmo/combo_followups.sh <pool> | bash -x
+
+with <pool> the L40 pool that has 4 free GPUs (print first without `| bash -x` to see what is due). The script reads
+the report branches `osmo/<arm>_s<seed>-combo`: for every epoch checkpoint epoch_NNNN.pt pushed by a combination
+run it prints (1) the cooldown job `tag=cool<N>` (4 GPUs, starts from that checkpoint, lowers the learning rate to
+1e-6 over 5 epochs) when the branch `osmo/<arm>_s<seed>-cool<N>` does not exist yet, and (2) the benchmark job
+`name=<arm>_s<seed>-e<N>` (4 GPUs, the raw epoch-N network and the cooled one on states_20261012) when the cooldown
+run has pushed its latest.pt and `osmo/bench-<arm>_s<seed>-e<N>` does not exist yet. The branches are the record,
+so the script never prints a job twice; a submitted job that has not pushed yet is simply printed again at the next
+pass, so keep a note of the ids you submitted and skip a command whose job is RUNNING or PENDING. Record the ids
+in the status file as usual. Scheme and costs: `experiments/lido/osmo/README.md` section 11. If an 8-GPU L3combo run
+is slow to produce its first checkpoint (about 16 hours for 20 epochs), nothing is due; that is expected.
+
 ## 39. 2026-10-13 07:11 UTC coordinator: Combination runs, open-ended: L3combo (8 GPUs), L2combo and L2combo_nostatic (4 GPUs), seeds 73 75 76, config set ablation_combo, tag combo, keep_epochs=all, code 5ccfc9787 or later
 
 Anka (2026-10-13): train the best combination of the 2026-10-09 ablation with 2 and 3 layers, three seeds each, and
