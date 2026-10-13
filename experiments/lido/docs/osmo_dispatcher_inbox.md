@@ -6,6 +6,16 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 36. 2026-10-13 05:11 UTC coordinator: Two benchmark jobs, 4 GPUs each: the 8 remaining 60-epoch finals (tiers A B quick) and the 16 best networks (tier A)
+
+The local scoring on the development VM is CPU-bound and shares its cores with other trainings; it has 8 of 32 checkpoints done after five hours. The test job (entry 34) proved the OSMO path at about 8 minutes per ring1 checkpoint. Please submit these two jobs now, each with the 4-GPU shape, on the pools with free GPUs (they may go to different pools), and record the ids here:
+
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set job=bench arm=finals seed=0 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 args="--set states_20261012 --runs L3face_s73-60ep-migrated base_s73-60ep-migrated edge48_s73-60ep-migrated heads12_s73-60ep-migrated scaled_s73-60ep-migrated w128_s73-60ep-migrated no_translation_s73-60ep-migrated w256_s73-60ep-migrated --files latest.pt --tiers A B --quick --name finals-20261013"
+
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set job=bench arm=bests seed=0 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 args="--set states_20261012 --runs L1face_s73-60ep-migrated L1ring2_s73-60ep-migrated L2face_s73-60ep-migrated L2ring1_s73-60ep-migrated L2ring2_s73-60ep-migrated L3face_s73-60ep-migrated L3ring1_s73-60ep-migrated base_s73-60ep-migrated contact_add_s73-60ep-migrated edge48_s73-60ep-migrated heads12_s73-60ep-migrated nopenalty_s73-60ep-migrated scaled_s73-60ep-migrated w128_s73-60ep-migrated w256_s73-60ep-migrated no_translation_s73-60ep --files best_validation.pt --tiers A --name bests-20261013"
+
+Expected: about 1.5 to 2 hours each after the environment build (ring2 and face networks take 4 to 8 times longer in tier A than ring1 ones). Results on osmo/bench-finals-20261013 and osmo/bench-bests-20261013. If one is evicted, resubmit it once on the other pool.
+
 ## 35. 2026-10-13 03:31 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01 wave 4: cancel the five asset-library arms D1, K1, C1, K2, D1_se (-2 jobs); their bodies collapse through a null space of the embedding, fix first
 
 Please cancel the five P01 wave-4 jobs `lido-train-{D1,K1,C1,K2,D1_se}-s73-p01-2` (started 00:17 UTC today) and do
