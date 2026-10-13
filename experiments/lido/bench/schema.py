@@ -222,8 +222,10 @@ class ReferenceSettings(JsonRecord):
     # reference-free mode (Anka, 2026-10-12): no exact answer; the force residual and the energy change score the states
     skip_residual_n: float = 1e-3
     """Reference-free sets: a harvested state is excluded ("settled") when its start residual is below this (N)."""
-    rollout_max_edge_ratio: float = 4.0
-    """Tier B guard: a scene fails ("magnification") when a body's largest lattice edge-length ratio exceeds this."""
+    rollout_max_edge_ratio: float = 10.0
+    """Tier B guard: a scene fails ("magnification") when a body's largest lattice edge-length ratio exceeds this. 4.0
+    (the first value, 2026-10-12) failed 7 of 12 healthy 8k rollouts on one edge at 4.0 to 4.6 while the P99 ratio
+    stayed below 3.3; 10 marks a real explosion (2026-10-13)."""
     rollout_max_residual_n: float = 1e6
     """Tier B guard: a scene fails ("residual") when the step-end force residual exceeds this (N)."""
 

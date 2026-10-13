@@ -152,11 +152,14 @@ class TestReferenceFree(unittest.TestCase):
         self.assertEqual(tier_rollout.survival(base, cfg), (True, None))
         self.assertEqual(tier_rollout.survival({**base, "finite": False}, cfg), (False, "nonfinite"))
         self.assertEqual(tier_rollout.survival({**base, "penetration_r": 0.9}, cfg), (False, "penetration"))
-        self.assertEqual(tier_rollout.survival({**base, "edge_ratio_max": [1.0, 4.5]}, cfg), (False, "magnification"))
-        self.assertEqual(tier_rollout.survival({**base, "residual_n": 2e6}, cfg), (False, "residual"))
-        loose = S.ReferenceSettings(rollout_max_edge_ratio=10.0, rollout_max_residual_n=1e7)
         self.assertEqual(
-            tier_rollout.survival({**base, "edge_ratio_max": [1.0, 4.5], "residual_n": 2e6}, cfg, loose), (True, None)
+            tier_rollout.survival({**base, "edge_ratio_max": [1.0, 4.5]}, cfg), (True, None)
+        )  # one stretched edge
+        self.assertEqual(tier_rollout.survival({**base, "edge_ratio_max": [1.0, 12.0]}, cfg), (False, "magnification"))
+        self.assertEqual(tier_rollout.survival({**base, "residual_n": 2e6}, cfg), (False, "residual"))
+        loose = S.ReferenceSettings(rollout_max_edge_ratio=20.0, rollout_max_residual_n=1e7)
+        self.assertEqual(
+            tier_rollout.survival({**base, "edge_ratio_max": [1.0, 12.0], "residual_n": 2e6}, cfg, loose), (True, None)
         )
         for kind in ("magnification", "residual"):
             self.assertIn(kind, S.FAILURE_KINDS)
