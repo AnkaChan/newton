@@ -3,6 +3,21 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-13 02:45 UTC: inbox 34 done (bench test job resubmitted with the 4-GPU shape); nothing else changed
+
+- Inbox 34 (coordinator, 02:34) read at 02:40, done at 02:42: `lido-bench-bench-s0-3`, 4 GPUs / 32 cores / 128 GiB
+  (the training-job shape), isaac-lab-l40-07 (23 free against 8 in l40-06), args `--set states_20261012 --runs
+  base_s73-60ep-migrated nopenalty_s73-60ep-migrated L2ring1_s73-60ep-migrated contact_add_s73-60ep-migrated
+  --files latest.pt --tiers A B --quick --name test-20261013`; state RUNNING at 02:43. Results expected on
+  `osmo/bench-test-20261013`. If this one is evicted too, it stays down (entry 34). No new to-do step.
+- 53 RUNNING (plus the bench job), 52 COMPLETED, 28 FAILED, 61 FAILED_CANCELED, 2 FAILED_EVICTED; no other state
+  changed. Quota before the submit: isaac-lab-l40-06 432/440, isaac-lab-l40-07 225/248.
+- LIRO teacher epoch 35 of 36 (51,243 updates at 02:27 - its last epoch; completion expected within the hour).
+  Loss wave epochs 5-6 (22,648-36,652 updates). P01 wave-4 replacements epoch 5 (14,383-14,984; all five past the
+  epoch-5 pre-roll start). P01 waves 2/3 epochs 13-15 (D1L now 15; D1L_NK and D1L_slide last reported 01:43 and
+  01:49, epoch-16 pre-roll). Padded U-Nets: large attention last 01:31 (70 minutes, pre-roll), the other two
+  frozen.
+
 ## 2026-10-13 02:30 UTC: bench test job evicted a second time - left as it is (inbox 33); nothing else changed
 
 - No new inbox entry (33 newest, handled), no new to-do step. 53 RUNNING, 52 COMPLETED, 28 FAILED,
@@ -980,6 +995,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 | lido-train-pen0-s76-loss-1 | pen0 (loss ablation, no increase penalty, ablation_loss, 60 epochs, code 699cbd53e or later) | 76 | 4 | isaac-lab-l40-06 | RUNNING | inbox 32; submitted 00:26 UTC 10-13, PENDING until ~00:35; reports to osmo/pen0_s76-loss |
 | lido-bench-bench-s0-1 | bench (benchmark test, states_20261012, L2ring1_s73-60ep-migrated latest.pt, tiers A B, quick, name test-20261013) | 0 | 1 | isaac-lab-l40-07 | FAILED_EVICTED | inbox 33; submitted 00:58 UTC 10-13; results to osmo/bench-test-20261013; evicted 01:25-01:40 during the environment build (no error line); resubmitted once as lido-bench-bench-s0-2 |
 | lido-bench-bench-s0-2 | bench (benchmark test, states_20261012, L2ring1_s73-60ep-migrated latest.pt, tiers A B, quick, name test-20261013) | 0 | 1 | isaac-lab-l40-07 | FAILED_EVICTED | inbox 33; resubmit of the evicted -1 job, same command and pool; submitted 01:42 UTC 10-13; results to osmo/bench-test-20261013; evicted 02:10-02:25 during the environment build (second failure, not resubmitted; question in the 02:30 entry) |
+| lido-bench-bench-s0-3 | bench (benchmark test, states_20261012, four ring1 finals base/nopenalty/L2ring1/contact_add latest.pt, tiers A B, quick, name test-20261013) | 0 | 4 | isaac-lab-l40-07 | RUNNING | inbox 34; 4-GPU shape after two 1-GPU evictions; submitted 02:42 UTC 10-13; results to osmo/bench-test-20261013 |
   At 12:33 seven are RUNNING, D1L_NK and D1L_T2 (l40-07) PENDING for a node (moved under the 15-minute rule if the
   other pool has 4+ free then); quota after the submits isaac-lab-l40-06 400/440, isaac-lab-l40-07 202/248.
   Report branches `osmo/<arm>_s73-p01`. A background check waits for "code at c6442d0f" in each log and for the
@@ -3595,7 +3611,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-13 02:25 UTC.
+States as of 2026-10-13 02:43 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
