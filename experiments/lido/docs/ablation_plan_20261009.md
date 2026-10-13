@@ -296,3 +296,20 @@ rollouts) scores the final and best networks of every job on the same state set 
 that need new code and Anka's approval stay out of this wave: a force-residual term in the loss and a loss over the
 whole step (all K queries, backpropagated through the committed states).
 
+## Combination runs (Anka, 2026-10-13)
+
+After the reference-free benchmark of the 60-epoch arms (results page `lido-benchmark-20261012`), Anka asked for
+training runs of the best combination with 2 and 3 layers. The combination: `context_window` ring1, `num_layers`
+2 or 3, `contact_fusion` "add", the absolute translation module, width 192, 6 heads, edge width 24 (the base
+sizes), the current loss (the loss ablation decides the loss later), `gradient_input` "local". Three seeds each
+(73, 75, 76), 60 epochs in the 24-hour regime. Config set `experiments/lido/configs/ablation_combo/`
+(`L2combo_s<seed>.json`, `L3combo_s<seed>.json`), tag `combo`, report branches `osmo/<arm>_s<seed>-combo`.
+
+Why these: on the shared benchmark states the residual left after 8 queries is 10.0 % for base (1 layer), 9.2 %
+for 2 layers and 8.3 % for 3 layers at ring1, a monotone effect; a 2- or 3-layer network reaches base's 8-query
+residual with 4 queries. ring2 equals 3-layer ring1 at twice the GPUs; face windows are worse at every depth;
+w256, heads12 and edge48 do not help; contact "add" equals "concat" and is simpler; the scaled and absent
+translation modules fail in rollouts. The best-validation checkpoints of the arms were mostly far worse than the
+final ones on the benchmark (the 4-scene validation metric picked mid-training checkpoints), so the final
+checkpoints are the ones to compare.
+

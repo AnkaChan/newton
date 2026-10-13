@@ -29,3 +29,9 @@ option per arm: `pen0`, `pen03`, `pen3` (`energy_increase_weight` 0, 0.3, 3), `p
 section "Loss ablation". Submit through the OSMO dispatcher with `LIDO_CONFIG_SET=ablation_loss LIDO_TAG=loss`
 (`osmo/README.md` section 3).
 
+## `ablation_combo/`: the best combination at 2 and 3 layers (2026-10-13)
+
+The 60-epoch base config with `num_layers` 2 (`L2combo`) or 3 (`L3combo`), `context_window` ring1,
+`contact_fusion` "add", `gradient_input` "local", seeds 73, 75, 76. Reasons: `docs/ablation_plan_20261009.md`,
+section "Combination runs". Submit with `LIDO_CONFIG_SET=ablation_combo LIDO_TAG=combo`.
+
