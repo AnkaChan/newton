@@ -159,8 +159,30 @@ Scored on the development VM (4 GPUs) and, for the first eight finals and the be
 - **The translation module stays, absolute.** no_translation leaves 885 N and its energy rises by 2.1 times the
   start energy over 8 queries; scaled is fine per step but fails 7 of 12 rollouts.
 - **The energy removed by 8 queries is 45 percent for every arm**: this measure does not separate the arms.
-- **Rollout survival is noisy**: the same network differs by up to 2 scenes of 12 between machines; the failures
-  concentrate on three dense scenes after step 130. Survival counts after the penetration rule change: see the page.
+- **Rollouts (8k scenes, 300 steps, penetration reported, not a failure).** The failures left are explosions:
+  19 magnification (edge ratio above 10), 7 NaN, 4 residual above 1e6 N, concentrated on scenes 0, 1, 7, 9 and 10
+  after step 130. Survival is noisy: the same network differs by up to 2 scenes of 12 between machines, and
+  when the penetration stop was removed, scenes that used to stop at 4 to 7 r went on and some exploded later.
+  Step-end penetration above 3 r is rare (at most 1 percent of the steps for the normal arms).
+
+| Arm | Survived of 12 | Failures (scene: kind at step) | Median of the per-scene residual medians (N) | Largest step-end penetration (r) |
+|---|---|---|---|---|
+| w128 | 12 | none | 1127 | 1.9 |
+| L2face | 12 | none | 1138 | 1.5 |
+| w256 | 12 | none | 1144 | 0.9 |
+| L2ring1 | 12 | none | 1244 | 0.7 |
+| nopenalty | 12 | none | 1444 | 1.7 |
+| heads12 | 12 | none | 1762 | 1.8 |
+| L1ring2 | 11 | 9: magnification at 165 | 1305 | 1.6 |
+| base | 11 | 9: nonfinite at 183 | 1395 | 2.6 |
+| L3face | 11 | 9: magnification at 205 | 1398 | 3.3 |
+| L2ring2 | 11 | 9: magnification at 262 | 1463 | 1.2 |
+| edge48 | 11 | 0: magnification at 214 | 1562 | 3.9 |
+| contact_add | 10 | 7: magnification at 179; 9: magnification at 253 | 1427 | 4.3 |
+| L3ring1 | 9 | 0: magnification at 127; 6: magnification at 173; 10: magnification at 155 | 1894 | 3.8 |
+| L1face | 8 | 0: magnification at 195; 1: magnification at 168; 7: residual at 193; 9: magnification at 218 | 1425 | 4.2 |
+| no_translation | 4 | 0: magnification at 133; 1: nonfinite at 55; 3: residual at 95; 4: nonfinite at 99; 6: nonfinite at 141; 7: residual at 191; 9: nonfinite at 76; 10: nonfinite at 84 | 926 | 9.1 |
+| scaled | 4 | 0: magnification at 231; 1: magnification at 230; 3: magnification at 172; 4: magnification at 224; 6: nonfinite at 174; 7: residual at 197; 9: magnification at 167; 10: magnification at 190 | 4886 | 6.3 |
 
 The decisions taken from this benchmark: the combination runs (`docs/ablation_plan_20261009.md`, section
 "Combination runs": 2 and 3 layers, ring1, contact add, local gradient, static scenes, open-ended training with
