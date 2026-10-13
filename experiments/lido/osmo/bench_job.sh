@@ -59,10 +59,10 @@ echo "[INFO] scoring exited with $STATUS"
 # --- the results to the branch osmo/bench-<name> (small files only)
 DST="experiments/lido/docs/osmo_bench/$NAME"; mkdir -p "$DST"
 cp "$OUT"/benchmark.json "$OUT"/index.html "$OUT"/gpu*.log "$DST/" 2>/dev/null || true
-for d in "$OUT"/*/; do
-  label=$(basename "$d"); [ -f "$d/checkpoint.json" ] || continue
-  mkdir -p "$DST/$label" && cp "$d"/*.json "$DST/$label/" 2>/dev/null || true
-done
+# a checkpoint label holds a slash (<run>/latest), so its directory is two levels down; keep the relative paths
+while IFS= read -r f; do
+  rel=$(dirname "${f#"$OUT"/}"); mkdir -p "$DST/$rel" && cp "$(dirname "$f")"/*.json "$DST/$rel/" 2>/dev/null || true
+done < <(find "$OUT" -name checkpoint.json)
 git add -f "$DST" && git -c commit.gpgsign=false commit -q -m "osmo bench $NAME: results $(date -u +%Y-%m-%dT%H:%MZ)" || true
 git push -q -f origin "HEAD:refs/heads/osmo/bench-$NAME" && echo "[INFO] results pushed to osmo/bench-$NAME" || echo "[WARN] result push failed"
 exit "$STATUS"

@@ -9,5 +9,5 @@ REPO=${3:-https://github.com/AnkaChan/newton-lido.git}
 cd "$(dirname "$0")/../../.."
 git fetch -q "$REPO" "+refs/heads/osmo/bench-$NAME:refs/remotes/osmo/bench-$NAME"
 mkdir -p "$OUT"
-git archive "refs/remotes/osmo/bench-$NAME" "experiments/lido/docs/osmo_bench/$NAME" | tar -x -C "$OUT" --strip-components=4
+git archive "refs/remotes/osmo/bench-$NAME" "experiments/lido/docs/osmo_bench/$NAME" | tar -x -C "$OUT" --strip-components=5
 echo "fetched osmo/bench-$NAME into $OUT: $(ls "$OUT" | wc -l) entries"
