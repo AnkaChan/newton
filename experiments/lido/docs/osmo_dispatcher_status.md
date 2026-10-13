@@ -3,6 +3,10 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-13 20:15 UTC: nothing changed; comboall and loss2 all RUNNING
+
+No new inbox entry (42 is the highest, handled). 258 jobs: 51 RUNNING, 65 COMPLETED, 35 FAILED, 105 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING. Pool usage isaac-lab-l40-06 432/440, isaac-lab-l40-07 221/248. combo_followups.sh (tag combo and comboall): nothing due. No comboall or loss2 report branch yet (first reports usually 40-75 min after start; comboall started 19:42-19:45, loss2 19:58-20:03). Code check for inbox 41/42: the log stream returns only the first 14-18 lines inside the 25 s window (package install, before the clone), so the "code at" line cannot be read this way; I will read config.json from each report branch when it appears (translation_cells must be "all") and record it. Progress: P01 lattice arms epochs 17-19 (K2L's last report 19:21, job RUNNING, report lag), wave 5 epochs 10-11; combo reference L2combo s73 ep 15. Open questions unchanged (P01 wave 6, padded campaign).
+
 ## 2026-10-13 20:00 UTC: inbox 42 done: all 30 loss jobs cancelled, 30 loss2 jobs submitted (all RUNNING); P01 D1L_T2 COMPLETED
 
 Inbox 42 (19:51 UTC, URGENT, Anka 19:50: the loss ablation's translation head must read all cells; code 372bd2785 sets translation_cells "all" in every ablation_loss config). Checked before acting: 372bd2785 is an ancestor of the pushed branch head (the train template clones the branch head at start), and all 30 configs under experiments/lido/configs/ablation_loss/ carry "translation_cells": "all". Commands from submit_wave.sh per seed (LIDO_CONFIG_SET=ablation_loss LIDO_TAG=loss2, the ten arms in the order given, 4 GPUs each, platform ovx-l40), 30 lines with one common option tail (num_cpu=32 memory=128 config_set=ablation_loss tag=loss2), issued one by one with the pool filled in, seed-major. Entry 41 was already done (19:45 pass). Order of operations (replacements before cancels where quota allows): quota at 19:57 was isaac-lab-l40-06 428/440 and isaac-lab-l40-07 225/248, so
@@ -4344,7 +4348,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-13 20:05 UTC.
+States as of 2026-10-13 20:10 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
