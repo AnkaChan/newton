@@ -3,6 +3,16 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-13 02:00 UTC: 15-minute pass; nothing changed
+
+- No new inbox entry (33 newest, handled), no new to-do step. 54 RUNNING, 52 COMPLETED, 28 FAILED,
+  61 FAILED_CANCELED, 1 FAILED_EVICTED (the states of v8-fusion-grad's completion and the bench resubmit are in
+  the 01:45 and 01:55 entries). Quota: isaac-lab-l40-06 432/440, isaac-lab-l40-07 229/248.
+- Bench test job `-2` RUNNING (13 minutes, environment build; no result branch yet). LIRO teacher epoch 30 of 36.
+  Loss wave epoch 5 everywhere (13,397-25,784 updates; pen0 s73 epoch 4). P01 wave-4 replacements epoch 4
+  (8,288-9,888); P01 waves 2/3 epochs 12-15 (D1L_NK and D1L_slide now 15). Padded U-Nets: large attention 215,645
+  at 01:31 (pre-roll), the other two frozen.
+
 ## 2026-10-13 01:55 UTC: V9 v8-fusion-grad COMPLETED (20/20); epoch-20 checkpoints not recoverable, final records saved
 
 - `lido-fusion_joint-v8-fusion-grad-s73-v9gradmem20-20261010-3d0a97e60-1` finished training at 01:39 (20/20 epochs,
@@ -3525,7 +3535,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-13 01:50 UTC.
+States as of 2026-10-13 01:55 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
