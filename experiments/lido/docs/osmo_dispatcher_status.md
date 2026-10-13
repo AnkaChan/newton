@@ -3,6 +3,20 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-13 01:30 UTC: 15-minute pass; LIRO ik_fk COMPLETED; 28 of 30 loss-wave jobs reporting
+
+- No new inbox entry (33 newest, handled), no new to-do step. 56 RUNNING, 50 COMPLETED, 28 FAILED,
+  61 FAILED_CANCELED. Quota: isaac-lab-l40-06 436/440, isaac-lab-l40-07 231/248.
+- LIRO `liro-train-ik_fk-s73-liro1-1` COMPLETED (36/36, final loss 0.025, best epoch 32, metric 0.0099 - the lowest
+  metric of the wave so far; both checkpoints on the branch). Eight of ten done; reduced_learned epoch 33, teacher 27.
+- Loss wave: 28 of 30 report (epochs 4-5, 4,795-14,383 updates at 01:11-01:18); the l40-06 jobs started reporting
+  at 01:11-01:17 (their start-up took 55-60 minutes against 40-45 in l40-07). Only pen0 s73 and pen0 s76 (both
+  isaac-lab-l40-06, submitted 00:26, s76 pending until ~00:35) have no branch yet - 60 minutes; a log check next
+  pass if still silent.
+- P01 wave-4 replacements epoch 3 (3,325-3,675 updates); P01 waves 2/3 epochs 12-15 (K1L, K2L last reported 00:42
+  and 00:44 - pre-roll). Bench test job RUNNING (27 minutes, no result branch yet - environment build plus the 2.4 GB
+  state-set fetch). Large attention padded U-Net 215,507 at 01:17; v8-fusion-grad epoch 19 (waiter polling, 01:22).
+
 ## 2026-10-13 01:15 UTC: 15-minute pass; five more LIRO arms COMPLETED; large variable padded U-Net FAILED (second failure, not resubmitted); loss wave reporting
 
 - No new inbox entry (33 newest, handled), no new to-do step. 57 RUNNING, 49 COMPLETED, 28 FAILED,
@@ -820,7 +834,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 | liro-train-gn_input-s73-liro1-1 | gn_input (LIRO Stage 1, campaign liro1, code aa1e901e0) | 73 | 1 | isaac-lab-l40-07 | COMPLETED | inbox 26; submitted 22:05-22:12 UTC 10-12; reports to osmo/liro/liro1/gn_input_s73; COMPLETED ~01:00 UTC 10-13: 36/36 epochs, final loss 0.234, best epoch 29 (metric 0.027); final report with both checkpoints |
 | liro-train-gn_anchor-s73-liro1-1 | gn_anchor (LIRO Stage 1, campaign liro1, code aa1e901e0) | 73 | 1 | isaac-lab-l40-07 | COMPLETED | inbox 26; submitted 22:05-22:12 UTC 10-12; reports to osmo/liro/liro1/gn_anchor_s73; COMPLETED ~01:00 UTC 10-13: 36/36 epochs, final loss 0.301, best epoch 32 (metric 0.055); final report with both checkpoints |
 | liro-train-teacher-s73-liro1-1 | teacher (LIRO Stage 1, campaign liro1, code aa1e901e0) | 73 | 1 | isaac-lab-l40-07 | RUNNING | inbox 26; submitted 22:05-22:12 UTC 10-12; reports to osmo/liro/liro1/teacher_s73 |
-| liro-train-ik_fk-s73-liro1-1 | ik_fk (LIRO Stage 1, campaign liro1, code aa1e901e0) | 73 | 1 | isaac-lab-l40-07 | RUNNING | inbox 26; submitted 22:05-22:12 UTC 10-12; reports to osmo/liro/liro1/ik_fk_s73 |
+| liro-train-ik_fk-s73-liro1-1 | ik_fk (LIRO Stage 1, campaign liro1, code aa1e901e0) | 73 | 1 | isaac-lab-l40-07 | COMPLETED | inbox 26; submitted 22:05-22:12 UTC 10-12; reports to osmo/liro/liro1/ik_fk_s73; COMPLETED ~01:20 UTC 10-13: 36/36 epochs, final loss 0.025, best epoch 32 (metric 0.0099); final report with both checkpoints |
 | liro-train-reduced_learned-s73-liro1-1 | reduced_learned (LIRO Stage 1, campaign liro1, code aa1e901e0) | 73 | 1 | isaac-lab-l40-07 | RUNNING | inbox 26; submitted 22:05-22:12 UTC 10-12; reports to osmo/liro/liro1/reduced_learned_s73 |
 | lido-train-D1-s73-p01-1 | D1 (P01 tet-mesh wave 4, asset-library contact, p01_tet, code 9466c300f) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 27; P01 branch template; submitted 22:45 UTC 10-12; first report epoch 1 at 23:31-23:34; reports to osmo/D1_s73-p01; cancelled 00:14 10-13 (inbox 28: hangs at a Newton int32 filter overflow on code 9466c300f), replaced by lido-train-D1-s73-p01-2 |
 | lido-train-K1-s73-p01-1 | K1 (P01 tet-mesh wave 4, asset-library contact, p01_tet, code 9466c300f) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 27; P01 branch template; submitted 22:45 UTC 10-12; first report epoch 1 at 23:31-23:34; reports to osmo/K1_s73-p01; cancelled 00:14 10-13 (inbox 28: hangs at a Newton int32 filter overflow on code 9466c300f), replaced by lido-train-K1-s73-p01-2 |
@@ -3478,7 +3492,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-13 01:10 UTC.
+States as of 2026-10-13 01:25 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
