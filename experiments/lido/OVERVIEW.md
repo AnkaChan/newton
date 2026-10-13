@@ -586,6 +586,8 @@ uses `translation_mode scaled`.
 
 ## 8. Changes since 2026-10-09
 
+Open technical items live in `docs/TODO.md`, the project's one to-do list (2026-10-13).
+
 All options keep the v8 behaviour by default unless noted; every existing config and checkpoint runs unchanged.
 
 | Date (UTC) | Change | Where | Default and effect |
