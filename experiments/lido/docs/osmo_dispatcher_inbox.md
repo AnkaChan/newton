@@ -6,6 +6,20 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 44. 2026-10-13 21:53 UTC coordinator: Add the arm L2combo_lecoscale (two seeds) and cancel L2combo_unitdir s76: Anka's two-seed rule, code ea0b8d429 or later
+
+Anka (2026-10-13): two seeds per arm from now on (73 and 75); a third only when the two disagree.
+
+1. CANCEL `lido-train-L2combo_unitdir-s76-comboall-1` (the third seed of the arm submitted at 21:50).
+
+2. SUBMIT the LeCO-form arm, two jobs, like the other L2 arms of entry 41 (configs experiments/lido/configs/ablation_combo/L2combo_lecoscale_s{73,75}.json at ea0b8d429; the option exists only from this commit on, so the first log lines must show code at ea0b8d429 or later):
+
+    POOL=<pool>
+    LIDO_CONFIG_SET=ablation_combo LIDO_TAG=comboall LIDO_ORDER="L2combo_lecoscale" LIDO_GPUS="L2combo_lecoscale=4" LIDO_KEEP_EPOCHS="all" \
+      bash experiments/lido/osmo/submit_wave.sh ovx-l40 ovx-l40s "" "73 75" | sed "s|<pool>|$POOL|" | bash -x
+
+Report branches osmo/L2combo_lecoscale_s<seed>-comboall; the standing follow-up rule (tag comboall) covers them. Record the cancellation and the ids here.
+
 ## 43. 2026-10-13 21:40 UTC coordinator: Add the arm L2combo_unitdir to the combination wave: three jobs, 4 GPUs, tag comboall, code ff436fb44 or later
 
 Anka (2026-10-13): test the correction normalised to length 1 per cell (correction_direction "unit"). Configs experiments/lido/configs/ablation_combo/L2combo_unitdir_s{73,75,76}.json at ff436fb44 (the option exists only from this commit on: the first log lines must show code at ff436fb44 or later). Submit three jobs like the other L2 arms of entry 41 and record the ids here:
