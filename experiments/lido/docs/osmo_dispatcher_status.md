@@ -3,6 +3,22 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-13 06:45 UTC: both benchmark jobs COMPLETED with results (inbox 36 done end to end); nothing else changed
+
+- No new inbox entry (38 newest, handled), no new to-do step. 208 jobs listed: 54 RUNNING, 56 COMPLETED, 30 FAILED,
+  66 FAILED_CANCELED, 2 FAILED_EVICTED. Quota: isaac-lab-l40-06 428/440, isaac-lab-l40-07 230/248.
+- `lido-bench-bests-s0-1` COMPLETED, results pushed 06:29 to `osmo/bench-bests-20261013` (`experiments/lido/docs/
+  osmo_bench/bests-20261013/`): benchmark.json with 16 checkpoints (all 16 best_validation.pt networks, tier A,
+  per-checkpoint checkpoint.json / tier_a_A1.json / tier_a_A2.json), index.html, gpu0-3.log; code fb5fcd8a0.
+  `lido-bench-finals-s0-1` COMPLETED, results pushed 06:35 to `osmo/bench-finals-20261013`: 8 checkpoints (tiers A
+  and B, quick), same layout plus tier_b.json. Both took about 62-68 minutes from submit to results, well under the
+  1.5-2 hours expected; no eviction. The benchmark.json files carry ranking, eligibility, paired and bootstrap
+  sections for the coordinator to read.
+- P01 wave 5: T1_c05/T1_c20 epoch 4 (14,383 updates, epoch-5 pre-roll), D1_c05/D1_c20/K1_c05/C1_c05 epoch 3
+  (3,425-3,675). Wave 6 (D1_p, T1_p, D1_pc05): 27 minutes old, no branches yet. P01 waves 2/3 epochs 14-16
+  (D1L_T2 and D1L_T4 moved to 16). Loss wave epochs 10-12 (78,232-100,963 updates; base s76 first at epoch 12).
+  Large basic padded U-Net RUNNING, frozen.
+
 ## 2026-10-13 06:30 UTC: 15-minute pass; P01 wave 5 reporting; nothing else changed
 
 - No new inbox entry (38 newest, handled), no new to-do step. 208 jobs listed: 56 RUNNING, 54 COMPLETED, 30 FAILED,
@@ -1176,8 +1192,8 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 | lido-bench-bench-s0-1 | bench (benchmark test, states_20261012, L2ring1_s73-60ep-migrated latest.pt, tiers A B, quick, name test-20261013) | 0 | 1 | isaac-lab-l40-07 | FAILED_EVICTED | inbox 33; submitted 00:58 UTC 10-13; results to osmo/bench-test-20261013; evicted 01:25-01:40 during the environment build (no error line); resubmitted once as lido-bench-bench-s0-2 |
 | lido-bench-bench-s0-2 | bench (benchmark test, states_20261012, L2ring1_s73-60ep-migrated latest.pt, tiers A B, quick, name test-20261013) | 0 | 1 | isaac-lab-l40-07 | FAILED_EVICTED | inbox 33; resubmit of the evicted -1 job, same command and pool; submitted 01:42 UTC 10-13; results to osmo/bench-test-20261013; evicted 02:10-02:25 during the environment build (second failure, not resubmitted; question in the 02:30 entry) |
 | lido-bench-bench-s0-3 | bench (benchmark test, states_20261012, four ring1 finals base/nopenalty/L2ring1/contact_add latest.pt, tiers A B, quick, name test-20261013) | 0 | 4 | isaac-lab-l40-07 | COMPLETED | inbox 34; 4-GPU shape after two 1-GPU evictions; submitted 02:42 UTC 10-13; results to osmo/bench-test-20261013; COMPLETED 03:32 10-13, results on osmo/bench-test-20261013 (experiments/lido/docs/osmo_bench/test-20261013/) |
-| lido-bench-finals-s0-1 | finals (benchmark, 8 remaining 60-epoch finals latest.pt: L3face base edge48 heads12 scaled w128 no_translation w256, tiers A B, quick, name finals-20261013) | 0 | 4 | isaac-lab-l40-07 | RUNNING | inbox 36; submitted 05:27 UTC 10-13; results to osmo/bench-finals-20261013 |
-| lido-bench-bests-s0-1 | bests (benchmark, 16 best_validation.pt networks of the 60-epoch wave, tier A, name bests-20261013) | 0 | 4 | isaac-lab-l40-07 | RUNNING | inbox 36; submitted 05:27 UTC 10-13; results to osmo/bench-bests-20261013 |
+| lido-bench-finals-s0-1 | finals (benchmark, 8 remaining 60-epoch finals latest.pt: L3face base edge48 heads12 scaled w128 no_translation w256, tiers A B, quick, name finals-20261013) | 0 | 4 | isaac-lab-l40-07 | COMPLETED | inbox 36; submitted 05:27 UTC 10-13; results to osmo/bench-finals-20261013; COMPLETED 06:35 10-13, results on osmo/bench-finals-20261013 (experiments/lido/docs/osmo_bench/finals-20261013/) |
+| lido-bench-bests-s0-1 | bests (benchmark, 16 best_validation.pt networks of the 60-epoch wave, tier A, name bests-20261013) | 0 | 4 | isaac-lab-l40-07 | COMPLETED | inbox 36; submitted 05:27 UTC 10-13; results to osmo/bench-bests-20261013; COMPLETED 06:29 10-13, results on osmo/bench-bests-20261013 (experiments/lido/docs/osmo_bench/bests-20261013/) |
 | lido-train-T1_c05-s73-p01-1 | T1_c05 (P01 tet-mesh wave 5, asset library with carrier regularisation, p01_tet, code f48b41b6d) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 37; P01 branch template; submitted 05:27 UTC 10-13; first report 06:11-06:12; reports to osmo/T1_c05_s73-p01 |
 | lido-train-D1_c05-s73-p01-1 | D1_c05 (P01 tet-mesh wave 5, asset library with carrier regularisation, p01_tet, code f48b41b6d) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 37; P01 branch template; submitted 05:27 UTC 10-13; first report 06:11-06:12; reports to osmo/D1_c05_s73-p01 |
 | lido-train-T1_c20-s73-p01-1 | T1_c20 (P01 tet-mesh wave 5, asset library with carrier regularisation, p01_tet, code f48b41b6d) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 37; P01 branch template; submitted 05:27 UTC 10-13; first report 06:11-06:12; reports to osmo/T1_c20_s73-p01 |
@@ -3802,7 +3818,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-13 06:25 UTC.
+States as of 2026-10-13 06:40 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
