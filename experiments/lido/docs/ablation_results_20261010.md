@@ -188,6 +188,42 @@ The decisions taken from this benchmark: the combination runs (`docs/ablation_pl
 "Combination runs": 2 and 3 layers, ring1, contact add, local gradient, static scenes, open-ended training with
 cooldown copies and a benchmark every 20 epochs) and the loss ablation (30 jobs, 3 seeds per arm).
 
+## Where the inference time goes (profile of 2026-10-13, dedicated L40, eager network)
+
+`experiments/lido/profile_step.py` times every stage of a query and of the step with device synchronisations
+(`generated/benchmark_20261012/profile/`, pseudo-code with shares in `pseudo_code.txt`). One scene per size
+class, 3 steps of 8 queries. Milliseconds per query unless stated:
+
+| Cells | Network | Query total (ms) | Attention layers | Features | Translation module | Fusion solve | Physics kernels | Step total (ms, 8 queries + advance) | Advance (contact detection, prepare) |
+|---|---|---|---|---|---|---|---|---|---|
+| 8k | base (1 layer) | 22.4 | 2.0 | 6.5 | 8.8 | 0.9 | 0.60 | 182 | 15.2 |
+| 8k | L2ring1 (2 layers) | 23.7 | 4.0 | 6.5 | 8.6 | 0.9 | 0.43 | 185 | 15.4 |
+| 8k | L3ring1 (3 layers) | 25.3 | 6.0 | 6.3 | 8.4 | 0.8 | 0.43 | 191 | 15.0 |
+| 32k | base (1 layer) | 29.1 | 8.4 | 6.6 | 8.9 | 0.9 | 0.49 | 214 | 17.4 |
+| 32k | L2ring1 (2 layers) | 37.2 | 16.7 | 6.5 | 8.7 | 0.9 | 0.45 | 286 | 17.3 |
+| 32k | L3ring1 (3 layers) | 46.6 | 25.2 | 6.7 | 9.2 | 0.9 | 0.48 | 349 | 17.3 |
+| 128k | base (1 layer) | 65.1 | 34.9 | 11.9 | 9.2 | 1.3 | 0.59 | 547 | 46.6 |
+| 128k | L2ring1 (2 layers) | 100.2 | 69.8 | 11.9 | 9.2 | 1.3 | 0.60 | 829 | 46.6 |
+| 128k | L3ring1 (3 layers) | 135.5 | 104.7 | 11.9 | 9.5 | 1.3 | 0.62 | 1113 | 46.6 |
+
+- **The attention layer is the per-cell cost.** One layer costs 2.0 ms at 8k cells, 8.4 ms at 32k and 34.9 ms at
+  128k, the same for every network, so the 3-layer network's query is 2.1 times base's at 128k (135 vs 65 ms).
+  At 8k the layers are small against the fixed costs and the three networks take the same time per step.
+- **The physics is cheap.** The three energy kernels (elastic plus damping over the cells, contact over the pairs,
+  inertia over the corners) take 0.4 to 0.6 ms per query at every size; the fusion solve 0.9 to 1.3 ms.
+- **Fixed per-query costs that do not depend on the size:** the translation module 8.5 to 9.5 ms (host-side work:
+  the unique and nonzero calls that also prevent CUDA-graph capture), the feature assembly 6.5 ms (12 ms at 128k).
+  At 8k these two are 70 percent of the query; at 128k the translation module is still 14 percent of base's query.
+- **Per step:** contact detection 8 ms (8k) to 38 ms (128k), almost all in the broad phase (mesh queries); the
+  Picard check 5.3 ms at every size.
+- **Consequence for depth against queries:** on the shared states a 2-layer network reaches base's 8-query
+  residual with 4 queries; at 128k that is 4 x 100 = 400 ms against 8 x 65 = 520 ms, and at 32k 149 against 233 ms.
+  Two layers with fewer queries are cheaper than one layer with more, but the earlier statement that the physics
+  dominates a query was wrong: the attention layers dominate from 32k cells on.
+- The next speed-ups, in order: the translation module's host round trips (about 9 ms x 8 queries per step), the
+  feature assembly, the broad phase of contact detection at 128k; the network itself only through a cheaper
+  attention layer.
+
 ## Incidents
 
 - **GPU memory leak, fixed 2026-10-10 09:23 UTC.** The grid cache kept every voxel body's grid on the GPU with no
