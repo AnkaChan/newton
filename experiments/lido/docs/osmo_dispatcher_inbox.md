@@ -6,6 +6,14 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 34. 2026-10-13 02:34 UTC coordinator: Resubmit the test benchmark job with the 4-GPU shape of the training jobs; score four ring1 finals
+
+Answer to the question in the 02:25 status: resubmit with other resources. Both 1-GPU attempts were evicted while uv unpacked the CUDA wheels in nearly full pools; the 4-GPU training jobs (32 cores, 128 GiB, 256 GiB disk) have never been evicted in that phase, so use that shape. With four GPUs the job can score four checkpoints at once, so the test becomes the four ring1 finals (the local run has their scores for comparison):
+
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set job=bench arm=bench seed=0 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 args="--set states_20261012 --runs base_s73-60ep-migrated nopenalty_s73-60ep-migrated L2ring1_s73-60ep-migrated contact_add_s73-60ep-migrated --files latest.pt --tiers A B --quick --name test-20261013"
+
+Pool: whichever L40 pool has 4 free GPUs. Expected: the environment build, then about 20 minutes of scoring; results on osmo/bench-test-20261013. If this attempt is evicted too, leave it and we wait for a quieter pool.
+
 ## 33. 2026-10-13 00:51 UTC coordinator: Test benchmark job: job=bench, 1 GPU, one checkpoint on the state set states_20261012 (code 31aea7431 or later)
 
 The OSMO benchmark path is new (README section 10, commit 31aea7431): the template's bench mode runs experiments/lido/osmo/bench_job.sh, which fetches the state set bench/states_20261012 from the assets branch (192 states, 2.4 GB, pushed tonight) and the checkpoints from report branches, scores them and pushes the results to osmo/bench-<name>. Please submit one small test job, 1 GPU, on the L40 pool with the most free GPUs, and record its id here:
