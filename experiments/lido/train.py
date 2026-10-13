@@ -36,6 +36,7 @@ from .units import force_scale
 from .validation import (
     body_loss_weights,
     local_objective,
+    object_cell_counts,
     validate_cheap,
     validate_cheap_v5,
     validate_full_horizon,
@@ -315,7 +316,7 @@ def train(
             mask = batch.active & torch.isfinite(loss_vec)
             # the weighted mean over the finite active bodies ("mean": equal weights; "cells": by cell count); NaN rows
             # must not poison it
-            weights = body_loss_weights(batch.objects, mask, getattr(cfg, "loss_body_weight", "mean"))
+            weights = body_loss_weights(object_cell_counts(batch), mask, getattr(cfg, "loss_body_weight", "mean"))
             loss = (loss_vec.masked_fill(~mask, 0.0) * weights).sum()
             loss.backward()
             gn = torch.nn.utils.clip_grad_norm_(net.parameters(), cfg.gradient_clip_norm)

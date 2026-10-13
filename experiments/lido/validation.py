@@ -80,16 +80,23 @@ def local_objective(
     return main + increase_weight * increase
 
 
-def body_loss_weights(objects: Tensor, mask: Tensor, mode: str = "mean") -> Tensor:
+def object_cell_counts(batch) -> Tensor:
+    """[O] float32: the number of cells of every object, from the batch's groups (the objects of a group share one
+    grid, `Group.grid.C` cells each)."""
+    counts = torch.zeros(batch.O, dtype=torch.float32, device=batch.active.device)
+    for grp in batch.groups:
+        counts[grp.objects] = float(grp.grid.C)
+    return counts
+
+
+def body_loss_weights(cell_counts: Tensor, mask: Tensor, mode: str = "mean") -> Tensor:
     """Per-body weights that sum to one over the bodies in `mask` (the finite, active rows): "mean" gives every
-    masked body the same weight; "cells" weights a body by its number of cells, from `objects`, the per-cell body
-    index of the batch. Masked-out bodies get weight 0. Loss ablation, Anka, 2026-10-12."""
+    masked body the same weight; "cells" weights a body by its number of cells (`cell_counts` [O], see
+    `object_cell_counts`). Masked-out bodies get weight 0. Loss ablation, Anka, 2026-10-12."""
     if mode not in BODY_WEIGHTS:
         raise ValueError(f"body weight must be one of {BODY_WEIGHTS}, got {mode!r}")
-    if mode == "mean":
-        w = mask.to(torch.float32)
-    else:
-        w = torch.bincount(objects, minlength=mask.numel()).to(torch.float32) * mask.to(torch.float32)
+    m = mask.to(torch.float32)
+    w = m if mode == "mean" else cell_counts.to(torch.float32) * m
     return w / w.sum().clamp_min(1e-30)
 
 

@@ -4,11 +4,19 @@
 multiplier inside the loss and the body weighting."""
 
 import unittest
+from types import SimpleNamespace
 
 import torch
 
 from experiments.lido.config import TrainConfig
-from experiments.lido.validation import BODY_WEIGHTS, LOSS_FORMS, LOSS_SCALES, body_loss_weights, local_objective
+from experiments.lido.validation import (
+    BODY_WEIGHTS,
+    LOSS_FORMS,
+    LOSS_SCALES,
+    body_loss_weights,
+    local_objective,
+    object_cell_counts,
+)
 
 
 class TestLossOptions(unittest.TestCase):
@@ -59,7 +67,7 @@ class TestLossOptions(unittest.TestCase):
         with self.assertRaises(ValueError):
             local_objective(self.E_after, self.E_before, self.floor, scale_mode="after")
         with self.assertRaises(ValueError):
-            body_loss_weights(torch.zeros(3, dtype=torch.long), torch.ones(1, dtype=torch.bool), "volume")
+            body_loss_weights(torch.ones(1), torch.ones(1, dtype=torch.bool), "volume")
         self.assertEqual(LOSS_FORMS, ("energy", "change"))
         self.assertEqual(LOSS_SCALES, ("before", "floor"))
         self.assertEqual(BODY_WEIGHTS, ("mean", "cells"))
@@ -67,18 +75,30 @@ class TestLossOptions(unittest.TestCase):
     def test_body_weights(self):
         """ "mean": equal weights over the masked bodies; "cells": by cell count; masked-out bodies weigh 0; both sum
         to one, so the plain mean of before is the "mean" case."""
-        objects = torch.tensor([0, 0, 0, 1, 2, 2, 2, 2, 2, 2])  # 3, 1 and 6 cells
+        counts = torch.tensor([3.0, 1.0, 6.0])
         mask = torch.tensor([True, True, True])
-        torch.testing.assert_close(body_loss_weights(objects, mask, "mean"), torch.full((3,), 1.0 / 3))
-        torch.testing.assert_close(body_loss_weights(objects, mask, "cells"), torch.tensor([0.3, 0.1, 0.6]))
+        torch.testing.assert_close(body_loss_weights(counts, mask, "mean"), torch.full((3,), 1.0 / 3))
+        torch.testing.assert_close(body_loss_weights(counts, mask, "cells"), torch.tensor([0.3, 0.1, 0.6]))
         mask = torch.tensor([True, False, True])
-        torch.testing.assert_close(body_loss_weights(objects, mask, "mean"), torch.tensor([0.5, 0.0, 0.5]))
-        torch.testing.assert_close(body_loss_weights(objects, mask, "cells"), torch.tensor([3 / 9, 0.0, 6 / 9]))
+        torch.testing.assert_close(body_loss_weights(counts, mask, "mean"), torch.tensor([0.5, 0.0, 0.5]))
+        torch.testing.assert_close(body_loss_weights(counts, mask, "cells"), torch.tensor([3 / 9, 0.0, 6 / 9]))
         loss_vec = torch.tensor([1.0, 100.0, 3.0])
         plain = loss_vec[mask].mean()
         torch.testing.assert_close(
-            (loss_vec.masked_fill(~mask, 0.0) * body_loss_weights(objects, mask, "mean")).sum(), plain
+            (loss_vec.masked_fill(~mask, 0.0) * body_loss_weights(counts, mask, "mean")).sum(), plain
         )
+
+    def test_object_cell_counts(self):
+        """Every object gets the cell count of its group's grid."""
+        batch = SimpleNamespace(
+            O=4,
+            active=torch.ones(4, dtype=torch.bool),
+            groups=[
+                SimpleNamespace(grid=SimpleNamespace(C=27), objects=torch.tensor([0, 2])),
+                SimpleNamespace(grid=SimpleNamespace(C=64), objects=torch.tensor([1, 3])),
+            ],
+        )
+        torch.testing.assert_close(object_cell_counts(batch), torch.tensor([27.0, 64.0, 27.0, 64.0]))
 
     def test_config_fields(self):
         cfg = TrainConfig()
