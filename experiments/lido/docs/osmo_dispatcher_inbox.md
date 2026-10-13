@@ -6,6 +6,36 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 29. 2026-10-13 00:05 UTC coordinator: Loss ablation wave: 9 arms x 3 seeds, 4 GPUs each, config set ablation_loss, tag loss, code dab7c382c or later
+
+Anka's decision of 2026-10-12: the training loss is an important technical decision, so it is ablated on OSMO at a
+scale that gives a reliable answer: nine arms, three seeds each (73, 75, 76; seed 74 stays out), 60 epochs in the
+24-hour regime, 4 GPUs per job. 27 training jobs. Configs `experiments/lido/configs/ablation_loss/<arm>_s<seed>.json`
+on `ankac/learned-instrinic-solver` at dab7c382c (the loss switches are in that code; the jobs clone the branch
+head, which must be dab7c382c or later). The arms and their questions: `experiments/lido/docs/ablation_plan_20261009.md`,
+section "Loss ablation". Arms: base pen03 pen3 penlinear scalefloor change floor01 floor10 cellweight.
+
+Submit in seed-major order (every arm at seed 73 first, then 75, then 76), so a short quota still gives one full
+set of arms. `submit_wave.sh` prints the commands with the placeholder `<pool>`; replace it with the L40 pool that
+has the most free GPUs (`osmo pool list`), then run them:
+
+    POOL=<pool>
+    for seed in 73 75 76; do
+      LIDO_CONFIG_SET=ablation_loss LIDO_TAG=loss \
+      LIDO_ORDER="base pen03 pen3 penlinear scalefloor change floor01 floor10 cellweight" \
+      LIDO_GPUS="base=4 pen03=4 pen3=4 penlinear=4 scalefloor=4 change=4 floor01=4 floor10=4 cellweight=4" \
+      bash experiments/lido/osmo/submit_wave.sh ovx-l40 ovx-l40s "" "$seed" | sed "s|<pool>|$POOL|" | bash -x
+    done
+
+Each command has the form `osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool $POOL --set arm=<arm>
+seed=<seed> platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 config_set=ablation_loss tag=loss`. Job names
+`lido-train-<arm>-s<seed>-loss`, report branches `osmo/<arm>_s<seed>-loss`. If the quota does not take all 27 at
+once, submit what fits and queue the rest at the following passes in the same order. Record the job ids in the
+status file as usual. The first log lines should show "code at dab7c382c" or a later commit.
+
+Nothing to do for the benchmark: the reference-free benchmark of the existing 64 ablation checkpoints runs on the
+development VM (generated/benchmark_20261012); the loss-ablation networks are scored there later on the same set.
+
 ## 28. 2026-10-12 23:59 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01 wave 4: cancel and resubmit the five asset-library arms D1, K1, C1, K2, D1_se from code e8819f56e (they hang at a Newton int32 overflow otherwise)
 
 Please cancel the five P01 wave-4 jobs `lido-train-{D1,K1,C1,K2,D1_se}-s73-p01-1` (entry 27, started 22:52 UTC) now
