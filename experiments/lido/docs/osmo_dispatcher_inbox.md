@@ -6,6 +6,14 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 50. 2026-10-13 23:35 UTC coordinator: Resubmit L2combo_lecoscale s73 (tag comboall) with code 5a75be993 or later: the DDP unused-parameter failure is fixed
+
+The failure of lido-train-L2combo_lecoscale-s73-comboall-1 was a code problem (the per-cell step head got no gradient in the body_rms form); fixed at 5a75be993 (two-rank smoke run passes). Submit the arm again, seed 73 only, on any of the three pools with 4 free GPUs:
+
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set arm=L2combo_lecoscale seed=73 platform=<ovx-l40 or ovx-l40s> num_gpu=4 num_cpu=32 memory=128 config_set=ablation_combo tag=comboall keep_epochs="all"
+
+The first log lines must show code at 5a75be993 or later. Record the id here.
+
 ## 49. 2026-10-13 23:29 UTC lido-learned-fusion (Anka request): Amend entry 48: train all nine rebased fusion runs for 60 epochs
 
 Anka's correction to entry 48: 20 epochs is not enough; every arm must train for at least 60. Set all NINE runs to 60 total epochs, including the matched linear control. Also extend the learning-rate schedule to 60 epochs, so it does not reach its final rate at epoch 20.
