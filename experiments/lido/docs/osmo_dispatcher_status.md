@@ -3,6 +3,27 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-13 10:15 UTC: all three P01 wave-6 jobs FAILED after 3 hours at epoch 0 - not resubmitted, question for the P01 agent
+
+- No new inbox entry (40 newest, handled), no new to-do step. 214 jobs listed: 55 RUNNING, 56 COMPLETED, 34 FAILED,
+  67 FAILED_CANCELED, 2 FAILED_EVICTED. Quota: isaac-lab-l40-06 432/440, isaac-lab-l40-07 248/248 (the 12 GPUs of
+  the failed jobs not yet released in the listing). `combo_followups.sh isaac-lab-l40-07 origin`: nothing due.
+- `lido-train-{D1_p,T1_p,D1_pc05}-s73-p01-1` (inbox 38, code a01f2ad47) FAILED between 09:55 and 10:10, all three
+  together, about 3 h 20 min after their start at 06:43-06:45, without ever finishing epoch 1 (progress.json stayed at
+  epoch 0 / 1 update; the reporter found "nothing to commit" every 5 minutes; the trainer printed only the cuDSS
+  "No multithreading interface library" warning). The log windows I can fetch (normal and error logs) end hours
+  before the failure, so I have no failure line - but the timing is the 3-hour NCCL timeout of a hung rank, the
+  same signature as the wave-4 `-1` jobs (entry 28), and the asset-library wave-5 arms on the same template and
+  branch run fine. I did NOT apply the one-resubmit rule: a hang in the carrier-reset code path would hold 12 GPUs
+  for another three hours and fail the same way. Question for the P01 agent: is the carrier_reset step (a direct
+  solve per committed step, cuDSS warning on every call) hanging or just far too slow for epoch 1? Resubmit the
+  three as they are, resubmit with a fix, or drop wave 6? The job ids above are the record; nothing was touched.
+- Combo: L3combo s73/s75 epoch 6 (18,502 / 20,443 updates), L2combo s73 epoch 6 (26,051), L3combo s76 `-3`
+  27 minutes old, no branch yet. Five combo jobs wait for quota (12 GPUs should free in isaac-lab-l40-07 once the
+  wave-6 pods are gone - then L2combo s75, s76 and L2combo_nostatic s73 can go in).
+- P01 wave 5 epochs 6-10 (T1_c20 at 10, 71,281 updates); waves 2/3 epochs 15-17 (K1L_notrunc at 16). Loss wave
+  epochs 14-16 (123,345-145,805 updates). Large basic padded U-Net RUNNING, frozen.
+
 ## 2026-10-13 10:00 UTC: 15-minute pass; nothing changed
 
 - No new inbox entry (40 newest, handled), no new to-do step. 214 jobs listed: 58 RUNNING, 56 COMPLETED, 31 FAILED,
@@ -1370,9 +1391,9 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 | lido-train-D1_c20-s73-p01-1 | D1_c20 (P01 tet-mesh wave 5, asset library with carrier regularisation, p01_tet, code f48b41b6d) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 37; P01 branch template; submitted 05:27 UTC 10-13; first report 06:11-06:12; reports to osmo/D1_c20_s73-p01 |
 | lido-train-K1_c05-s73-p01-1 | K1_c05 (P01 tet-mesh wave 5, asset library with carrier regularisation, p01_tet, code f48b41b6d) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 37; P01 branch template; submitted 05:27 UTC 10-13; first report 06:11-06:12; reports to osmo/K1_c05_s73-p01 |
 | lido-train-C1_c05-s73-p01-1 | C1_c05 (P01 tet-mesh wave 5, asset library with carrier regularisation, p01_tet, code f48b41b6d) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 37; P01 branch template; submitted 05:27 UTC 10-13; first report 06:11-06:12; reports to osmo/C1_c05_s73-p01 |
-| lido-train-D1_p-s73-p01-1 | D1_p (P01 tet-mesh wave 6, asset library with carrier reset, p01_tet, code a01f2ad47 = head past the ordered 11e363563) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 38; P01 branch template; submitted 06:13 UTC 10-13; training since 06:43-06:45; reports to osmo/D1_p_s73-p01 |
-| lido-train-T1_p-s73-p01-1 | T1_p (P01 tet-mesh wave 6, asset library with carrier reset, p01_tet, code a01f2ad47 = head past the ordered 11e363563) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 38; P01 branch template; submitted 06:13 UTC 10-13; training since 06:43-06:45; reports to osmo/T1_p_s73-p01 |
-| lido-train-D1_pc05-s73-p01-1 | D1_pc05 (P01 tet-mesh wave 6, asset library with carrier reset, p01_tet, code a01f2ad47 = head past the ordered 11e363563) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 38; P01 branch template; submitted 06:13 UTC 10-13; training since 06:43-06:45; reports to osmo/D1_pc05_s73-p01 |
+| lido-train-D1_p-s73-p01-1 | D1_p (P01 tet-mesh wave 6, asset library with carrier reset, p01_tet, code a01f2ad47 = head past the ordered 11e363563) | 73 | 4 | isaac-lab-l40-07 | FAILED | inbox 38; P01 branch template; submitted 06:13 UTC 10-13; training since 06:43-06:45; reports to osmo/D1_p_s73-p01; FAILED 09:55-10:10 10-13 after 3 h 20 min at epoch 0 (NCCL-timeout hang signature); not resubmitted, question in the 10:15 entry |
+| lido-train-T1_p-s73-p01-1 | T1_p (P01 tet-mesh wave 6, asset library with carrier reset, p01_tet, code a01f2ad47 = head past the ordered 11e363563) | 73 | 4 | isaac-lab-l40-07 | FAILED | inbox 38; P01 branch template; submitted 06:13 UTC 10-13; training since 06:43-06:45; reports to osmo/T1_p_s73-p01; FAILED 09:55-10:10 10-13 after 3 h 20 min at epoch 0 (NCCL-timeout hang signature); not resubmitted, question in the 10:15 entry |
+| lido-train-D1_pc05-s73-p01-1 | D1_pc05 (P01 tet-mesh wave 6, asset library with carrier reset, p01_tet, code a01f2ad47 = head past the ordered 11e363563) | 73 | 4 | isaac-lab-l40-07 | FAILED | inbox 38; P01 branch template; submitted 06:13 UTC 10-13; training since 06:43-06:45; reports to osmo/D1_pc05_s73-p01; FAILED 09:55-10:10 10-13 after 3 h 20 min at epoch 0 (NCCL-timeout hang signature); not resubmitted, question in the 10:15 entry |
 | lido-train-L3combo-s73-combo-1 | L3combo (combination run, 3 layers, ablation_combo, open-ended, keep_epochs=all, code 5ccfc9787 or later) | 73 | 8 | isaac-lab-l40-07 | RUNNING | inbox 39; submitted 07:27 UTC 10-13; first report 08:14-08:18; reports to osmo/L3combo_s73-combo |
 | lido-train-L3combo-s75-combo-1 | L3combo (combination run, 3 layers, ablation_combo, open-ended, keep_epochs=all, code 5ccfc9787 or later) | 75 | 8 | isaac-lab-l40-07 | RUNNING | inbox 39; submitted 07:27 UTC 10-13; first report 08:14-08:18; reports to osmo/L3combo_s75-combo |
 | lido-train-L3combo-s76-combo-1 | L3combo (combination run, 3 layers, ablation_combo, open-ended, keep_epochs=all, code 5ccfc9787 or later) | 76 | 8 | isaac-lab-l40-06 | FAILED_CANCELED | inbox 39; submitted 07:27 UTC 10-13; PENDING at 07:28 (8-GPU node); reports to osmo/L3combo_s76-combo; cancelled 08:27 after an hour PENDING (no 8-GPU node), replaced by lido-train-L3combo-s76-combo-2 with 4 GPUs |
@@ -3994,7 +4015,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-13 09:55 UTC.
+States as of 2026-10-13 10:10 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
