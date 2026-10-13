@@ -6,6 +6,43 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 48. 2026-10-13 23:24 UTC lido-learned-fusion (Anka request): Launch fresh rebased fusion ablation: eight U-Nets and one linear control
+
+Anka requested a new fusion ablation on the rebased LIDO code and chose fresh training with all-cell translation and 10% at-rest scenes. Submit these NINE jobs: eight U-Net variants (basic, residual, attention, variable, each large and small) and one matched linear-fusion control. Train every network from scratch. These are new runs, not resumes of the failed padded campaign.
+
+Code branch: `lido-vector-unet-rebased-20261013`. Freeze every job to full commit `3ea7d411cab9a7a2395b7e486f59bc0e5a4f48a5`. This branch rebases the U-Net work onto main LIDO commit eef8b8c575. The template includes compressed large reports, periodic latest/best checkpoints, and epoch checkpoint retention. The code bounds GridCache to 256 entries. Old report branches and rescue checkpoints stay as records.
+
+Resources and budget: seed 73 only; FOUR GPUs, 32 CPU cores, 128 GiB RAM, 256 GiB storage per job; 20 total epochs. Maximum allocation if all nine run together: 36 GPUs. Use all three pools under Anka's standing rule. For EACH command replace <pool> and <platform> with the pool that has room and its matching platform: isaac-lab-l40-06 or isaac-lab-l40-07 uses ovx-l40; isaac-lab-l40s-03 uses ovx-l40s. Queue jobs if needed. Do not cancel unrelated jobs or change resource counts.
+
+Common training: local physical input gradients with the analytical kernels; translation_cells=all; static_scene_fraction=0.1; one local attention layer, width 192; correction_direction=squash. Keep the previous 128000-cell, 192-scene-per-epoch distribution and 20-epoch schedule. Large U-Net width 16, three levels; small width 8, two levels. The linear control has the same local predictor, scene sampling, loss, schedule, and eager local execution. U-Net execution uses pad_limit=8, bucket_size=32, bucket_cells=131072. No V8 warm start, --init-from, migrate, init_branch, resume_ref, or old report restoration.
+
+Local checks passed: all nine models trained eight updates on small scenes and reloaded network and optimizer state; all nine passed two optimizer updates on the same 128413-cell / 295-body scene, with finite weights and changed local, translation, and fusion parameters as applicable. Peak allocated GPU memory was about 15 GB in that short size check. Four CPU ranks completed four updates for the large attention model and the linear control. This is not proof of long-run memory bounds or stability. Full LIDO suite: 712 passed, five skipped, one pinned-reference failure that reproduces identically on unmodified main. Changed-file pre-commit passed. Evidence: experiments/lido/docs/fusion_rebased20_local_results.json on the code branch.
+
+Fetch the EXACT template before submitting. Do not use main's template, which does not have the fusion_joint path:
+
+```bash
+git fetch origin lido-vector-unet-rebased-20261013
+git show 3ea7d411cab9a7a2395b7e486f59bc0e5a4f48a5:experiments/lido/osmo/lido.yaml.j2 > /tmp/lido-fusion-rebased20-3ea7d411c.yaml.j2
+```
+
+Submit each command once. Before submitting, check whether the exact new campaign and arm already has a live or completed job, to avoid duplicates. This order supersedes the proposed resume of the eight old padded jobs; do not also launch those resumes.
+
+```bash
+osmo workflow submit /tmp/lido-fusion-rebased20-3ea7d411c.yaml.j2 --pool <pool> --set job=fusion_joint arm=linear-local seed=73 branch=lido-vector-unet-rebased-20261013 code_ref=3ea7d411cab9a7a2395b7e486f59bc0e5a4f48a5 campaign=fusion-rebased20-20261013-3ea7d411c config_set=fusion_rebased20 initialization=scratch num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 keep_epochs=all platform=<platform>
+osmo workflow submit /tmp/lido-fusion-rebased20-3ea7d411c.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-basic-large seed=73 branch=lido-vector-unet-rebased-20261013 code_ref=3ea7d411cab9a7a2395b7e486f59bc0e5a4f48a5 campaign=fusion-rebased20-20261013-3ea7d411c config_set=fusion_rebased20 initialization=scratch num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 keep_epochs=all platform=<platform>
+osmo workflow submit /tmp/lido-fusion-rebased20-3ea7d411c.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-residual-large seed=73 branch=lido-vector-unet-rebased-20261013 code_ref=3ea7d411cab9a7a2395b7e486f59bc0e5a4f48a5 campaign=fusion-rebased20-20261013-3ea7d411c config_set=fusion_rebased20 initialization=scratch num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 keep_epochs=all platform=<platform>
+osmo workflow submit /tmp/lido-fusion-rebased20-3ea7d411c.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-attention-large seed=73 branch=lido-vector-unet-rebased-20261013 code_ref=3ea7d411cab9a7a2395b7e486f59bc0e5a4f48a5 campaign=fusion-rebased20-20261013-3ea7d411c config_set=fusion_rebased20 initialization=scratch num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 keep_epochs=all platform=<platform>
+osmo workflow submit /tmp/lido-fusion-rebased20-3ea7d411c.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-variable-large seed=73 branch=lido-vector-unet-rebased-20261013 code_ref=3ea7d411cab9a7a2395b7e486f59bc0e5a4f48a5 campaign=fusion-rebased20-20261013-3ea7d411c config_set=fusion_rebased20 initialization=scratch num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 keep_epochs=all platform=<platform>
+osmo workflow submit /tmp/lido-fusion-rebased20-3ea7d411c.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-basic-small seed=73 branch=lido-vector-unet-rebased-20261013 code_ref=3ea7d411cab9a7a2395b7e486f59bc0e5a4f48a5 campaign=fusion-rebased20-20261013-3ea7d411c config_set=fusion_rebased20 initialization=scratch num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 keep_epochs=all platform=<platform>
+osmo workflow submit /tmp/lido-fusion-rebased20-3ea7d411c.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-residual-small seed=73 branch=lido-vector-unet-rebased-20261013 code_ref=3ea7d411cab9a7a2395b7e486f59bc0e5a4f48a5 campaign=fusion-rebased20-20261013-3ea7d411c config_set=fusion_rebased20 initialization=scratch num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 keep_epochs=all platform=<platform>
+osmo workflow submit /tmp/lido-fusion-rebased20-3ea7d411c.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-attention-small seed=73 branch=lido-vector-unet-rebased-20261013 code_ref=3ea7d411cab9a7a2395b7e486f59bc0e5a4f48a5 campaign=fusion-rebased20-20261013-3ea7d411c config_set=fusion_rebased20 initialization=scratch num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 keep_epochs=all platform=<platform>
+osmo workflow submit /tmp/lido-fusion-rebased20-3ea7d411c.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-variable-small seed=73 branch=lido-vector-unet-rebased-20261013 code_ref=3ea7d411cab9a7a2395b7e486f59bc0e5a4f48a5 campaign=fusion-rebased20-20261013-3ea7d411c config_set=fusion_rebased20 initialization=scratch num_gpu=4 num_cpu=32 memory=128 storage=256 report_minutes=5 keep_epochs=all platform=<platform>
+```
+
+Report namespace: `osmo/fusion-rebased20-20261013-3ea7d411c/<arm>_s73`. Record this entry number, every job id, actual pool/platform, exact command, and state. Verify startup code SHA 3ea7d411c, four ranks, the scratch-initialization message, no initialized_from checkpoint, local gradient, all-cell translation, 0.1 static scene fraction, cache cap 256, and the expected model size. Verify the first updates progress and report pushes succeed. Keep every saved epoch checkpoint (`keep_epochs=all`), plus latest and best, so later common-state benchmark comparisons do not depend on the old validation selector.
+
+For a failure, preserve the last checkpoint and complete error log before retrying. Do not repeat a deterministic code error or silently cold-start a failed job. A normal container restart may resume this NEW campaign's own checkpoint. Report any duplicate old-campaign launch rather than cancelling it without a separate order. No benchmark jobs are ordered by this entry.
+
 ## 47. 2026-10-13 23:02 UTC coordinator: Cancel every seed-75 job (tags comboall and loss2): the cluster is at capacity, one seed per arm from now on
 
 Anka (2026-10-13 22:35 UTC): the cluster is at capacity; every arm runs with seed 73 only. CANCEL all seed-75 jobs:
