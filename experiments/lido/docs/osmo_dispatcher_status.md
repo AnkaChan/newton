@@ -3,6 +3,22 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-13 08:45 UTC: 15-minute pass; L3combo s76 (4 GPUs) RUNNING, L2combo s73 reporting; P01 wave 6 still in epoch 1
+
+- No new inbox entry (40 newest, handled), no new to-do step. 213 jobs listed: 58 RUNNING, 56 COMPLETED, 30 FAILED,
+  67 FAILED_CANCELED, 2 FAILED_EVICTED (the 8-GPU L3combo s76 now FAILED_CANCELED, its 4-GPU replacement RUNNING).
+  Quota: isaac-lab-l40-06 436/440, isaac-lab-l40-07 246/248. `combo_followups.sh isaac-lab-l40-07 origin`: nothing due.
+- Combo: L3combo s73/s75 epoch 5 (7,208 / 6,150 updates), L2combo s73 first report at 08:41 (epoch 3, 4,187
+  updates), L3combo s76 (4 GPUs, 13 minutes) no branch yet. Five combo jobs still wait for quota.
+- P01 wave 6 (D1_p, T1_p, D1_pc05): still epoch 0 two hours after the start (06:43-06:45). Their train_tail.log
+  shows the trainer alive but printing only the cuDSS "No multithreading interface library was specified using the
+  DirectSolverOptions" warning over and over - the carrier reset solves a direct system at every committed step,
+  and the first asset-library epoch is slow. Note for the P01 agent, not an action (the pods are RUNNING; a
+  carrier-reset step that triggers this warning on every call may be what makes the epoch so long).
+- P01 wave 5 epochs 5-7 (T1 arms 48,794 / 48,944; K1_c05 training again, 17,034); waves 2/3 epochs 14-17 (D1L_self
+  15; K1L and K2L at the 133,853 pre-roll point since 07:50). Loss wave epochs 12-14 (109,587-127,479 updates).
+  Large basic padded U-Net RUNNING, frozen.
+
 ## 2026-10-13 08:30 UTC: L3combo s76 resubmitted with 4 GPUs (inbox 39 fallback); L3combo s73/s75 reporting
 
 - No new inbox entry (40 newest, handled), no new to-do step. 212 jobs at 08:25: 57 RUNNING, 1 PENDING, 56 COMPLETED,
@@ -1305,7 +1321,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 | lido-train-L3combo-s75-combo-1 | L3combo (combination run, 3 layers, ablation_combo, open-ended, keep_epochs=all, code 5ccfc9787 or later) | 75 | 8 | isaac-lab-l40-07 | RUNNING | inbox 39; submitted 07:27 UTC 10-13; first report 08:14-08:18; reports to osmo/L3combo_s75-combo |
 | lido-train-L3combo-s76-combo-1 | L3combo (combination run, 3 layers, ablation_combo, open-ended, keep_epochs=all, code 5ccfc9787 or later) | 76 | 8 | isaac-lab-l40-06 | FAILED_CANCELED | inbox 39; submitted 07:27 UTC 10-13; PENDING at 07:28 (8-GPU node); reports to osmo/L3combo_s76-combo; cancelled 08:27 after an hour PENDING (no 8-GPU node), replaced by lido-train-L3combo-s76-combo-2 with 4 GPUs |
 | lido-train-L3combo-s76-combo-2 | L3combo (combination run, 3 layers, ablation_combo, open-ended, keep_epochs=all, code 5ccfc9787 or later; 4-GPU fallback) | 76 | 4 | isaac-lab-l40-06 | RUNNING | inbox 39 fallback; submitted 08:27 UTC 10-13; reports to osmo/L3combo_s76-combo |
-| lido-train-L2combo-s73-combo-1 | L2combo (combination run, 2 layers, ablation_combo, open-ended, keep_epochs=all, code 5ccfc9787 or later) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 39; submitted 07:27 UTC 10-13; reports to osmo/L2combo_s73-combo |
+| lido-train-L2combo-s73-combo-1 | L2combo (combination run, 2 layers, ablation_combo, open-ended, keep_epochs=all, code 5ccfc9787 or later) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 39; submitted 07:27 UTC 10-13; first report 08:41 (epoch 3); reports to osmo/L2combo_s73-combo |
   At 12:33 seven are RUNNING, D1L_NK and D1L_T2 (l40-07) PENDING for a node (moved under the 15-minute rule if the
   other pool has 4+ free then); quota after the submits isaac-lab-l40-06 400/440, isaac-lab-l40-07 202/248.
   Report branches `osmo/<arm>_s73-p01`. A background check waits for "code at c6442d0f" in each log and for the
@@ -3921,7 +3937,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-13 08:29 UTC.
+States as of 2026-10-13 08:40 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
