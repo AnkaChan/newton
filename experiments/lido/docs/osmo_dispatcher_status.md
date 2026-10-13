@@ -3,6 +3,11 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-13 23:15 UTC: Anka's standing rule in chat: use all pools
+
+Anka (chat, 23:14 UTC): "from now on use all pools you must". Standing rule, replacing the L40-only habit: the three pools our group can use, isaac-lab-l40-06 and isaac-lab-l40-07 (platform ovx-l40) and isaac-lab-l40s-03 (platform ovx-l40s), are all regular pools for submissions. How I apply it: a new job goes to the pool with the most free quota, with platform set to that pool's platform; the PENDING rule (waiting 15 min while another pool has 4+ free) now moves a job across platforms too; every entry records all three pools. Her earlier restriction stands until she says otherwise: seed-73 jobs may go to any pool, seed-75 jobs stay on the L40 pools so a seed pair is not split across GPU types (if only the L40S pool has room for a seed-75 job, I note it and ask rather than split). Order commands that fix platform=ovx-l40 are run as given unless Anka or the coordinator says the pool choice is mine.
+Nothing else changed since 23:10 (44 RUNNING, nothing PENDING). Pool usage at 23:09: isaac-lab-l40-06 440/440, isaac-lab-l40-07 246/248, isaac-lab-l40s-03 256/308.
+
 ## 2026-10-13 23:10 UTC: Anka's order in chat: use the L40S pool, seed-73 jobs only; P01 wave 6 resubmitted there
 
 Anka (chat, 23:05 UTC), on my note that our group also has the pool isaac-lab-l40s-03 (platform ovx-l40s, 232/308 used at 22:55, 76 free) that no order had used because every command fixed platform=ovx-l40: "of course I want! only launch ones with seed 73". Standing rule from now on: the L40S pool is in play for submissions, seed-73 jobs only (so seed pairs are not split across GPU types); L40 pools as before.
