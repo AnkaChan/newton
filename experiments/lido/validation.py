@@ -37,19 +37,60 @@ from .units import energy_scale, force_scale
 Tensor = torch.Tensor
 
 
+LOSS_FORMS = ("energy", "change")
+"""`local_objective` main term: "energy" asinh(E_after / scale); "change" asinh((E_after - E_before) / scale)."""
+LOSS_SCALES = ("before", "floor")
+"""`local_objective` divisor: "before" max(|E_before|, floor); "floor" the floor only."""
+BODY_WEIGHTS = ("mean", "cells")
+"""`body_loss_weights`: "mean" the plain mean over the active bodies; "cells" bodies weighted by their cell count."""
+
+
 def local_objective(
-    E_after: Tensor, E_before: Tensor, floor: Tensor, increase_weight: float = 1.0, bounded: bool = True
+    E_after: Tensor,
+    E_before: Tensor,
+    floor: Tensor,
+    increase_weight: float = 1.0,
+    bounded: bool = True,
+    *,
+    form: str = "energy",
+    scale_mode: str = "before",
+    floor_scale: float = 1.0,
 ) -> Tensor:
-    """asinh(E_after / scale) + w * penalty(increase / scale), scale = max(|E_before|, floor) detached.
+    """main(E / scale) + w * penalty(increase / scale), scale = max(|E_before|, floor) detached.
 
     `bounded` (Anka, 2026-10-02): the increase penalty is asinh(relu(increase / scale)) instead of the linear relu, so a
     single body whose energy jumps by orders of magnitude cannot dominate the batch gradient; both forms share the
-    zero point and the sign."""
-    scale = torch.maximum(E_before.abs(), floor).detach()
-    increase = torch.relu((E_after - E_before.detach()) / scale)
+    zero point and the sign.
+
+    Loss ablation (Anka, 2026-10-12): `form` "energy" (the default, asinh(E_after / scale)) or "change"
+    (asinh((E_after - E_before) / scale), progress instead of a low absolute energy); `scale_mode` "before" (the
+    default) or "floor" (the floor only, so states with a large energy weigh more); `floor_scale` multiplies the
+    floor inside the loss only."""
+    if form not in LOSS_FORMS:
+        raise ValueError(f"loss form must be one of {LOSS_FORMS}, got {form!r}")
+    if scale_mode not in LOSS_SCALES:
+        raise ValueError(f"loss scale must be one of {LOSS_SCALES}, got {scale_mode!r}")
+    floor = floor * float(floor_scale)
+    scale = (torch.maximum(E_before.abs(), floor) if scale_mode == "before" else floor.expand_as(E_before)).detach()
+    change = (E_after - E_before.detach()) / scale
+    increase = torch.relu(change)
     if bounded:
         increase = torch.asinh(increase)
-    return torch.asinh(E_after / scale) + increase_weight * increase
+    main = torch.asinh(E_after / scale) if form == "energy" else torch.asinh(change)
+    return main + increase_weight * increase
+
+
+def body_loss_weights(objects: Tensor, mask: Tensor, mode: str = "mean") -> Tensor:
+    """Per-body weights that sum to one over the bodies in `mask` (the finite, active rows): "mean" gives every
+    masked body the same weight; "cells" weights a body by its number of cells, from `objects`, the per-cell body
+    index of the batch. Masked-out bodies get weight 0. Loss ablation, Anka, 2026-10-12."""
+    if mode not in BODY_WEIGHTS:
+        raise ValueError(f"body weight must be one of {BODY_WEIGHTS}, got {mode!r}")
+    if mode == "mean":
+        w = mask.to(torch.float32)
+    else:
+        w = torch.bincount(objects, minlength=mask.numel()).to(torch.float32) * mask.to(torch.float32)
+    return w / w.sum().clamp_min(1e-30)
 
 
 def _held_out_batch(step, cfg, aug, grid, seeds: list, device, master_seed: int):

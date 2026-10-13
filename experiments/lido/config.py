@@ -81,6 +81,12 @@ class TrainConfig:
     energy_floor_scale: float = 1.0
     physical_floor: bool = True  # loss scale floor = body weight x one cell (Anka, 2026-10-02)
     bounded_increase: bool = True  # asinh on the energy-increase penalty (Anka, 2026-10-02)
+    # loss ablation (Anka, 2026-10-12; validation.local_objective, body_loss_weights): the form of the energy term,
+    # what it is divided by, a floor multiplier that acts in the loss only, and the weighting of the bodies
+    loss_form: str = "energy"  # "energy": asinh(E_after / scale); "change": asinh((E_after - E_before) / scale)
+    loss_scale: str = "before"  # "before": max(|E_before|, floor); "floor": the floor only
+    loss_floor_scale: float = 1.0  # multiplies the floor inside the loss (the guards and the benchmark keep the floor)
+    loss_body_weight: str = "mean"  # "mean": plain mean over the active bodies; "cells": weight by cell count
     blowup_energy_factor: float = 1e6  # a body with E > factor x floor counts as a failed (diverged) state
     # a v5 scene whose deepest contact penetration exceeds this many sample radii counts as failed and is replaced
     # (SceneRunner; 2026-10-02, after the fifth attempt's piles degraded over 128 steps without ever diverging:

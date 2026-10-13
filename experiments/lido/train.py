@@ -34,6 +34,7 @@ from .runner import make_runner
 from .step import Step, translation_options
 from .units import force_scale
 from .validation import (
+    body_loss_weights,
     local_objective,
     validate_cheap,
     validate_cheap_v5,
@@ -302,10 +303,20 @@ def train(
             batch = runner.batch
             out = step.query(batch)
             loss_vec = local_objective(
-                out.E_after, out.E_before, batch.material.floor, cfg.energy_increase_weight, cfg.bounded_increase
+                out.E_after,
+                out.E_before,
+                batch.material.floor,
+                cfg.energy_increase_weight,
+                cfg.bounded_increase,
+                form=getattr(cfg, "loss_form", "energy"),
+                scale_mode=getattr(cfg, "loss_scale", "before"),
+                floor_scale=getattr(cfg, "loss_floor_scale", 1.0),
             )
             mask = batch.active & torch.isfinite(loss_vec)
-            loss = loss_vec.masked_fill(~mask, 0.0).sum() / mask.sum().clamp_min(1)  # NaN rows must not poison the mean
+            # the weighted mean over the finite active bodies ("mean": equal weights; "cells": by cell count); NaN rows
+            # must not poison it
+            weights = body_loss_weights(batch.objects, mask, getattr(cfg, "loss_body_weight", "mean"))
+            loss = (loss_vec.masked_fill(~mask, 0.0) * weights).sum()
             loss.backward()
             gn = torch.nn.utils.clip_grad_norm_(net.parameters(), cfg.gradient_clip_norm)
             if torch.isfinite(gn):

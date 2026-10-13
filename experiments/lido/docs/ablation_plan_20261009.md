@@ -265,3 +265,33 @@ Terms. A **run** is one training campaign (v1 to v8, parity, pair-edge). **K** i
 `cell_counts`, `cell_size`, `time_step`, `gravity`, `pins`; `contact_hidden_dim`; `max_step_size` (training), `step_cap_start`, `step_cap_ramp_epochs`, `step_cap_gate_on_validation`; `feature_schema_version` (6 in every LIDO run); `compile_network`; `regime`, `batch_size`, `state_count`, `growth_stages`, `iteration_counts`; `lr_schedule` (always cosine), `lr_warmup_updates`; `tick_scene_count`; `weight_decay`, `gradient_clip_norm`, `energy_increase_weight` (before the ablation), `energy_floor_scale`; `early_stopping` (False in every LIDO run); `youngs_modulus_range`, `density_range`, `damping_range`, `strength_range`, `velocity_dt_range`, `perturbation_scale_range`, `candidate_noise_range`, `candidate_noise_prob`; `contact`, `contact_plane_probability`, `contact_max_points`, `contact_point_radius_range`, `contact_kappa_range` (10 to 1000 in every LIDO run), `contact_static_penetration_max`, `contact_beta_range`, `contact_mu_range`, `contact_max_pairs`, `contact_tokens_per_cell`, `contact_friction_epsilon`; `body_sides`, `placement_height`, `placement_gap_cells`; `scene_wave_speed_min`, `scene_wave_speed_band`, `scene_density_band` (fixed since their introduction); `translation_step_max`, `translation_step_factor`, `translation_slots`, `translation_layers`, `translation_cap_factor`, `translation_mode` (before the ablation), `translation_scale_max`; `inversion_lambda_factor`; `shape_library_size`, `shape_library_seed`, `shape_cell_range`, `shape_kind_weights`; `pre_roll_exempt_manipulated` (as a config key); `continue_failed_jobs`, `spare_scene_count` (before the ablation); `world_well`, `well_margin_cells`, `well_height_m`; `beam_sides`, `beam_pin`; `validation_scene_count`, `validation_count`, `validation_iterations` (32 in every LIDO run), `validation_interval`, `validation_full_count`, `validation_full_interval`, `validation_full_iterations`, `validation_full_steps`, `selection_source`; `seed` (73 everywhere; seed 74 was cancelled on 2026-10-09); `device`, `log_every`, `verbose`; and the accepted legacy keys (`hops`, `query_chunk_size`, `pool_multiplier`, `queries_per_epoch`, `stage_*`, `physical_step_counts`, `validation_physical_*`, `cpu_threads`, `preparation_workers`, `plateau_min_final_stage_epochs`, `updates_history_limit`), which the LIDO trainer ignores.
 
 Note on the ablation configs against v8: besides the arm's own option, every arm changes the regime to `scene_cells` 32000, `scene_count` 96, `pre_roll_max_steps` 300, `max_epochs` 20, `learning_rate` 1.4e-4 to `lr_final` 1e-6 over `schedule_epochs` 20 from epoch 1; the 8-GPU configs add `continue_failed_jobs` True and `spare_scene_count` 16. The arms `w128`, `w256` and `contact_add` were added at 2026-10-09 23:50 UTC and are not in the plan's original list of 13.
+
+## Loss ablation (ordered 2026-10-13, Anka's decision of 2026-10-12)
+
+Anka: the loss is an important technical decision, so it runs on the OSMO cluster at a scale that gives a reliable
+answer: every arm with three seeds (73, 75, 76; seed 74 stays out), 60 epochs in the 24-hour regime, 4 GPUs per
+job, 27 jobs. The arms differ from the base control in one option each; every config of the set uses the local-mode
+input gradient (`gradient_input` "local", the rule for new configs) so the set is comparable within itself but not
+with the 2026-10-09 arms, which keep the fusion gradient. Config set `experiments/lido/configs/ablation_loss/`, tag
+`loss`, report branches `osmo/<arm>_s<seed>-loss`. The current loss per body is
+`asinh(E_after / scale) + w asinh(relu((E_after - E_before) / scale))` with `scale = max(|E_before|, floor)` and the
+physical floor (body weight times one cell).
+
+| Arm | Option | Question |
+|---|---|---|
+| `base` | the current loss, `w` 1 | the control, three seeds give the run-to-run spread |
+| `pen03` | `energy_increase_weight` 0.3 | is a weaker increase penalty enough |
+| `pen3` | `energy_increase_weight` 3 | does a stronger penalty help the long rollouts |
+| `penlinear` | `bounded_increase` false (the linear relu penalty of the design document) | does the asinh bound on the penalty matter |
+| `scalefloor` | `loss_scale` "floor": divide by the floor only | should large-energy states weigh more |
+| `change` | `loss_form` "change": `asinh((E_after - E_before) / scale)` | is progress a better target than a low absolute energy |
+| `floor01` | `loss_floor_scale` 0.1 | do nearly settled bodies deserve more weight |
+| `floor10` | `loss_floor_scale` 10 | or less |
+| `cellweight` | `loss_body_weight` "cells": bodies weighted by their cell count | should large bodies count more in the batch mean |
+
+Reading: the mean and the spread over the three seeds per arm; a difference counts when it exceeds the spread. The
+benchmark of 2026-10-12 (reference-free: the force residual and the energy change on the shared state set, and the
+rollouts) scores the final and best networks of every job on the same state set as the 2026-10-09 arms. Variants
+that need new code and Anka's approval stay out of this wave: a force-residual term in the loss and a loss over the
+whole step (all K queries, backpropagated through the committed states).
+
