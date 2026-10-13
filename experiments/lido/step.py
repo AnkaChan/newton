@@ -29,6 +29,7 @@ is the exact Newton step and a resting body (dc = 0) is never moved.
 
 from __future__ import annotations
 
+import math
 import warnings
 
 import torch
@@ -225,7 +226,19 @@ class Step:
             g_m = self.fusion.project_gradient(batch, batch.gX)
         feats = features(batch, x, R, m_c, F_c, g_m, self.node_features, self.edge_features, self.sender)
         out = self.net(feats, batch.edges, batch.edge_offsets, batch.cell_obj)
-        dm_world = torch.einsum("cab,cvb->cva", R, out.step[:, None, None] * out.corr)
+        net = _unwrap(self.net)
+        log_scale_next = None
+        if getattr(net, "correction_direction", "squash") == "body_rms":
+            # LeCO's form (Anka, 2026-10-13): one step length per body, carried across the queries of a step
+            log_scale_next = net.scale_update(
+                batch.log_scale, out.scale_control, float(net.step_cap), net.scale_dynamics
+            )
+            scale = torch.exp(log_scale_next)[batch.cell_obj]  # [C]
+            dm_world = torch.einsum("cab,cvb->cva", R, scale[:, None, None] * out.corr)
+            step_used = scale.detach()
+        else:
+            dm_world = torch.einsum("cab,cvb->cva", R, out.step[:, None, None] * out.corr)
+            step_used = out.step.detach()
         if self.translation == "learned":
             # always called: DDP needs its parameters used; keeps the shift c_t - c(x) in `batch.last_translation`
             c_t, picard = self.learned_centroid_target(batch, x, out)
@@ -244,8 +257,9 @@ class Step:
             g_world=g_m.detach(),
             residual=physics.residual(batch.gX, batch),
             inverted=physics.inverted_cells(F_c.detach(), batch),
-            step=out.step.detach(),
+            step=step_used,
             picard_constant=picard,
+            log_scale_next=log_scale_next,
         )
 
     def learned_centroid_target(self, batch, x: Tensor, out) -> tuple[Tensor, Tensor]:
@@ -387,6 +401,8 @@ class Step:
         batch.hist_grad.copy_(out.g_world)
         batch.hist_update.copy_(out.dm_world)
         batch.hist_valid.fill_(True)
+        if out.log_scale_next is not None:
+            batch.log_scale.copy_(out.log_scale_next.detach())
 
     # ---------------------------------------------------------------- prepare
     @torch.no_grad()
@@ -408,6 +424,10 @@ class Step:
         batch.R_ref = reference_rotation(batch.X, batch.ref_corners)
         batch.c_n = physics.centroid(batch, batch.X)  # step constants of the free-body centroid target (7.11)
         batch.cdot_n = physics.centroid(batch, batch.V)
+        net = _unwrap(self.net)
+        if getattr(net, "correction_direction", "squash") == "body_rms":  # the step length starts afresh each step
+            init = math.log(net.scale_dynamics[0] * float(net.step_cap))
+            batch.log_scale = torch.full((batch.O,), init, dtype=batch.X.dtype, device=batch.X.device)
         cand = batch.Y.clone()
         if self.aug is not None and isinstance(gens, torch.Generator):
             self._perturb_batched(batch, sel, cand, gens, perturb)

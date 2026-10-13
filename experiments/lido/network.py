@@ -32,7 +32,7 @@ USE_WARP = (
 )
 EDGE_MODULES = ("a02", "pair")
 CONTACT_FUSIONS = ("concat", "add")
-CORRECTION_DIRECTIONS = ("squash", "unit")
+CORRECTION_DIRECTIONS = ("squash", "unit", "body_rms")
 """`Net.correction`: how the head's raw 21-vector becomes the correction (config `correction_direction`)."""
 UNIT_DIRECTION_EPS = 1e-3
 """The "unit" direction is raw / sqrt(|raw|^2 + eps^2): length 1 once |raw| >> eps, 0 at the zero-initialised start."""
@@ -252,6 +252,22 @@ class Layer(nn.Module):
         return x + self.ffn(n), e  # the refined edge code goes to the next layer (A04); unused after the last
 
 
+def segment_mean(values: Tensor, seg: Tensor, count: int) -> Tensor:
+    """Mean of `values` [n, ...] per segment id `seg` [n] -> [count, ...]; zero for an empty segment."""
+    sums = torch.zeros((count, *values.shape[1:]), dtype=values.dtype, device=values.device).index_add_(0, seg, values)
+    n = torch.zeros(count, dtype=values.dtype, device=values.device).index_add_(
+        0, seg, torch.ones_like(seg, dtype=values.dtype)
+    )
+    return sums / n.clamp_min(1.0).reshape(count, *([1] * (values.ndim - 1)))
+
+
+def body_rms_normalise(corr: Tensor, cell_obj: Tensor, count: int, eps: float) -> Tensor:
+    """`corr` [C, 21] divided by sqrt(mean over the body's cells of |corr_c|^2 + eps^2): the field of a body has
+    root-mean-square 1, cells keep their relative lengths (LeCO's `rms_normalize_graph_direction`)."""
+    ms = segment_mean((corr * corr).sum(-1), cell_obj, count)  # [O]
+    return corr / torch.sqrt(ms + eps * eps)[cell_obj][:, None]
+
+
 class Net(nn.Module):
     def __init__(
         self,
@@ -274,6 +290,7 @@ class Net(nn.Module):
         contact_fusion: str = "concat",
         gradient_input: str = "fusion",
         correction_direction: str = "squash",
+        scale_dynamics: tuple = (0.25, 0.25, 0.25, 1e-3, 1e-2),
     ):
         super().__init__()
         if contact_fusion not in CONTACT_FUSIONS:
@@ -286,6 +303,8 @@ class Net(nn.Module):
                 f"correction_direction must be one of {CORRECTION_DIRECTIONS}, got {correction_direction!r}"
             )
         self.correction_direction = correction_direction
+        # body_rms: (init fraction, growth rate, shrink rate, min fraction, rms eps); read by Step.query
+        self.scale_dynamics = tuple(float(v) for v in scale_dynamics)
         if edge_module not in EDGE_MODULES:
             raise ValueError(f"edge_module must be one of {EDGE_MODULES}, got {edge_module!r}")
         if edge_encoder_layers not in (1, 2):
@@ -335,6 +354,8 @@ class Net(nn.Module):
             # the unit direction has length 1 from the first query, so the fresh network's displacement is the step
             # alone: start the step head at a small fraction of the cap instead of sigmoid(0) = 1/2 of it
             nn.init.constant_(self.step_head.bias, UNIT_DIRECTION_STEP_BIAS)
+        # body_rms: one scale controller per body from the pooled cell embeddings (zero start: no change of the length)
+        self.scale_head = zero_init(nn.Linear(width, 1)) if correction_direction == "body_rms" else None
         # v7 (design spec section 13): the free bodies' translation read out of the contact cells' embeddings by a
         # global transformer over per-body slot tokens (Step.learned_centroid_target); None keeps the Newton step
         self.translation = None
@@ -377,7 +398,13 @@ class Net(nn.Module):
         y = self.output_norm(x)
         corr = self.correction(self.correction_head(y))  # 21-vector, old layout [3,7]
         step = self.step_cap * torch.sigmoid(self.step_head(y)).squeeze(-1)
-        return NetOutput(corr=unpack(corr), step=step, hidden=x)
+        scale_control = None
+        if self.correction_direction == "body_rms":
+            O = f.cond.shape[0]
+            corr = body_rms_normalise(corr, cell_obj, O, self.scale_dynamics[4])
+            pooled = segment_mean(y, cell_obj, O)  # [O,W]
+            scale_control = torch.tanh(self.scale_head(pooled)).squeeze(-1)
+        return NetOutput(corr=unpack(corr), step=step, hidden=x, scale_control=scale_control)
 
     def correction(self, raw: Tensor) -> Tensor:
         """The correction vector of a cell from the head's raw 21-vector: "squash" raw / sqrt(1 + |raw|^2), bounded
@@ -387,6 +414,16 @@ class Net(nn.Module):
         if self.correction_direction == "unit":
             return raw / torch.sqrt(sq + UNIT_DIRECTION_EPS * UNIT_DIRECTION_EPS)
         return raw / torch.sqrt(1.0 + sq)
+
+    @staticmethod
+    def scale_update(log_scale: Tensor, control: Tensor, cap: float, dynamics: tuple) -> Tensor:
+        """The body_rms log step length after a query: `log_scale` [O] (detached, the state carried across the queries
+        of a step) plus growth_rate x control for a non-negative controller or shrink_rate x control for a negative
+        one, clamped between log(min_fraction x cap) and log(cap). LeCO's asymmetric log-scale change."""
+        _, growth, shrink, min_fraction, _ = dynamics
+        delta = torch.where(control >= 0.0, growth * control, shrink * control)
+        lo, hi = math.log(min_fraction * cap), math.log(cap)
+        return (log_scale.detach() + delta).clamp(lo, hi)
 
     def compile_layers(
         self, edge_encoder: bool = False, fullgraph: bool = False, dynamic: bool = False, **kwargs
@@ -429,6 +466,13 @@ class Net(nn.Module):
             contact_fusion=str(getattr(cfg, "contact_fusion", "concat")),
             gradient_input=str(getattr(cfg, "gradient_input", "fusion")),
             correction_direction=str(getattr(cfg, "correction_direction", "squash")),
+            scale_dynamics=(
+                float(getattr(cfg, "scale_init_fraction", 0.25)),
+                float(getattr(cfg, "scale_growth_rate", 0.25)),
+                float(getattr(cfg, "scale_shrink_rate", 0.25)),
+                float(getattr(cfg, "scale_min_fraction", 1e-3)),
+                float(getattr(cfg, "direction_rms_eps", 1e-2)),
+            ),
         )
 
 

@@ -32,8 +32,9 @@ section "Loss ablation". Submit through the OSMO dispatcher with `LIDO_CONFIG_SE
 
 ## `ablation_combo/`: the best combination at 2 and 3 layers, open-ended (2026-10-13)
 
-`L2combo`, `L3combo`, the control `L2combo_nostatic` and `L2combo_unitdir` (`correction_direction` "unit": the
-correction normalised to length 1 per cell, 2026-10-13), seeds 73, 75, 76: the 60-epoch base config with
+`L2combo`, `L3combo`, the control `L2combo_nostatic` `L2combo_unitdir` (`correction_direction` "unit": the correction normalised
+to length 1 per cell) and `L2combo_lecoscale` (`correction_direction` "body_rms": LeCO's form, the field normalised
+over the body and one adaptive step length per body; seeds 73 and 75 only, Anka's two-seed rule of 2026-10-13): the 60-epoch base config with
 `num_layers` 2 or 3, `context_window` ring1, `contact_fusion` "add", `gradient_input` "local",
 `static_scene_fraction` 0.1 (0 for the control), `translation_cells` "all" (since 2026-10-13 15:50 UTC; the first wave,
 tag `combo`, read the contact cells), and the open-ended schedule: constant learning rate 1.4e-4

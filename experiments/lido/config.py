@@ -46,7 +46,20 @@ class TrainConfig:
     # bounded 21-vector whose norm still carries magnitude, times the per-cell step (v1 to v8); "unit" = the 21-vector
     # normalised to length 1 per cell, so the magnitude is the step head's alone (its bias starts at
     # network.UNIT_DIRECTION_STEP_BIAS, so a fresh network barely moves, as the zero-initialised squash form did)
+    # "body_rms" (Anka, 2026-10-13, LeCO's form, `study/LearnedClothOptimizer/core/model.py`): the squashed field is
+    # normalised by its root-mean-square over the body's cells, and ONE log step length per body, carried across the
+    # queries of a physical step, is changed multiplicatively by a pooled head (tanh controller, growth and shrink
+    # rates) and clamped between scale_min_fraction x cap and the cap; the per-cell step head is unused
     correction_direction: str = "squash"
+    scale_init_fraction: float = (
+        0.25  # body_rms: the log step length starts each physical step at this fraction of the cap
+    )
+    scale_growth_rate: float = (
+        0.25  # body_rms: log-scale change per unit of a positive controller (LeCO scale_rate 0.25)
+    )
+    scale_shrink_rate: float = 0.25  # body_rms: per unit of a negative controller
+    scale_min_fraction: float = 1e-3  # body_rms: the smallest step length as a fraction of the cap (LeCO minimum_scale)
+    direction_rms_eps: float = 1e-2  # body_rms: epsilon of the RMS normalisation (LeCO direction_rms_epsilon)
     max_step_size: float = 0.05
     step_cap_start: float = 0.1  # the step cap starts at this fraction of max_step_size (Anka, 2026-10-02)
     step_cap_ramp_epochs: int = 8  # ... and reaches max_step_size after this many advancing epochs

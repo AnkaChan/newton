@@ -102,6 +102,7 @@ class Batch:
     hist_valid: Tensor = None  # [O] bool
     active: Tensor = None  # [O] bool
     picard_constant: Tensor = None  # [O] sum_active ke / M_tot at the last query's candidate (free objects, else 0)
+    log_scale: Tensor = None  # [O] body_rms: log step length of each body, reset by Step.prepare, advanced per query
     # step-constant
     m_Y: Tensor = None
     m_prev: Tensor = None

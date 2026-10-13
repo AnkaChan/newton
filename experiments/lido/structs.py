@@ -194,6 +194,7 @@ class QueryOutput:
     inverted: Tensor  # [O] number of cells with det F_centre <= 0 at the input candidate
     step: Tensor = None  # [C] per-cell step size (detached)
     picard_constant: Tensor = None  # [O] sum_active ke / M_tot at the input candidate (unpinned objects; eq. 7.13)
+    log_scale_next: Tensor | None = None  # [O] body_rms: the log step length after this query (Step.commit stores it)
 
 
 @dataclass
@@ -218,6 +219,7 @@ class NetOutput:
     # [C,W] final cell embedding: the residual stream after the last Layer, before output_norm and the heads. The
     # v7 global translation read-out (design spec section 13) builds its tokens from the rows of the contact cells.
     hidden: Tensor | None = None
+    scale_control: Tensor | None = None  # [O] body_rms: tanh output of the pooled scale head, in (-1, 1)
 
 
 @dataclass

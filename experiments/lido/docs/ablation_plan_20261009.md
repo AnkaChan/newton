@@ -327,7 +327,14 @@ is normalised to length 1 per cell (`correction_direction` "unit"), so the displ
 head's alone; the squashed form of v1 to v8 (`raw / sqrt(1 + |raw|^2)`) still carries a norm of its own, so two
 magnitudes multiplied. The step head starts at sigmoid(-5.3) = 0.005 of the cap, so a fresh network barely moves,
 as the zero-initialised squash form did. LeCO's fuller form (RMS-normalised field, one adaptive log-scale per body)
-stays on the to-do list. Three seeds, 4 GPUs, tag `comboall`.
+Three seeds (73, 75, 76), 4 GPUs, tag `comboall`.
+
+**Added arm `L2combo_lecoscale` (Anka, 2026-10-13, option 2, "meets Metamizer better"):** LeCO's output form,
+`correction_direction` "body_rms": the squashed 21-vector field is normalised by its root-mean-square over the
+body's cells (cells keep their relative lengths, the body's field has RMS 1), and the magnitude is ONE log step
+length per body, reset to 0.25 x cap at each physical step and changed at every query by a pooled tanh controller
+(growth and shrink rates 0.25), clamped between 0.001 x cap and the cap; the per-cell step head is unused. Two
+seeds (73, 75) under Anka's rule of 2026-10-13 (a third only if the two disagree); 4 GPUs, tag `comboall`.
 
 The combination: `context_window` ring1, `num_layers` 2 or 3, `contact_fusion` "add", the absolute translation
 module reading all cells (`translation_cells` "all"), width 192, 6 heads, edge width 24 (the base sizes), the current loss (the loss ablation decides the loss
