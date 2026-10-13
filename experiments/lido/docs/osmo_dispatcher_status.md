@@ -3,6 +3,19 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-13 07:45 UTC: 15-minute pass; nothing changed; L3combo s76 still PENDING
+
+- No new inbox entry (40 newest, handled), no new to-do step. 212 jobs listed: 57 RUNNING, 1 PENDING, 56 COMPLETED,
+  30 FAILED, 66 FAILED_CANCELED, 2 FAILED_EVICTED; no state changed. Quota: isaac-lab-l40-06 432/440,
+  isaac-lab-l40-07 246/248. `combo_followups.sh isaac-lab-l40-07 origin`: nothing due.
+- `lido-train-L3combo-s76-combo-1` PENDING for 13 minutes (8 GPUs, isaac-lab-l40-06): the other pool has 2 free
+  GPUs, so the move rule does not apply; the 4-GPU fallback of entry 39 comes after a few more passes. The five
+  remaining combo jobs still wait for quota (both pools full).
+- Progress: P01 wave 5 epochs 4-6 (T1_c05 31,802, T1_c20 35,602 updates; the D1/K1/C1 arms at the 14,383 pre-roll
+  point), wave 6 at epoch 0 (one hour in - the asset-library epoch 1 takes long), waves 2/3 epochs 14-17 (D1L_F0 now
+  16). Loss wave epochs 11-13 (96,428-112,986 updates). No combo branch yet (13 minutes). Large basic padded U-Net
+  RUNNING, frozen.
+
 ## 2026-10-13 07:30 UTC: inbox 39 started (combination runs: 4 of 9 submitted, 5 wait for quota); inbox 40 (standing rule) in force
 
 - Inbox 39 and 40 (coordinator, 07:11) read at 07:25. No new to-do step.
@@ -3864,7 +3877,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-13 07:28 UTC.
+States as of 2026-10-13 07:40 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
