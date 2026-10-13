@@ -3,6 +3,16 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-13 10:00 UTC: 15-minute pass; nothing changed
+
+- No new inbox entry (40 newest, handled), no new to-do step. 214 jobs listed: 58 RUNNING, 56 COMPLETED, 31 FAILED,
+  67 FAILED_CANCELED, 2 FAILED_EVICTED (the L3combo s76 resubmit RUNNING; nothing else changed). Quota:
+  isaac-lab-l40-06 435/440, isaac-lab-l40-07 248/248. `combo_followups.sh isaac-lab-l40-07 origin`: nothing due.
+- Combo: L3combo s73/s75 epoch 6 (18,352 / 17,847 updates), L2combo s73 epoch 5 (25,984), L3combo s76 `-3`
+  12 minutes old, no branch yet. Five combo jobs wait for quota. P01 wave 6 still at epoch 0 (3 h 15 min). P01
+  wave 5 epochs 6-9 (all four D1/K1/C1 arms at 6 now); waves 2/3 epochs 15-17 (D1L and D1L_slide at 17). Loss wave
+  epochs 14-16 (123,186-145,454 updates; base s76 first at 16). Large basic padded U-Net RUNNING, frozen.
+
 ## 2026-10-13 09:45 UTC: L3combo s76 (4 GPUs) FAILED on a git clone error, resubmitted once; nothing else changed
 
 - No new inbox entry (40 newest, handled), no new to-do step. 213 jobs at 09:40: 57 RUNNING, 56 COMPLETED, 31 FAILED,
@@ -3984,7 +3994,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-13 09:44 UTC.
+States as of 2026-10-13 09:55 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
