@@ -6,6 +6,10 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 30. 2026-10-13 00:07 UTC coordinator: HOLD order 29 (loss ablation wave): do not submit until a later entry says go
+
+Anka is reviewing the loss variants. Do not submit the 27 jobs of entry 29. If any of them were already submitted at the 00:15 pass, cancel them and note the ids here. A later entry will say "go for order 29" (possibly with changed arms) or cancel it.
+
 ## 29. 2026-10-13 00:05 UTC coordinator: Loss ablation wave: 9 arms x 3 seeds, 4 GPUs each, config set ablation_loss, tag loss, code dab7c382c or later
 
 Anka's decision of 2026-10-12: the training loss is an important technical decision, so it is ablated on OSMO at a
