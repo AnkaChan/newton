@@ -3,6 +3,21 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-13 04:15 UTC: large attention padded U-Net FAILED (second failure, not resubmitted); nothing else changed
+
+- No new inbox entry (35 newest, handled), no new to-do step. 45 RUNNING, 54 COMPLETED, 30 FAILED,
+  66 FAILED_CANCELED, 2 FAILED_EVICTED. Quota: isaac-lab-l40-06 428/440, isaac-lab-l40-07 195/248.
+- `lido-fusion_joint-vunet-attention-s73-v9padlarge20-20261010-44d502bc9-2` FAILED between 03:55 and 04:10 - the
+  second failure of this run (first: OOM at epoch 9 on 10-11), so it is not resubmitted. What I called a long
+  stage start since 01:31 was the report pushes being rejected from about 02:28 on (report.json over 100 MB
+  after epoch 13; the fetched log window holds only those rejections, not the trainer's failure line). Branch
+  at epoch 12 (215,645 updates); rescue copy `assets:migrate/vunet-attention_s73-v9padlarge20-rescue1/` at epoch
+  12 (212,857 updates, 23:00 on 10-12). Seven of the eight padded U-Nets have now failed twice; only large basic
+  still runs (branch frozen at epoch 11 since 17:04 on 10-12, rescue copy epoch 12). The question stands: resume
+  the seven on the gzip template from the rescue copies / branch checkpoints, or drop the padded campaign?
+- Loss wave epochs 7-8 (46,419-58,098 updates). P01 waves 2/3 epochs 13-16 (D1L_F0 now 15; K2L last reported
+  03:49). Large basic padded U-Net RUNNING (frozen).
+
 ## 2026-10-13 04:00 UTC: 15-minute pass; nothing new
 
 - No new inbox entry (35 newest, handled), no new to-do step. 46 RUNNING, 54 COMPLETED, 29 FAILED,
@@ -3679,7 +3694,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-13 03:55 UTC.
+States as of 2026-10-13 04:10 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -3731,7 +3746,7 @@ States as of 2026-10-13 03:55 UTC.
 | lido-fusion_joint-vunet-residual-s73-v9padlarge20-20261010-44d502bc9-1 | vunet-residual (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | FAILED | inbox 19; resumed from v9unet20 commit 52abcd80 (2 epochs, 2251 updates); ran 07:58-02:08 UTC, 7 epochs; CUDA out of memory in the epoch-8 start; last checkpoint (epoch 7 + tick, 74,863) at commit b0c2d3587 on its branch |
 | lido-fusion_joint-vunet-residual-s73-v9padlarge20-20261010-44d502bc9-2 | vunet-residual (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | FAILED | resume of the failed job from commit b0c2d3587 (same code and campaign); submitted 02:29 UTC, resumed and training (verified 03:54); FAILED 15:58 10-12 (second failure, not resubmitted); report pushes rejected before (>100 MB); branch at epoch 11 |
 | lido-fusion_joint-vunet-attention-s73-v9padlarge20-20261010-44d502bc9-1 | vunet-attention (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | FAILED | inbox 19; resumed from v9unet20 commit b9224083 (2 epochs, 2218 updates); ran 07:58-02:16 UTC, 7 epochs; CUDA out of memory in the epoch-8 start; last checkpoint (epoch 7 + tick, 74,830) at commit 70c7fa9ba on its branch |
-| lido-fusion_joint-vunet-attention-s73-v9padlarge20-20261010-44d502bc9-2 | vunet-attention (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | RUNNING | resume of the failed job from commit 70c7fa9ba (same code and campaign); submitted 02:29 UTC, running since 02:31, resumed and training (verified 03:43); rescue copy assets migrate/vunet-attention_s73-v9padlarge20-rescue1/ (epoch 12, 23:00 10-12) |
+| lido-fusion_joint-vunet-attention-s73-v9padlarge20-20261010-44d502bc9-2 | vunet-attention (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | FAILED | resume of the failed job from commit 70c7fa9ba (same code and campaign); submitted 02:29 UTC, running since 02:31, resumed and training (verified 03:43); rescue copy assets migrate/vunet-attention_s73-v9padlarge20-rescue1/ (epoch 12, 23:00 10-12); FAILED 03:55-04:10 10-13 (second failure, not resubmitted); report pushes rejected since ~02:28 10-13; branch at epoch 12, rescue copy epoch 12 on assets |
 | lido-fusion_joint-vunet-variable-s73-v9padlarge20-20261010-44d502bc9-1 | vunet-variable (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | FAILED | inbox 19; resumed from v9unet20 commit 6b3d3df1 (3 epochs, 3270 updates); ran 08:00-06:08 UTC, 8 epochs; CUDA out of memory in the epoch-9 start; last checkpoint (epoch 8 + tick, 96,244) at commit 8f59245fe, saved in the scratchpad |
 | lido-fusion_joint-vunet-variable-s73-v9padlarge20-20261010-44d502bc9-2 | vunet-variable (v9_fusion, 16 ch, pad 8) | 73 | 4 | isaac-lab-l40-07 | FAILED | resume of the failed job from commit 8f59245fe (same code and campaign); submitted 06:13 UTC; rescue copy assets migrate/vunet-variable_s73-v9padlarge20-rescue1/ (epoch 14, 23:00 10-12); FAILED 00:55-01:10 10-13 (second failure, not resubmitted); report pushes rejected since 10-12; branch at epoch 11, rescue copy epoch 14 on assets |
 | lido-fusion_joint-vunet-basic-s73-v9padsmall20-20261010-44d502bc9-1 | vunet-basic (v9_fusion_small, 8 ch, pad 8) | 73 | 4 | isaac-lab-l40-06 | FAILED | inbox 19; resumed from v9small20 commit 7adc9d78 (3 epochs, 3266 updates); ran 08:01-07:57 UTC, 8 epochs; CUDA out of memory in the epoch-9 start; last checkpoint (epoch 8 + tick, 96,240) at commit de238628f, saved in the scratchpad |
