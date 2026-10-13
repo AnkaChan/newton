@@ -3,6 +3,16 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-13 11:15 UTC: 15-minute pass; nothing changed
+
+- No new inbox entry (40 newest, handled), no new to-do step. 217 jobs listed: 57 RUNNING, 56 COMPLETED, 35 FAILED,
+  67 FAILED_CANCELED, 2 FAILED_EVICTED; no state changed. Quota: isaac-lab-l40-06 440/440, isaac-lab-l40-07
+  248/248 - both full. `combo_followups.sh isaac-lab-l40-07 origin`: nothing due.
+- Combo: L3combo s73/s75 epoch 8 (24,538 / 26,651 updates), L3combo s76 epoch 4 (10,195), L2combo s73 epoch 6
+  (36,952); L2combo s75/s76 and L2combo_nostatic s73 (43 minutes) no branch yet. L2combo_nostatic s75/s76 wait
+  for quota. P01 wave 5 epochs 6-11 (T1_c05 now 11); waves 2/3 epochs 15-18. Loss wave epochs 15-17
+  (138,189-163,056 updates). Questions of 10:15 and 10:30 open.
+
 ## 2026-10-13 11:00 UTC: 15-minute pass; L3combo s76 reporting; nothing else changed
 
 - No new inbox entry (40 newest, handled), no new to-do step. 217 jobs listed: 57 RUNNING, 56 COMPLETED, 35 FAILED,
@@ -4060,7 +4070,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-13 10:55 UTC.
+States as of 2026-10-13 11:10 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
