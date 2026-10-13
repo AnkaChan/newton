@@ -644,6 +644,16 @@ The benchmark is the final judgement of a trained network; it runs after trainin
 2026-10-08). Design: `docs/benchmark_design_20261008.md`. Overview with pilot data and figures:
 `docs/benchmark_overview_20261009.md` and https://ankachen.com/artifacts/lido-benchmark-overview-20261009/index.html.
 
+**Reference-free mode (Anka, 2026-10-12), the mode in use.** No exact answer: the step-to-step error of two
+trajectories grows exponentially, so a ground truth cannot compare them. Two measures instead: the force residual
+in newtons after K queries on shared states (and the residual ratio to the start, whose class-mean log10 is the
+headline `S`), and the energy removed as a fraction of the start energy; along each network's own rollouts the
+per-step residual and energy change, with the failure criteria magnification (edge ratio above 10), residual
+(above 1e6 N) and NaN; penetration is reported. Built with `build-states --no-reference`; tier A and tier B are
+summarised separately. The first results, the 60-epoch ablation arms: `docs/ablation_results_20261010.md`,
+section "The benchmark of 2026-10-12", page https://ankachen.com/artifacts/lido-benchmark-20261012/index.html.
+Benchmark jobs run on OSMO (`osmo/README.md` sections 10 and 11). The reference mode below stays available.
+
 **What it measures.** How close one physical step gets to the exact answer. The exact answer of a state is LIDO's
 own fixed point: the point where the float64 gradient of the frozen-load energy vanishes on the tangent space of the
 active contact pairs, with the friction load lagged as the float32 code computes it (decision 3). It is not the
