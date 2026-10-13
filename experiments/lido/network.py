@@ -354,8 +354,11 @@ class Net(nn.Module):
             # the unit direction has length 1 from the first query, so the fresh network's displacement is the step
             # alone: start the step head at a small fraction of the cap instead of sigmoid(0) = 1/2 of it
             nn.init.constant_(self.step_head.bias, UNIT_DIRECTION_STEP_BIAS)
-        # body_rms: one scale controller per body from the pooled cell embeddings (zero start: no change of the length)
+        # body_rms: one scale controller per body from the pooled cell embeddings (zero start: no change of the length);
+        # the per-cell step head is not built in this form, so DDP sees a gradient for every parameter on every update
         self.scale_head = zero_init(nn.Linear(width, 1)) if correction_direction == "body_rms" else None
+        if correction_direction == "body_rms":
+            self.step_head = None
         # v7 (design spec section 13): the free bodies' translation read out of the contact cells' embeddings by a
         # global transformer over per-body slot tokens (Step.learned_centroid_target); None keeps the Newton step
         self.translation = None
@@ -397,8 +400,11 @@ class Net(nn.Module):
             x, e = layer(x, e, edges, edge_offsets, cond)
         y = self.output_norm(x)
         corr = self.correction(self.correction_head(y))  # 21-vector, old layout [3,7]
-        step = self.step_cap * torch.sigmoid(self.step_head(y)).squeeze(-1)
         scale_control = None
+        if self.step_head is not None:
+            step = self.step_cap * torch.sigmoid(self.step_head(y)).squeeze(-1)
+        else:  # body_rms: the magnitude is the body's step length, applied in Step.query; no per-cell step
+            step = torch.zeros(y.shape[0], dtype=y.dtype, device=y.device)
         if self.correction_direction == "body_rms":
             O = f.cond.shape[0]
             corr = body_rms_normalise(corr, cell_obj, O, self.scale_dynamics[4])
