@@ -271,7 +271,8 @@ Note on the ablation configs against v8: besides the arm's own option, every arm
 **Restart of 2026-10-13 19:50 UTC (Anka):** the first wave (tag `loss`, 30 jobs, epoch 27 of 60 when stopped) trained
 with the learned translation reading the contact cells only; Anka had all 30 cancelled and restarted with the
 all-cells head (`translation_cells` "all") under the tag `loss2`, report branches `osmo/<arm>_s<seed>-loss2`. The
-first wave's report branches stay as a record.
+first wave's report branches stay as a record. At 22:10 UTC Anka reduced the wave to two seeds (73, 75; the
+seed-76 jobs cancelled); a third seed runs only for an arm whose two results disagree.
 
 Anka: the loss is an important technical decision, so it runs on the OSMO cluster at a scale that gives a reliable
 answer: every arm with three seeds (73, 75, 76; seed 74 stays out), 60 epochs in the 24-hour regime, 4 GPUs per
