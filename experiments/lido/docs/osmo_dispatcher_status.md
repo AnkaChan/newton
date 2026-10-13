@@ -3,6 +3,19 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-13 12:45 UTC: L2combo_nostatic s75 submitted (8 of 9 combo jobs placed); nothing else changed
+
+- No new inbox entry (40 newest, handled), no new to-do step. 217 jobs at 12:40: 57 RUNNING, 56 COMPLETED, 35 FAILED,
+  67 FAILED_CANCELED, 2 FAILED_EVICTED; no state changed. Quota at 12:40: isaac-lab-l40-06 440/440, isaac-lab-l40-07
+  244/248. `combo_followups.sh isaac-lab-l40-07 origin`: nothing due.
+- Inbox 39 continued: isaac-lab-l40-07 had 4 GPUs of quota free (a job of another user ended), so
+  `lido-train-L2combo_nostatic-s75-combo-1` (4 GPUs) went in at 12:42; state RUNNING at 12:44. Only L2combo_nostatic s76
+  still waits for quota.
+- Combo: L3combo s73 epoch 9 (35,637 updates), L3combo s75 epoch 10 (38,882), L3combo s76 epoch 6 (22,773),
+  L2combo s73 epoch 8 (53,789), L2combo s75/s76 epoch 5 (24,635 / 22,498), L2combo_nostatic s73 epoch 5 (25,734).
+  P01 wave 5 epochs 7-13; waves 2/3 epochs 15-18 (D1L_self at 16). Loss wave epochs 17-19 (156,007-182,332 updates;
+  floor01 s73 and base s76 at 19). Questions of 10:15 and 10:30 open.
+
 ## 2026-10-13 12:30 UTC: 15-minute pass; nothing changed
 
 - No new inbox entry (40 newest, handled), no new to-do step. 217 jobs listed: 57 RUNNING, 56 COMPLETED, 35 FAILED,
@@ -1508,6 +1521,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 | lido-train-L2combo-s75-combo-1 | L2combo (combination run, 2 layers, ablation_combo, open-ended, keep_epochs=all, code 5ccfc9787 or later) | 75 | 4 | isaac-lab-l40-06 | RUNNING | inbox 39; submitted 10:27 UTC 10-13 when quota freed; first report 11:31-11:32 (epoch 3); reports to osmo/L2combo_s75-combo |
 | lido-train-L2combo-s76-combo-1 | L2combo (combination run, 2 layers, ablation_combo, open-ended, keep_epochs=all, code 5ccfc9787 or later) | 76 | 4 | isaac-lab-l40-07 | RUNNING | inbox 39; submitted 10:27 UTC 10-13 when quota freed; first report 11:26 (epoch 3); reports to osmo/L2combo_s76-combo |
 | lido-train-L2combo_nostatic-s73-combo-1 | L2combo_nostatic (combination run without static scenes, 2 layers, ablation_combo, open-ended, keep_epochs=all, code 5ccfc9787 or later) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 39; submitted 10:27 UTC 10-13 when quota freed; first report 11:31-11:32 (epoch 3); reports to osmo/L2combo_nostatic_s73-combo |
+| lido-train-L2combo_nostatic-s75-combo-1 | L2combo_nostatic (combination run without static scenes, 2 layers, ablation_combo, open-ended, keep_epochs=all, code 5ccfc9787 or later) | 75 | 4 | isaac-lab-l40-07 | RUNNING | inbox 39; submitted 12:42 UTC 10-13 when quota freed; reports to osmo/L2combo_nostatic_s75-combo |
 | lido-train-L2combo-s73-combo-1 | L2combo (combination run, 2 layers, ablation_combo, open-ended, keep_epochs=all, code 5ccfc9787 or later) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 39; submitted 07:27 UTC 10-13; first report 08:41 (epoch 3); reports to osmo/L2combo_s73-combo |
   At 12:33 seven are RUNNING, D1L_NK and D1L_T2 (l40-07) PENDING for a node (moved under the 15-minute rule if the
   other pool has 4+ free then); quota after the submits isaac-lab-l40-06 400/440, isaac-lab-l40-07 202/248.
@@ -4124,7 +4138,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-13 12:25 UTC.
+States as of 2026-10-13 12:44 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
