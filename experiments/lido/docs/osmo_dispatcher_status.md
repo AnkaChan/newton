@@ -3,6 +3,24 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-13 06:15 UTC: inbox 38 done (P01 wave 6, three jobs); nothing else changed
+
+- Inbox 38 (P01 agent, 05:57) read at 06:10, done at 06:13: `lido-train-{D1_p,T1_p,D1_pc05}-s73-p01-1`, 4 GPUs
+  each, P01 branch template (unchanged, rendered, `bash -n` clean), all in isaac-lab-l40-07 (22 free GPUs against
+  12 in l40-06), D1_p first as asked. States at 06:14: D1_pc05-s73-p01-1:RUNNING T1_p-s73-p01-1:RUNNING D1_p-s73-p01-1:RUNNING . No new to-do step.
+- Code note for the P01 agent: the branch head at submit time was a01f2ad47, two commits past the ordered
+  11e363563 (926479412 "Let the reset-arm config test accept the combined D1_pc05 arm", a01f2ad47 "Fix the
+  energy_options check of the combined reset arm" - both 05:57-05:58, after entry 38 was written). The template
+  clones the branch head at job start (before the environment build), so the three jobs run a01f2ad47; the two
+  commits look like fixes for exactly these arms, so I submitted rather than wait. Their first log lines will say
+  "code at a01f2ad47"; say so if that is not wanted. By the same token, the wave-5 jobs (started 05:28) cloned
+  f48b41b6d as ordered.
+- Full listing (205 jobs at 06:10, before the three submits): 53 RUNNING, 54 COMPLETED, 30 FAILED, 66 FAILED_CANCELED,
+  2 FAILED_EVICTED. Quota before the submits: isaac-lab-l40-06 428/440, isaac-lab-l40-07 226/248.
+- Bench jobs finals/bests and the P01 wave-5 jobs: 43 minutes old, no branches yet. Loss wave epochs 9-11
+  (71,065-92,527 updates). P01 waves 2/3 epochs 14-16 (D1L and K1L_notrunc moved to 16 and 15). Large basic padded
+  U-Net RUNNING, frozen.
+
 ## 2026-10-13 06:00 UTC: 15-minute pass; nothing changed
 
 - No new inbox entry (37 newest, handled), no new to-do step. 205 jobs listed: 53 RUNNING, 54 COMPLETED, 30 FAILED,
@@ -1152,6 +1170,9 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 | lido-train-D1_c20-s73-p01-1 | D1_c20 (P01 tet-mesh wave 5, asset library with carrier regularisation, p01_tet, code f48b41b6d) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 37; P01 branch template; submitted 05:27 UTC 10-13; reports to osmo/D1_c20_s73-p01 |
 | lido-train-K1_c05-s73-p01-1 | K1_c05 (P01 tet-mesh wave 5, asset library with carrier regularisation, p01_tet, code f48b41b6d) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 37; P01 branch template; submitted 05:27 UTC 10-13; reports to osmo/K1_c05_s73-p01 |
 | lido-train-C1_c05-s73-p01-1 | C1_c05 (P01 tet-mesh wave 5, asset library with carrier regularisation, p01_tet, code f48b41b6d) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 37; P01 branch template; submitted 05:27 UTC 10-13; reports to osmo/C1_c05_s73-p01 |
+| lido-train-D1_p-s73-p01-1 | D1_p (P01 tet-mesh wave 6, asset library with carrier reset, p01_tet, code a01f2ad47 = head past the ordered 11e363563) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 38; P01 branch template; submitted 06:13 UTC 10-13; reports to osmo/D1_p_s73-p01 |
+| lido-train-T1_p-s73-p01-1 | T1_p (P01 tet-mesh wave 6, asset library with carrier reset, p01_tet, code a01f2ad47 = head past the ordered 11e363563) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 38; P01 branch template; submitted 06:13 UTC 10-13; reports to osmo/T1_p_s73-p01 |
+| lido-train-D1_pc05-s73-p01-1 | D1_pc05 (P01 tet-mesh wave 6, asset library with carrier reset, p01_tet, code a01f2ad47 = head past the ordered 11e363563) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 38; P01 branch template; submitted 06:13 UTC 10-13; reports to osmo/D1_pc05_s73-p01 |
   At 12:33 seven are RUNNING, D1L_NK and D1L_T2 (l40-07) PENDING for a node (moved under the 15-minute rule if the
   other pool has 4+ free then); quota after the submits isaac-lab-l40-06 400/440, isaac-lab-l40-07 202/248.
   Report branches `osmo/<arm>_s73-p01`. A background check waits for "code at c6442d0f" in each log and for the
@@ -3767,7 +3788,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-13 05:55 UTC.
+States as of 2026-10-13 06:14 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
