@@ -6,7 +6,18 @@ is `osmo_dispatcher_todo.md`. Newest first. Format: date added, who asked, the i
 
 ## Open
 
-1. **2026-10-13, Anka: delete the contact-cells read-out of the learned translation.** `translation_cells` "contact"
+1. **2026-10-13, Anka: make training faster.** A training update (query, loss, backward, Adam) of the 2-layer
+   network measured on one L40: 8k cells 28.7 ms with the GPU busy 66 percent and 1469 kernel launches (13 us each on
+   average); 32k 74.6 ms, 84 percent; 128k 255 ms, 96 percent. So launch overhead is 34 / 16 / 4 percent at the three
+   sizes (training runs at 32k). The largest kernel class is 88 unfused elementwise kernels (15 to 18 percent of the
+   update). The training is not CUDA-graph capturable today: cell and pair counts change per scene and per step,
+   autograd and the optimizer run eagerly, and only the attention layers are compiled (`net.compile_layers(dynamic=True)`).
+   Plan, in order of gain for the work: (a) compile the whole forward and backward (encoders, heads, features, loss)
+   with torch.compile, dynamic shapes, to fuse the elementwise chains; (b) pad scenes to a fixed cell count per size
+   class and use the capacity pair layout so shapes are static, then capture the update (forward, backward, Adam) in
+   a CUDA graph for the remaining launch overhead; (c) the Warp feature kernels of item 3 below.
+
+2. **2026-10-13, Anka: delete the contact-cells read-out of the learned translation.** `translation_cells` "contact"
    (the v7 and v8 heads read only the embeddings of the cells holding a contact token) was an unapproved design
    mistake and must not be kept: remove the option, `global_translation.contact_cells`, the branch in
    `Step.learned_centroid_target`, the legacy fill in `rollout.load_network`, the resume guard and the explicit
@@ -15,20 +26,20 @@ is `osmo_dispatcher_todo.md`. Newest first. Format: date added, who asked, the i
    longer run their learned translation. Do it right after the loss ablation and the selective-token reference run
    have been benchmarked (the loss wave ends about 2026-10-15; the reference run when Anka stops it), so those
    results still exist; earlier if Anka says so.
-2. **2026-10-13, from the profile: the translation module's host round trips** (4.4 ms per query at every size,
+3. **2026-10-13, from the profile: the translation module's host round trips** (4.4 ms per query at every size,
    `torch.unique` / `nonzero`): with `translation_cells` "all" the cell set has a static shape, so the remaining
    host synchronisations can go and the query becomes CUDA-graph capturable again. Depends on item 1 (one code path).
-3. **2026-10-13, from the profile: edge and node features as Warp kernels** that write the feature tensors directly
+4. **2026-10-13, from the profile: edge and node features as Warp kernels** that write the feature tensors directly
    (11 ms per query at 128k cells, batched matrix products and concatenations over about 3.5 million edges).
-4. **2026-10-13, from the profile: the broad phase of contact detection at 128k cells** (38 ms per step, mesh queries).
-5. **2026-10-13, from the benchmark: replace the training-time validation metric.** The 4-scene, 128-step metric
+5. **2026-10-13, from the profile: the broad phase of contact detection at 128k cells** (38 ms per step, mesh queries).
+6. **2026-10-13, from the benchmark: replace the training-time validation metric.** The 4-scene, 128-step metric
    (mean over surviving samples) picked mid-training checkpoints that leave 30 to 45 percent of the start residual
    where the finals leave 10; the tier A residual ratio on shared states is the candidate.
-6. **2026-10-13, from the benchmark: make the benchmark score robust to one flipping state.** Two fragile 32k states
+7. **2026-10-13, from the benchmark: make the benchmark score robust to one flipping state.** Two fragile 32k states
    end in a NaN in some runs and not in others (cuDSS nondeterminism); a failed state is clipped to a ratio of 10
    and moves the mean score by 0.015. Options: `--repeat-first` on every job (zero code; shows the repeat spread),
    a class-wise median next to the mean, or excluding states that fail in any repeat.
-7. **2026-10-13: variants of the loss that need new code and Anka's approval:** a force-residual term
+8. **2026-10-13: variants of the loss that need new code and Anka's approval:** a force-residual term
    `asinh(|f_after| / f_scale)` (needs the force derivative through the network) and a loss over all K queries of a
    step backpropagated through the committed states.
 
