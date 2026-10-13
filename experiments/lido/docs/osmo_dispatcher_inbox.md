@@ -6,6 +6,10 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 46. 2026-10-13 22:07 UTC coordinator: Cancel the seed-76 jobs of the combination wave too (tag comboall): every wave runs with two seeds
+
+Anka (2026-10-13): all three-seed waves are reduced to two. In addition to entry 45 (loss2), CANCEL the three seed-76 combination jobs `lido-train-L3combo-s76-comboall-1`, `lido-train-L2combo-s76-comboall-1` and `lido-train-L2combo_nostatic-s76-comboall-1`. Keep seeds 73 and 75 of every arm. The standing follow-up rule (cooldown copies and benchmarks every 20 epochs) now covers the seed-73 and seed-75 runs only; the seed-76 configs stay in the repository for a later third seed when two results disagree. Record the cancellations here.
+
 ## 45. 2026-10-13 22:07 UTC coordinator: Cancel the seed-76 jobs of the loss ablation (tag loss2): two seeds per arm from now on
 
 Anka (2026-10-13): the loss ablation runs with two seeds. CANCEL the ten seed-76 jobs `lido-train-<arm>-s76-loss2-1` for arm in base pen0 pen03 pen3 penlinear scalefloor change floor01 floor10 cellweight. Keep the seed-73 and seed-75 jobs running. The seed-76 configs stay in the repository for the case that two seeds of an arm disagree and a third is wanted later. Record the cancellations here.
