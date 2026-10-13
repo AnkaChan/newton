@@ -110,7 +110,7 @@ class TestTranslationCells(unittest.TestCase):
     def test_option_reaches_the_step(self):
         opts = translation_options(config(translation_cells="all"))
         self.assertEqual(opts["translation_cells"], "all")
-        self.assertEqual(translation_options(config())["translation_cells"], "contact")
+        self.assertEqual(translation_options(config())["translation_cells"], "all")  # the default is the new behaviour
         with self.assertRaises(ValueError):
             Step(network(), Fusion(), translation="learned", translation_cells="some")
 
@@ -135,6 +135,20 @@ class TestTranslationCells(unittest.TestCase):
         pinned = ~b.free_objects
         if bool(pinned.any()):
             self.assertTrue(torch.allclose(shift_all[pinned], torch.zeros_like(shift_all[pinned])))
+
+
+class TestLegacyCheckpoints(unittest.TestCase):
+    def test_saved_config_without_the_key_reads_the_contact_cells(self):
+        """A checkpoint from before 2026-10-13 has no translation_cells: rollout.load_network fills in "contact"."""
+        from experiments.lido.rollout import load_network
+
+        net = network("absolute", random_head=False).float()
+        saved = config().to_dict()
+        saved.pop("translation_cells")
+        ck = {"config": saved, "network_state": net.state_dict()}
+        _, cfg = load_network(ck)
+        self.assertEqual(cfg.translation_cells, "contact")
+        self.assertEqual(TrainConfig().translation_cells, "all")
 
 
 class TestAbsoluteUnchanged(unittest.TestCase):
@@ -326,7 +340,7 @@ class TestConfig(unittest.TestCase):
                 "translation_cap_factor": 2.0,
                 "translation_mode": "scaled",
                 "translation_scale_max": 1.5,
-                "translation_cells": "contact",
+                "translation_cells": "all",
             },
         )
         self.assertEqual(translation_options(cfg, "implicit_contact")["translation"], "implicit_contact")

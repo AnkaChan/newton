@@ -43,7 +43,8 @@ section "Combination runs"; the job scheme: `osmo/README.md` section 11.
 
 Anka, 2026-10-13: the learned global translation must read every cell of a body, not only the cells in contact,
 because the translation depends on the body's whole inertia and stiffness. The v7 design (contact cells only) was
-the agents' choice and was never approved. `"translation_cells": "all"` is the rule for every new config; the
-configs of the 2026-10-09 ablation and the loss ablation keep `"contact"` (their checkpoints were trained with it;
-a checkpoint whose config lacks the key is `"contact"`).
+the agents' choice and was never approved. `"all"` is the default (Anka: the default must be the new behaviour);
+every config written before 2026-10-13 now carries `"translation_cells": "contact"` explicitly, because its
+checkpoints were trained with that cell set, and `rollout.load_network` fills in `"contact"` for a saved checkpoint
+config without the key. The trainer refuses to resume a checkpoint under the other cell set.
 

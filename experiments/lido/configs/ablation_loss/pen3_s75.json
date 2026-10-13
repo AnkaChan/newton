@@ -246,5 +246,6 @@
   "schedule_start_epoch": 1,
   "continue_failed_jobs": true,
   "spare_scene_count": 16,
-  "gradient_input": "local"
+  "gradient_input": "local",
+  "translation_cells": "contact"
 }

@@ -125,6 +125,9 @@ def load_network(
             # a config saved before the pair edge module existed (the 2026-10-01 parity campaign): the A02 edge
             # network is recognisable by its edge encoder weights, the pair module has none
             saved["edge_module"] = "a02" if any(k.startswith("edge_encoder.") for k in ck["network_state"]) else "pair"
+        if saved is not None and "translation_cells" not in saved:
+            # a config saved before 2026-10-13: its learned translation read the contact cells only
+            saved["translation_cells"] = "contact"
         cfg = TrainConfig.from_dict(saved) if saved is not None else TrainConfig()
     if overrides:
         cfg = TrainConfig.from_dict({**cfg.to_dict(), **overrides})

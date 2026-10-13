@@ -192,6 +192,12 @@ def train(
                 f"cannot resume gradient_input {saved_gradient!r} as {cfg.gradient_input!r}; "
                 "use --init-from for a new run with fresh optimizer and history"
             )
+        saved_cells = (ck.get("config") or {}).get("translation_cells", "contact")  # before 2026-10-13: contact
+        if saved_cells != getattr(cfg, "translation_cells", "all"):
+            raise ValueError(
+                f"cannot resume translation_cells {saved_cells!r} as {cfg.translation_cells!r}; the learned translation "
+                "was trained on that cell set (set translation_cells in the config to match the checkpoint)"
+            )
         state, _missing = adapt_state_dict(ck["network_state"], net)
         net.load_state_dict(state)
         opt.load_state_dict(ck["optimizer_state"])

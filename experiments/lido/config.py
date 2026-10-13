@@ -166,9 +166,10 @@ class TrainConfig:
     learned_translation: bool = False
     # which cells the learned translation reads (Anka, 2026-10-13: the body's translation depends on its whole
     # inertia and stiffness, not only on the contact; the v7 choice of the contact cells alone was never approved):
-    # "contact" = the cells holding a contact token (v7 to v8, every checkpoint so far); "all" = every cell of the
-    # batch, static shape (global_translation.all_cells). New configs use "all".
-    translation_cells: str = "contact"
+    # "contact" = the cells holding a contact token (v7 to v8); "all" = every cell of the batch, static shape
+    # (global_translation.all_cells). The default is the new behaviour (Anka); a checkpoint or config from before
+    # 2026-10-13 carries "contact" explicitly (rollout.load_network fills it in for a saved config without the key).
+    translation_cells: str = "all"
     translation_slots: int = 8
     translation_layers: int = 2
     translation_cap_factor: float = 4.0
