@@ -322,6 +322,8 @@ design detail never put to her ("the global translation is related to the global
 read all the tokens"). The nine runs were stopped after 8 to 15 hours; `L2combo_s73-combo` stays running as the
 selective-token reference, and all nine arms restart with `translation_cells` "all" (every cell's embedding feeds
 the head) under the tag `comboall`, report branches `osmo/<arm>_s<seed>-comboall`, the same follow-up rule.
+At 22:15 UTC Anka reduced every wave to two seeds (73, 75): the seed-76 jobs were cancelled; a third seed runs
+only for an arm whose two results disagree.
 
 **Added arm `L2combo_unitdir` (Anka, 2026-10-13, option 1 of the output-form question):** the correction's 21-vector
 is normalised to length 1 per cell (`correction_direction` "unit"), so the displacement's magnitude is the step
