@@ -3,6 +3,27 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-13 00:20 UTC: inbox 28 done (P01 wave 4 swapped to code e8819f56e); inbox 29-31 done (loss ablation wave, 27 jobs); all 32 new jobs RUNNING
+
+- Inbox entries 28-31 read at 00:10 (28: P01 agent, 23:59; 29: coordinator, 00:05; 30: HOLD, 00:07; 31: GO,
+  00:08 - the hold was already lifted when I read it, so nothing was submitted under the hold). No new to-do step.
+- Inbox 28 done (00:12-00:14): the five wave-4 replacements `lido-train-{D1,K1,C1,K2,D1_se}-s73-p01-2` submitted
+  first into isaac-lab-l40-07 (P01 branch head e8819f56e = the ordered fix; template unchanged since 22:45,
+  `bash -n` clean), then the five `-1` jobs cancelled (message names the fix and the replacement). All five `-2`
+  RUNNING at 00:17, the `-1` FAILED_CANCELED. The 14 lattice arms of waves 2/3 were not touched.
+- Inbox 29/31 done (00:15-00:17): 27 loss-ablation jobs, seed-major, 4 GPUs / 32 cores / 128 GiB each, template
+  `experiments/lido/osmo/lido.yaml.j2` of this branch (head cf1a3897b, dab7c382c is an ancestor; 27 configs present;
+  rendered, `bash -n` clean), commands as printed by `submit_wave.sh`: `lido-train-<arm>-s<seed>-loss-1` for arm in
+  base pen03 pen3 penlinear scalefloor change floor01 floor10 cellweight and seed 73, 75, 76. Pools by free quota
+  at each step: seed 73 all nine in isaac-lab-l40-07; seeds 75 and 76 alternating - l40-06 took base/pen3/
+  scalefloor/floor01/cellweight s75 and pen03/penlinear/change/floor10 s76, l40-07 the other nine. All 27 RUNNING
+  at 00:17; no job PENDING. Report branches `osmo/<arm>_s<seed>-loss`. Job ids recorded here, as usual.
+- Counts at 00:17: 61 RUNNING, 42 COMPLETED, 27 FAILED, 61 FAILED_CANCELED. Quota: isaac-lab-l40-06 428/440,
+  isaac-lab-l40-07 238/248 - both pools nearly full; the next order will have to wait for completions (LIRO ends
+  in 1-3 hours, P01 waves 2/3 in roughly a day).
+- Progress (00:10): LIRO epochs 18-27 of 36; P01 wave 2/3 epochs 12-15 (D1L_L3 15); padded U-Nets unchanged
+  (large attention 214,407 at 00:05); v8-fusion-grad epoch 19 (waiter polling, last 00:10).
+
 ## 2026-10-13 00:00 UTC: 15-minute pass; nothing changed
 
 - No new inbox entry (27 newest, handled), no new to-do step. 34 RUNNING, 42 COMPLETED, 27 FAILED,
@@ -732,11 +753,43 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 | liro-train-teacher-s73-liro1-1 | teacher (LIRO Stage 1, campaign liro1, code aa1e901e0) | 73 | 1 | isaac-lab-l40-07 | RUNNING | inbox 26; submitted 22:05-22:12 UTC 10-12; reports to osmo/liro/liro1/teacher_s73 |
 | liro-train-ik_fk-s73-liro1-1 | ik_fk (LIRO Stage 1, campaign liro1, code aa1e901e0) | 73 | 1 | isaac-lab-l40-07 | RUNNING | inbox 26; submitted 22:05-22:12 UTC 10-12; reports to osmo/liro/liro1/ik_fk_s73 |
 | liro-train-reduced_learned-s73-liro1-1 | reduced_learned (LIRO Stage 1, campaign liro1, code aa1e901e0) | 73 | 1 | isaac-lab-l40-07 | RUNNING | inbox 26; submitted 22:05-22:12 UTC 10-12; reports to osmo/liro/liro1/reduced_learned_s73 |
-| lido-train-D1-s73-p01-1 | D1 (P01 tet-mesh wave 4, asset-library contact, p01_tet, code 9466c300f) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 27; P01 branch template; submitted 22:45 UTC 10-12; first report epoch 1 at 23:31-23:34; reports to osmo/D1_s73-p01 |
-| lido-train-K1-s73-p01-1 | K1 (P01 tet-mesh wave 4, asset-library contact, p01_tet, code 9466c300f) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 27; P01 branch template; submitted 22:45 UTC 10-12; first report epoch 1 at 23:31-23:34; reports to osmo/K1_s73-p01 |
-| lido-train-C1-s73-p01-1 | C1 (P01 tet-mesh wave 4, asset-library contact, p01_tet, code 9466c300f) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 27; P01 branch template; submitted 22:45 UTC 10-12; first report epoch 1 at 23:31-23:34; reports to osmo/C1_s73-p01 |
-| lido-train-K2-s73-p01-1 | K2 (P01 tet-mesh wave 4, asset-library contact, p01_tet, code 9466c300f) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 27; P01 branch template; submitted 22:45 UTC 10-12; first report epoch 1 at 23:31-23:34; reports to osmo/K2_s73-p01 |
-| lido-train-D1_se-s73-p01-1 | D1_se (P01 tet-mesh wave 4, asset-library contact, p01_tet, code 9466c300f) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 27; P01 branch template; submitted 22:45 UTC 10-12; first report epoch 1 at 23:31-23:34; reports to osmo/D1_se_s73-p01 |
+| lido-train-D1-s73-p01-1 | D1 (P01 tet-mesh wave 4, asset-library contact, p01_tet, code 9466c300f) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 27; P01 branch template; submitted 22:45 UTC 10-12; first report epoch 1 at 23:31-23:34; reports to osmo/D1_s73-p01; cancelled 00:14 10-13 (inbox 28: hangs at a Newton int32 filter overflow on code 9466c300f), replaced by lido-train-D1-s73-p01-2 |
+| lido-train-K1-s73-p01-1 | K1 (P01 tet-mesh wave 4, asset-library contact, p01_tet, code 9466c300f) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 27; P01 branch template; submitted 22:45 UTC 10-12; first report epoch 1 at 23:31-23:34; reports to osmo/K1_s73-p01; cancelled 00:14 10-13 (inbox 28: hangs at a Newton int32 filter overflow on code 9466c300f), replaced by lido-train-K1-s73-p01-2 |
+| lido-train-C1-s73-p01-1 | C1 (P01 tet-mesh wave 4, asset-library contact, p01_tet, code 9466c300f) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 27; P01 branch template; submitted 22:45 UTC 10-12; first report epoch 1 at 23:31-23:34; reports to osmo/C1_s73-p01; cancelled 00:14 10-13 (inbox 28: hangs at a Newton int32 filter overflow on code 9466c300f), replaced by lido-train-C1-s73-p01-2 |
+| lido-train-K2-s73-p01-1 | K2 (P01 tet-mesh wave 4, asset-library contact, p01_tet, code 9466c300f) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 27; P01 branch template; submitted 22:45 UTC 10-12; first report epoch 1 at 23:31-23:34; reports to osmo/K2_s73-p01; cancelled 00:14 10-13 (inbox 28: hangs at a Newton int32 filter overflow on code 9466c300f), replaced by lido-train-K2-s73-p01-2 |
+| lido-train-D1_se-s73-p01-1 | D1_se (P01 tet-mesh wave 4, asset-library contact, p01_tet, code 9466c300f) | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 27; P01 branch template; submitted 22:45 UTC 10-12; first report epoch 1 at 23:31-23:34; reports to osmo/D1_se_s73-p01; cancelled 00:14 10-13 (inbox 28: hangs at a Newton int32 filter overflow on code 9466c300f), replaced by lido-train-D1_se-s73-p01-2 |
+| lido-train-D1-s73-p01-2 | D1 (P01 tet-mesh wave 4, asset-library contact, p01_tet, code e8819f56e) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 28; replacement of the -1 job; P01 branch template; submitted 00:12-00:14 UTC 10-13; reports to osmo/D1_s73-p01 |
+| lido-train-K1-s73-p01-2 | K1 (P01 tet-mesh wave 4, asset-library contact, p01_tet, code e8819f56e) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 28; replacement of the -1 job; P01 branch template; submitted 00:12-00:14 UTC 10-13; reports to osmo/K1_s73-p01 |
+| lido-train-C1-s73-p01-2 | C1 (P01 tet-mesh wave 4, asset-library contact, p01_tet, code e8819f56e) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 28; replacement of the -1 job; P01 branch template; submitted 00:12-00:14 UTC 10-13; reports to osmo/C1_s73-p01 |
+| lido-train-K2-s73-p01-2 | K2 (P01 tet-mesh wave 4, asset-library contact, p01_tet, code e8819f56e) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 28; replacement of the -1 job; P01 branch template; submitted 00:12-00:14 UTC 10-13; reports to osmo/K2_s73-p01 |
+| lido-train-D1_se-s73-p01-2 | D1_se (P01 tet-mesh wave 4, asset-library contact, p01_tet, code e8819f56e) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 28; replacement of the -1 job; P01 branch template; submitted 00:12-00:14 UTC 10-13; reports to osmo/D1_se_s73-p01 |
+| lido-train-base-s73-loss-1 | base (loss ablation, ablation_loss, 60 epochs, code dab7c382c or later) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 29/31; submitted 00:15-00:17 UTC 10-13; reports to osmo/base_s73-loss |
+| lido-train-pen03-s73-loss-1 | pen03 (loss ablation, ablation_loss, 60 epochs, code dab7c382c or later) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 29/31; submitted 00:15-00:17 UTC 10-13; reports to osmo/pen03_s73-loss |
+| lido-train-pen3-s73-loss-1 | pen3 (loss ablation, ablation_loss, 60 epochs, code dab7c382c or later) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 29/31; submitted 00:15-00:17 UTC 10-13; reports to osmo/pen3_s73-loss |
+| lido-train-penlinear-s73-loss-1 | penlinear (loss ablation, ablation_loss, 60 epochs, code dab7c382c or later) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 29/31; submitted 00:15-00:17 UTC 10-13; reports to osmo/penlinear_s73-loss |
+| lido-train-scalefloor-s73-loss-1 | scalefloor (loss ablation, ablation_loss, 60 epochs, code dab7c382c or later) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 29/31; submitted 00:15-00:17 UTC 10-13; reports to osmo/scalefloor_s73-loss |
+| lido-train-change-s73-loss-1 | change (loss ablation, ablation_loss, 60 epochs, code dab7c382c or later) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 29/31; submitted 00:15-00:17 UTC 10-13; reports to osmo/change_s73-loss |
+| lido-train-floor01-s73-loss-1 | floor01 (loss ablation, ablation_loss, 60 epochs, code dab7c382c or later) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 29/31; submitted 00:15-00:17 UTC 10-13; reports to osmo/floor01_s73-loss |
+| lido-train-floor10-s73-loss-1 | floor10 (loss ablation, ablation_loss, 60 epochs, code dab7c382c or later) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 29/31; submitted 00:15-00:17 UTC 10-13; reports to osmo/floor10_s73-loss |
+| lido-train-cellweight-s73-loss-1 | cellweight (loss ablation, ablation_loss, 60 epochs, code dab7c382c or later) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 29/31; submitted 00:15-00:17 UTC 10-13; reports to osmo/cellweight_s73-loss |
+| lido-train-base-s75-loss-1 | base (loss ablation, ablation_loss, 60 epochs, code dab7c382c or later) | 75 | 4 | isaac-lab-l40-06 | RUNNING | inbox 29/31; submitted 00:15-00:17 UTC 10-13; reports to osmo/base_s75-loss |
+| lido-train-pen03-s75-loss-1 | pen03 (loss ablation, ablation_loss, 60 epochs, code dab7c382c or later) | 75 | 4 | isaac-lab-l40-07 | RUNNING | inbox 29/31; submitted 00:15-00:17 UTC 10-13; reports to osmo/pen03_s75-loss |
+| lido-train-pen3-s75-loss-1 | pen3 (loss ablation, ablation_loss, 60 epochs, code dab7c382c or later) | 75 | 4 | isaac-lab-l40-06 | RUNNING | inbox 29/31; submitted 00:15-00:17 UTC 10-13; reports to osmo/pen3_s75-loss |
+| lido-train-penlinear-s75-loss-1 | penlinear (loss ablation, ablation_loss, 60 epochs, code dab7c382c or later) | 75 | 4 | isaac-lab-l40-07 | RUNNING | inbox 29/31; submitted 00:15-00:17 UTC 10-13; reports to osmo/penlinear_s75-loss |
+| lido-train-scalefloor-s75-loss-1 | scalefloor (loss ablation, ablation_loss, 60 epochs, code dab7c382c or later) | 75 | 4 | isaac-lab-l40-06 | RUNNING | inbox 29/31; submitted 00:15-00:17 UTC 10-13; reports to osmo/scalefloor_s75-loss |
+| lido-train-change-s75-loss-1 | change (loss ablation, ablation_loss, 60 epochs, code dab7c382c or later) | 75 | 4 | isaac-lab-l40-07 | RUNNING | inbox 29/31; submitted 00:15-00:17 UTC 10-13; reports to osmo/change_s75-loss |
+| lido-train-floor01-s75-loss-1 | floor01 (loss ablation, ablation_loss, 60 epochs, code dab7c382c or later) | 75 | 4 | isaac-lab-l40-06 | RUNNING | inbox 29/31; submitted 00:15-00:17 UTC 10-13; reports to osmo/floor01_s75-loss |
+| lido-train-floor10-s75-loss-1 | floor10 (loss ablation, ablation_loss, 60 epochs, code dab7c382c or later) | 75 | 4 | isaac-lab-l40-07 | RUNNING | inbox 29/31; submitted 00:15-00:17 UTC 10-13; reports to osmo/floor10_s75-loss |
+| lido-train-cellweight-s75-loss-1 | cellweight (loss ablation, ablation_loss, 60 epochs, code dab7c382c or later) | 75 | 4 | isaac-lab-l40-06 | RUNNING | inbox 29/31; submitted 00:15-00:17 UTC 10-13; reports to osmo/cellweight_s75-loss |
+| lido-train-base-s76-loss-1 | base (loss ablation, ablation_loss, 60 epochs, code dab7c382c or later) | 76 | 4 | isaac-lab-l40-07 | RUNNING | inbox 29/31; submitted 00:15-00:17 UTC 10-13; reports to osmo/base_s76-loss |
+| lido-train-pen03-s76-loss-1 | pen03 (loss ablation, ablation_loss, 60 epochs, code dab7c382c or later) | 76 | 4 | isaac-lab-l40-06 | RUNNING | inbox 29/31; submitted 00:15-00:17 UTC 10-13; reports to osmo/pen03_s76-loss |
+| lido-train-pen3-s76-loss-1 | pen3 (loss ablation, ablation_loss, 60 epochs, code dab7c382c or later) | 76 | 4 | isaac-lab-l40-07 | RUNNING | inbox 29/31; submitted 00:15-00:17 UTC 10-13; reports to osmo/pen3_s76-loss |
+| lido-train-penlinear-s76-loss-1 | penlinear (loss ablation, ablation_loss, 60 epochs, code dab7c382c or later) | 76 | 4 | isaac-lab-l40-06 | RUNNING | inbox 29/31; submitted 00:15-00:17 UTC 10-13; reports to osmo/penlinear_s76-loss |
+| lido-train-scalefloor-s76-loss-1 | scalefloor (loss ablation, ablation_loss, 60 epochs, code dab7c382c or later) | 76 | 4 | isaac-lab-l40-07 | RUNNING | inbox 29/31; submitted 00:15-00:17 UTC 10-13; reports to osmo/scalefloor_s76-loss |
+| lido-train-change-s76-loss-1 | change (loss ablation, ablation_loss, 60 epochs, code dab7c382c or later) | 76 | 4 | isaac-lab-l40-06 | RUNNING | inbox 29/31; submitted 00:15-00:17 UTC 10-13; reports to osmo/change_s76-loss |
+| lido-train-floor01-s76-loss-1 | floor01 (loss ablation, ablation_loss, 60 epochs, code dab7c382c or later) | 76 | 4 | isaac-lab-l40-07 | RUNNING | inbox 29/31; submitted 00:15-00:17 UTC 10-13; reports to osmo/floor01_s76-loss |
+| lido-train-floor10-s76-loss-1 | floor10 (loss ablation, ablation_loss, 60 epochs, code dab7c382c or later) | 76 | 4 | isaac-lab-l40-06 | RUNNING | inbox 29/31; submitted 00:15-00:17 UTC 10-13; reports to osmo/floor10_s76-loss |
+| lido-train-cellweight-s76-loss-1 | cellweight (loss ablation, ablation_loss, 60 epochs, code dab7c382c or later) | 76 | 4 | isaac-lab-l40-07 | RUNNING | inbox 29/31; submitted 00:15-00:17 UTC 10-13; reports to osmo/cellweight_s76-loss |
   At 12:33 seven are RUNNING, D1L_NK and D1L_T2 (l40-07) PENDING for a node (moved under the 15-minute rule if the
   other pool has 4+ free then); quota after the submits isaac-lab-l40-06 400/440, isaac-lab-l40-07 202/248.
   Report branches `osmo/<arm>_s73-p01`. A background check waits for "code at c6442d0f" in each log and for the
@@ -3352,7 +3405,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-13 00:00 UTC.
+States as of 2026-10-13 00:17 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
