@@ -3,6 +3,18 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-13 08:15 UTC: 15-minute pass; nothing changed; L3combo s76 PENDING for 43 minutes
+
+- No new inbox entry (40 newest, handled), no new to-do step. 212 jobs listed: 57 RUNNING, 1 PENDING, 56 COMPLETED,
+  30 FAILED, 66 FAILED_CANCELED, 2 FAILED_EVICTED; no state changed. Quota: isaac-lab-l40-06 432/440,
+  isaac-lab-l40-07 245/248. `combo_followups.sh isaac-lab-l40-07 origin`: nothing due.
+- `lido-train-L3combo-s76-combo-1` PENDING for 43 minutes (8 GPUs, isaac-lab-l40-06; the other pool has 3 free).
+  Decision at the 08:30 pass as announced. The combo runs L3combo s73/s75 and L2combo s73 (RUNNING since 07:27) have
+  no report branch yet at 43 minutes - start-up.
+- Progress: P01 wave 5 epochs 5-7 (T1_c05/T1_c20 at 7, 37,143 updates; C1_c05 18,034; D1/K1 arms at the 14,383
+  pre-roll point since 07:28-07:35), wave 6 at epoch 0 (85 minutes), waves 2/3 epochs 14-17 (C1L and K2L moved to 17
+  and 15). Loss wave epochs 12-13 (102,335-121,208 updates). Large basic padded U-Net RUNNING, frozen.
+
 ## 2026-10-13 08:00 UTC: 15-minute pass; nothing changed; L3combo s76 PENDING for 28 minutes
 
 - No new inbox entry (40 newest, handled), no new to-do step. 212 jobs listed: 57 RUNNING, 1 PENDING, 56 COMPLETED,
@@ -3891,7 +3903,7 @@ on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The c
 
 ## Jobs
 
-States as of 2026-10-13 07:55 UTC.
+States as of 2026-10-13 08:10 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
