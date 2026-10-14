@@ -54,6 +54,10 @@ def small_cfg(**kw) -> TrainConfig:
         "pinned_body_fraction": 1 / 3,
         "resting_body_fraction": 0.3,
         "beam_fraction": 0.1,
+        # the capped forms: this test's state set and its "fresh network barely moves" checks were built on them
+        # (the defaults are the capless forms since 2026-10-14)
+        "correction_direction": "squash",
+        "translation_mode": "absolute",
         "hidden_dim": 24,
         "edge_hidden_dim": 12,
         "num_heads": 2,

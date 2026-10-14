@@ -151,12 +151,16 @@ class Step:
         translation_step_max: float = 1.0,
         translation_step_factor: float = 2.0,
         translation_cap_factor: float = 4.0,
-        translation_mode: str = "absolute",
+        translation_mode: str | None = None,
         translation_scale_max: float = 2.0,
         translation_cells: str = "contact",
     ):
         if translation not in TRANSLATIONS:
             raise ValueError(f"translation must be one of {TRANSLATIONS}, got {translation!r}")
+        if translation_mode is None:
+            # the network's own mode (GlobalTranslation.mode): the step and the read-out can never disagree by
+            # default; "absolute" for a network without a translation module (the mode is unused then)
+            translation_mode = getattr(getattr(_unwrap(net), "translation", None), "mode", "absolute")
         if translation_mode not in TRANSLATION_MODES:
             raise ValueError(f"translation_mode must be one of {TRANSLATION_MODES}, got {translation_mode!r}")
         if translation_scale_max <= 0.0:

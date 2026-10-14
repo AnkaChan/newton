@@ -25,7 +25,11 @@ from experiments.lido.tests import test_parity as parity_tests
 from experiments.lido.tests.test_step import make, rotate_batch
 from experiments.lido.validation import local_objective
 
-PAIR = {"edge_module": "pair"}
+PAIR = {
+    "edge_module": "pair",
+    "correction_direction": "squash",
+    "translation_mode": "absolute",
+}  # the capped forms these tests describe
 PAIR_SMALL_CFG = TrainConfig(**capture_tests.SMALL, edge_module="pair")
 V4 = "generated/training_v4_20260928/checkpoints/best_validation.pt"
 GEMMS = ("aten::mm", "aten::addmm", "aten::bmm", "aten::baddbmm")

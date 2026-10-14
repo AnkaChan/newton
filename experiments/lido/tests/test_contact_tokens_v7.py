@@ -14,6 +14,7 @@ import torch
 
 from experiments.lido import contact, features, physics
 from experiments.lido.augment import Augmenter
+from experiments.lido.config import TrainConfig
 from experiments.lido.features import EDGE_WIDTH, NODE_WIDTH, SENDER_WIDTH, TOKEN_WIDTH, unpack
 from experiments.lido.grid import Grid, GridCache
 from experiments.lido.network import TOKEN_ENCODER_WEIGHT, Net, adapt_state_dict
@@ -25,6 +26,12 @@ from experiments.lido.tests.test_body_contact import SMALL_CFG, two_boxes
 from experiments.lido.tests.test_contact import DOWN, make_batch, make_scene, proper_rotation
 from experiments.lido.tests.test_scene_runner import MASTER, scene_cfg
 from experiments.lido.tests.test_static_faces import boxes_with_faces, quad, static_rows
+
+# the capped forms these tests describe (the squash formula, the sigmoid step, the zero step-head start); the
+# defaults are the capless forms since 2026-10-14
+CAPPED_CFG = TrainConfig.from_dict(
+    {**SMALL_CFG.to_dict(), "correction_direction": "squash", "translation_mode": "absolute"}
+)
 
 DT = torch.float64
 OLD = contact.TOKEN_DIM_V6  # the 19 channels of v5 / v6
@@ -257,7 +264,7 @@ def random_features(C, O, Q, seed=0):
 
 def perturbed_net(seed=0) -> Net:
     torch.manual_seed(seed)
-    net = Net.from_config(SMALL_CFG)
+    net = Net.from_config(CAPPED_CFG)
     with torch.no_grad():
         for p in net.parameters():
             p.add_(0.1 * torch.randn_like(p))
@@ -291,7 +298,7 @@ class TestAdaptStateDict(unittest.TestCase):
     def test_pads_the_token_encoder_with_zeros(self):
         net_a = perturbed_net()
         old = self.old_state(net_a)
-        net_b = Net.from_config(SMALL_CFG)
+        net_b = Net.from_config(CAPPED_CFG)
         state, missing = adapt_state_dict(old, net_b)
         self.assertEqual(missing, [])
         self.assertEqual(state[TOKEN_ENCODER_WEIGHT].shape, (SMALL_CFG.contact_hidden_dim, 23))
@@ -319,7 +326,7 @@ class TestAdaptStateDict(unittest.TestCase):
         dropped = [*sorted(k for k in old if k.startswith("contact_encoder.ffn.")), "step_head.bias"]
         for k in dropped:
             del old[k]
-        net_b = Net.from_config(SMALL_CFG)
+        net_b = Net.from_config(CAPPED_CFG)
         with torch.no_grad():
             net_b.step_head.bias.fill_(0.25)
         fresh = {k: v.clone() for k, v in net_b.state_dict().items()}
@@ -332,7 +339,7 @@ class TestAdaptStateDict(unittest.TestCase):
         self.assertTrue(torch.equal(net_b.layers[0].qkv.weight, net_a.layers[0].qkv.weight))
 
     def test_more_saved_channels_than_the_model_raises(self):
-        net = Net.from_config(SMALL_CFG)
+        net = Net.from_config(CAPPED_CFG)
         state = {k: v.clone() for k, v in net.state_dict().items()}
         state[TOKEN_ENCODER_WEIGHT] = torch.zeros(SMALL_CFG.contact_hidden_dim, 24)
         with self.assertRaises(ValueError):
@@ -348,7 +355,7 @@ class TestAdaptStateDict(unittest.TestCase):
 
     def test_load_network_adapts(self):
         net_a = perturbed_net()
-        ck = {"network_state": self.old_state(net_a), "config": SMALL_CFG.to_dict()}
+        ck = {"network_state": self.old_state(net_a), "config": CAPPED_CFG.to_dict()}
         net, _ = load_network(ck)
         w = net.contact_encoder.token_encoder[0].weight
         self.assertEqual(w.shape, (SMALL_CFG.contact_hidden_dim, 23))
