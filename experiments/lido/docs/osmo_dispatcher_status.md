@@ -3,6 +3,14 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-14 02:15 UTC: P01 K1L COMPLETED; the cooldown job is training (log checked)
+
+No new inbox entry (51 is the highest). 294 jobs: 37 RUNNING, 68 COMPLETED, 40 FAILED, 147 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING. Pool usage at 01:56: isaac-lab-l40-06 432/440, isaac-lab-l40-07 240/248, isaac-lab-l40s-03 295/308. Follow-ups: tag combo prints the cool20 command (job -2 running, branch not yet there; not resubmitted), tag comboall nothing due.
+- lido-train-K1L-s73-p01-1 (P01 wave 3) COMPLETED: 20/20 epochs (status completed 01:52), final record (best_validation.pt, latest.pt, report.json, epochs.csv, train_tail.log) on osmo/K1L_s73-p01; epochs.csv validation_final_max_penetration_r epoch 20 0.998 (flat at 0.998 from epoch 6). P01 tally: 10 of 14 lattice arms done; running: D1L_self, K2L, K2L_we4, K2L_we16 at epoch 19 (reports 01:45-01:54), wave 5 (D1_c05 14, D1_c20 14, K1_c05 13, C1_c05 12), wave 6 on L40S unchanged (epoch 0, 1 update, 2 h 55 min; the first attempt failed at 3 h 20 min).
+- lido-train-L2combo-s73-cool20-2 (inbox 51): no branch after 71 min, so I fetched its log: env build done 01:44 (an hour after submission), then `starting from osmo/L2combo_s73-combo:epoch_0020.pt`, `resuming from latest.pt`, four Warp devices, training lines from 01:57; healthy, first report expected by 02:10.
+- Fusion rebased20: small U-Nets ep 4 (10,048-10,998 updates), large ep 3 (5,493-6,493), variable-small-3 ep 3; linear-local-4 (44 min) and residual-large-3 (58 min) no branch yet (the 06 env build takes about an hour, see the cooldown job); if still none at the next pass I fetch their logs.
+- Combo reference L2combo s73 ep 22 (212,651 updates); comboall L3combo ep 12, L2combo ep 10, L2combo_nostatic ep 10, L2combo_unitdir ep 8, L2combo_lecoscale ep 5; loss2 seed 73 ep 11-12 of 60.
+
 ## 2026-10-14 02:00 UTC: nothing changed
 
 No new inbox entry (51 is the highest). 294 jobs: 38 RUNNING, 67 COMPLETED, 40 FAILED, 147 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING. Pool usage at 01:40: isaac-lab-l40-06 432/440, isaac-lab-l40-07 244/248, isaac-lab-l40s-03 295/308. Follow-ups: tag combo prints the cool20 command (job -2 running 56 min, no branch yet; not resubmitted), tag comboall nothing due.
@@ -1791,7 +1799,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
   | D1L_T4 | lido-train-D1L_T4-s73-p01-1 | isaac-lab-l40-06 (code c6442d0f6 confirmed, first report 12:57-13:07) |
   | D1L_slide | lido-train-D1L_slide-s73-p01-1 | isaac-lab-l40-07 (code c6442d0f6 confirmed, first report 12:57-13:07) |
   | D1L_self | lido-train-D1L_self-s73-p01-1 | isaac-lab-l40-06 (code c6442d0f6 confirmed, first report 12:57-13:07) |
-| lido-train-K1L-s73-p01-1 | K1L (P01 tet-mesh wave 3, coupled contact / world edges, p01_tet, code 480551fb4) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 25; P01 branch's template; submitted 15:49-15:50 UTC; first report epoch 1 at 16:13-16:22; reports to osmo/K1L_s73-p01 |
+| lido-train-K1L-s73-p01-1 | K1L (P01 tet-mesh wave 3, coupled contact / world edges, p01_tet, code 480551fb4) | 73 | 4 | isaac-lab-l40-07 | COMPLETED | inbox 25; P01 branch's template; submitted 15:49-15:50 UTC; first report epoch 1 at 16:13-16:22; reports to osmo/K1L_s73-p01; COMPLETED 01:52 UTC 10-14, 20/20 epochs, final record on the branch. |
 | lido-train-K2L-s73-p01-1 | K2L (P01 tet-mesh wave 3, coupled contact / world edges, p01_tet, code 480551fb4) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 25; P01 branch's template; submitted 15:49-15:50 UTC; first report epoch 1 at 16:13-16:22; reports to osmo/K2L_s73-p01 |
 | lido-train-K1L_notrunc-s73-p01-1 | K1L_notrunc (P01 tet-mesh wave 3, coupled contact / world edges, p01_tet, code 480551fb4) | 73 | 4 | isaac-lab-l40-07 | COMPLETED | inbox 25; P01 branch's template; submitted 15:49-15:50 UTC; first report epoch 1 at 16:13-16:22; reports to osmo/K1L_notrunc_s73-p01; training finished 23:55 UTC 10-13 (20/20 epochs, status completed on the branch), job still RUNNING at 23:56.; COMPLETED by 00:10 UTC 10-14. |
 | lido-train-K2L_we4-s73-p01-1 | K2L_we4 (P01 tet-mesh wave 3, coupled contact / world edges, p01_tet, code 480551fb4) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 25; P01 branch's template; submitted 15:49-15:50 UTC; first report epoch 1 at 16:13-16:22; reports to osmo/K2L_we4_s73-p01 |
@@ -1922,7 +1930,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 | lido-train-L2combo_lecoscale-s73-comboall-1 | L2combo_lecoscale (combination run, 2 layers, correction_direction body_rms (LeCO form), all-cells translation head, ablation_combo, open-ended, keep_epochs=all, code ea0b8d429 or later) | 73 | 4 | isaac-lab-l40-06 | FAILED | inbox 44; submitted 21:59 UTC 10-13; RUNNING at 22:01; reports to osmo/L2combo_lecoscale_s73-comboall; FAILED 22:59 UTC 10-13 at the second update: DDP 'parameters that were not used in producing loss' (body_rms path); not resubmitted, question for Anka.; fixed at 5a75be993, resubmitted as -2 per inbox 50. |
 | lido-train-L2combo_lecoscale-s73-comboall-2 | L2combo_lecoscale (combination run, 2 layers, correction_direction body_rms (LeCO form), all-cells translation head, ablation_combo, open-ended, keep_epochs=all, code 5a75be993 or later) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 50; submitted 23:47 UTC 10-13; RUNNING at 23:50; reports to osmo/L2combo_lecoscale_s73-comboall; first report 00:56 (ep 3, 4,187 updates); config correction_direction body_rms, translation_cells all; the DDP failure is gone. |
 | lido-train-L2combo-s73-cool20-1 | L2combo s73 cooldown from epoch 20 (tag cool20, init osmo/L2combo_s73-combo epoch_0020.pt, --override cooldown_from_epoch=20, ablation_combo) | 73 | 4 | isaac-lab-l40-06 | FAILED_CANCELED | standing rule inbox 40 (combo_followups.sh, tag combo); submitted 00:14 UTC 10-14; PENDING at 00:15; reports to osmo/L2combo_s73-cool20; RUNNING by 00:25.; cancelled 00:44 UTC 10-14 per inbox 51 (config now all cells; replaced by -2 with translation_cells=contact). |
-| lido-train-L2combo-s73-cool20-2 | L2combo s73 cooldown from epoch 20 (tag cool20, init osmo/L2combo_s73-combo epoch_0020.pt, --override cooldown_from_epoch=20 translation_cells=contact, ablation_combo) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 51 (replaces -1); submitted 00:44 UTC 10-14; RUNNING at 00:48; reports to osmo/L2combo_s73-cool20 |
+| lido-train-L2combo-s73-cool20-2 | L2combo s73 cooldown from epoch 20 (tag cool20, init osmo/L2combo_s73-combo epoch_0020.pt, --override cooldown_from_epoch=20 translation_cells=contact, ablation_combo) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 51 (replaces -1); submitted 00:44 UTC 10-14; RUNNING at 00:48; reports to osmo/L2combo_s73-cool20; log 01:44-01:57: started from epoch_0020.pt, resumed, training. |
 | lido-train-L2combo_lecoscale-s75-comboall-1 | L2combo_lecoscale (combination run, 2 layers, correction_direction body_rms (LeCO form), all-cells translation head, ablation_combo, open-ended, keep_epochs=all, code ea0b8d429 or later) | 75 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 44; queued 22:00 (no quota), submitted 22:15 UTC 10-13 after the inbox 45/46 cancels; PENDING at 22:17; reports to osmo/L2combo_lecoscale_s75-comboall; RUNNING by 22:55.; cancelled 23:17 UTC 10-13 per inbox 47 (one seed per arm). |
   At 12:33 seven are RUNNING, D1L_NK and D1L_T2 (l40-07) PENDING for a node (moved under the 15-minute rule if the
   other pool has 4+ free then); quota after the submits isaac-lab-l40-06 400/440, isaac-lab-l40-07 202/248.
@@ -4539,7 +4547,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-14 01:40 UTC.
+States as of 2026-10-14 01:56 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
