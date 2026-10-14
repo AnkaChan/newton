@@ -3,6 +3,12 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-14 20:30 UTC: nothing changed
+
+No new inbox entry (55 is the highest). 318 jobs: 34 RUNNING, 90 COMPLETED, 44 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING. Pool usage at 20:11: isaac-lab-l40-06 440/440, isaac-lab-l40-07 248/248, isaac-lab-l40s-03 277/308. Follow-up scripts (tags combo and comboall): nothing due.
+P01 wave 6 retries: all three logs still end at `[INFO] root /workspace/lido` (19:43), 27 min into the full clone; the first training update is due around 20:45-21:15.
+Progress: slot-query arms ep 6 (36,702 and 33,752). P01 wave 5: C1_c05 ep 19 (187,182; its 20th and last epoch ends about 20:30). Epoch-40 cooldowns: reference epoch 42 done (443,618 at 19:54), L3combo comboallcool40 epoch 42 in progress (236,066). Fusion rebased20: basic-small ep 8 at the boundary since 19:53 (95,516), attention-small reached the ep-7/8 boundary (95,516 at 20:08), linear-local ep 9 (140,057), basic-large 81,400, variable-large 88,750, residual-small 95,150, variable-small 90,600 (ep 7), attention-large 73,361, residual-large 70,911 (ep 6). Combo reference L2combo s73 ep 41 (443,151); comboall L3combo ep 43, L2combo ep 34, L2combo_nostatic ep 34, L2combo_unitdir ep 31, L2combo_globalnorm ep 27, L2combo_globalnorm_trans ep 28; loss2 seed 73 ep 41-42 of 60.
+
 ## 2026-10-14 20:15 UTC: nothing changed; the three P01 retries are in their git clone
 
 No new inbox entry (55 is the highest, done). 318 jobs: 34 RUNNING (the three P01 retries joined), 90 COMPLETED, 44 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING. Pool usage at 19:56: isaac-lab-l40-06 440/440, isaac-lab-l40-07 248/248, isaac-lab-l40s-03 277/308. Follow-up scripts (tags combo and comboall): nothing due.
@@ -5033,7 +5039,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-14 19:55 UTC.
+States as of 2026-10-14 20:10 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
