@@ -248,5 +248,7 @@
   "num_layers": 3,
   "continue_failed_jobs": true,
   "spare_scene_count": 16,
-  "translation_cells": "contact"
+  "translation_cells": "contact",
+  "correction_direction": "squash",
+  "translation_mode": "absolute"
 }

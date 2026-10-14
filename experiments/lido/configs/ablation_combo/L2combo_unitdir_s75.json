@@ -252,5 +252,6 @@
   "gradient_input": "local",
   "static_scene_fraction": 0.1,
   "translation_cells": "all",
-  "correction_direction": "unit"
+  "correction_direction": "unit",
+  "translation_mode": "absolute"
 }

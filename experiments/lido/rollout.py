@@ -128,6 +128,11 @@ def load_network(
         if saved is not None and "translation_cells" not in saved:
             # a config saved before 2026-10-13: its learned translation read the contact cells only
             saved["translation_cells"] = "contact"
+        if saved is not None:
+            # a config saved before 2026-10-14 22:40 UTC trained with the capped forms, the defaults of its day; the
+            # defaults are the capless forms since (Anka), so the old values are filled in explicitly
+            saved.setdefault("correction_direction", "squash")
+            saved.setdefault("translation_mode", "absolute")
         cfg = TrainConfig.from_dict(saved) if saved is not None else TrainConfig()
     if overrides:
         cfg = TrainConfig.from_dict({**cfg.to_dict(), **overrides})

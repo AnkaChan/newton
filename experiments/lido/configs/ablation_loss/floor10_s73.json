@@ -248,5 +248,7 @@
   "spare_scene_count": 16,
   "gradient_input": "local",
   "loss_floor_scale": 10.0,
-  "translation_cells": "all"
+  "translation_cells": "all",
+  "correction_direction": "squash",
+  "translation_mode": "absolute"
 }

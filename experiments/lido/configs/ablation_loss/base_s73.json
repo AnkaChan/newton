@@ -247,5 +247,7 @@
   "continue_failed_jobs": true,
   "spare_scene_count": 16,
   "gradient_input": "local",
-  "translation_cells": "all"
+  "translation_cells": "all",
+  "correction_direction": "squash",
+  "translation_mode": "absolute"
 }

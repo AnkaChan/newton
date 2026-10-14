@@ -64,8 +64,11 @@ class TrainConfig:
     # body's mean cell embedding, scales it: positive, no cap, no state across the queries; the per-cell step head
     # and the step cap are unused in this form (Anka: a fixed upper bound limits what the physics can do).
     # "cell_norm" (Anka, 2026-10-14, "the local mode should also have a capless version"): the "unit" direction per
-    # cell with a per-cell length exp(step head), positive and unbounded; the per-cell counterpart of "global_norm"
-    correction_direction: str = "squash"
+    # cell with a per-cell length exp(step head), positive and unbounded; the per-cell counterpart of "global_norm".
+    # DEFAULT "cell_norm" since 2026-10-14 22:40 UTC (Anka: make the capless form the default); every config written
+    # before carries its form explicitly ("squash"), and rollout.load_network fills "squash" into a saved checkpoint
+    # config without the key
+    correction_direction: str = "cell_norm"
     # cell_norm: the per-cell length of a fresh network, in cells (the step head's bias starts at its log)
     cell_norm_start: float = 0.005
     # global_norm: the norm of a fresh network, in cells (the head's bias starts at its log; the weights at zero).
@@ -224,8 +227,11 @@ class TrainConfig:
     # to length 1) and the log of the increment's length, t = exp(raw[3]) x raw[:3] / |raw[:3]|, unbounded; the
     # length column's bias starts at log(global_norm_start). The read-out is Linear(W, 3), Linear(W, 1) or
     # Linear(W, 4), so a run that switches mode starts the read-out from its construction state when it loads its
-    # checkpoint (train.py; "scaled" then is the Newton step exactly, the others t = 0)
-    translation_mode: str = "absolute"
+    # checkpoint (train.py; "scaled" then is the Newton step exactly, the others t = 0).
+    # DEFAULT "lognorm" since 2026-10-14 22:40 UTC (Anka: the capless form is the default); every config written
+    # before carries its mode explicitly ("absolute"), and rollout.load_network fills "absolute" into a saved
+    # checkpoint config without the key
+    translation_mode: str = "lognorm"
     # "scaled": s = translation_scale_max x sigmoid(raw); the zero-initialised read-out gives s = this / 2, so the
     # default 2.0 starts (and restarts after a mode switch) at the exact Newton step s = 1
     translation_scale_max: float = 2.0

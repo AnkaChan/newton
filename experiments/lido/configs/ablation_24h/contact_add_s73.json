@@ -245,5 +245,7 @@
   ],
   "schedule_start_epoch": 1,
   "contact_fusion": "add",
-  "translation_cells": "contact"
+  "translation_cells": "contact",
+  "correction_direction": "squash",
+  "translation_mode": "absolute"
 }

@@ -57,6 +57,10 @@ is `osmo_dispatcher_todo.md`. Newest first. Format: date added, who asked, the i
 
 ## Done
 
+- 2026-10-14 22:40: **the capless forms are the defaults** (Anka: "can we make the capless the default", per-cell):
+   `correction_direction` "cell_norm" and `translation_mode` "lognorm"; the 95 older configs carry "squash" and
+   "absolute" explicitly, `rollout.load_network` fills them into old checkpoints, the trainer's resume guard covers
+   both keys.
 - 2026-10-14 22:30: **capless per-cell form** (Anka: "the local mode of cell-update should also have a capless
    version"): `correction_direction` "cell_norm", unit direction per cell and length exp(step head), start
    `cell_norm_start` 0.005 cells; arm `L2combo_cell_norm`.

@@ -251,5 +251,7 @@
   "contact_fusion": "add",
   "gradient_input": "local",
   "static_scene_fraction": 0.1,
-  "translation_cells": "all"
+  "translation_cells": "all",
+  "correction_direction": "squash",
+  "translation_mode": "absolute"
 }

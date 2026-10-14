@@ -151,6 +151,21 @@ class TestLegacyCheckpoints(unittest.TestCase):
         self.assertEqual(cfg.translation_cells, "contact")
         self.assertEqual(TrainConfig().translation_cells, "all")
 
+    def test_saved_config_without_the_form_keys_reads_the_capped_forms(self):
+        """A checkpoint from before 2026-10-14 22:40 UTC has no correction_direction and no translation_mode: it
+        trained with the capped forms, which rollout.load_network fills in; the defaults are the capless ones."""
+        from experiments.lido.rollout import load_network
+
+        net = network("absolute", random_head=False).float()
+        saved = config("absolute", correction_direction="squash").to_dict()
+        saved.pop("correction_direction")
+        saved.pop("translation_mode")
+        ck = {"config": saved, "network_state": net.state_dict()}
+        loaded, cfg = load_network(ck)
+        self.assertEqual((cfg.correction_direction, cfg.translation_mode), ("squash", "absolute"))
+        self.assertEqual(loaded.translation.head.out_features, 3)
+        self.assertEqual((TrainConfig().correction_direction, TrainConfig().translation_mode), ("cell_norm", "lognorm"))
+
 
 class TestAbsoluteUnchanged(unittest.TestCase):
     def test_target_is_centroid_plus_bounded_increment(self):
@@ -406,7 +421,8 @@ class TestLogNorm(unittest.TestCase):
 class TestConfig(unittest.TestCase):
     def test_defaults_and_round_trip(self):
         d = TrainConfig()
-        self.assertEqual((d.translation_mode, d.translation_scale_max), ("absolute", 2.0))
+        # the capless "lognorm" is the default since 2026-10-14 22:40 UTC (Anka); older configs say "absolute"
+        self.assertEqual((d.translation_mode, d.translation_scale_max), ("lognorm", 2.0))
         cfg = TrainConfig(translation_mode="scaled", translation_scale_max=1.5)
         back = TrainConfig.from_dict(json.loads(json.dumps(cfg.to_dict())))
         self.assertEqual(back, cfg)

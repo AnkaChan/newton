@@ -69,3 +69,12 @@ A cooldown copy is the same config with `--override cooldown_from_epoch=N`: it r
 (`train.effective_config`). The cosine schedule stays for fixed-length runs (`lr_schedule` "cosine"); every config
 written before this date carries its schedule keys explicitly, so it behaves as before.
 
+
+## Defaults since 2026-10-14 22:40 UTC: the capless forms
+
+`TrainConfig` defaults to `correction_direction` "cell_norm" (unit direction per cell, length exp of the step head,
+no cap) and `translation_mode` "lognorm" (direction plus log length, no cap). Every config file in this directory
+written before that time carries its own values explicitly ("squash" and "absolute", the capped forms it trained
+with), so its behaviour is unchanged; a new config without the keys gets the capless forms. A saved checkpoint
+config without the keys is read as "squash" / "absolute" (`rollout.load_network`), and the trainer refuses to
+resume a checkpoint under a different form or mode.

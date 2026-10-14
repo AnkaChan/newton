@@ -221,6 +221,16 @@ def train(
                 f"cannot resume translation_cells {saved_cells!r} as {cfg.translation_cells!r}; the learned translation "
                 "was trained on that cell set (set translation_cells in the config to match the checkpoint)"
             )
+        # the correction form and the translation mode are what the weights mean; a checkpoint from before
+        # 2026-10-14 22:40 UTC without the keys trained with the capped forms, the defaults of its day
+        saved_form = (ck.get("config") or {}).get("correction_direction", "squash")
+        if saved_form != cfg.correction_direction:
+            raise ValueError(
+                f"cannot resume correction_direction {saved_form!r} as {cfg.correction_direction!r}; set it in the "
+                "config to match the checkpoint (or --init-from for a new run)"
+            )
+        # (a different translation_mode is a supported, logged switch: reset_readout_on_mode_switch below restarts
+        # the read-out; every config written before the default changed carries its mode explicitly)
         state, _missing = adapt_state_dict(ck["network_state"], net)
         net.load_state_dict(state)
         opt.load_state_dict(ck["optimizer_state"])

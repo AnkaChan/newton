@@ -253,5 +253,7 @@
   "static_scene_fraction": 0.1,
   "translation_cells": "all",
   "contact_pooling": "query_slots",
-  "contact_query_slots": 4
+  "contact_query_slots": 4,
+  "correction_direction": "squash",
+  "translation_mode": "absolute"
 }

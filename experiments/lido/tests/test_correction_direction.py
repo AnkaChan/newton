@@ -24,7 +24,7 @@ class TestCorrectionDirection(unittest.TestCase):
     def test_unit_has_length_one_and_squash_keeps_its_norm(self):
         raw = torch.randn(50, 21) * torch.logspace(-2, 1, 50)[:, None]
         unit = Net.from_config(small(correction_direction="unit"))
-        squash = Net.from_config(small())
+        squash = Net.from_config(small(correction_direction="squash"))
         n_unit = unit.correction(raw).norm(dim=-1)
         n_squash = squash.correction(raw).norm(dim=-1)
         self.assertTrue(bool((n_unit[raw.norm(dim=-1) > 0.1] > 0.999).all()), n_unit)
@@ -38,12 +38,14 @@ class TestCorrectionDirection(unittest.TestCase):
         y = torch.randn(10, 24)
         step = unit.step_cap * torch.sigmoid(unit.step_head(y)).squeeze(-1)
         self.assertTrue(bool((step < 0.01 * unit.step_cap).all()), step)
-        squash = Net.from_config(small())
-        self.assertEqual(float(squash.step_head.bias), 0.0)  # unchanged default
+        squash = Net.from_config(small(correction_direction="squash"))
+        self.assertEqual(float(squash.step_head.bias), 0.0)  # the squash form's zero start, unchanged
 
     def test_config_round_trip_and_default(self):
-        self.assertEqual(TrainConfig().correction_direction, "squash")
-        self.assertEqual(Net.from_config(small()).correction_direction, "squash")
+        # the capless per-cell form is the default since 2026-10-14 22:40 UTC (Anka); older configs say "squash"
+        self.assertEqual(TrainConfig().correction_direction, "cell_norm")
+        self.assertEqual(TrainConfig().translation_mode, "lognorm")
+        self.assertEqual(Net.from_config(small()).correction_direction, "cell_norm")
         again = TrainConfig.from_dict({**small().to_dict(), "correction_direction": "unit"})
         self.assertEqual(Net.from_config(again).correction_direction, "unit")
         with self.assertRaises(ValueError):
