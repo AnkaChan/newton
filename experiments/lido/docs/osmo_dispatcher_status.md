@@ -3,6 +3,12 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-14 06:15 UTC: benchmark -2 past the clone in 24 s (template fix confirmed) and benchmarking; otherwise nothing changed
+
+No new inbox entry (51 is the highest). 296 jobs: 30 RUNNING, 73 COMPLETED, 44 FAILED, 147 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING. Pool usage at 05:56: isaac-lab-l40-06 420/440, isaac-lab-l40-07 244/248, isaac-lab-l40s-03 194/308.
+lido-bench-bench-s73-2 log: `[INFO] installing git ...` 05:45:27, `[INFO] code at 9e8a6b80` 05:46:00 (the single-branch clone took 24 s where the full clone took an hour and died), torch env 05:47:00, `bench job L2combo_s73-e20: set states_20261012, 2 runs x epoch_0020.pt latest.pt, tiers A B --quick, 4 GPUs`, state set 192 states (05:52), 2 checkpoints fetched (epoch_0020.pt of L2combo_s73-combo and latest.pt of L2combo_s73-cool20; the WARN lines for the other two combinations are expected, each run has one of the two files). Benchmark running since 05:53. The tag-combo follow-up still prints the benchmark command until osmo/bench-L2combo_s73-e20 exists; not resubmitted. Tag comboall: nothing due (L3combo at ep 19; its epoch-20 checkpoint and the first comboall cooldown are due within the hour).
+Fusion rebased20: small U-Nets ep 5 (37,680-39,380 updates); linear-local (since 05:08), variable-large (05:02), basic-large (05:35), attention-large (05:45), variable-small (05:27) at the epoch-4/5 boundary pause; residual-large 24,598 (ep 4). P01 wave 5: D1_c05 16, D1_c20 16, K1_c05 15, C1_c05 14. Combo reference L2combo s73 ep 26 (269,027); comboall L3combo ep 19, L2combo ep 15, L2combo_nostatic ep 15, L2combo_unitdir ep 13, L2combo_lecoscale ep 10; loss2 seed 73 ep 17-18 of 60.
+
 ## 2026-10-14 06:00 UTC: benchmark job FAILED at the git clone (third "early EOF" today, after a one-hour clone); template fixed (single-branch clone with retries); resubmit follows
 
 No new inbox entry (51 is the highest). 295 jobs: 29 RUNNING, 73 COMPLETED, 44 FAILED, 147 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING. Pool usage at 05:41: isaac-lab-l40-06 416/440, isaac-lab-l40-07 244/248, isaac-lab-l40s-03 261/308.
@@ -2025,7 +2031,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 | lido-train-L2combo-s73-cool20-1 | L2combo s73 cooldown from epoch 20 (tag cool20, init osmo/L2combo_s73-combo epoch_0020.pt, --override cooldown_from_epoch=20, ablation_combo) | 73 | 4 | isaac-lab-l40-06 | FAILED_CANCELED | standing rule inbox 40 (combo_followups.sh, tag combo); submitted 00:14 UTC 10-14; PENDING at 00:15; reports to osmo/L2combo_s73-cool20; RUNNING by 00:25.; cancelled 00:44 UTC 10-14 per inbox 51 (config now all cells; replaced by -2 with translation_cells=contact). |
 | lido-train-L2combo-s73-cool20-2 | L2combo s73 cooldown from epoch 20 (tag cool20, init osmo/L2combo_s73-combo epoch_0020.pt, --override cooldown_from_epoch=20 translation_cells=contact, ablation_combo) | 73 | 4 | isaac-lab-l40-06 | COMPLETED | inbox 51 (replaces -1); submitted 00:44 UTC 10-14; RUNNING at 00:48; reports to osmo/L2combo_s73-cool20; log 01:44-01:57: started from epoch_0020.pt, resumed, training.; first report 01:59: effective config translation_cells contact, cooldown_from_epoch 20, max_epochs 25, from the epoch-20 checkpoint.; cooldown finished 04:17 UTC 10-14 (epochs 21-25, status completed, latest.pt on the branch), job still RUNNING at 04:27; benchmark job submitted.; COMPLETED by 04:40 UTC 10-14. |
 | lido-bench-bench-s73-1 | bench: L2combo s73 epoch-20 network and its cool20 copy on states_20261012, tiers A B, quick, name L2combo_s73-e20 | 73 | 4 | isaac-lab-l40-06 | FAILED | standing rule inbox 40 (combo_followups.sh, tag combo); submitted 04:27 UTC 10-14; RUNNING at 04:28; result branch osmo/bench-L2combo_s73-e20; FAILED 05:27 UTC 10-14 at the git clone (early EOF after a one-hour full clone); infrastructure; template fixed, resubmitted once as -2. |
-| lido-bench-bench-s73-2 | bench: L2combo s73 epoch-20 network and its cool20 copy on states_20261012, tiers A B, quick, name L2combo_s73-e20 | 73 | 4 | isaac-lab-l40-06 | RUNNING | standing rule inbox 40; infrastructure resubmit of -1 (clone failure) on the fixed template; submitted 05:52 UTC 10-14; result branch osmo/bench-L2combo_s73-e20 |
+| lido-bench-bench-s73-2 | bench: L2combo s73 epoch-20 network and its cool20 copy on states_20261012, tiers A B, quick, name L2combo_s73-e20 | 73 | 4 | isaac-lab-l40-06 | RUNNING | standing rule inbox 40; infrastructure resubmit of -1 (clone failure) on the fixed template; submitted 05:52 UTC 10-14; result branch osmo/bench-L2combo_s73-e20; clone 24 s, env 05:47, 192 states + 2 checkpoints fetched, benchmarking since 05:53. |
 | lido-train-L2combo_lecoscale-s75-comboall-1 | L2combo_lecoscale (combination run, 2 layers, correction_direction body_rms (LeCO form), all-cells translation head, ablation_combo, open-ended, keep_epochs=all, code ea0b8d429 or later) | 75 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 44; queued 22:00 (no quota), submitted 22:15 UTC 10-13 after the inbox 45/46 cancels; PENDING at 22:17; reports to osmo/L2combo_lecoscale_s75-comboall; RUNNING by 22:55.; cancelled 23:17 UTC 10-13 per inbox 47 (one seed per arm). |
   At 12:33 seven are RUNNING, D1L_NK and D1L_T2 (l40-07) PENDING for a node (moved under the 15-minute rule if the
   other pool has 4+ free then); quota after the submits isaac-lab-l40-06 400/440, isaac-lab-l40-07 202/248.
@@ -4642,7 +4648,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-14 05:41 UTC.
+States as of 2026-10-14 05:56 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
