@@ -3,6 +3,12 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-14 11:00 UTC: nothing changed; fusion residual-small 72 min without a report (watching)
+
+No new inbox entry (52 is the highest; the 10:45 question on the cooled L3combo checkpoint stands). 302 jobs: 32 RUNNING, 76 COMPLETED, 44 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING. Pool usage at 10:41: isaac-lab-l40-06 428/440, isaac-lab-l40-07 244/248, isaac-lab-l40s-03 242/308. Follow-up scripts (tags combo and comboall): nothing due.
+Fusion vunet-residual-small (-2, isaac-lab-l40s-03): progress.json at 50,810 updates (the ep-5/6 boundary) since 09:23, last report commit on its branch 09:28, 72 min without a new one; job RUNNING. `osmo workflow logs` returned only the head of the log twice (149 and 279 lines from 00:08-00:09, the service truncates today), so the live tail could not be read; the branch's train_tail.log ends with csr_attention module loads on all four devices (a fresh phase at the boundary, no error). The small U-Nets' earlier boundary pauses were 45-60 min, the large ones' 80-95 min; if no report by the 11:30 pass (about 2 h) I write it up as a hang (no cancel rule applies to a stalled RUNNING job). vunet-variable-small is at the same boundary since 10:07 (last commit 10:10).
+Progress: comboall cooldowns L2combo epoch 22 in progress (212,295), L2combo_nostatic epoch 22 in progress (202,395). Global-norm arms L2combo_globalnorm ep 10 (71,281), L2combo_globalnorm_trans ep 11 (82,677). Other fusion arms: linear-local ep 6 (70,961), basic-small ep 6 (60,161), attention-small ep 6 (54,011), variable-large at the ep-5/6 boundary (50,810 at 10:34), basic-large 48,430, attention-large 46,380, residual-large 41,730 (ep 5). P01 wave 5: D1_c20 ep 19 (179,781 at 10:18, boundary), D1_c05 18 (179,781 at 10:23, boundary), K1_c05 17 (158,005 at 09:59, boundary 40 min), C1_c05 15 (145,454). Combo reference L2combo s73 ep 31 (321,092); comboall L3combo ep 27, L2combo ep 21, L2combo_nostatic ep 21, L2combo_unitdir ep 19; loss2 seed 73 ep 25-27 of 60.
+
 ## 2026-10-14 10:45 UTC: L3combo comboall benchmark COMPLETED but scored only the raw network: the bench refuses the cooled checkpoint (five deleted LeCO config keys); question for the coordinator
 
 No new inbox entry (52 is the highest). 302 jobs: 32 RUNNING, 76 COMPLETED, 44 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING; state change: lido-bench-bench-s73-3 COMPLETED (results pushed 10:21 to osmo/bench-L3combo_s73-comboall-e20, 16 min of scoring, bench code e3aafc0c3). Pool usage at 10:26: isaac-lab-l40-06 428/440, isaac-lab-l40-07 244/248, isaac-lab-l40s-03 229/308. Follow-up scripts: nothing due (the result branch exists, so the script is done with L3combo epoch 20).
@@ -4774,7 +4780,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-14 10:25 UTC.
+States as of 2026-10-14 10:40 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
