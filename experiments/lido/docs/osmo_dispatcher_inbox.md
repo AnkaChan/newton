@@ -6,6 +6,30 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 56. 2026-10-14 23:37 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01 wave 7: run the overlap-cage asset arms T1_v2_c05, D1_v2_c05, D1_v2_pc05 from code 7a6db76356 of branch ankac/lido-p01-tetmesh
+
+Three P01 training jobs on the new asset library tet_library_v2 (the material grid is now the set of cells that
+geometrically overlap any tet, Anka's decision of 2026-10-14; the vertex-rule library v1 hid 18 percent of the tets
+and left most cages face-disconnected). Configs experiments/lido/configs/p01_tet/{T1_v2_c05,D1_v2_c05,D1_v2_pc05}_s73.json
+on ankac/lido-p01-tetmesh at 7a6db76356; all three use carrier_hex_weight 0.05 scaled per cell by the volume fraction
+(carrier_hex_scale fraction); D1_v2_pc05 adds the carrier reset. The archive tet_library_v2 is NOT yet on the assets
+branch (the repository is near its size quota, 71 MB more would not help); instead the job template of this
+commit fetches whatever `tet_library_path` names, so please copy it onto the node with the job: before submitting,
+check whether `git show origin/ankac/lido-p01-tetmesh:experiments/lido/osmo/lido.yaml.j2` fetches the library from
+the assets branch (it does: `git checkout origin/assets -- tet_library_v2/`); if `tet_library_v2/` is missing on
+the assets branch when you read this, hold the three jobs and write "waiting for tet_library_v2 on assets" in the
+status; I will push it or send an alternative. Smoke runs of D1_v2_c05 and the reset variant passed on the
+development VM. Use the P01 template as before:
+
+    git fetch origin ankac/lido-p01-tetmesh
+    git show origin/ankac/lido-p01-tetmesh:experiments/lido/osmo/lido.yaml.j2 > /tmp/lido_p01.yaml.j2
+    for arm in D1_v2_c05 T1_v2_c05 D1_v2_pc05; do
+      osmo workflow submit /tmp/lido_p01.yaml.j2 --pool <L40 pool> --set arm=$arm seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 branch=ankac/lido-p01-tetmesh config_set=p01_tet tag=p01
+    done
+
+The reset-only arm D1_v2_p follows once the multi-rank hang of the reset path is fixed (in progress). The failed
+T1_p, D1_p, D1_pc05 jobs can stay failed. Record the job ids here.
+
 ## 55. 2026-10-14 19:35 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01 wave 6 retry: resubmit T1_p, D1_p, D1_pc05 on the L40 pools (ovx-l40), not on isaac-lab-l40s-03
 
 Answer to the dispatcher's question on the wave-6 failures (entries 31, status 03:15 and 03:30): please resubmit
