@@ -3,6 +3,12 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-14 04:00 UTC: P01 K2L_we4 COMPLETED; K2L_we16 at the end of epoch 20
+
+No new inbox entry (51 is the highest). 294 jobs: 31 RUNNING, 71 COMPLETED, 43 FAILED, 147 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING. Pool usage at 03:41: isaac-lab-l40-06 420/440, isaac-lab-l40-07 248/248, isaac-lab-l40s-03 245/308. Follow-ups: nothing due for either tag.
+lido-train-K2L_we4-s73-p01-1 (P01 wave 3) COMPLETED: 20/20 epochs (status completed 03:30), final record on osmo/K2L_we4_s73-p01; epochs.csv validation_final_max_penetration_r epoch 20 0.998 (lowest 0.960 at epoch 3). P01 tally: 13 of 14 lattice arms done; K2L_we16 at 190,347 updates (epoch 20 complete, final validation and report pending, job RUNNING), wave 5 D1_c05 15, D1_c20 15, K1_c05 14, C1_c05 13.
+Cooldown cool20-2 ep 3 of 5 (225,545 updates). Combo reference L2combo s73 ep 23 (233,698); comboall L3combo ep 15, L2combo ep 12, L2combo_nostatic ep 12, L2combo_unitdir ep 10, L2combo_lecoscale ep 7; loss2 seed 73 ep 14-15 of 60. Fusion rebased20: small U-Nets ep 4 (26,198-26,348 updates), basic/attention/variable-large ep 4, residual-large ep 3, variable-small ep 4, linear-local ep 4.
+
 ## 2026-10-14 03:45 UTC: P01 D1L_self COMPLETED; otherwise nothing changed
 
 No new inbox entry (51 is the highest). 294 jobs: 32 RUNNING, 70 COMPLETED, 43 FAILED, 147 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING. Pool usage at 03:26: isaac-lab-l40-06 424/440, isaac-lab-l40-07 248/248, isaac-lab-l40s-03 262/308. Follow-ups: nothing due for either tag.
@@ -1841,7 +1847,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 | lido-train-K1L-s73-p01-1 | K1L (P01 tet-mesh wave 3, coupled contact / world edges, p01_tet, code 480551fb4) | 73 | 4 | isaac-lab-l40-07 | COMPLETED | inbox 25; P01 branch's template; submitted 15:49-15:50 UTC; first report epoch 1 at 16:13-16:22; reports to osmo/K1L_s73-p01; COMPLETED 01:52 UTC 10-14, 20/20 epochs, final record on the branch. |
 | lido-train-K2L-s73-p01-1 | K2L (P01 tet-mesh wave 3, coupled contact / world edges, p01_tet, code 480551fb4) | 73 | 4 | isaac-lab-l40-06 | COMPLETED | inbox 25; P01 branch's template; submitted 15:49-15:50 UTC; first report epoch 1 at 16:13-16:22; reports to osmo/K2L_s73-p01; training finished 02:02 UTC 10-14 (20/20 epochs, status completed on the branch), job still RUNNING at 02:11.; COMPLETED by 02:25 UTC 10-14. |
 | lido-train-K1L_notrunc-s73-p01-1 | K1L_notrunc (P01 tet-mesh wave 3, coupled contact / world edges, p01_tet, code 480551fb4) | 73 | 4 | isaac-lab-l40-07 | COMPLETED | inbox 25; P01 branch's template; submitted 15:49-15:50 UTC; first report epoch 1 at 16:13-16:22; reports to osmo/K1L_notrunc_s73-p01; training finished 23:55 UTC 10-13 (20/20 epochs, status completed on the branch), job still RUNNING at 23:56.; COMPLETED by 00:10 UTC 10-14. |
-| lido-train-K2L_we4-s73-p01-1 | K2L_we4 (P01 tet-mesh wave 3, coupled contact / world edges, p01_tet, code 480551fb4) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 25; P01 branch's template; submitted 15:49-15:50 UTC; first report epoch 1 at 16:13-16:22; reports to osmo/K2L_we4_s73-p01 |
+| lido-train-K2L_we4-s73-p01-1 | K2L_we4 (P01 tet-mesh wave 3, coupled contact / world edges, p01_tet, code 480551fb4) | 73 | 4 | isaac-lab-l40-06 | COMPLETED | inbox 25; P01 branch's template; submitted 15:49-15:50 UTC; first report epoch 1 at 16:13-16:22; reports to osmo/K2L_we4_s73-p01; COMPLETED 03:30 UTC 10-14, 20/20 epochs, final record on the branch. |
 | lido-train-K2L_we16-s73-p01-1 | K2L_we16 (P01 tet-mesh wave 3, coupled contact / world edges, p01_tet, code 480551fb4) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 25; P01 branch's template; submitted 15:49-15:50 UTC; first report epoch 1 at 16:13-16:22; reports to osmo/K2L_we16_s73-p01 |
 | liro-train-base-s73-liro1-1 | base (LIRO Stage 1, campaign liro1, code aa1e901e0) | 73 | 1 | isaac-lab-l40-07 | COMPLETED | inbox 26; submitted 22:05-22:12 UTC 10-12; reports to osmo/liro/liro1/base_s73; COMPLETED ~01:00 UTC 10-13: 36/36 epochs, final loss 0.280, best epoch 36 (metric 0.034); final report with both checkpoints |
 | liro-train-learned_tr-s73-liro1-1 | learned_tr (LIRO Stage 1, campaign liro1, code aa1e901e0) | 73 | 1 | isaac-lab-l40-07 | COMPLETED | inbox 26; submitted 22:05-22:12 UTC 10-12; reports to osmo/liro/liro1/learned_tr_s73; COMPLETED ~00:50 UTC 10-13: 36/36 epochs, 51,243 updates, final loss 0.324, best epoch 28 (metric 0.106); final report with both checkpoints |
@@ -4586,7 +4592,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-14 03:26 UTC.
+States as of 2026-10-14 03:41 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
