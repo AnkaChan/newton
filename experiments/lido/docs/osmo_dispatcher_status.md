@@ -3,6 +3,11 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-14 08:00 UTC: nothing changed
+
+No new inbox entry (52 is the highest). 299 jobs: 31 RUNNING, 74 COMPLETED, 44 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING (the first `osmo workflow list` of the pass came back with an HTTP 503 from the OSMO gateway; the retry a minute later worked). Pool usage at 07:41: isaac-lab-l40-06 424/440, isaac-lab-l40-07 240/248, isaac-lab-l40s-03 243/308. Follow-up scripts (tags combo and comboall): nothing due.
+Global-norm arms (inbox 52): L2combo_globalnorm ep 5 (17,734 updates), L2combo_globalnorm_trans ep 5 (19,784), training. L3combo cooldown 110,219 updates (epoch 22 in progress; epoch 25 and the benchmark about 75 min away). Fusion rebased20: all ep 5; small U-Nets 43,530-47,030 updates, basic-large 37,830, attention-large 36,630, variable-large 41,530, linear-local 46,430; residual-large still at the boundary 29,629 since 06:55 (45 min; the large U-Nets paused 80-95 min at this boundary; re-check next pass, job RUNNING). P01 wave 5: D1_c20 reports again (ep 17, 160,106 at 07:31), D1_c05 still at 158,005 (06:55, 45 min, its epoch-17 boundary; job RUNNING), K1_c05 16, C1_c05 14. Combo reference L2combo s73 ep 28 (287,294); comboall L3combo ep 22, L2combo ep 17, L2combo_nostatic ep 17, L2combo_unitdir ep 15; loss2 seed 73 ep 20-21 of 60.
+
 ## 2026-10-14 07:45 UTC: nothing changed
 
 No new inbox entry (52 is the highest). 299 jobs: 31 RUNNING, 74 COMPLETED, 44 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING. Pool usage at 07:26: isaac-lab-l40-06 424/440, isaac-lab-l40-07 244/248, isaac-lab-l40s-03 243/308. Follow-up scripts (tags combo and comboall): nothing due.
@@ -4697,7 +4702,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-14 07:26 UTC.
+States as of 2026-10-14 07:41 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
