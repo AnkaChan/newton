@@ -3,6 +3,11 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-14 12:00 UTC: nothing changed
+
+No new inbox entry (53 is the highest). 304 jobs: 33 RUNNING (lido-train-L2combo_unitdir-s73-comboallcool20-1 joined), 77 COMPLETED, 44 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING. Pool usage at 11:41: isaac-lab-l40-06 432/440, isaac-lab-l40-07 244/248, isaac-lab-l40s-03 270/308. The comboall follow-up script re-prints the unitdir cooldown (its job is RUNNING, 13 min old, no report branch yet); skipped. Tag combo: nothing due.
+Comboall cooldowns: L2combo epoch 23 done (231,995 at 11:32; epochs 24-25 and latest.pt about 50 min away), L2combo_nostatic epoch 23 done (223,194 at 11:21), unitdir starting. Global-norm arms L2combo_globalnorm ep 12 (96,536), L2combo_globalnorm_trans ep 12 (109,607). Fusion rebased20: linear-local ep 7 (73,449 at 11:03, boundary), basic-large reached the ep-5/6 boundary (50,810 at 11:40), variable-large at it since 10:45 (55 min), attention-large 49,180, residual-large 45,580 (ep 5); small U-Nets ep 6 (57,361-64,461). P01 wave 5: D1_c05 19 (185,582), D1_c20 19 (188,632), K1_c05 17 (167,256), C1_c05 16 (150,321). Combo reference L2combo s73 ep 32 (335,218); comboall L3combo ep 28, L2combo ep 22, L2combo_nostatic ep 22, L2combo_unitdir ep 20; loss2 seed 73 ep 27-28 of 60.
+
 ## 2026-10-14 11:45 UTC: L3combo epoch-20 benchmark re-run COMPLETED with both checkpoints (the cooled network wins by 0.43 digits); L2combo_unitdir comboall reached epoch 20, its cooldown submitted
 
 No new inbox entry (53 is the highest, done). 303 jobs before the submission: 32 RUNNING, 77 COMPLETED, 44 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; state change: lido-bench-bench-s73-4 COMPLETED (results force-pushed 11:22 to osmo/bench-L3combo_s73-comboall-e20, replacing the single-checkpoint result of -3; 17.5 min of scoring, code 999a501f6). Pool usage at 11:26: isaac-lab-l40-06 428/440, isaac-lab-l40-07 244/248, isaac-lab-l40s-03 265/308.
@@ -2186,7 +2191,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 | lido-train-L2combo_nostatic-s73-comboallcool20-1 | L2combo_nostatic s73 comboall cooldown from epoch 20 (tag comboallcool20, init osmo/L2combo_nostatic_s73-comboall epoch_0020.pt, --override cooldown_from_epoch=20, ablation_combo) | 73 | 4 | isaac-lab-l40-06 | RUNNING | standing rule inbox 40 (comboall follow-up, inbox 41); submitted 09:42 UTC 10-14; reports to osmo/L2combo_nostatic_s73-comboallcool20; RUNNING at 09:43; first report 09:59: effective config cooldown_from_epoch 20, max_epochs 25, translation_cells all, from the epoch-20 checkpoint. |
 | lido-bench-bench-s73-3 | bench: L3combo s73 comboall epoch-20 network and its cool20 copy on states_20261012, tiers A B, quick, name L3combo_s73-comboall-e20 | 73 | 4 | isaac-lab-l40-06 | COMPLETED | standing rule inbox 40 (comboall follow-up); submitted 09:57 UTC 10-14; result branch osmo/bench-L3combo_s73-comboall-e20; RUNNING at 09:58.; COMPLETED 10:21: results on the branch but only the raw epoch-20 network scored (S -0.670, tier B 10/12); the cooled checkpoint fails to load (five deleted LeCO config keys, code ff7d1e182 vs bench e3aafc0c3); question in the 10:45 entry. |
 | lido-bench-bench-s73-4 | bench: L3combo s73 comboall epoch-20 network and its cool20 copy on states_20261012, tiers A B, quick, name L3combo_s73-comboall-e20 (re-run on the fixed loader, 17ae7cda7 or later) | 73 | 4 | isaac-lab-l40-06 | COMPLETED | inbox 53 (replaces the result of -3, which scored only the raw network); submitted 10:57 UTC 10-14; result branch osmo/bench-L3combo_s73-comboall-e20 (force-pushed); RUNNING at 10:58, code at 999a501f6 (after 17ae7cda7).; COMPLETED 11:22: both checkpoints scored, raw S -0.674 / tier B 10 of 12, cooled S -1.106 / 12 of 12, D -0.432 (win 1.00, Holm-significant). |
-| lido-train-L2combo_unitdir-s73-comboallcool20-1 | L2combo_unitdir s73 comboall cooldown from epoch 20 (tag comboallcool20, init osmo/L2combo_unitdir_s73-comboall epoch_0020.pt, --override cooldown_from_epoch=20, ablation_combo) | 73 | 4 | isaac-lab-l40-06 | RUNNING | standing rule inbox 40 (comboall follow-up, inbox 41); submitted 11:27 UTC 10-14; reports to osmo/L2combo_unitdir_s73-comboallcool20. |
+| lido-train-L2combo_unitdir-s73-comboallcool20-1 | L2combo_unitdir s73 comboall cooldown from epoch 20 (tag comboallcool20, init osmo/L2combo_unitdir_s73-comboall epoch_0020.pt, --override cooldown_from_epoch=20, ablation_combo) | 73 | 4 | isaac-lab-l40-06 | RUNNING | standing rule inbox 40 (comboall follow-up, inbox 41); submitted 11:27 UTC 10-14; reports to osmo/L2combo_unitdir_s73-comboallcool20; RUNNING at 11:28. |
 | lido-train-L2combo_lecoscale-s75-comboall-1 | L2combo_lecoscale (combination run, 2 layers, correction_direction body_rms (LeCO form), all-cells translation head, ablation_combo, open-ended, keep_epochs=all, code ea0b8d429 or later) | 75 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 44; queued 22:00 (no quota), submitted 22:15 UTC 10-13 after the inbox 45/46 cancels; PENDING at 22:17; reports to osmo/L2combo_lecoscale_s75-comboall; RUNNING by 22:55.; cancelled 23:17 UTC 10-13 per inbox 47 (one seed per arm). |
   At 12:33 seven are RUNNING, D1L_NK and D1L_T2 (l40-07) PENDING for a node (moved under the 15-minute rule if the
   other pool has 4+ free then); quota after the submits isaac-lab-l40-06 400/440, isaac-lab-l40-07 202/248.
@@ -4803,7 +4808,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-14 11:28 UTC.
+States as of 2026-10-14 11:40 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
