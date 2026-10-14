@@ -98,7 +98,7 @@ def instrumented(step, sw: Stopwatch):
         patch(layer, "forward", f"network: layer {i + 1}")
     patch(net.output_norm, "forward", "network: read-out")
     patch(net.correction_head, "forward", "network: read-out")
-    if getattr(net, "step_head", None) is not None:  # absent in the body_rms form
+    if getattr(net, "step_head", None) is not None:  # absent in the global_norm form
         patch(net.step_head, "forward", "network: read-out")
     patch(step, "centroid_target", "translation module")
     patch(step, "learned_centroid_target", "translation module")

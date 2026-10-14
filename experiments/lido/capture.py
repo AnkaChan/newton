@@ -29,6 +29,7 @@ STATE = (
     "hist_grad",
     "hist_update",
     "hist_valid",
+    "rejected",
     "picard_constant",
     "Y",
     "m_Y",
@@ -70,7 +71,16 @@ PAIR_FIELDS = (
     "attn_pairs",
     "attn_offsets",
 )
-COMMITTED = ("x", "E", "gX", "hist_grad", "hist_update", "hist_valid", "picard_constant")  # what warm-up queries change
+COMMITTED = (
+    "x",
+    "E",
+    "gX",
+    "hist_grad",
+    "hist_update",
+    "hist_valid",
+    "rejected",
+    "picard_constant",
+)  # changed by queries
 
 
 class CapturedQuery:

@@ -252,5 +252,7 @@
   "gradient_input": "local",
   "static_scene_fraction": 0.1,
   "translation_cells": "all",
-  "correction_direction": "body_rms"
+  "correction_direction": "global_norm",
+  "translation_mode": "lognorm",
+  "global_norm_source": "translation"
 }

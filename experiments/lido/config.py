@@ -46,20 +46,19 @@ class TrainConfig:
     # bounded 21-vector whose norm still carries magnitude, times the per-cell step (v1 to v8); "unit" = the 21-vector
     # normalised to length 1 per cell, so the magnitude is the step head's alone (its bias starts at
     # network.UNIT_DIRECTION_STEP_BIAS, so a fresh network barely moves, as the zero-initialised squash form did)
-    # "body_rms" (Anka, 2026-10-13, LeCO's form, `study/LearnedClothOptimizer/core/model.py`): the squashed field is
-    # normalised by its root-mean-square over the body's cells, and ONE log step length per body, carried across the
-    # queries of a physical step, is changed multiplicatively by a pooled head (tanh controller, growth and shrink
-    # rates) and clamped between scale_min_fraction x cap and the cap; the per-cell step head is unused
+    # "global_norm" (Anka, 2026-10-14; it replaced LeCO's clamped log-scale state of 2026-10-13): the raw field is
+    # normalised to root-mean-square 1 over the body's cells, and ONE norm per body, exp of a linear head on the
+    # body's mean cell embedding, scales it: positive, no cap, no state across the queries; the per-cell step head
+    # and the step cap are unused in this form (Anka: a fixed upper bound limits what the physics can do)
     correction_direction: str = "squash"
-    scale_init_fraction: float = (
-        0.25  # body_rms: the log step length starts each physical step at this fraction of the cap
-    )
-    scale_growth_rate: float = (
-        0.25  # body_rms: log-scale change per unit of a positive controller (LeCO scale_rate 0.25)
-    )
-    scale_shrink_rate: float = 0.25  # body_rms: per unit of a negative controller
-    scale_min_fraction: float = 1e-3  # body_rms: the smallest step length as a fraction of the cap (LeCO minimum_scale)
-    direction_rms_eps: float = 1e-2  # body_rms: epsilon of the RMS normalisation (LeCO direction_rms_epsilon)
+    # global_norm: the norm of a fresh network, in cells (the head's bias starts at its log; the weights at zero).
+    # The step cap's ramp of 2026-10-02 started at the same value (step_cap_start x max_step_size)
+    global_norm_start: float = 0.005
+    # global_norm: where the body's log norm comes from. "pooled": a linear head on the body's mean cell embedding
+    # (network.Net.norm_head). "translation" (Anka, 2026-10-14, a second arm): one more column of the translation
+    # module's read-out, which pools the body's cells by attention, sees its kinematics and the other bodies
+    # (needs learned_translation); the per-cell field and the norm then share that body representation
+    global_norm_source: str = "pooled"
     max_step_size: float = 0.05
     step_cap_start: float = 0.1  # the step cap starts at this fraction of max_step_size (Anka, 2026-10-02)
     step_cap_ramp_epochs: int = 8  # ... and reaches max_step_size after this many advancing epochs
@@ -204,8 +203,11 @@ class TrainConfig:
     # the centroid exactly). "scaled": one scalar s per body and c_t = c(x) + s dc with dc the implicit-contact Newton
     # displacement of Step.centroid_target (exact at rest, so a resting body gets no shift whatever the head says;
     # the coupled contact Hessian for body pairs): s in (0, translation_scale_max) is a damped (s < 1) or
-    # over-relaxed (s > 1) Newton step. The read-out is Linear(W, 3) or Linear(W, 1), so a run that switches mode
-    # starts the read-out from zero when it loads its checkpoint (train.py; "scaled" then is the Newton step exactly)
+    # over-relaxed (s > 1) Newton step. "lognorm" (Anka, 2026-10-14, no cap): the read-out is a direction (normalised
+    # to length 1) and the log of the increment's length, t = exp(raw[3]) x raw[:3] / |raw[:3]|, unbounded; the
+    # length column's bias starts at log(global_norm_start). The read-out is Linear(W, 3), Linear(W, 1) or
+    # Linear(W, 4), so a run that switches mode starts the read-out from its construction state when it loads its
+    # checkpoint (train.py; "scaled" then is the Newton step exactly, the others t = 0)
     translation_mode: str = "absolute"
     # "scaled": s = translation_scale_max x sigmoid(raw); the zero-initialised read-out gives s = this / 2, so the
     # default 2.0 starts (and restarts after a mode switch) at the exact Newton step s = 1
@@ -305,6 +307,16 @@ class TrainConfig:
             raise ValueError(f"gradient_input must be 'fusion' or 'local', got {self.gradient_input!r}")
         if self.lr_schedule not in ("constant", "cosine"):
             raise ValueError(f"lr_schedule must be 'constant' or 'cosine', got {self.lr_schedule!r}")
+        if self.global_norm_start <= 0.0:
+            raise ValueError(f"global_norm_start must be > 0 (cells), got {self.global_norm_start}")
+        if self.global_norm_source not in ("pooled", "translation"):
+            raise ValueError(f"global_norm_source must be 'pooled' or 'translation', got {self.global_norm_source!r}")
+        if self.global_norm_source == "translation" and (
+            self.correction_direction != "global_norm" or not self.learned_translation
+        ):
+            raise ValueError(
+                'global_norm_source "translation" needs correction_direction "global_norm" and learned_translation'
+            )
         if self.cooldown_from_epoch < 0 or self.cooldown_epochs < 1:
             raise ValueError("cooldown_from_epoch must be >= 0 and cooldown_epochs >= 1")
 

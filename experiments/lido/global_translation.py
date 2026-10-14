@@ -51,8 +51,11 @@ the dense attention runs over the O M slots, a few thousand at most):
      of the mode (`READOUT_WIDTHS`): in "absolute" mode Linear(W, 3), the raw increment, so a fresh module leaves
      the fusion exactly as it was; in "scaled" mode (Anka, 2026-10-08) Linear(W, 1), the logit of the scalar that
      the integrator turns into the scale s of the exact Newton displacement (`Step.learned_centroid_target`), so a
-     fresh module is the Newton step. `reset_readout` returns the read-out to that zero state (a run that switches
-     mode calls it after it loads its checkpoint).
+     fresh module is the Newton step; in "lognorm" mode (Anka, 2026-10-14, no cap) Linear(W, 4), a direction
+     (columns 0-2, normalised to length 1 by the integrator, 0 at the zero start) and the log of the increment's
+     length (column 3, bias log(`log_norm_start`) at construction), so a fresh module leaves the fusion as it was
+     and, once its direction grows, moves a body by `log_norm_start` cells per query. `reset_readout` returns the
+     read-out to that construction state (a run that switches mode calls it after it loads its checkpoint).
 Bodies without contact cells are compacted away before the slot pooling, so they are keys of no attention and
 their outputs are zero; non-free bodies' outputs are zeroed at the end. With no contact cell at all the module
 returns zeros plus 0 x the parameter sum, as `network.ContactEncoder` does (DDP needs every parameter used).
@@ -75,8 +78,9 @@ KIN_WIDTH = 18  # the kin layout of the module docstring
 BODY_KIN_WIDTH = 9  # the body_kin layout of the module docstring
 NEG = -1e30  # masked attention score (the package's convention, network.py)
 # width of the read-out per translation mode (step 4 of the module docstring): the raw body-frame increment of the
-# "absolute" mode, the scale logit of the "scaled" mode; the keys are the values of config.translation_mode
-READOUT_WIDTHS = {"absolute": 3, "scaled": 1}
+# "absolute" mode, the scale logit of the "scaled" mode, direction plus log length of the "lognorm" mode; the keys
+# are the values of config.translation_mode
+READOUT_WIDTHS = {"absolute": 3, "scaled": 1, "lognorm": 4}
 
 
 def all_cells(pairs: Pairs | None, cell_obj_all: Tensor) -> tuple[Tensor, Tensor, Tensor]:
@@ -162,7 +166,9 @@ class SlotLayer(nn.Module):
 
 class GlobalTranslation(nn.Module):
     """Raw read-out per body from the contact cells' embeddings (section 13): the body-frame translation increment
-    [O, 3] in `mode="absolute"`, the scale logit [O, 1] in `mode="scaled"` (`READOUT_WIDTHS`).
+    [O, 3] in `mode="absolute"`, the scale logit [O, 1] in `mode="scaled"`, the raw direction and log length [O, 4]
+    in `mode="lognorm"` (`READOUT_WIDTHS`); with `norm_column` one more column, the log of the body's correction
+    norm (Anka, 2026-10-14; `Step.query` applies it when the network's `global_norm_source` is "translation").
 
     Inputs of `forward` (one device, the network dtype): `hidden` [Cc, W] the cell transformer's final embeddings
     of the contact cells (the rows `cells` of `contact_cells` taken from the output of the last layer), `kin`
@@ -182,15 +188,25 @@ class GlobalTranslation(nn.Module):
         kin_width: int = KIN_WIDTH,
         body_kin_width: int = BODY_KIN_WIDTH,
         mode: str = "absolute",
+        log_norm_start: float = 0.005,
+        norm_column: bool = False,
     ):
         super().__init__()
         assert width % heads == 0
         if mode not in READOUT_WIDTHS:
             raise ValueError(f"mode must be one of {tuple(READOUT_WIDTHS)}, got {mode!r}")
+        if log_norm_start <= 0.0:
+            raise ValueError(f"log_norm_start must be > 0 (cells), got {log_norm_start}")
         self.width = width
         self.heads = heads
         self.slots_per_body = slots_per_body
         self.mode = mode
+        self.log_norm_start = float(log_norm_start)  # "lognorm": the increment's length at the read-out's zero state
+        # Anka, 2026-10-14 ("make the global step length a part of the translation net"): one more read-out column,
+        # the log of the body's correction norm (network `global_norm_source` "translation"); not zeroed for pinned
+        # bodies, whose cells still deform, and the head's bias for a body without tokens
+        self.norm_column = bool(norm_column)
+        self.readout_width = READOUT_WIDTHS[mode] + int(self.norm_column)
         # 1. tokens
         self.hidden_projection = nn.Linear(width, width)
         self.kin_projection = nn.Linear(kin_width, width)
@@ -210,25 +226,37 @@ class GlobalTranslation(nn.Module):
         self.read_out = nn.Linear(width, width)
         self.read_same_bias = nn.Parameter(torch.zeros(()))
         self.output_norm = nn.LayerNorm(width)
-        self.head = zero_init(nn.Linear(width, READOUT_WIDTHS[mode]))
+        self.head = nn.Linear(width, self.readout_width)
+        self.reset_readout()
 
     def reset_readout(self) -> None:
-        """Set the read-out `head` (the final Linear) back to zero, its state at construction, and leave every other
-        parameter: the module returns exactly zero again until it is trained further. A run that switches
-        `translation_mode` calls this after it loads its checkpoint (train.py), so "scaled" restarts at s = 1, the
-        exact Newton step, and "absolute" at t = 0."""
+        """Set the read-out `head` (the final Linear) back to its state at construction and leave every other
+        parameter: zero weights and bias, so the module returns exactly zero again until it is trained further;
+        in "lognorm" mode the length column's bias is log(`log_norm_start`) (the direction columns are zero, so the
+        increment is still zero). A run that switches `translation_mode` calls this after it loads its checkpoint
+        (train.py), so "scaled" restarts at s = 1, the exact Newton step, and "absolute" and "lognorm" at t = 0."""
         with torch.no_grad():
             zero_init(self.head)
+            if self.mode == "lognorm":
+                self.head.bias[3] = math.log(self.log_norm_start)
+            if self.norm_column:
+                self.head.bias[-1] = math.log(self.log_norm_start)  # the correction norm of a fresh network
 
     def forward(self, hidden: Tensor, kin: Tensor, cell_obj: Tensor, body_kin: Tensor, free: Tensor) -> Tensor:
         O = body_kin.shape[0]
         Cc = hidden.shape[0]
         dtype, dev = hidden.dtype, hidden.device
-        R = self.head.out_features  # 3 or 1 (READOUT_WIDTHS)
+        R = self.head.out_features  # READOUT_WIDTHS[mode], plus one with the norm column
+        Rt = READOUT_WIDTHS[self.mode]  # the translation columns, zero for non-free bodies and bodies without tokens
+        # the row of a body without tokens: zero translation; the head's bias for the norm column (the norm of a
+        # fresh network, learned since)
+        base = torch.zeros(R, dtype=dtype, device=dev)
+        if self.norm_column:
+            base = torch.cat([base[:-1], self.head.bias[-1:].to(dtype)])
         if Cc == 0:
             # no contact in this query: keep every parameter in the graph (DDP requires a gradient for each one)
             unused = sum(p.sum() for p in self.parameters()) * 0.0
-            return torch.zeros(O, R, dtype=dtype, device=dev) + unused
+            return base[None].expand(O, R) + unused
         M, H, W = self.slots_per_body, self.heads, self.width
         # bodies with contact cells, compacted: the only tokens of every attention below
         has_contact = torch.zeros(O, dtype=torch.bool, device=dev)
@@ -258,5 +286,6 @@ class GlobalTranslation(nn.Module):
         msg = dense_attention(read_q.view(A, H, -1), k, v, self.read_same_bias * same_read.to(x.dtype))
         r = read_q + self.read_out(msg.reshape(A, W))
         raw = self.head(self.output_norm(r))  # [A, R]
-        out = torch.zeros(O, R, dtype=dtype, device=dev).index_copy(0, active, raw)
-        return torch.where(free[:, None], out, torch.zeros_like(out))
+        out = base[None].expand(O, R).clone().index_copy(0, active, raw)
+        translation = torch.where(free[:, None], out[:, :Rt], torch.zeros_like(out[:, :Rt]))
+        return torch.cat([translation, out[:, Rt:]], -1) if self.norm_column else translation

@@ -148,9 +148,9 @@ class JobRunner:
         self.step.commit(b, out)
         self.update += 1
         self.k += b.active.long()
-        finite = torch.isfinite(b.E) & (
-            b.E <= self.cfg.blowup_energy_factor * b.material.floor
-        )  # diverged states count as failures
+        # diverged states count as failures: a non-finite query energy (Step.commit rejected it and kept the previous
+        # state, so b.E stays finite; the query's own energy carries the failure) or an energy far above the floor
+        finite = torch.isfinite(out.E_after) & (b.E <= self.cfg.blowup_energy_factor * b.material.floor)
         bad = (~finite) & b.active
         adv = (self.k >= self.K) & b.active & ~bad
         if bool(adv.any()):
@@ -592,8 +592,9 @@ class SceneRunner:
                 for h in range(n):
                     recent.append((h, b.X.clone(), b.V.clone(), b.X_prev.clone(), b.manip_step.clone()))
                     for k in range(self.cfg.pre_roll_queries):
-                        self.step.commit(b, self.step.query(b))
-                        kind = self._guard(b)
+                        out = self.step.query(b)
+                        self.step.commit(b, out)
+                        kind = self._guard(b, out)
                         if kind is not None:
                             # 2026-10-03: the pre-roll is truncated instead of dropping the scene (dropping most of a
                             # rank's scenes left it idle for two thirds of epoch 11), and PRE_ROLL_BACKTRACK steps
@@ -616,12 +617,17 @@ class SceneRunner:
                 net.train()
         return None, 0, n, time.perf_counter() - t0
 
-    def _guard(self, b: Batch) -> str | None:
+    def _guard(self, b: Batch, out=None) -> str | None:
         """The failure kind of the batch's committed query, or None: "non_finite" when a body's energy is not
         finite or exceeds `cfg.blowup_energy_factor` x its loss floor (a diverged state), "penetration" when the
         deepest penetration over the step's frozen pairs exceeds `cfg.reset_penetration_r` sample radii (NaN counts
-        as deep; 0 = off). Up to two host synchronisations."""
-        if not bool((torch.isfinite(b.E) & (b.E <= self.cfg.blowup_energy_factor * b.material.floor)).all()):
+        as deep; 0 = off). `out`, the committed QueryOutput: Step.commit rejects a query whose energy is not finite
+        and keeps the previous (finite) state, so the query's own energy carries that failure (2026-10-14). Up to
+        two host synchronisations."""
+        energy_ok = torch.isfinite(b.E) & (b.E <= self.cfg.blowup_energy_factor * b.material.floor)
+        if out is not None:
+            energy_ok &= torch.isfinite(out.E_after)
+        if not bool(energy_ok.all()):
             return "non_finite"
         if self.cfg.reset_penetration_r > 0.0 and b.pairs is not None and b.pairs.count > 0:
             deepest = float(contact.penetration(b, b.x).max())
@@ -678,7 +684,7 @@ class SceneRunner:
             return
         self.queries += b.O
         self.k += 1
-        kind = self._guard(b)
+        kind = self._guard(b, out)
         if kind is not None:
             j = self.job
             self.failures.append(FailureRecord(j.seed, j.K, j.H, self.k, self.h, kind, self.epoch, self.update))

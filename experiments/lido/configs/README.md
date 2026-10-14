@@ -33,8 +33,13 @@ section "Loss ablation". Submit through the OSMO dispatcher with `LIDO_CONFIG_SE
 ## `ablation_combo/`: the best combination at 2 and 3 layers, open-ended (2026-10-13)
 
 `L2combo`, `L3combo`, the control `L2combo_nostatic` `L2combo_unitdir` (`correction_direction` "unit": the correction normalised
-to length 1 per cell) and `L2combo_lecoscale` (`correction_direction` "body_rms": LeCO's form, the field normalised
-over the body and one adaptive step length per body; seeds 73 and 75 only, Anka's two-seed rule of 2026-10-13): the 60-epoch base config with
+to length 1 per cell) and `L2combo_globalnorm` (Anka, 2026-10-14; `correction_direction` "global_norm": the field
+normalised to RMS 1 over the body and ONE unbounded norm per body, exp of a pooled head; `translation_mode` "lognorm":
+the translation's length is exp of a read-out column, no cap; seed 73 only. It replaced `L2combo_lecoscale`, LeCO's
+clamped log-scale state, stopped at epoch 10 and deleted) and `L2combo_globalnorm_trans` (the same, with
+`global_norm_source` "translation": the body's log norm is one more column of the translation module's read-out
+instead of a head on the mean cell embedding; Anka, 2026-10-14, "make the global step length a part of the
+translation net"): the 60-epoch base config with
 `num_layers` 2 or 3, `context_window` ring1, `contact_fusion` "add", `gradient_input` "local",
 `static_scene_fraction` 0.1 (0 for the control), `translation_cells` "all" (since 2026-10-13 15:50 UTC; the first wave,
 tag `combo`, read the contact cells), and the open-ended schedule: constant learning rate 1.4e-4

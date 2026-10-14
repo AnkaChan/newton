@@ -338,6 +338,32 @@ body's cells (cells keep their relative lengths, the body's field has RMS 1), an
 length per body, reset to 0.25 x cap at each physical step and changed at every query by a pooled tanh controller
 (growth and shrink rates 0.25), clamped between 0.001 x cap and the cap; the per-cell step head is unused. Two
 seeds (73, 75) under Anka's rule of 2026-10-13 (a third only if the two disagree); 4 GPUs, tag `comboall`.
+**Stopped on 2026-10-14 at epoch 10 and deleted** (code and configs): Anka reviewed the rule ("hacky": five
+constants copied from LeCO, a change of at most a factor 1.28 per query, a fixed start of 0.25 x cap at every
+step, so in 8 queries the length can only reach e^-2 to e^2 times the start, 0.0017 to 0.05 cells at the full cap
+of 0.05 cells) and asked for the plain form below.
+
+**Added arm `L2combo_globalnorm` (Anka, 2026-10-14, "output a plain global norm, no cap; a fixed upper bound limits
+what the physics can do"):** `correction_direction` "global_norm": the raw 21-vector field is normalised to RMS 1
+over the body's cells (eps 1e-3 only keeps the zero start defined) and ONE norm per body scales it, n_b = exp(w .
+mean_b(y) + w0), the exp of a linear head on the body's mean cell embedding: positive, no upper bound, predicted
+afresh at every query (no state, no reset, no growth or shrink rates, no clamp); w0 = log(`global_norm_start`),
+0.005 cells, the value the old cap's ramp started at. `translation_mode` "lognorm": the translation read-out emits
+4 numbers per body, a direction (normalised to length 1, 0 at the zero start) and the log of the increment's length,
+t = exp(raw[3]) x direction, no cap (the "absolute" mode's cap was 4 x 0.05 cells). The validity check that
+replaces the caps: `Step.commit` rejects a query whose energy is not finite for an object and keeps that object's
+previous state (`batch.rejected` counts it). Everything else as `L2combo`; seed 73; 4 GPUs; tag `comboall`. Note
+the confound against the other comboall arms: two changes at once (the cell norm and the translation cap), as Anka
+asked ("全部去掉").
+
+**Added arm `L2combo_globalnorm_trans` (Anka, 2026-10-14, "再试一个 global step length 吧, 做成 translation net 的一部分"):**
+the same form with `global_norm_source` "translation": the body's log norm is one more column of the translation
+module's read-out (5 columns in "lognorm" mode: direction, log translation length, log correction norm) instead of
+a linear head on the body's mean cell embedding. The norm then comes from the attention pooling over the body's
+cells, its kinematics and the two global layers over all bodies, and shares that representation with the
+translation. Pinned bodies and bodies without tokens keep a norm (the column is not zeroed; the head's bias for a
+body without tokens). The comparison `L2combo_globalnorm` against `L2combo_globalnorm_trans` is the "separated
+against combined" question of 2026-10-14. Seed 73; 4 GPUs; tag `comboall`.
 
 The combination: `context_window` ring1, `num_layers` 2 or 3, `contact_fusion` "add", the absolute translation
 module reading all cells (`translation_cells` "all"), width 192, 6 heads, edge width 24 (the base sizes), the current loss (the loss ablation decides the loss

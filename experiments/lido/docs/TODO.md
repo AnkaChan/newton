@@ -43,8 +43,29 @@ is `osmo_dispatcher_todo.md`. Newest first. Format: date added, who asked, the i
    `asinh(|f_after| / f_scale)` (needs the force derivative through the network) and a loss over all K queries of a
    step backpropagated through the committed states.
 
+9. **2026-10-14, Anka: delete the step caps.** The "global_norm" form and the "lognorm" translation mode have no
+   cap; the capped forms ("squash", "unit", the "absolute" translation with `translation_cap_factor`) and the step
+   cap's ramp (`max_step_size`, `step_cap_start`, `step_cap_ramp_epochs`, `step_cap_gate_on_validation`,
+   `train.step_cap`, `rollout.checkpoint_step_cap`, the `step_cap` buffer) stay only until the running capped arms
+   (comboall L2combo, L3combo, L2combo_nostatic, L2combo_unitdir; the loss2 wave; the reference run) are benchmarked.
+   Then remove them. Depends on: the benchmark points of those arms.
+10. **2026-10-14: report the rejected queries.** `Step.commit` now rejects a query whose energy is not finite for an
+   object (the object keeps its previous state) and counts it in `batch.rejected`; nothing reads the count yet. Add
+   it to the training report (per epoch) and to the benchmark (per state), where a rejection should show instead of
+   the NaN failure it replaces. Note: the guard applies to every form, so a benchmark rerun of an old checkpoint
+   can differ from its 2026-10-12 score on the rare states that produced a NaN there.
+
 ## Done
 
+- 2026-10-14 06:30: **the "global_norm" form replaced LeCO's** (Anka: "I do not want these hacks, output a plain
+   global norm, no cap, it limits what the physics can do"). `correction_direction` "global_norm": the raw field
+   normalised to RMS 1 over the body, ONE norm per body = exp(linear head on the body's mean embedding), no state,
+   no cap, start `global_norm_start` 0.005 cells; `translation_mode` "lognorm": the translation read-out emits a
+   direction and a log length, no cap; `Step.commit` rejects non-finite queries (item 10). The "body_rms" form, its
+   five constants and the arm `L2combo_lecoscale` were deleted; arm `L2combo_globalnorm` (seed 73) replaces it, and
+   `L2combo_globalnorm_trans` (`global_norm_source` "translation": the norm as a column of the translation module's
+   read-out) is the "separated against combined" arm Anka asked for the same day.
 - 2026-10-13 23:00: **LeCO's output form as an arm** (`correction_direction` "body_rms", arm `L2combo_lecoscale`): RMS-normalise the correction field over the body's free cells and keep one log step length per body across
    the queries of a step, changed multiplicatively by a pooled head with growth and shrink rates and clamped at the
    step cap (LeCO `core/model.py`; per-vertex scales caused "artificial strain" there). About a day of work.
+   Superseded on 2026-10-14 (above).

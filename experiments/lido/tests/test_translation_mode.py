@@ -12,6 +12,7 @@ switch helper of train.py. CPU, float64, two small boxes with body pairs on a pl
 import contextlib
 import io
 import json
+import math
 import types
 import unittest
 
@@ -303,20 +304,103 @@ class TestResetReadout(unittest.TestCase):
     def test_zeroes_the_head_and_keeps_the_rest(self):
         for mode in TRANSLATION_MODES:
             torch.manual_seed(0)
-            m = GlobalTranslation(WIDTH, 2, 2, 1, mode=mode)
+            m = GlobalTranslation(WIDTH, 2, 2, 1, mode=mode, log_norm_start=0.02)
             for p in m.parameters():
                 nn.init.normal_(p)
             before = {k: v.clone() for k, v in m.named_parameters()}
             m.reset_readout()
             for k, v in m.named_parameters():
-                if k.startswith("head."):
+                if k == "head.bias" and mode == "lognorm":
+                    self.assertTrue(torch.equal(v[:3], torch.zeros(3)), k)
+                    self.assertAlmostEqual(float(v[3]), math.log(0.02), places=6)  # the length column's start
+                elif k.startswith("head."):
                     self.assertTrue(torch.equal(v, torch.zeros_like(v)), k)
                 else:
                     self.assertTrue(torch.equal(v, before[k]), k)
             cell_obj = torch.tensor([0, 0, 1])
             out = m(torch.randn(3, WIDTH), torch.randn(3, 18), cell_obj, torch.randn(2, 9), torch.tensor([True, True]))
             self.assertEqual(tuple(out.shape), (2, READOUT_WIDTHS[mode]))
-            self.assertTrue(torch.equal(out, torch.zeros_like(out)))
+            expected = torch.zeros_like(out)
+            if mode == "lognorm":
+                expected[:, 3] = math.log(0.02)
+            self.assertTrue(torch.equal(out, expected))
+
+
+class TestLogNorm(unittest.TestCase):
+    """`translation_mode` "lognorm" (Anka, 2026-10-14): the read-out is a direction and a log length, the increment
+    t = exp(raw[3]) x raw[:3] / |raw[:3]| has no cap, a fresh head gives t = 0, every parameter gets a gradient."""
+
+    def test_fresh_head_gives_the_inertial_target(self):
+        net = network("lognorm", random_head=False)
+        step = learned_step(net, "lognorm", translation_cells="all")
+        b = prepared(step, stacked_scene())
+        c_t, picard = step.learned_centroid_target(b, b.x, hidden_for(b))
+        c_x = physics.centroid(b, b.x)
+        self.assertTrue(torch.equal(c_t, c_x))  # direction 0 at the zero start: no shift, whatever the length column
+        self.assertTrue(c_t.requires_grad)
+        self.assertTrue(torch.equal(b.last_translation, torch.zeros_like(c_x)))
+        _, _, _, picard_ref = head_inputs(b, net, hidden_for(b))
+        self.assertTrue(torch.equal(picard, picard_ref))
+
+    def test_increment_is_exp_of_the_length_column_times_the_unit_direction_without_a_cap(self):
+        net = network("lognorm", random_head=True)
+        with torch.no_grad():
+            net.translation.head.bias[3] = math.log(0.7)  # 0.7 cells: 3.5 times the old cap of 4 x 0.05
+            nn.init.zeros_(net.translation.head.weight[3])  # so the length is exactly 0.7 for every body
+        step = learned_step(net, "lognorm", translation_cells="all")
+        b = prepared(step, stacked_scene())
+        out = hidden_for(b)
+        c_t, _ = step.learned_centroid_target(b, b.x, out)
+        xd = b.x.detach()
+        c_x = physics.centroid(b, xd)
+        cells, cell_body, counts = all_cells(b.pairs, b.cell_obj)
+        F_con = contact.contact_force(b, xd)
+        M = physics.total_mass(b)
+        c_rig = b.c_n + b.cdot_n + b.material.g + F_con / M[:, None]
+        ke_sum, _ = contact.active_stiffness(b, xd)
+        picard = (ke_sum / M).masked_fill(~b.free_objects, 0.0)
+        kin, body_kin = translation_features(b, xd, cells, cell_body, counts, c_x, c_rig, picard, M)
+        raw = net.translation(out.hidden[cells], kin, cell_body, body_kin, b.free_objects)
+        self.assertEqual(tuple(raw.shape), (2, 4))
+        d = raw[:, :3]
+        direction = d / torch.sqrt((d * d).sum(-1, keepdim=True) + 1e-6)
+        t_body = torch.exp(raw[:, 3:4]) * direction
+        t_world = torch.einsum("oab,ob->oa", b.R_ref, t_body)
+        expected = c_x + t_world.masked_fill(~b.free_objects[:, None], 0.0)
+        self.assertTrue(torch.allclose(c_t, expected, rtol=0.0, atol=1e-12))
+        shift = (c_t - c_x).norm(dim=-1)
+        self.assertTrue(bool((shift > 0.69).all()) and bool((shift < 0.7 + 1e-9).all()), shift)  # far above the old cap
+        self.assertTrue(torch.allclose(b.last_translation, (c_t - c_x).detach(), rtol=0.0, atol=1e-12))
+
+    def test_every_translation_parameter_receives_a_gradient(self):
+        net = network("lognorm")
+        step = learned_step(net, "lognorm", translation_cells="all")
+        for scene in (stacked_scene(), stacked_scene(gap=5.0, plane_d=None)):  # with contact; no contact at all
+            b = prepared(step, scene)
+            c_t, _ = step.learned_centroid_target(b, b.x, hidden_for(b))
+            net.zero_grad()
+            c_t.sum().backward()
+            for name, p in net.translation.named_parameters():
+                self.assertIsNotNone(p.grad, name)
+                self.assertTrue(torch.isfinite(p.grad).all(), name)
+            self.assertGreater(float(net.translation.head.weight.grad[3].abs().sum()), 0.0)  # the length column too
+
+    def test_width_and_config(self):
+        self.assertEqual(READOUT_WIDTHS["lognorm"], 4)
+        self.assertIn("lognorm", TRANSLATION_MODES)
+        cfg = config("lognorm", global_norm_start=0.01)
+        net = Net.from_config(cfg)
+        self.assertEqual(net.translation.head.out_features, 4)
+        self.assertAlmostEqual(float(net.translation.head.bias[3]), math.log(0.01), places=6)
+        back = TrainConfig.from_dict(json.loads(json.dumps(cfg.to_dict())))
+        self.assertEqual(back, cfg)
+        with self.assertRaises(ValueError):
+            GlobalTranslation(WIDTH, 2, 2, 1, mode="lognorm", log_norm_start=0.0)
+        net_abs = network("absolute")
+        step = learned_step(net_abs, "lognorm")
+        b = prepared(step, stacked_scene())
+        with self.assertRaises(ValueError):  # a 3-wide read-out cannot serve the lognorm mode
+            step.learned_centroid_target(b, b.x, hidden_for(b))
 
 
 class TestConfig(unittest.TestCase):
@@ -349,10 +433,11 @@ class TestConfig(unittest.TestCase):
         self.assertEqual((step.translation_mode, step.translation_scale_max), ("scaled", 1.5))
 
     def test_readout_width_follows_the_mode(self):
-        self.assertEqual(READOUT_WIDTHS, {"absolute": 3, "scaled": 1})
-        self.assertEqual(TRANSLATION_MODES, ("absolute", "scaled"))
+        self.assertEqual(READOUT_WIDTHS, {"absolute": 3, "scaled": 1, "lognorm": 4})
+        self.assertEqual(TRANSLATION_MODES, ("absolute", "scaled", "lognorm"))
         self.assertEqual(Net.from_config(config("absolute")).translation.head.out_features, 3)
         self.assertEqual(Net.from_config(config("scaled")).translation.head.out_features, 1)
+        self.assertEqual(Net.from_config(config("lognorm")).translation.head.out_features, 4)
 
     def test_invalid_values_raise(self):
         net = network("absolute")

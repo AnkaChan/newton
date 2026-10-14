@@ -24,12 +24,12 @@ v7 (`translation="learned"`, spec section 13): the centroid target of the free b
 `global_translation.GlobalTranslation` (`learned_centroid_target`). In `translation_mode="absolute"` (the v7/v8
 campaigns) the head emits a bounded increment t and c_t = c(x_k) + t; in `"scaled"` (Anka, 2026-10-08) it emits one
 scalar s per body and c_t = c(x_k) + s dc, dc the Newton displacement of `centroid_target`, so a zero read-out (s = 1)
-is the exact Newton step and a resting body (dc = 0) is never moved.
+is the exact Newton step and a resting body (dc = 0) is never moved; in `"lognorm"` (Anka, 2026-10-14) it emits a
+direction and the log of the increment's length, t = exp(raw[3]) x raw[:3] / |raw[:3]|, with no cap.
 """
 
 from __future__ import annotations
 
-import math
 import warnings
 
 import torch
@@ -47,7 +47,8 @@ Tensor = torch.Tensor
 
 
 TRANSLATIONS = ("picard", "implicit_contact", "learned")
-TRANSLATION_MODES = tuple(READOUT_WIDTHS)  # of the learned translation: "absolute" (increment t), "scaled" (scalar s)
+TRANSLATION_MODES = tuple(READOUT_WIDTHS)  # learned translation: "absolute" (t), "scaled" (s), "lognorm" (no cap)
+LOGNORM_DIRECTION_EPS = 1e-3  # "lognorm": direction d / sqrt(|d|^2 + eps^2), 0 at the zero-initialised read-out
 
 
 def _unwrap(net):
@@ -167,6 +168,8 @@ class Step:
             raise ValueError(f"translation_step_max must be >= 0 (0 = unbounded), got {translation_step_max}")
         if translation_step_factor < 0.0:
             raise ValueError(f"translation_step_factor must be >= 0 (0 = fixed bound), got {translation_step_factor}")
+        if getattr(_unwrap(net), "global_norm_source", "pooled") == "translation" and translation != "learned":
+            raise ValueError('a network with global_norm_source "translation" needs translation="learned"')
         self.net = net
         self.gradient_input = getattr(_unwrap(net), "gradient_input", "fusion")
         self.fusion = fusion or Fusion()
@@ -227,21 +230,23 @@ class Step:
         feats = features(batch, x, R, m_c, F_c, g_m, self.node_features, self.edge_features, self.sender)
         out = self.net(feats, batch.edges, batch.edge_offsets, batch.cell_obj)
         net = _unwrap(self.net)
-        log_scale_next = None
-        if getattr(net, "correction_direction", "squash") == "body_rms":
-            # LeCO's form (Anka, 2026-10-13): one step length per body, carried across the queries of a step
-            log_scale_next = net.scale_update(
-                batch.log_scale, out.scale_control, float(net.step_cap), net.scale_dynamics
-            )
-            scale = torch.exp(log_scale_next)[batch.cell_obj]  # [C]
-            dm_world = torch.einsum("cab,cvb->cva", R, scale[:, None, None] * out.corr)
-            step_used = scale.detach()
+        norm_from_translation = getattr(net, "global_norm_source", "pooled") == "translation"
+        if self.translation == "learned" and norm_from_translation:
+            # the read-out's norm column is the body's log norm (Anka, 2026-10-14): run the translation module first;
+            # it reads x and out.hidden only, so the order does not change its result. Fills out.log_norm
+            c_t, picard = self.learned_centroid_target(batch, x, out)
+        if getattr(net, "correction_direction", "squash") == "global_norm":
+            # Anka, 2026-10-14: ONE norm per body, exp of a linear read-out, no cap and no state; the field has RMS 1
+            norm = torch.exp(out.log_norm)[batch.cell_obj]  # [C]
+            dm_world = torch.einsum("cab,cvb->cva", R, norm[:, None, None] * out.corr)
+            step_used = norm.detach()
         else:
             dm_world = torch.einsum("cab,cvb->cva", R, out.step[:, None, None] * out.corr)
             step_used = out.step.detach()
         if self.translation == "learned":
             # always called: DDP needs its parameters used; keeps the shift c_t - c(x) in `batch.last_translation`
-            c_t, picard = self.learned_centroid_target(batch, x, out)
+            if not norm_from_translation:
+                c_t, picard = self.learned_centroid_target(batch, x, out)
         else:
             c_t, picard = self.centroid_target(batch, x) if batch.any_free else (None, None)
         d = self.fusion.fuse(batch, hx.modes_to_gauss(dm_world, batch.hc), centroid_target=c_t)
@@ -259,7 +264,6 @@ class Step:
             inverted=physics.inverted_cells(F_c.detach(), batch),
             step=step_used,
             picard_constant=picard,
-            log_scale_next=log_scale_next,
         )
 
     def learned_centroid_target(self, batch, x: Tensor, out) -> tuple[Tensor, Tensor]:
@@ -276,6 +280,9 @@ class Step:
                       cap = translation_cap_factor x the per-cell step cap, and c_t = c(x_k) + t. A body in free
                       flight keeps the inertial target exactly (the fusion completed c(x_k) to it). The Picard
                       constant is that of `contact.active_stiffness` at x_k.
+          "lognorm":  raw [O,4] in the body frame (Anka, 2026-10-14, no cap); the increment t = R_ref exp(raw[3])
+                      raw[:3] / sqrt(|raw[:3]|^2 + eps^2), length exp(raw[3]) once the direction grows past eps and
+                      0 at the zero-initialised read-out, and c_t = c(x_k) + t. Picard constant as in "absolute".
           "scaled":   raw [O,1]; s = translation_scale_max x sigmoid(raw) in (0, translation_scale_max) scales the
                       Newton displacement dc = c_newton - c(x_k) of `centroid_target` (implicit contact, trust
                       region, coupled body pairs): c_t = c(x_k) + s dc, written as c_newton + (s - 1) dc so that
@@ -311,19 +318,31 @@ class Step:
             kin, body_kin = translation_features(batch, xd, cells, cell_body, counts, c_x, c_rig, picard, M_tot)
             batch.picard_constant.copy_(picard)
         hidden = out.hidden[cells]
-        raw = module(hidden, kin, cell_body, body_kin, batch.free_objects)  # [O,3] body frame, or [O,1] (scaled)
-        if raw.shape[-1] != READOUT_WIDTHS[self.translation_mode]:
+        raw = module(hidden, kin, cell_body, body_kin, batch.free_objects)  # [O, width of the mode (+1)] body frame
+        norm_column = bool(getattr(module, "norm_column", False))
+        width = READOUT_WIDTHS[self.translation_mode] + int(norm_column)
+        if raw.shape[-1] != width:
             raise ValueError(
                 f"the translation head's read-out has width {raw.shape[-1]} but translation_mode "
-                f"{self.translation_mode!r} needs {READOUT_WIDTHS[self.translation_mode]}: build the network with "
-                "the same translation_mode (network.Net.from_config)"
+                f"{self.translation_mode!r} needs {width}: build the network with the same translation_mode and "
+                "global_norm_source (network.Net.from_config)"
             )
+        if norm_column:  # the body's log correction norm (Anka, 2026-10-14; `query` applies it to the field)
+            out.log_norm = raw[:, -1]
+            raw = raw[:, :-1]
         if scaled:
             s = self.translation_scale_max * torch.sigmoid(raw)  # [O,1], in (0, translation_scale_max)
             batch.last_translation = (s * dc).detach().masked_fill(~batch.free_objects[:, None], 0.0)
             return c_newton + (s - 1.0) * dc, picard
-        cap = self.translation_cap_factor * net.step_cap.to(raw.dtype)
-        t_body = raw / torch.sqrt(1.0 + (raw * raw).sum(-1, keepdim=True)) * cap
+        if self.translation_mode == "lognorm":
+            # Anka, 2026-10-14, no cap: direction raw[:, :3] normalised to length 1 (0 at the zero start), length
+            # exp(raw[:, 3]), positive and unbounded
+            d = raw[:, :3]
+            direction = d / torch.sqrt((d * d).sum(-1, keepdim=True) + LOGNORM_DIRECTION_EPS * LOGNORM_DIRECTION_EPS)
+            t_body = torch.exp(raw[:, 3:4]) * direction
+        else:
+            cap = self.translation_cap_factor * net.step_cap.to(raw.dtype)
+            t_body = raw / torch.sqrt(1.0 + (raw * raw).sum(-1, keepdim=True)) * cap
         t_world = torch.einsum("oab,ob->oa", batch.R_ref.to(raw.dtype), t_body)
         shift = t_world.masked_fill(~batch.free_objects[:, None], 0.0)
         c_t = c_x + shift
@@ -395,14 +414,19 @@ class Step:
     # ----------------------------------------------------------------- commit
     @torch.no_grad()
     def commit(self, batch, out: QueryOutput) -> None:
-        batch.x.copy_(out.cand_after.detach())
-        batch.E.copy_(out.E_after.detach())
-        batch.gX.copy_(out.gX_after)
-        batch.hist_grad.copy_(out.g_world)
-        batch.hist_update.copy_(out.dm_world)
+        """Make the query's candidate the batch state. An object whose energy after the query is not finite (NaN or
+        inf: an inverted or exploded candidate) rejects the query: its candidate, energy, gradient and history stay
+        those of the previous query and `batch.rejected` counts it (Anka, 2026-10-14, with the removal of the step
+        caps: the validity check replaces the bound). torch.where, not a branch: no host synchronisation."""
+        keep = ~torch.isfinite(out.E_after)  # [O]
+        rows, cells = keep[batch.corner_obj][:, None], keep[batch.cell_obj][:, None, None]
+        batch.x.copy_(torch.where(rows, batch.x, out.cand_after.detach()))
+        batch.E.copy_(torch.where(keep, batch.E, out.E_after.detach()))
+        batch.gX.copy_(torch.where(rows, batch.gX, out.gX_after))
+        batch.hist_grad.copy_(torch.where(cells, batch.hist_grad, out.g_world))
+        batch.hist_update.copy_(torch.where(cells, batch.hist_update, out.dm_world))
         batch.hist_valid.fill_(True)
-        if out.log_scale_next is not None:
-            batch.log_scale.copy_(out.log_scale_next.detach())
+        batch.rejected += keep
 
     # ---------------------------------------------------------------- prepare
     @torch.no_grad()
@@ -424,10 +448,6 @@ class Step:
         batch.R_ref = reference_rotation(batch.X, batch.ref_corners)
         batch.c_n = physics.centroid(batch, batch.X)  # step constants of the free-body centroid target (7.11)
         batch.cdot_n = physics.centroid(batch, batch.V)
-        net = _unwrap(self.net)
-        if getattr(net, "correction_direction", "squash") == "body_rms":  # the step length starts afresh each step
-            init = math.log(net.scale_dynamics[0] * float(net.step_cap))
-            batch.log_scale = torch.full((batch.O,), init, dtype=batch.X.dtype, device=batch.X.device)
         cand = batch.Y.clone()
         if self.aug is not None and isinstance(gens, torch.Generator):
             self._perturb_batched(batch, sel, cand, gens, perturb)

@@ -102,7 +102,7 @@ class Batch:
     hist_valid: Tensor = None  # [O] bool
     active: Tensor = None  # [O] bool
     picard_constant: Tensor = None  # [O] sum_active ke / M_tot at the last query's candidate (free objects, else 0)
-    log_scale: Tensor = None  # [O] body_rms: log step length of each body, reset by Step.prepare, advanced per query
+    rejected: Tensor = None  # [O] int64: queries Step.commit rejected (non-finite energy), cumulative over the run
     # step-constant
     m_Y: Tensor = None
     m_prev: Tensor = None
@@ -174,6 +174,7 @@ class Batch:
         b.E = z(O)
         b.hist_grad, b.hist_update = z(C, MODE_COUNT, 3), z(C, MODE_COUNT, 3)
         b.hist_valid = z(O, dt=torch.bool)
+        b.rejected = z(O, dt=torch.int64)
         b.active = torch.ones(O, dtype=torch.bool, device=device)
         b.m_Y, b.m_prev = z(C, MODE_COUNT, 3), z(C, MODE_COUNT, 3)
         b.C_prev = z(C, 8, 3, 3)

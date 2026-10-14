@@ -32,12 +32,17 @@ USE_WARP = (
 )
 EDGE_MODULES = ("a02", "pair")
 CONTACT_FUSIONS = ("concat", "add")
-CORRECTION_DIRECTIONS = ("squash", "unit", "body_rms")
+CORRECTION_DIRECTIONS = ("squash", "unit", "global_norm")
 """`Net.correction`: how the head's raw 21-vector becomes the correction (config `correction_direction`)."""
 UNIT_DIRECTION_EPS = 1e-3
 """The "unit" direction is raw / sqrt(|raw|^2 + eps^2): length 1 once |raw| >> eps, 0 at the zero-initialised start."""
 UNIT_DIRECTION_STEP_BIAS = -5.3
 """Initial bias of the step head in the "unit" form: sigmoid(-5.3) = 0.005 of the step cap, a fresh network barely moves."""  # how the pooled collision vector joins the node features (Anka, 2026-10-09)
+GLOBAL_NORM_EPS = 1e-3
+"""The "global_norm" direction field is raw / sqrt(RMS_body(raw)^2 + eps^2): eps only keeps the zero start defined."""
+GLOBAL_NORM_SOURCES = ("pooled", "translation")
+"""Where the body's log norm comes from in the "global_norm" form: a linear head on the mean cell embedding of the
+body (`Net.norm_head`), or one more column of the translation module's read-out (Anka, 2026-10-14, a second arm)."""
 
 
 def zero_init(layer: nn.Linear) -> nn.Linear:
@@ -263,7 +268,7 @@ def segment_mean(values: Tensor, seg: Tensor, count: int) -> Tensor:
 
 def body_rms_normalise(corr: Tensor, cell_obj: Tensor, count: int, eps: float) -> Tensor:
     """`corr` [C, 21] divided by sqrt(mean over the body's cells of |corr_c|^2 + eps^2): the field of a body has
-    root-mean-square 1, cells keep their relative lengths (LeCO's `rms_normalize_graph_direction`)."""
+    root-mean-square 1 (once its RMS >> eps; 0 at the zero start), cells keep their relative lengths."""
     ms = segment_mean((corr * corr).sum(-1), cell_obj, count)  # [O]
     return corr / torch.sqrt(ms + eps * eps)[cell_obj][:, None]
 
@@ -290,7 +295,8 @@ class Net(nn.Module):
         contact_fusion: str = "concat",
         gradient_input: str = "fusion",
         correction_direction: str = "squash",
-        scale_dynamics: tuple = (0.25, 0.25, 0.25, 1e-3, 1e-2),
+        global_norm_start: float = 0.005,
+        global_norm_source: str = "pooled",
     ):
         super().__init__()
         if contact_fusion not in CONTACT_FUSIONS:
@@ -303,8 +309,16 @@ class Net(nn.Module):
                 f"correction_direction must be one of {CORRECTION_DIRECTIONS}, got {correction_direction!r}"
             )
         self.correction_direction = correction_direction
-        # body_rms: (init fraction, growth rate, shrink rate, min fraction, rms eps); read by Step.query
-        self.scale_dynamics = tuple(float(v) for v in scale_dynamics)
+        if global_norm_start <= 0.0:
+            raise ValueError(f"global_norm_start must be > 0 (cells), got {global_norm_start}")
+        self.global_norm_start = float(global_norm_start)  # global_norm: the norm of a fresh network, in cells
+        if global_norm_source not in GLOBAL_NORM_SOURCES:
+            raise ValueError(f"global_norm_source must be one of {GLOBAL_NORM_SOURCES}, got {global_norm_source!r}")
+        if global_norm_source == "translation" and (correction_direction != "global_norm" or not learned_translation):
+            raise ValueError(
+                'global_norm_source "translation" needs correction_direction "global_norm" and learned_translation'
+            )
+        self.global_norm_source = global_norm_source  # read by Step.query: where the body's log norm comes from
         if edge_module not in EDGE_MODULES:
             raise ValueError(f"edge_module must be one of {EDGE_MODULES}, got {edge_module!r}")
         if edge_encoder_layers not in (1, 2):
@@ -354,10 +368,16 @@ class Net(nn.Module):
             # the unit direction has length 1 from the first query, so the fresh network's displacement is the step
             # alone: start the step head at a small fraction of the cap instead of sigmoid(0) = 1/2 of it
             nn.init.constant_(self.step_head.bias, UNIT_DIRECTION_STEP_BIAS)
-        # body_rms: one scale controller per body from the pooled cell embeddings (zero start: no change of the length);
-        # the per-cell step head is not built in this form, so DDP sees a gradient for every parameter on every update
-        self.scale_head = zero_init(nn.Linear(width, 1)) if correction_direction == "body_rms" else None
-        if correction_direction == "body_rms":
+        # global_norm (Anka, 2026-10-14): ONE norm per body, exp of a linear head on the body's mean cell embedding;
+        # zero weights and bias log(global_norm_start), so a fresh network's norm is the start value. No per-cell
+        # step head in this form (DDP needs a gradient for every parameter on every update)
+        # "translation" (Anka, 2026-10-14, a second arm): no head here, the norm is one more column of the
+        # translation module's read-out, which pools the body's cells by attention and sees the other bodies
+        self.norm_head = None
+        if correction_direction == "global_norm":
+            if global_norm_source == "pooled":
+                self.norm_head = zero_init(nn.Linear(width, 1))
+                nn.init.constant_(self.norm_head.bias, math.log(self.global_norm_start))
             self.step_head = None
         # v7 (design spec section 13): the free bodies' translation read out of the contact cells' embeddings by a
         # global transformer over per-body slot tokens (Step.learned_centroid_target); None keeps the Newton step
@@ -366,7 +386,13 @@ class Net(nn.Module):
             from .global_translation import GlobalTranslation  # imports mlp2 / zero_init from here: local import
 
             self.translation = GlobalTranslation(
-                width, heads, translation_slots, translation_layers, mode=translation_mode
+                width,
+                heads,
+                translation_slots,
+                translation_layers,
+                mode=translation_mode,
+                log_norm_start=self.global_norm_start,
+                norm_column=global_norm_source == "translation",
             )
         self._compiled_layers = None
         self._compiled_edge_encoder = None  # one-element list: a bare OptimizedModule would register as a submodule
@@ -399,37 +425,35 @@ class Net(nn.Module):
         for layer in getattr(self, "_compiled_layers", None) or self.layers:
             x, e = layer(x, e, edges, edge_offsets, cond)
         y = self.output_norm(x)
-        corr = self.correction(self.correction_head(y))  # 21-vector, old layout [3,7]
-        scale_control = None
-        if self.step_head is not None:
-            step = self.step_cap * torch.sigmoid(self.step_head(y)).squeeze(-1)
-        else:  # body_rms: the magnitude is the body's step length, applied in Step.query; no per-cell step
-            step = torch.zeros(y.shape[0], dtype=y.dtype, device=y.device)
-        if self.correction_direction == "body_rms":
+        raw = self.correction_head(y)  # 21-vector, old layout [3,7]
+        log_norm = None
+        if self.correction_direction == "global_norm":
+            # Anka, 2026-10-14: the direction field of a body normalised to RMS 1, and ONE norm per body, the exp
+            # of a linear head on the body's mean embedding: positive, no upper bound, no state across the queries
+            # (replaces the LeCO form of 2026-10-13: log step length as a clamped state with growth and shrink rates)
             O = f.cond.shape[0]
-            corr = body_rms_normalise(corr, cell_obj, O, self.scale_dynamics[4])
-            pooled = segment_mean(y, cell_obj, O)  # [O,W]
-            scale_control = torch.tanh(self.scale_head(pooled)).squeeze(-1)
-        return NetOutput(corr=unpack(corr), step=step, hidden=x, scale_control=scale_control)
+            corr = body_rms_normalise(raw, cell_obj, O, GLOBAL_NORM_EPS)
+            if self.norm_head is not None:
+                log_norm = self.norm_head(segment_mean(y, cell_obj, O)).squeeze(-1)  # [O]
+                step = torch.exp(log_norm).detach()[cell_obj]  # the per-cell norm, for the diagnostics (Step.query)
+            else:  # "translation": Step.learned_centroid_target fills log_norm from the read-out's norm column
+                step = torch.zeros(y.shape[0], dtype=y.dtype, device=y.device)
+        else:
+            corr = self.correction(raw)
+            step = self.step_cap * torch.sigmoid(self.step_head(y)).squeeze(-1)
+        return NetOutput(corr=unpack(corr), step=step, hidden=x, log_norm=log_norm)
 
     def correction(self, raw: Tensor) -> Tensor:
         """The correction vector of a cell from the head's raw 21-vector: "squash" raw / sqrt(1 + |raw|^2), bounded
         but with a norm of its own; "unit" raw / sqrt(|raw|^2 + eps^2), length 1 wherever |raw| >> eps, so the
-        magnitude of the displacement is the step head's alone (Anka, 2026-10-13)."""
+        magnitude of the displacement is the step head's alone (Anka, 2026-10-13); "global_norm" the raw vector
+        itself (the field is normalised per body in `_forward`, `body_rms_normalise`)."""
+        if self.correction_direction == "global_norm":
+            return raw
         sq = (raw * raw).sum(-1, keepdim=True)
         if self.correction_direction == "unit":
             return raw / torch.sqrt(sq + UNIT_DIRECTION_EPS * UNIT_DIRECTION_EPS)
         return raw / torch.sqrt(1.0 + sq)
-
-    @staticmethod
-    def scale_update(log_scale: Tensor, control: Tensor, cap: float, dynamics: tuple) -> Tensor:
-        """The body_rms log step length after a query: `log_scale` [O] (detached, the state carried across the queries
-        of a step) plus growth_rate x control for a non-negative controller or shrink_rate x control for a negative
-        one, clamped between log(min_fraction x cap) and log(cap). LeCO's asymmetric log-scale change."""
-        _, growth, shrink, min_fraction, _ = dynamics
-        delta = torch.where(control >= 0.0, growth * control, shrink * control)
-        lo, hi = math.log(min_fraction * cap), math.log(cap)
-        return (log_scale.detach() + delta).clamp(lo, hi)
 
     def compile_layers(
         self, edge_encoder: bool = False, fullgraph: bool = False, dynamic: bool = False, **kwargs
@@ -472,13 +496,8 @@ class Net(nn.Module):
             contact_fusion=str(getattr(cfg, "contact_fusion", "concat")),
             gradient_input=str(getattr(cfg, "gradient_input", "fusion")),
             correction_direction=str(getattr(cfg, "correction_direction", "squash")),
-            scale_dynamics=(
-                float(getattr(cfg, "scale_init_fraction", 0.25)),
-                float(getattr(cfg, "scale_growth_rate", 0.25)),
-                float(getattr(cfg, "scale_shrink_rate", 0.25)),
-                float(getattr(cfg, "scale_min_fraction", 1e-3)),
-                float(getattr(cfg, "direction_rms_eps", 1e-2)),
-            ),
+            global_norm_start=float(getattr(cfg, "global_norm_start", 0.005)),
+            global_norm_source=str(getattr(cfg, "global_norm_source", "pooled")),
         )
 
 
