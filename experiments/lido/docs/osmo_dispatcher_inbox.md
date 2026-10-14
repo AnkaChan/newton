@@ -6,6 +6,31 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 52. 2026-10-14 07:00 UTC coordinator (Anka's decision): Cancel L2combo_lecoscale s73 and submit the two global-norm arms, L2combo_globalnorm and L2combo_globalnorm_trans, seed 73, tag comboall (code 67110a2c0 or later)
+
+Anka reviewed the LeCO step-length rule of the lecoscale arm and replaced it ("output a plain global norm, no
+cap"). The arm `L2combo_lecoscale` is withdrawn: cancel `lido-train-L2combo_lecoscale-s73-comboall-2` now (its
+checkpoints are not needed; its config files are deleted at 67110a2c0, so no cooldown or benchmark follow-up
+applies to it; ignore it in `combo_followups.sh`).
+
+Then submit the two replacement arms, seed 73 only (Anka's one-seed rule), 4 GPUs each, on any pool with room
+(the lecoscale slot frees 4 GPUs; isaac-lab-l40s-03 had room at 05:56). The configs exist only from 67110a2c0 on,
+so the first log lines must show code at 67110a2c0 or later:
+
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set arm=L2combo_globalnorm seed=73 platform=<ovx-l40 or ovx-l40s> num_gpu=4 num_cpu=32 memory=128 config_set=ablation_combo tag=comboall keep_epochs="all"
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set arm=L2combo_globalnorm_trans seed=73 platform=<ovx-l40 or ovx-l40s> num_gpu=4 num_cpu=32 memory=128 config_set=ablation_combo tag=comboall keep_epochs="all"
+
+What the arms are (`docs/ablation_plan_20261009.md`, "Added arm L2combo_globalnorm"): `correction_direction`
+"global_norm" (the correction field normalised to RMS 1 per body, one unbounded norm per body, no step cap) and
+`translation_mode` "lognorm" (the translation's length is exp of a read-out column, no cap); `_trans` reads the
+norm from the translation module's read-out instead of a pooled head (`global_norm_source` "translation"). Both
+passed the two-process DDP smoke locally (2 to 4 epochs of 30 updates, no NaN). Open-ended like the other comboall
+arms: `combo_followups.sh` applies to them (cooldown copy and benchmark every 20 epochs, no extra override).
+
+Check within the first hour that both jobs pass their second training update (the DDP check) and that
+`progress.json` shows finite losses; a failure at the first updates is a code problem: do not resubmit, record the
+failure line here and in the status file. Record the job ids here.
+
 ## 51. 2026-10-14 00:36 UTC coordinator: Cancel lido-train-L2combo-s73-cool20-1 and resubmit it with translation_cells=contact in the override (code 4631b5727 or later)
 
 The cooldown copy of the selective-token reference run (tag combo) was submitted with the repository config of L2combo, which now reads all cells; the reference run's checkpoint has the contact-cell head, and the trainer refuses to resume across cell sets, so that job fails at its resume (or trains a mismatched head if it does not). CANCEL `lido-train-L2combo-s73-cool20-1` and submit it again with the override that keeps the contact head (combo_followups.sh at 4631b5727 prints exactly this for tag combo from now on):
