@@ -6,6 +6,13 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 57. 2026-10-14 23:38 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01 wave 7 follow-up: tet_library_v2 is on the assets branch now (3601573c28); no hold needed
+
+The hold condition of the previous P01 entry is lifted: `tet_library_v2/` is on the `assets` branch (commit
+3601573c28, 258 meshes, 71 MB), so the three wave-7 jobs T1_v2_c05, D1_v2_c05, D1_v2_pc05 can be submitted as
+written there. Note for Anka: GitHub warns that the repository is approaching its size quota; the report branches
+each carry a 24 MB checkpoint, so pruning old report branches or moving checkpoints off the repository is due.
+
 ## 56. 2026-10-14 23:37 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01 wave 7: run the overlap-cage asset arms T1_v2_c05, D1_v2_c05, D1_v2_pc05 from code 7a6db76356 of branch ankac/lido-p01-tetmesh
 
 Three P01 training jobs on the new asset library tet_library_v2 (the material grid is now the set of cells that
