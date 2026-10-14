@@ -57,6 +57,10 @@ is `osmo_dispatcher_todo.md`. Newest first. Format: date added, who asked, the i
 
 ## Done
 
+- 2026-10-14 18:30: **learned seed queries in the contact encoder as two arms** (Anka: the translation module's
+   learned query vectors "is a good idea", try it for contacts, "both 4 and 8"): `contact_pooling` "seed",
+   `contact_seed_queries` k; `network.seed_attention_pool`; arms `L2combo_contactseed4` and `L2combo_contactseed8`.
+   Default "meanmax" unchanged. Follow-ups listed in `ablation_plan_20261009.md`.
 - 2026-10-14 06:30: **the "global_norm" form replaced LeCO's** (Anka: "I do not want these hacks, output a plain
    global norm, no cap, it limits what the physics can do"). `correction_direction` "global_norm": the raw field
    normalised to RMS 1 over the body, ONE norm per body = exp(linear head on the body's mean embedding), no state,

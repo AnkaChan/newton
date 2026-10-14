@@ -121,19 +121,65 @@ def within_range_pairs(offsets: Tensor) -> tuple[Tensor, Tensor]:
     return torch.stack([src, dst]), pair_offsets
 
 
-class ContactEncoder(nn.Module):
-    """tokens [Q,23] sorted by cell with token_offsets [C+1] -> [C,17]: 16 pooled channels (zero-init) + count / M."""
+CONTACT_POOLINGS = ("meanmax", "seed")
+"""How `ContactEncoder` pools a cell's tokens into its contact vector (config `contact_pooling`): "meanmax" the mean
+and the max over the tokens (v1 to v8); "seed" k learned seed queries that attend to the tokens (Anka, 2026-10-14;
+the pooling by multihead attention of the Set Transformer, as the translation module's slot queries do per body)."""
 
-    def __init__(self, width: int = 64, heads: int = 2, tokens_per_cell: int = 24):
+
+def seed_attention_pool(seeds: Tensor, k: Tensor, v: Tensor, seg: Tensor, count: int, mask: Tensor | None = None):
+    """Softmax attention of S learned seed queries, shared by every segment, over the keys of each segment.
+
+    seeds [S, H, D]; k and v [N, H, D]; seg [N] the segment (0..count-1) of every key; mask [N] bool marks the
+    real keys (None: all real) -> [count, S, H, D]. The scores are one einsum (the seeds do not depend on the
+    segment, so no per-key gather of queries), the softmax is a scatter max and a scatter sum per segment, and the
+    values are aggregated one seed at a time (N x H x D at most in memory). A segment without real keys returns
+    the mean of its padded values; the caller zeroes it. The max shift is detached."""
+    S, H, D = seeds.shape
+    N = k.shape[0]
+    score = torch.einsum("shd,nhd->nsh", seeds, k) / math.sqrt(D)  # [N, S, H]
+    if mask is not None:
+        score = score.masked_fill(~mask[:, None, None], -1e30)
+    idx = seg[:, None, None].expand(N, S, H)
+    mx = torch.full((count, S, H), -1e30, dtype=score.dtype, device=score.device)
+    mx = mx.scatter_reduce(0, idx, score.detach(), "amax")
+    w = (score - mx[seg]).exp()  # the maximum of every segment maps to 1, so no denominator is zero
+    den = torch.zeros(count, S, H, dtype=w.dtype, device=w.device).index_add_(0, seg, w)
+    w = w / den[seg]
+    zeros = lambda: torch.zeros(count, H, D, dtype=v.dtype, device=v.device)  # noqa: E731
+    return torch.stack([zeros().index_add_(0, seg, w[:, s, :, None] * v) for s in range(S)], 1)
+
+
+class ContactEncoder(nn.Module):
+    """tokens [Q,23] sorted by cell with token_offsets [C+1] -> [C,17]: 16 pooled channels (zero-init) + count / M.
+    `pooling` "meanmax" or "seed" (`CONTACT_POOLINGS`); `seeds` the number of seed queries of the "seed" form."""
+
+    def __init__(
+        self, width: int = 64, heads: int = 2, tokens_per_cell: int = 24, pooling: str = "meanmax", seeds: int = 4
+    ):
         super().__init__()
+        if pooling not in CONTACT_POOLINGS:
+            raise ValueError(f"pooling must be one of {CONTACT_POOLINGS}, got {pooling!r}")
+        if pooling == "seed" and int(seeds) < 1:
+            raise ValueError(f"seeds must be at least 1, got {seeds}")
         self.heads = heads
+        self.pooling = pooling
         self.token_encoder = mlp2(TOKEN_WIDTH, width, width)
         self.attention_norm = nn.LayerNorm(width)
         self.qkv = nn.Linear(width, 3 * width)
         self.out_projection = nn.Linear(width, width)
         self.ffn_norm = nn.LayerNorm(width)
         self.ffn = mlp2(width, 4 * width, width)
-        self.pool_projection = zero_init(nn.Linear(2 * width, CONTACT_WIDTH - 1))
+        if pooling == "seed":
+            # Anka, 2026-10-14: k learned seed queries per cell (unit variance, the scale of a LayerNorm output)
+            # attend to the cell's mixed tokens; their k outputs replace the mean and the max. The output projection
+            # stays zero-initialised, so a fresh network's contact vector is zero as before
+            self.seed_query = nn.Parameter(torch.randn(int(seeds), width))
+            self.seed_norm = nn.LayerNorm(width)
+            self.seed_kv = nn.Linear(width, 2 * width)
+            self.pool_projection = zero_init(nn.Linear(int(seeds) * width, CONTACT_WIDTH - 1))
+        else:
+            self.pool_projection = zero_init(nn.Linear(2 * width, CONTACT_WIDTH - 1))
         self.scale = float(tokens_per_cell)
 
     def forward(
@@ -166,22 +212,32 @@ class ContactEncoder(nn.Module):
         q, k, v = self.qkv(self.attention_norm(t)).view(Q, 3, self.heads, -1).unbind(1)
         t = t + self.out_projection(csr_attention(q, k, v, pairs, pair_offsets, bias).reshape(Q, -1))
         t = t + self.ffn(self.ffn_norm(t))
+        W = t.shape[1]
         if valid is None:
             count = lengths.to(t.dtype)
-            mean = torch.segment_reduce(t, "mean", lengths=lengths, initial=0.0)
-            mx = torch.segment_reduce(t, "max", lengths=lengths, initial=0.0)
         else:
-            W = t.shape[1]
             vf = valid.to(t.dtype)
             # in-place scatters into fresh zeros: the out-of-place forms clone the zeros first (one copy each)
             count = torch.zeros(C, dtype=t.dtype, device=t.device).index_add_(0, cell, vf)
+        empty = (count == 0)[:, None]
+        if self.pooling == "seed":
+            seg = torch.repeat_interleave(torch.arange(C, device=t.device), lengths) if valid is None else cell
+            kk, vv = self.seed_kv(self.seed_norm(t)).view(Q, 2, self.heads, -1).unbind(1)
+            seeds = self.seed_query.view(-1, self.heads, W // self.heads)
+            read = seed_attention_pool(seeds, kk, vv, seg, C, mask=valid)  # [C, S, H, D]
+            pooled = self.pool_projection(read.reshape(C, -1))
+        elif valid is None:
+            mean = torch.segment_reduce(t, "mean", lengths=lengths, initial=0.0)
+            mx = torch.segment_reduce(t, "max", lengths=lengths, initial=0.0)
+            pooled = self.pool_projection(torch.cat([mean, mx], -1))
+        else:
             mean = torch.zeros(C, W, dtype=t.dtype, device=t.device).index_add_(0, cell, t * vf[:, None])
             mean = mean / count.clamp_min(1.0)[:, None]
             mx = torch.zeros(C, W, dtype=t.dtype, device=t.device).scatter_reduce_(
                 0, cell[:, None].expand(-1, W), torch.where(valid[:, None], t, float("-inf")), "amax"
             )  # include_self: max(0, max over the valid tokens), as segment_reduce with initial 0
-        empty = (count == 0)[:, None]
-        pooled = self.pool_projection(torch.cat([mean, mx], -1)).masked_fill_(empty, 0.0)
+            pooled = self.pool_projection(torch.cat([mean, mx], -1))
+        pooled = pooled.masked_fill(empty, 0.0)
         return torch.cat([pooled, (count / self.scale)[:, None]], -1)
 
 
@@ -297,6 +353,8 @@ class Net(nn.Module):
         correction_direction: str = "squash",
         global_norm_start: float = 0.005,
         global_norm_source: str = "pooled",
+        contact_pooling: str = "meanmax",
+        contact_seed_queries: int = 4,
     ):
         super().__init__()
         if contact_fusion not in CONTACT_FUSIONS:
@@ -332,7 +390,9 @@ class Net(nn.Module):
             "step_cap", torch.tensor(float(max_step), dtype=torch.float64), persistent=False
         )  # exact in double, cast with the module
         self.edge_module = edge_module
-        self.contact_encoder = ContactEncoder(contact_width, 2, tokens_per_cell)
+        self.contact_encoder = ContactEncoder(
+            contact_width, 2, tokens_per_cell, pooling=contact_pooling, seeds=int(contact_seed_queries)
+        )
         # the pooled collision vector enters the cell embedding either appended to the node features ("concat", every
         # run up to v8) or projected to the width and added to the node encoder's output ("add"; Anka, 2026-10-09)
         self.contact_fusion = contact_fusion
@@ -498,6 +558,8 @@ class Net(nn.Module):
             correction_direction=str(getattr(cfg, "correction_direction", "squash")),
             global_norm_start=float(getattr(cfg, "global_norm_start", 0.005)),
             global_norm_source=str(getattr(cfg, "global_norm_source", "pooled")),
+            contact_pooling=str(getattr(cfg, "contact_pooling", "meanmax")),
+            contact_seed_queries=int(getattr(cfg, "contact_seed_queries", 4)),
         )
 
 
