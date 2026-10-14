@@ -92,7 +92,7 @@ class TestNetwork(unittest.TestCase):
         return f, edges, offsets, cell_obj
 
     def test_zero_init_is_a_no_op(self):
-        net = Net()
+        net = Net(correction_direction="squash", translation_mode="absolute")  # the capped form this test describes
         f, edges, offsets, cell_obj = self._features(12, 2, 7)
         out = net(f, edges, offsets, cell_obj)
         self.assertEqual(out.corr.shape, (12, 7, 3))
@@ -110,7 +110,7 @@ class TestNetwork(unittest.TestCase):
         self.assertTrue(all(p.grad is not None for p in net.parameters()))
 
     def test_bounded_correction_and_gradients(self):
-        net = Net()
+        net = Net(correction_direction="squash", translation_mode="absolute")  # the capped form this test describes
         with torch.no_grad():
             for p in net.parameters():
                 p.add_(0.1 * torch.randn_like(p))
