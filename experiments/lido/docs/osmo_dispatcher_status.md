@@ -3,6 +3,11 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-14 02:00 UTC: nothing changed
+
+No new inbox entry (51 is the highest). 294 jobs: 38 RUNNING, 67 COMPLETED, 40 FAILED, 147 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING. Pool usage at 01:40: isaac-lab-l40-06 432/440, isaac-lab-l40-07 244/248, isaac-lab-l40s-03 295/308. Follow-ups: tag combo prints the cool20 command (job -2 running 56 min, no branch yet; not resubmitted), tag comboall nothing due.
+Fusion rebased20: small U-Nets ep 3-4 (8,493-9,098 updates), large ep 3 (3,593-4,493), variable-small-3 ep 2; linear-local-4 (29 min) and residual-large-3 (43 min) no branch yet. P01: five lattice arms at epoch 19 (K2L_we4/K2L_we16 reports still 00:44/00:55), wave 5 epochs 12-14, wave 6 on L40S unchanged (epoch 0, 1 update, 2 h 40 min). Combo reference L2combo s73 ep 21; comboall L3combo ep 12, L2combo ep 10, L2combo_nostatic ep 9, L2combo_unitdir ep 8, L2combo_lecoscale ep 5; loss2 seed 73 ep 11-12 of 60.
+
 ## 2026-10-14 01:45 UTC: nothing changed; vunet-variable-small verified (7 of 9)
 
 No new inbox entry (51 is the highest). 294 jobs: 38 RUNNING, 67 COMPLETED, 40 FAILED, 147 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING. Pool usage at 01:25: isaac-lab-l40-06 432/440, isaac-lab-l40-07 244/248, isaac-lab-l40s-03 287/308. Follow-ups: tag combo prints the cool20 command (job -2 running, no branch yet after 41 min; not resubmitted), tag comboall nothing due.
@@ -4534,7 +4539,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-14 01:25 UTC.
+States as of 2026-10-14 01:40 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
