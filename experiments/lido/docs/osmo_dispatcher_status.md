@@ -3,6 +3,12 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-14 01:45 UTC: nothing changed; vunet-variable-small verified (7 of 9)
+
+No new inbox entry (51 is the highest). 294 jobs: 38 RUNNING, 67 COMPLETED, 40 FAILED, 147 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING. Pool usage at 01:25: isaac-lab-l40-06 432/440, isaac-lab-l40-07 244/248, isaac-lab-l40s-03 287/308. Follow-ups: tag combo prints the cool20 command (job -2 running, no branch yet after 41 min; not resubmitted), tag comboall nothing due.
+Fusion rebased20: vunet-variable-small-3 first report 01:24 (ep 1, 678 updates): git_sha 85b74af15, initialized_from null, world_size 4, parameter_count 2,013,778, config 60/60, all, 0.1: verified (7 of 9; linear-local-4 and residual-large-3, both started 00:57-01:11, owe their first report). Small U-Nets ep 3 (6,943-8,043 updates), large ep 2 (2,338-2,542).
+P01: five lattice arms at epoch 19 (K2L_we4/K2L_we16 last reports 00:44/00:55, final epoch), wave 5 epochs 12-14; wave 6 on L40S unchanged (epoch 0, 1 update, 2 h 25 min). Combo reference L2combo s73 ep 21 (212,195 updates); comboall L3combo ep 12, L2combo ep 9, L2combo_nostatic ep 9, L2combo_unitdir ep 7, L2combo_lecoscale ep 4; loss2 seed 73 ep 10-11 of 60.
+
 ## 2026-10-14 01:30 UTC: lecoscale -2 trains (inbox 50 verified); linear-local moved to isaac-lab-l40-06; residual-large-3 running; all P01 lattice arms at epoch 19
 
 No new inbox entry (51 is the highest). 294 jobs: 38 RUNNING, 67 COMPLETED, 40 FAILED, 147 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING.
@@ -4528,7 +4534,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-14 01:13 UTC.
+States as of 2026-10-14 01:25 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -4679,4 +4685,4 @@ States as of 2026-10-14 01:13 UTC.
 | lido-fusion_joint-vunet-residual-small-s73-fusion-rebased20-20261013-3ea7d411c-2 | vunet-residual-small (fusion_joint, fresh rebased fusion ablation, config_set fusion_rebased20, scratch init, 60 epochs, code 85b74af15 frozen) | 73 | 4 | isaac-lab-l40s-03 | RUNNING | inbox 49 (amends 48); platform ovx-l40s; submitted 23:52 UTC 10-13; RUNNING at 23:55; reports to osmo/fusion-rebased20-20261013-3ea7d411c/vunet-residual-small_s73; first report by 00:25 (ep 1, 728 updates): git_sha 85b74af15, max_epochs 60, schedule_epochs 60, scratch, 4 ranks, 2,021,394 parameters. |
 | lido-fusion_joint-vunet-attention-small-s73-fusion-rebased20-20261013-3ea7d411c-2 | vunet-attention-small (fusion_joint, fresh rebased fusion ablation, config_set fusion_rebased20, scratch init, 60 epochs, code 85b74af15 frozen) | 73 | 4 | isaac-lab-l40s-03 | RUNNING | inbox 49 (amends 48); platform ovx-l40s; submitted 23:52 UTC 10-13; PENDING at 23:55; reports to osmo/fusion-rebased20-20261013-3ea7d411c/vunet-attention-small_s73; RUNNING by 00:10; first report 00:09 (151 updates): git_sha 85b74af15, max_epochs 60, schedule_epochs 60, scratch, 4 ranks, 2,021,650 parameters. |
 | lido-fusion_joint-vunet-variable-small-s73-fusion-rebased20-20261013-3ea7d411c-2 | vunet-variable-small (fusion_joint, fresh rebased fusion ablation, config_set fusion_rebased20, scratch init, 60 epochs, code 85b74af15 frozen) | 73 | 4 | isaac-lab-l40s-03 | FAILED_CANCELED | inbox 49 (amends 48); platform ovx-l40s; submitted 23:52 UTC 10-13; PENDING at 23:55; reports to osmo/fusion-rebased20-20261013-3ea7d411c/vunet-variable-small_s73; PENDING 20 min on L40S (308/308), cancelled 00:12 and moved to isaac-lab-l40-06 as -3. |
-| lido-fusion_joint-vunet-variable-small-s73-fusion-rebased20-20261013-3ea7d411c-3 | vunet-variable-small (fusion_joint, fresh rebased fusion ablation, config_set fusion_rebased20, scratch init, 60 epochs, code 85b74af15 frozen) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 49; moved from L40S (PENDING 20 min); platform ovx-l40; submitted 00:12 UTC 10-14; RUNNING at 00:15; reports to osmo/fusion-rebased20-20261013-3ea7d411c/vunet-variable-small_s73 |
+| lido-fusion_joint-vunet-variable-small-s73-fusion-rebased20-20261013-3ea7d411c-3 | vunet-variable-small (fusion_joint, fresh rebased fusion ablation, config_set fusion_rebased20, scratch init, 60 epochs, code 85b74af15 frozen) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 49; moved from L40S (PENDING 20 min); platform ovx-l40; submitted 00:12 UTC 10-14; RUNNING at 00:15; reports to osmo/fusion-rebased20-20261013-3ea7d411c/vunet-variable-small_s73; first report 01:24 (ep 1, 678 updates): git_sha 85b74af15, max_epochs 60, schedule_epochs 60, scratch, 4 ranks, 2,013,778 parameters. |
