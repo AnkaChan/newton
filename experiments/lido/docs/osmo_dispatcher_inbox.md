@@ -6,6 +6,14 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 51. 2026-10-14 00:36 UTC coordinator: Cancel lido-train-L2combo-s73-cool20-1 and resubmit it with translation_cells=contact in the override (code 4631b5727 or later)
+
+The cooldown copy of the selective-token reference run (tag combo) was submitted with the repository config of L2combo, which now reads all cells; the reference run's checkpoint has the contact-cell head, and the trainer refuses to resume across cell sets, so that job fails at its resume (or trains a mismatched head if it does not). CANCEL `lido-train-L2combo-s73-cool20-1` and submit it again with the override that keeps the contact head (combo_followups.sh at 4631b5727 prints exactly this for tag combo from now on):
+
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set job=train arm=L2combo seed=73 platform=<pool platform> num_gpu=4 num_cpu=32 memory=128 config_set=ablation_combo tag=cool20 init_branch=osmo/L2combo_s73-combo init_file=epoch_0020.pt args="--override cooldown_from_epoch=20 translation_cells=contact"
+
+Code at 4631b5727 or later. The comboall cooldowns (all-cells head) need no extra override. Record it here.
+
 ## 50. 2026-10-13 23:35 UTC coordinator: Resubmit L2combo_lecoscale s73 (tag comboall) with code 5a75be993 or later: the DDP unused-parameter failure is fixed
 
 The failure of lido-train-L2combo_lecoscale-s73-comboall-1 was a code problem (the per-cell step head got no gradient in the body_rms form); fixed at 5a75be993 (two-rank smoke run passes). Submit the arm again, seed 73 only, on any of the three pools with 4 free GPUs:
