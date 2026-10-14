@@ -3,6 +3,11 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-14 18:00 UTC: nothing changed
+
+No new inbox entry (53 is the highest). 309 jobs: 29 RUNNING, 86 COMPLETED, 44 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING. Pool usage at 17:41: isaac-lab-l40-06 428/440, isaac-lab-l40-07 248/248, isaac-lab-l40s-03 253/308. Follow-up scripts (tags combo and comboall): nothing due.
+Progress: global-norm cooldowns globalnorm epoch 23 in progress (212,651 at 17:20), globalnorm_trans epoch 23 done (223,194 at 17:22; its latest.pt and benchmark around 18:15-18:30, globalnorm's about 30 min later). P01 wave 5: C1_c05 ep 18 (176,570). Fusion rebased20: variable-small resumed (73,600, ep 7, after 85 min at the boundary), linear-local ep 9 at the boundary since 17:07 (117,156), variable-large ep 7 at the boundary since 17:18 (73,449), basic-large reached the ep-6/7 boundary (73,449 at 17:39), basic-small 87,900, residual-small 86,900, attention-small 83,900 (ep 7), attention-large 67,411, residual-large 64,661 (ep 6). Combo reference L2combo s73 ep 39 (403,918 at 17:26, boundary); comboall L3combo ep 38, L2combo ep 30, L2combo_nostatic ep 30, L2combo_unitdir ep 28, L2combo_globalnorm ep 23, L2combo_globalnorm_trans ep 24; loss2 seed 73 ep 37-38 of 60.
+
 ## 2026-10-14 17:45 UTC: nothing changed
 
 No new inbox entry (53 is the highest). 309 jobs: 29 RUNNING, 86 COMPLETED, 44 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING. Pool usage at 17:26: isaac-lab-l40-06 428/440, isaac-lab-l40-07 248/248, isaac-lab-l40s-03 247/308. Follow-up scripts (tags combo and comboall): nothing due.
@@ -4948,7 +4953,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-14 17:25 UTC.
+States as of 2026-10-14 17:40 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
