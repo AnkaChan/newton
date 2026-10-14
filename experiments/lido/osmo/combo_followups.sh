@@ -16,7 +16,7 @@ for br in $(echo "$refs" | grep -E "^osmo/[A-Za-z0-9_]+_s[0-9]+-${TAG}$"); do
   run=${br#osmo/}; arm=${run%%_s*}; rest=${run#*_s}; seed=${rest%%-*}
   files=$(git ls-remote "$REPO" "refs/heads/$br" >/dev/null && git fetch -q "$REPO" "+refs/heads/$br:refs/remotes/combo/$run" && git ls-tree --name-only "refs/remotes/combo/$run" "experiments/lido/docs/osmo_runs/$run/" | grep -oE 'epoch_[0-9]+\.pt$' || true)
   for f in $files; do
-    n=$((10#${f#epoch_} + 0)); n=${n%.pt}; n=$((10#$(echo "$f" | grep -oE '[0-9]+')))
+    n=$((10#$(echo "$f" | grep -oE '[0-9]+')))  # epoch_0020.pt -> 20 (the digits only; "10#0020.pt" is not a number)
     cool="osmo/${arm}_s${seed}-cool${n}"; bench="osmo/bench-${arm}_s${seed}-e${n}"
     if ! echo "$refs" | grep -qx "$cool"; then
       echo "osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool $POOL --set job=train arm=$arm seed=$seed platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 config_set=ablation_combo tag=cool${n} init_branch=$br init_file=$f args=\"--override cooldown_from_epoch=$n\""
