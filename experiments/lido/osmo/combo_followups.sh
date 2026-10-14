@@ -16,19 +16,28 @@ STATES=${LIDO_BENCH_STATES:-states_20261012}; TAG=${LIDO_COMBO_TAG:-combo}
 # in the repository has since moved to "all", so its cooldown copies get the head back by override (the trainer refuses
 # to resume across cell sets otherwise)
 EXTRA=""; [ "$TAG" = "combo" ] && EXTRA=" translation_cells=contact"
+# The follow-up names. The tag-combo reference keeps the plain names (osmo/<arm>_s<seed>-cool<N>, osmo/bench-<arm>_s<seed>-e<N>);
+# every other tag carries the tag (osmo/<arm>_s<seed>-<TAG>cool<N>, osmo/bench-<arm>_s<seed>-<TAG>-e<N>), because an arm that
+# trained under two tags (L2combo under combo and comboall) would otherwise share one cooldown branch and the script would take
+# the reference's follow-ups for the comboall run's (dispatcher, 2026-10-14). One exception: the L3combo comboall epoch-20
+# cooldown was submitted with the plain tag before this rule (lido-train-L3combo-s73-cool20-1, branch osmo/L3combo_s73-cool20).
+cool_run() {  # arm seed N -> the cooldown run name; its branch is osmo/<name> and its template tag is the part after "<arm>_s<seed>-"
+  if [ "$TAG" = combo ] || { [ "$TAG" = comboall ] && [ "${1}_s${2}" = L3combo_s73 ] && [ "$3" = 20 ]; }; then echo "${1}_s${2}-cool${3}"; else echo "${1}_s${2}-${TAG}cool${3}"; fi; }
+bench_name() { if [ "$TAG" = combo ]; then echo "${1}_s${2}-e${3}"; else echo "${1}_s${2}-${TAG}-e${3}"; fi; }
 refs=$(git ls-remote --heads "$REPO" 'osmo/*' | awk '{print $2}' | sed 's|refs/heads/||')
 for br in $(echo "$refs" | grep -E "^osmo/[A-Za-z0-9_]+_s[0-9]+-${TAG}$"); do
   run=${br#osmo/}; arm=${run%%_s*}; rest=${run#*_s}; seed=${rest%%-*}
   files=$(git ls-remote "$REPO" "refs/heads/$br" >/dev/null && git fetch -q "$REPO" "+refs/heads/$br:refs/remotes/combo/$run" && git ls-tree --name-only "refs/remotes/combo/$run" "experiments/lido/docs/osmo_runs/$run/" | grep -oE 'epoch_[0-9]+\.pt$' || true)
   for f in $files; do
     n=$((10#$(echo "$f" | grep -oE '[0-9]+')))  # epoch_0020.pt -> 20 (the digits only; "10#0020.pt" is not a number)
-    cool="osmo/${arm}_s${seed}-cool${n}"; bench="osmo/bench-${arm}_s${seed}-e${n}"
+    coolrun=$(cool_run "$arm" "$seed" "$n"); cooltag=${coolrun#"${arm}_s${seed}-"}; cool="osmo/$coolrun"
+    benchname=$(bench_name "$arm" "$seed" "$n"); bench="osmo/bench-$benchname"
     if ! echo "$refs" | grep -qx "$cool"; then
-      echo "osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool $POOL --set job=train arm=$arm seed=$seed platform=$PLATFORM num_gpu=4 num_cpu=32 memory=128 config_set=ablation_combo tag=cool${n} init_branch=$br init_file=$f args=\"--override cooldown_from_epoch=$n$EXTRA\""
+      echo "osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool $POOL --set job=train arm=$arm seed=$seed platform=$PLATFORM num_gpu=4 num_cpu=32 memory=128 config_set=ablation_combo tag=$cooltag init_branch=$br init_file=$f args=\"--override cooldown_from_epoch=$n$EXTRA\""
     elif ! echo "$refs" | grep -qx "$bench"; then
-      git fetch -q "$REPO" "+refs/heads/$cool:refs/remotes/combo/${arm}_s${seed}-cool${n}"
-      if git cat-file -e "refs/remotes/combo/${arm}_s${seed}-cool${n}:experiments/lido/docs/osmo_runs/${arm}_s${seed}-cool${n}/latest.pt" 2>/dev/null; then
-        echo "osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool $POOL --set job=bench arm=bench seed=$seed platform=$PLATFORM num_gpu=4 num_cpu=32 memory=128 args=\"--set $STATES --runs $run ${arm}_s${seed}-cool${n} --files $f latest.pt --tiers A B --quick --name ${arm}_s${seed}-e${n}\""
+      git fetch -q "$REPO" "+refs/heads/$cool:refs/remotes/combo/$coolrun"
+      if git cat-file -e "refs/remotes/combo/$coolrun:experiments/lido/docs/osmo_runs/$coolrun/latest.pt" 2>/dev/null; then
+        echo "osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool $POOL --set job=bench arm=bench seed=$seed platform=$PLATFORM num_gpu=4 num_cpu=32 memory=128 args=\"--set $STATES --runs $run $coolrun --files $f latest.pt --tiers A B --quick --name $benchname\""
       fi
     fi
   done

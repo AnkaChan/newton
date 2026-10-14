@@ -3,6 +3,14 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-14 09:45 UTC: L2combo comboall reached epoch 20; the branch-naming fix applied to combo_followups.sh and its cooldown submitted with the tagged name; otherwise nothing changed
+
+No new inbox entry (52 is the highest). 299 jobs before the submission: 31 RUNNING, 74 COMPLETED, 44 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING. Pool usage at 09:26: isaac-lab-l40-06 424/440, isaac-lab-l40-07 248/248, isaac-lab-l40s-03 225/308.
+- The collision from the 06:45 entry became live: comboall L2combo s73 reached epoch 20 (190,347 updates at 09:17) and its branch holds epoch_0020.pt, and the unchanged script printed nothing for it because osmo/L2combo_s73-cool20 and osmo/bench-L2combo_s73-e20 (the tag-combo reference's) exist. No answer from the coordinator, so the announced fix is applied to experiments/lido/osmo/combo_followups.sh (my file): for a tag other than combo the cooldown is submitted with tag=<TAG>cool<N> (branch osmo/<arm>_s<seed>-<TAG>cool<N>) and the benchmark with --name <arm>_s<seed>-<TAG>-e<N>; the tag-combo reference keeps the plain names, and the one plain-named comboall job already running (L3combo_s73-cool20, submitted 06:27) is an explicit exception in the script so it is not re-submitted. bash -n passes; run for tag combo it prints nothing (unchanged), for tag comboall it printed only the L2combo cooldown (L3combo: cooldown exists under the exception, benchmark waits for latest.pt).
+- Submitted as printed on isaac-lab-l40-06 (16 GPUs free): lido-train-L2combo-s73-comboallcool20-1 (4 GPUs, config_set ablation_combo, tag comboallcool20, init osmo/L2combo_s73-comboall epoch_0020.pt, --override cooldown_from_epoch=20, no translation_cells override). State RUNNING at 09:29. Reports to osmo/L2combo_s73-comboallcool20; benchmark name L2combo_s73-comboall-e20 when it finishes. Pool isaac-lab-l40-06 now 428/440.
+- L3combo cooldown ep 24 done (138,672 at 09:07), epoch 25 (the last) in progress; latest.pt and its benchmark (name L3combo_s73-comboall-e20 under the new scheme) expected within the hour. L3combo comboall itself reached ep 25.
+- Progress: global-norm arms L2combo_globalnorm ep 7 (48,988), L2combo_globalnorm_trans ep 8 (59,289). Fusion rebased20: linear-local ep 6 (58,761), basic-small ep 6 (50,810 since 08:52, boundary), residual-small 50,810 (boundary), attention-small 50,780, variable-small 49,280, basic-large 44,580, attention-large 44,030, variable-large 47,280, residual-large 37,580 (ep 5). P01 wave 5: D1_c05 and D1_c20 report again (ep 18, 168,470 and 171,470), K1_c05 16, C1_c05 15. Combo reference L2combo s73 ep 30 (302,132); comboall L3combo ep 25, L2combo ep 20, L2combo_nostatic ep 19, L2combo_unitdir ep 17; loss2 seed 73 ep 23-24 of 60.
+
 ## 2026-10-14 09:30 UTC: nothing changed
 
 No new inbox entry (52 is the highest). 299 jobs: 31 RUNNING, 74 COMPLETED, 44 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING. Pool usage at 09:11: isaac-lab-l40-06 424/440, isaac-lab-l40-07 248/248, isaac-lab-l40s-03 225/308. Follow-up scripts (tags combo and comboall): nothing due.
@@ -2118,6 +2126,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 | lido-bench-bench-s73-1 | bench: L2combo s73 epoch-20 network and its cool20 copy on states_20261012, tiers A B, quick, name L2combo_s73-e20 | 73 | 4 | isaac-lab-l40-06 | FAILED | standing rule inbox 40 (combo_followups.sh, tag combo); submitted 04:27 UTC 10-14; RUNNING at 04:28; result branch osmo/bench-L2combo_s73-e20; FAILED 05:27 UTC 10-14 at the git clone (early EOF after a one-hour full clone); infrastructure; template fixed, resubmitted once as -2. |
 | lido-bench-bench-s73-2 | bench: L2combo s73 epoch-20 network and its cool20 copy on states_20261012, tiers A B, quick, name L2combo_s73-e20 | 73 | 4 | isaac-lab-l40-06 | COMPLETED | standing rule inbox 40; infrastructure resubmit of -1 (clone failure) on the fixed template; submitted 05:52 UTC 10-14; result branch osmo/bench-L2combo_s73-e20; clone 24 s, env 05:47, 192 states + 2 checkpoints fetched, benchmarking since 05:53. |
 | lido-train-L3combo-s73-cool20-1 | L3combo s73 cooldown from epoch 20 (tag cool20, init osmo/L3combo_s73-comboall epoch_0020.pt, --override cooldown_from_epoch=20, ablation_combo) | 73 | 4 | isaac-lab-l40-06 | RUNNING | standing rule inbox 40 (comboall follow-up, inbox 41); submitted 06:27 UTC 10-14; RUNNING at 06:28; reports to osmo/L3combo_s73-cool20; first report 06:44: effective config cooldown_from_epoch 20, max_epochs 25, translation_cells all, from the epoch-20 checkpoint. |
+| lido-train-L2combo-s73-comboallcool20-1 | L2combo s73 comboall cooldown from epoch 20 (tag comboallcool20, init osmo/L2combo_s73-comboall epoch_0020.pt, --override cooldown_from_epoch=20, ablation_combo) | 73 | 4 | isaac-lab-l40-06 | RUNNING | standing rule inbox 40 (comboall follow-up, inbox 41; tagged name per the 09:45 entry); submitted 09:28 UTC 10-14; reports to osmo/L2combo_s73-comboallcool20. |
 | lido-train-L2combo_lecoscale-s75-comboall-1 | L2combo_lecoscale (combination run, 2 layers, correction_direction body_rms (LeCO form), all-cells translation head, ablation_combo, open-ended, keep_epochs=all, code ea0b8d429 or later) | 75 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 44; queued 22:00 (no quota), submitted 22:15 UTC 10-13 after the inbox 45/46 cancels; PENDING at 22:17; reports to osmo/L2combo_lecoscale_s75-comboall; RUNNING by 22:55.; cancelled 23:17 UTC 10-13 per inbox 47 (one seed per arm). |
   At 12:33 seven are RUNNING, D1L_NK and D1L_T2 (l40-07) PENDING for a node (moved under the 15-minute rule if the
   other pool has 4+ free then); quota after the submits isaac-lab-l40-06 400/440, isaac-lab-l40-07 202/248.
@@ -4734,7 +4743,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-14 09:11 UTC.
+States as of 2026-10-14 09:29 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
