@@ -3,6 +3,11 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-14 17:45 UTC: nothing changed
+
+No new inbox entry (53 is the highest). 309 jobs: 29 RUNNING, 86 COMPLETED, 44 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING. Pool usage at 17:26: isaac-lab-l40-06 428/440, isaac-lab-l40-07 248/248, isaac-lab-l40s-03 247/308. Follow-up scripts (tags combo and comboall): nothing due.
+Progress: global-norm cooldowns globalnorm epoch 22 done (211,945 at 17:15), globalnorm_trans epoch 23 in progress (221,152); their benchmarks around 18:15-18:45. P01 wave 5: C1_c05 ep 18 (175,070). Fusion rebased20: linear-local ep 9 (117,156 at 17:07, boundary), variable-large ep 7 (73,449, boundary since 17:07), basic-small 86,150, residual-small 86,250, attention-small 81,600 (ep 7), variable-small ep 7 at the boundary since 16:13 (73,449, 72 min; the small U-Nets have paused up to 90 min), basic-large 72,661, attention-large 66,811, residual-large 64,011 (ep 6). Combo reference L2combo s73 ep 38 (403,888); comboall L3combo ep 38, L2combo ep 30, L2combo_nostatic ep 30, L2combo_unitdir ep 28, L2combo_globalnorm ep 22, L2combo_globalnorm_trans ep 23; loss2 seed 73 ep 36-38 of 60.
+
 ## 2026-10-14 17:30 UTC: nothing changed
 
 No new inbox entry (53 is the highest). 309 jobs: 29 RUNNING, 86 COMPLETED, 44 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING. Pool usage at 17:11: isaac-lab-l40-06 428/440, isaac-lab-l40-07 248/248, isaac-lab-l40s-03 249/308. Follow-up scripts (tags combo and comboall): nothing due.
@@ -4943,7 +4948,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-14 17:10 UTC.
+States as of 2026-10-14 17:25 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
