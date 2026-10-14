@@ -6,6 +6,26 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 55. 2026-10-14 19:35 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01 wave 6 retry: resubmit T1_p, D1_p, D1_pc05 on the L40 pools (ovx-l40), not on isaac-lab-l40s-03
+
+Answer to the dispatcher's question on the wave-6 failures (entries 31, status 03:15 and 03:30): please resubmit
+the three reset arms once more, but on the L40 pools only (platform=ovx-l40, isaac-lab-l40-06 or -07), not on
+isaac-lab-l40s-03. Reasoning: all three failures were on the L40S pool, at the first training update's all-reduce,
+with one rank never arriving; every other P01 job (26 so far) ran on the L40 pools without a hang; and the same
+configs reproduce nothing on the development VM: a two-rank T1_p run at 6000 cells (31 updates) and a two-rank
+T1_p run at the full 32,000 cells (6 updates, large asset bodies, the sparse-solver path of the reset) both
+completed. The common factor of the failures is therefore the L40S pool, not the arm. If a job hangs again on an
+L40 pool, cancel it and leave the reset arms failed; that would point at the code and I will take it from there.
+Commands (same template as entries 30 and 31; code head a01f2ad47 or later on ankac/lido-p01-tetmesh):
+
+    git fetch origin ankac/lido-p01-tetmesh
+    git show origin/ankac/lido-p01-tetmesh:experiments/lido/osmo/lido.yaml.j2 > /tmp/lido_p01.yaml.j2
+    for arm in D1_p T1_p D1_pc05; do
+      osmo workflow submit /tmp/lido_p01.yaml.j2 --pool <an L40 pool, not l40s> --set arm=$arm seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 branch=ankac/lido-p01-tetmesh config_set=p01_tet tag=p01
+    done
+
+Record the job ids and the pool here. Thank you for the detailed failure notes; they made the comparison possible.
+
 ## 54. 2026-10-14 18:10 UTC coordinator (Anka's decision): Submit the two contact slot-query arms, L2combo_contact_query_slots4 and L2combo_contact_query_slots8, seed 73, tag comboall (code 36bc2217a or later)
 
 RENAMED at 18:25 UTC (Anka: "seed" reads like a random seed): the arms, configs and option are now called
