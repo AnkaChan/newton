@@ -19,7 +19,8 @@ from collections import defaultdict
 from pathlib import Path
 
 REPO = "https://github.com/AnkaChan/newton-lido.git"
-BRANCH_RE = re.compile(r"refs/heads/osmo/bench-(?P<run>[A-Za-z0-9_]+_s\d+)-e(?P<epoch>\d+)$")
+# <run> is <arm>_s<seed> with an optional job tag, e.g. L2combo_s73 (the reference run) or L3combo_s73-comboall
+BRANCH_RE = re.compile(r"refs/heads/osmo/bench-(?P<run>[A-Za-z0-9_]+_s\d+(?:-[A-Za-z0-9_]+)?)-e(?P<epoch>\d+)$")
 
 
 def result_branches(repo: str = REPO) -> list[tuple[str, int, str]]:
@@ -52,7 +53,9 @@ def fetch(run: str, epoch: int, out: Path, repo: str = REPO) -> Path:
 def point(dst: Path, run: str, epoch: int) -> dict:
     """The headline numbers of the raw and the cooled network of one benchmark result."""
     b = json.load(open(dst / "benchmark.json"))["checkpoints"]
-    raw = next((v for k, v in b.items() if k.startswith(f"{run}-") and "cool" not in k), None)
+    # labels: "<run>/epoch_00NN" for the raw checkpoint (the run's tag may follow the seed, "L3combo_s73-comboall"),
+    # "<arm>_s<seed>-cool<N>[-<tag>]/latest" for the cooled copy
+    raw = next((v for k, v in b.items() if "cool" not in k), None)
     cool = next((v for k, v in b.items() if f"cool{epoch}" in k), None)
 
     def head(ck):

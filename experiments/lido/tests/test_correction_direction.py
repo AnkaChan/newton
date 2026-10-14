@@ -51,6 +51,21 @@ class TestCorrectionDirection(unittest.TestCase):
         with self.assertRaises(ValueError):
             Net.from_config(small(correction_direction="body_rms"))  # the LeCO form of 2026-10-13 is gone
 
+    def test_saved_configs_with_the_deleted_leco_keys_still_load(self):
+        """Configs and checkpoints written between 2026-10-13 22:00 and 2026-10-14 06:40 UTC carry the five LeCO
+        constants as keys (the L3combo epoch-20 cooldown copy among them): `from_dict` drops them."""
+        legacy = {
+            **small().to_dict(),
+            "scale_init_fraction": 0.25,
+            "scale_growth_rate": 0.25,
+            "scale_shrink_rate": 0.25,
+            "scale_min_fraction": 1e-3,
+            "direction_rms_eps": 1e-2,
+        }
+        self.assertEqual(TrainConfig.from_dict(legacy), small())
+        with self.assertRaises(KeyError):
+            TrainConfig.from_dict({**small().to_dict(), "no_such_option": 1})  # other unknown keys still raise
+
 
 def global_norm_net(norm: float | None = None, seed: int = 0, random_head: bool = True) -> Net:
     """A small global_norm network in float64; `random_head` gives the correction head large random weights (the

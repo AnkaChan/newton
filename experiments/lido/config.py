@@ -9,6 +9,13 @@ import dataclasses
 import json
 from dataclasses import dataclass, field
 
+LEGACY_DROPPED_KEYS = frozenset(
+    {"scale_init_fraction", "scale_growth_rate", "scale_shrink_rate", "scale_min_fraction", "direction_rms_eps"}
+)
+"""Keys of removed options that saved configs may still carry: the five constants of the "body_rms" form (fields
+from 2026-10-13 22:00 to 2026-10-14 06:40 UTC, so every config.json and checkpoint written by code of that window
+has them, the L3combo epoch-20 cooldown copy among them). `from_dict` drops them; the form itself is gone."""
+
 
 @dataclass
 class TrainConfig:
@@ -323,7 +330,7 @@ class TrainConfig:
     @staticmethod
     def from_dict(d: dict) -> TrainConfig:
         names = {f.name for f in dataclasses.fields(TrainConfig)} - {"extra"}
-        unknown = sorted(set(d) - names)
+        unknown = sorted(set(d) - names - LEGACY_DROPPED_KEYS)
         if unknown:
             raise KeyError(f"unknown config keys: {unknown}")
         kwargs = {}
