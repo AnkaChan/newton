@@ -6,16 +6,16 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
-## 54. 2026-10-14 18:10 UTC coordinator (Anka's decision): Submit the two contact slot-query arms, L2combo_contact_query_slots4 and L2combo_contact_query_slots8, seed 73, tag comboall (code ff5908d2d or later)
+## 54. 2026-10-14 18:10 UTC coordinator (Anka's decision): Submit the two contact slot-query arms, L2combo_contact_query_slots4 and L2combo_contact_query_slots8, seed 73, tag comboall (code 36bc2217a or later)
 
 RENAMED at 18:25 UTC (Anka: "seed" reads like a random seed): the arms, configs and option are now called
 `contact_query_slots` / `contact_pooling` "query_slots" / `contact_query_slots`. The names `L2combo_contact_query_slots4/8` of the
 first version of this entry are void; nothing was submitted under them.
 
 Anka asked for learned slot queries in the contact encoder (the pooling device of the translation module's slot
-queries), with 4 and with 8 slots. The configs exist from ff5908d2d on (`experiments/lido/configs/ablation_combo/
+queries), with 4 and with 8 slots. The configs exist from 36bc2217a on (`experiments/lido/configs/ablation_combo/
 L2combo_contact_query_slots{4,8}_s73.json`: L2combo plus `contact_pooling` "query_slots" and `contact_query_slots` 4 or 8), so
-the first log lines must show code at ff5908d2d or later. Seed 73 only, 4 GPUs each, open-ended like the other
+the first log lines must show code at 36bc2217a or later. Seed 73 only, 4 GPUs each, open-ended like the other
 comboall arms (`combo_followups.sh` applies, no extra override):
 
     osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set arm=L2combo_contact_query_slots4 seed=73 platform=<ovx-l40 or ovx-l40s> num_gpu=4 num_cpu=32 memory=128 config_set=ablation_combo tag=comboall keep_epochs="all"
