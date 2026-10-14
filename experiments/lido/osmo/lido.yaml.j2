@@ -97,9 +97,14 @@ workflow:
           export UV_CACHE_DIR="${ROOT}/.cache/uv" UV_LINK_MODE=copy WARP_CACHE_PATH="${ROOT}/.cache/warp"
           mkdir -p "${UV_CACHE_DIR}" "${WARP_CACHE_PATH}"
 
-          # --- code
+          # --- code: one branch only (the osmo/* report branches hold checkpoints; a full clone of them took an hour
+          # and died with "fetch-pack: early EOF" three times on 2026-10-14), three attempts
           if [ ! -d "${ROOT}/repo/.git" ]; then
-            git clone -q -b "${LIDO_BRANCH}" "${LIDO_REPO}" "${ROOT}/repo"
+            for attempt in 1 2 3; do
+              git clone -q --single-branch -b "${LIDO_BRANCH}" "${LIDO_REPO}" "${ROOT}/repo" && break
+              echo "[WARN] clone attempt ${attempt} failed"; rm -rf "${ROOT}/repo"; sleep 30
+            done
+            [ -d "${ROOT}/repo/.git" ] || { echo "[ERROR] git clone failed three times" >&2; exit 4; }
           fi
           cd "${ROOT}/repo" && git fetch -q origin && git checkout -q "${LIDO_BRANCH}" && git reset -q --hard "origin/${LIDO_BRANCH}"
           echo "[INFO] code at $(git rev-parse --short HEAD)"
@@ -146,7 +151,7 @@ workflow:
             # a tagged run (a second wave of the same arm) has its own migrate directory, like its report branch
             MIG="migrate/${LIDO_ARM}_s${LIDO_SEED}${LIDO_TAG:+-$LIDO_TAG}"
             echo "[INFO] migrating ${MIG#migrate/} from the assets branch"
-            git fetch -q origin assets && git checkout -q origin/assets -- "${MIG}/" \
+            git fetch -q origin assets && git checkout -q FETCH_HEAD -- "${MIG}/" \
               && mkdir -p "${RUN}/checkpoints" \
               && cp "${MIG}/latest.pt" "${RUN}/checkpoints/latest.pt" \
               && { [ ! -f "${MIG}/best_validation.pt" ] || cp "${MIG}/best_validation.pt" "${RUN}/checkpoints/best_validation.pt"; } \

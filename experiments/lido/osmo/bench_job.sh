@@ -26,7 +26,7 @@ PY=.venv/bin/python; [ -x "$PY" ] || PY=python
 echo "[INFO] bench job $NAME: set $SET, ${#RUNS[@]} runs x ${FILES[*]}, tiers $TIERS $QUICK, $GPUS GPUs $(date -u)"
 
 # --- the state set from the assets branch (unstaged again so the result commit stays small)
-git fetch -q origin assets && git checkout -q origin/assets -- "bench/$SET/" && git rm -rq --cached "bench/$SET/" >/dev/null 2>&1
+git fetch -q origin assets && git checkout -q FETCH_HEAD -- "bench/$SET/" && git rm -rq --cached "bench/$SET/" >/dev/null 2>&1  # FETCH_HEAD: the clone is single-branch, origin/assets does not exist
 STATES="bench/$SET"; [ -f "$STATES/manifest.json" ] || { echo "no manifest in $STATES" >&2; exit 1; }
 echo "[INFO] state set: $(ls "$STATES"/state_*.pt | wc -l) states"
 
