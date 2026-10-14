@@ -3,6 +3,12 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-14 03:45 UTC: P01 D1L_self COMPLETED; otherwise nothing changed
+
+No new inbox entry (51 is the highest). 294 jobs: 32 RUNNING, 70 COMPLETED, 43 FAILED, 147 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING. Pool usage at 03:26: isaac-lab-l40-06 424/440, isaac-lab-l40-07 248/248, isaac-lab-l40s-03 262/308. Follow-ups: nothing due for either tag.
+lido-train-D1L_self-s73-p01-1 (P01 wave 2) COMPLETED: 20/20 epochs (status completed 03:18), final record (best_validation.pt, latest.pt, report.json, epochs.csv, train_tail.log) on osmo/D1L_self_s73-p01; epochs.csv validation_final_max_penetration_r epoch 20 1.663 (lowest 1.075 at epoch 2). P01 tally: 12 of 14 lattice arms done; K2L_we4 (190,332 updates) and K2L_we16 (190,232) finish epoch 20 at 190,347, completions due at the next pass; wave 5 D1_c05 15, D1_c20 15, K1_c05 14, C1_c05 13; wave 6 closed (03:30 entry).
+Cooldown cool20-2 ep 2 of 5 (223,194 updates). Combo reference L2combo s73 ep 23 (233,095); comboall L3combo ep 15, L2combo ep 12, L2combo_nostatic ep 12, L2combo_unitdir ep 10, L2combo_lecoscale ep 7; loss2 seed 73 ep 13-14 of 60. Fusion rebased20: small U-Nets ep 4 (24,448-24,548 updates), basic/attention/variable-large ep 4, residual-large ep 3, variable-small ep 4, linear-local ep 3.
+
 ## 2026-10-14 03:30 UTC: P01 wave 6 closed: D1_p and T1_p FAILED a second time with the same NCCL watchdog line as D1_pc05; nothing resubmitted
 
 No new inbox entry (51 is the highest). 294 jobs: 33 RUNNING, 69 COMPLETED, 43 FAILED, 147 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING. Pool usage at 03:11: isaac-lab-l40-06 428/440, isaac-lab-l40-07 248/248, isaac-lab-l40s-03 270/308. Follow-ups: nothing due for either tag.
@@ -4580,7 +4586,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-14 03:11 UTC.
+States as of 2026-10-14 03:26 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
@@ -4664,7 +4670,7 @@ States as of 2026-10-14 03:11 UTC.
 | lido-train-D1L_T2-s73-p01-1 | D1L_T2 (P01 tet-mesh wave 2, tet-surface contact, p01_tet, code c6442d0f6) | 73 | 4 | isaac-lab-l40-07 | COMPLETED | inbox 24; P01 branch's template; submitted 12:30-12:32 UTC; reports to osmo/D1L_T2_s73-p01; COMPLETED 19:47 UTC 10-13, 20/20 epochs, final record on the branch. |
 | lido-train-D1L_T4-s73-p01-1 | D1L_T4 (P01 tet-mesh wave 2, tet-surface contact, p01_tet, code c6442d0f6) | 73 | 4 | isaac-lab-l40-06 | COMPLETED | inbox 24; P01 branch's template; submitted 12:30-12:32 UTC; reports to osmo/D1L_T4_s73-p01; COMPLETED 19:40 UTC 10-13, 20/20 epochs, final record on the branch. |
 | lido-train-D1L_slide-s73-p01-1 | D1L_slide (P01 tet-mesh wave 2, tet-surface contact, p01_tet, code c6442d0f6) | 73 | 4 | isaac-lab-l40-07 | COMPLETED | inbox 24; P01 branch's template; submitted 12:30-12:32 UTC; reports to osmo/D1L_slide_s73-p01; COMPLETED 19:31 UTC 10-13, 20/20 epochs, final record on the branch. |
-| lido-train-D1L_self-s73-p01-1 | D1L_self (P01 tet-mesh wave 2, tet-surface contact, p01_tet, code c6442d0f6) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 24; P01 branch's template; submitted 12:30-12:32 UTC; reports to osmo/D1L_self_s73-p01 |
+| lido-train-D1L_self-s73-p01-1 | D1L_self (P01 tet-mesh wave 2, tet-surface contact, p01_tet, code c6442d0f6) | 73 | 4 | isaac-lab-l40-06 | COMPLETED | inbox 24; P01 branch's template; submitted 12:30-12:32 UTC; reports to osmo/D1L_self_s73-p01; COMPLETED 03:18 UTC 10-14, 20/20 epochs, final record on the branch. |
 | lido-train-L2ring1-s73-60ep-1 | L2ring1 | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | wave 2; submitted 04:42 UTC; cancelled 09:26 UTC by inbox 22 after its epoch-27 checkpoint (269,362 updates) was pulled from the pod and pushed to assets:migrate/L2ring1_s73-60ep (report.json was heading for GitHub's 100 MB limit) |
 | lido-train-L2ring1-s73-60ep-2 | L2ring1 | 73 | 4 | isaac-lab-l40-07 | COMPLETED | wave 2; inbox 22 resume from the pod's epoch-27 checkpoint (migrate=1, fixed template), reports to osmo/L2ring1_s73-60ep-migrated; COMPLETED 07:42 10-12 UTC: 60/60 epochs, final loss 0.367; final report with latest.pt, best_validation.pt, report.json.gz |
 | lido-train-contact_add-s73-60ep-1 | contact_add | 73 | 4 | isaac-lab-l40-07 | FAILED_CANCELED | wave 2; submitted 04:42 UTC; cancelled 09:22 UTC by inbox 22 after its epoch-29 checkpoint (289,530 updates) was pulled from the pod and pushed to assets:migrate/contact_add_s73-60ep (report.json was heading for GitHub's 100 MB limit) |
