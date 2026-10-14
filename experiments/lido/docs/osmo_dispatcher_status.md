@@ -3,6 +3,11 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-14 09:00 UTC: nothing changed
+
+No new inbox entry (52 is the highest). 299 jobs: 31 RUNNING, 74 COMPLETED, 44 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING. Pool usage at 08:41: isaac-lab-l40-06 424/440, isaac-lab-l40-07 248/248, isaac-lab-l40s-03 225/308. Follow-up scripts (tags combo and comboall): nothing due.
+L3combo cooldown ep 23 done (128,168 at 08:28), epoch 24 in progress; latest.pt and the benchmark expected around 09:20-09:40. Global-norm arms (inbox 52): L2combo_globalnorm ep 6 (37,002), L2combo_globalnorm_trans ep 7 (40,444). Fusion rebased20: linear-local ep 6 (50,810 at 08:19, boundary pause); ep 5: small U-Nets 46,130-50,630 updates, basic-large 43,080, attention-large 42,830, variable-large 44,780, residual-large 32,430. P01 wave 5: D1_c20 ep 18 (167,719 at 08:22, boundary), D1_c05 17 (167,719), K1_c05 16 (152,721), C1_c05 15 (134,404). Combo reference L2combo s73 ep 29 (295,081); comboall L3combo ep 23, L2combo ep 18, L2combo_nostatic ep 18, L2combo_unitdir ep 16; loss2 seed 73 ep 22-23 of 60.
+
 ## 2026-10-14 08:45 UTC: nothing changed; fusion residual-large resumed after a 90-minute boundary pause
 
 No new inbox entry (52 is the highest). 299 jobs: 31 RUNNING, 74 COMPLETED, 44 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING. Pool usage at 08:26: isaac-lab-l40-06 424/440, isaac-lab-l40-07 248/248, isaac-lab-l40s-03 228/308. Follow-up scripts (tags combo and comboall): nothing due.
@@ -4719,7 +4724,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-14 08:26 UTC.
+States as of 2026-10-14 08:41 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
