@@ -39,11 +39,11 @@ class TrainConfig:
     context_window: str = "ring1"
     contact_hidden_dim: int = 64
     # how the contact encoder pools a cell's tokens into its 16 contact channels (network.CONTACT_POOLINGS):
-    # "meanmax" the mean and the max over the tokens (every run up to 2026-10-14); "seed" (Anka, 2026-10-14) k learned
-    # seed queries attend to the cell's tokens, their k outputs are projected to the channels (the Set Transformer's
-    # pooling by attention, as the translation module's slot queries do per body); k = contact_seed_queries
+    # "meanmax" the mean and the max over the tokens (every run up to 2026-10-14); "query_slots" (Anka, 2026-10-14) k learned
+    # slot queries attend to the cell's tokens, their k outputs are projected to the channels (the Set Transformer's
+    # pooling by attention, as the translation module's slot queries do per body); k = contact_query_slots
     contact_pooling: str = "meanmax"
-    contact_seed_queries: int = 4
+    contact_query_slots: int = 4
     # how the pooled collision vector joins the cell's node features: "concat" appends it before the node encoder
     # (every run up to v8); "add" projects it to hidden_dim and adds it to the node encoder's output (Anka, 2026-10-09)
     contact_fusion: str = "concat"
@@ -322,10 +322,10 @@ class TrainConfig:
             raise ValueError(f"lr_schedule must be 'constant' or 'cosine', got {self.lr_schedule!r}")
         if self.global_norm_start <= 0.0:
             raise ValueError(f"global_norm_start must be > 0 (cells), got {self.global_norm_start}")
-        if self.contact_pooling not in ("meanmax", "seed"):
-            raise ValueError(f"contact_pooling must be 'meanmax' or 'seed', got {self.contact_pooling!r}")
-        if self.contact_seed_queries < 1:
-            raise ValueError(f"contact_seed_queries must be >= 1, got {self.contact_seed_queries}")
+        if self.contact_pooling not in ("meanmax", "query_slots"):
+            raise ValueError(f"contact_pooling must be 'meanmax' or 'query_slots', got {self.contact_pooling!r}")
+        if self.contact_query_slots < 1:
+            raise ValueError(f"contact_query_slots must be >= 1, got {self.contact_query_slots}")
         if self.global_norm_source not in ("pooled", "translation"):
             raise ValueError(f"global_norm_source must be 'pooled' or 'translation', got {self.global_norm_source!r}")
         if self.global_norm_source == "translation" and (

@@ -252,6 +252,6 @@
   "gradient_input": "local",
   "static_scene_fraction": 0.1,
   "translation_cells": "all",
-  "contact_pooling": "seed",
-  "contact_seed_queries": 8
+  "contact_pooling": "query_slots",
+  "contact_query_slots": 8
 }

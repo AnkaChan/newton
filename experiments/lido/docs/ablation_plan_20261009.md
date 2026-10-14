@@ -365,18 +365,18 @@ translation. Pinned bodies and bodies without tokens keep a norm (the column is 
 body without tokens). The comparison `L2combo_globalnorm` against `L2combo_globalnorm_trans` is the "separated
 against combined" question of 2026-10-14. Seed 73; 4 GPUs; tag `comboall`.
 
-**Added arms `L2combo_contactseed4` and `L2combo_contactseed8` (Anka, 2026-10-14, "the learnable query variables
-in the global translation module is a good idea ... try having a branch with learned seed query for contacts";
-"why not try both 4 and 8"):** `contact_pooling` "seed": the contact encoder pools a cell's contact tokens with k
-learned seed queries (`contact_seed_queries` 4 or 8, width 64, 2 heads) that attend to the cell's tokens after
-the existing token self-attention (`network.seed_attention_pool`, the Set Transformer's pooling by multihead
+**Added arms `L2combo_contact_query_slots4` and `L2combo_contact_query_slots8` (Anka, 2026-10-14, "the learnable query variables
+in the global translation module is a good idea ... try having a branch with learned slot query for contacts";
+"why not try both 4 and 8"):** `contact_pooling` "query_slots": the contact encoder pools a cell's contact tokens with k
+learned slot queries (`contact_query_slots` 4 or 8, width 64, 2 heads) that attend to the cell's tokens after
+the existing token self-attention (`network.query_slot_attention_pool`, the Set Transformer's pooling by multihead
 attention, the device the translation module's slot queries use per body); the k outputs are concatenated and
 projected by the same zero-initialised linear to the 16 contact channels, so a fresh network's contact vector is
 zero as before. The mean and the max are removed in this mode. About 24k (k = 4) or 41k (k = 8) parameters more;
 no measurable time (at most 24 tokens per cell). Everything else as `L2combo` (caps included), so the comparison
 at epoch 20 is against `L2combo` (-1.045), `L2combo_nostatic` (-1.052) and `L2combo_unitdir` (-1.080). The
-default stays "meanmax". Seed 73; 4 GPUs each; tag `comboall`. Follow-ups if a seed arm wins by more than the
-noise (0.02): a cell-dependent offset to the seeds (the cell's own state shaping its question, as the body
+default stays "meanmax". Seed 73; 4 GPUs each; tag `comboall`. Follow-ups if a slot arm wins by more than the
+noise (0.02): a cell-dependent offset to the slots (the cell's own state shaping its question, as the body
 kinematics do for the translation slots), a wider contact vector, and the same pooling in the pooled
 global-norm head.
 

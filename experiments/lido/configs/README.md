@@ -39,8 +39,8 @@ the translation's length is exp of a read-out column, no cap; seed 73 only. It r
 clamped log-scale state, stopped at epoch 10 and deleted) and `L2combo_globalnorm_trans` (the same, with
 `global_norm_source` "translation": the body's log norm is one more column of the translation module's read-out
 instead of a head on the mean cell embedding; Anka, 2026-10-14, "make the global step length a part of the
-translation net"), and `L2combo_contactseed4` / `L2combo_contactseed8` (`contact_pooling` "seed" with 4 or 8 seed
-queries: the contact encoder pools a cell's tokens by learned seed queries instead of the mean and the max; Anka,
+translation net"), and `L2combo_contact_query_slots4` / `L2combo_contact_query_slots8` (`contact_pooling` "query_slots" with 4 or 8 slot
+queries: the contact encoder pools a cell's tokens by learned slot queries instead of the mean and the max; Anka,
 2026-10-14, "try both 4 and 8"): the 60-epoch base config with
 `num_layers` 2 or 3, `context_window` ring1, `contact_fusion` "add", `gradient_input` "local",
 `static_scene_fraction` 0.1 (0 for the control), `translation_cells` "all" (since 2026-10-13 15:50 UTC; the first wave,

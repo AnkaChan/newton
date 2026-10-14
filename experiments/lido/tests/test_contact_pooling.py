@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 The Newton Developers
 # SPDX-License-Identifier: Apache-2.0
-"""`contact_pooling` "seed" (Anka, 2026-10-14): k learned seed queries per cell attend to the cell's contact tokens
+"""`contact_pooling` "query_slots" (Anka, 2026-10-14): k learned slot queries per cell attend to the cell's contact tokens
 instead of the mean and the max. The padded (capacity) layout gives the compacted result, a fresh network's contact
 vector is zero, every parameter receives a gradient with and without tokens, and the config reaches the network."""
 
@@ -11,7 +11,13 @@ from torch import nn
 
 from experiments.lido.config import TrainConfig
 from experiments.lido.features import CONTACT_WIDTH, TOKEN_WIDTH
-from experiments.lido.network import CONTACT_POOLINGS, ContactEncoder, Net, seed_attention_pool, within_range_pairs
+from experiments.lido.network import (
+    CONTACT_POOLINGS,
+    ContactEncoder,
+    Net,
+    query_slot_attention_pool,
+    within_range_pairs,
+)
 
 torch.manual_seed(0)
 
@@ -40,9 +46,9 @@ def padded_layout(tokens, offsets, capacity: int):
     return padded, pad_offsets, valid, cell, within_range_pairs(pad_offsets)
 
 
-def random_encoder(pooling="seed", seeds=4, seed=1) -> ContactEncoder:
+def random_encoder(pooling="query_slots", query_slots=4, seed=1) -> ContactEncoder:
     torch.manual_seed(seed)
-    enc = ContactEncoder(16, 2, tokens_per_cell=6, pooling=pooling, seeds=seeds).double()
+    enc = ContactEncoder(16, 2, tokens_per_cell=6, pooling=pooling, query_slots=query_slots).double()
     nn.init.normal_(enc.pool_projection.weight, std=0.5)  # a non-zero read-out, so the pooling is visible
     return enc
 
@@ -50,31 +56,31 @@ def random_encoder(pooling="seed", seeds=4, seed=1) -> ContactEncoder:
 class TestSeedAttentionPool(unittest.TestCase):
     def test_matches_a_dense_softmax_per_segment_and_masks_padded_keys(self):
         S, H, D = 3, 2, 4
-        seeds = torch.randn(S, H, D, dtype=torch.float64)
+        slots = torch.randn(S, H, D, dtype=torch.float64)
         k = torch.randn(7, H, D, dtype=torch.float64)
         v = torch.randn(7, H, D, dtype=torch.float64)
         seg = torch.tensor([0, 0, 0, 1, 1, 2, 2])
-        out = seed_attention_pool(seeds, k, v, seg, 3)
+        out = query_slot_attention_pool(slots, k, v, seg, 3)
         self.assertEqual(tuple(out.shape), (3, S, H, D))
         for c in range(3):
             rows = (seg == c).nonzero().flatten()
             for s in range(S):
                 for h in range(H):
-                    sc = (k[rows, h] @ seeds[s, h]) / D**0.5
+                    sc = (k[rows, h] @ slots[s, h]) / D**0.5
                     ref = torch.softmax(sc, 0) @ v[rows, h]
                     torch.testing.assert_close(out[c, s, h], ref)
         # a masked key is excluded exactly: the same as if it were not there
         mask = torch.tensor([True, False, True, True, True, True, True])
-        masked = seed_attention_pool(seeds, k, v, seg, 3, mask=mask)
+        masked = query_slot_attention_pool(slots, k, v, seg, 3, mask=mask)
         keep = mask.nonzero().flatten()
-        ref = seed_attention_pool(seeds, k[keep], v[keep], seg[keep], 3)
+        ref = query_slot_attention_pool(slots, k[keep], v[keep], seg[keep], 3)
         torch.testing.assert_close(masked, ref)
 
 
 class TestContactEncoderSeedPooling(unittest.TestCase):
     def test_padded_layout_equals_the_compacted_one(self):
-        for seeds in (1, 4, 8):
-            enc = random_encoder(seeds=seeds)
+        for slots in (1, 4, 8):
+            enc = random_encoder(query_slots=slots)
             tokens, offsets = compact_tokens([3, 0, 6, 1, 2])
             out = enc(tokens, offsets)
             self.assertEqual(tuple(out.shape), (5, CONTACT_WIDTH))
@@ -87,24 +93,24 @@ class TestContactEncoderSeedPooling(unittest.TestCase):
 
     def test_fresh_network_gives_a_zero_contact_vector(self):
         torch.manual_seed(2)
-        enc = ContactEncoder(16, 2, tokens_per_cell=6, pooling="seed", seeds=4).double()
+        enc = ContactEncoder(16, 2, tokens_per_cell=6, pooling="query_slots", query_slots=4).double()
         tokens, offsets = compact_tokens([3, 2])
         out = enc(tokens, offsets)
         self.assertTrue(torch.equal(out[:, :-1], torch.zeros(2, CONTACT_WIDTH - 1, dtype=torch.float64)))
         torch.testing.assert_close(out[:, -1], torch.tensor([0.5, 2 / 6], dtype=torch.float64))
 
-    def test_seed_pooling_differs_from_mean_and_max(self):
+    def test_slot_pooling_differs_from_mean_and_max(self):
         tokens, offsets = compact_tokens([4, 5])
-        a = random_encoder("seed")(tokens, offsets)
+        a = random_encoder("query_slots")(tokens, offsets)
         b = random_encoder("meanmax")(tokens, offsets)
         self.assertFalse(torch.allclose(a[:, :-1], b[:, :-1]))
         self.assertTrue(torch.equal(a[:, -1], b[:, -1]))  # the count channel is the same
 
     def test_every_parameter_receives_a_gradient_with_and_without_tokens(self):
-        enc = random_encoder("seed")
+        enc = random_encoder("query_slots")
         names = [n for n, _ in enc.named_parameters()]
-        self.assertIn("seed_query", names)
-        self.assertIn("seed_kv.weight", names)
+        self.assertIn("query_slot_vectors", names)
+        self.assertIn("query_slot_kv.weight", names)
         for lengths in ([3, 0, 2], [0, 0]):
             tokens, offsets = compact_tokens(lengths)
             enc.zero_grad()
@@ -115,16 +121,16 @@ class TestContactEncoderSeedPooling(unittest.TestCase):
 
     def test_config_reaches_the_network_and_the_default_is_unchanged(self):
         self.assertEqual(TrainConfig().contact_pooling, "meanmax")
-        self.assertEqual(CONTACT_POOLINGS, ("meanmax", "seed"))
+        self.assertEqual(CONTACT_POOLINGS, ("meanmax", "query_slots"))
         small = TrainConfig(hidden_dim=24, edge_hidden_dim=12, num_heads=2, contact_hidden_dim=8)
         self.assertEqual(Net.from_config(small).contact_encoder.pooling, "meanmax")
-        self.assertFalse(hasattr(Net.from_config(small).contact_encoder, "seed_query"))
-        cfg = TrainConfig.from_dict({**small.to_dict(), "contact_pooling": "seed", "contact_seed_queries": 8})
+        self.assertFalse(hasattr(Net.from_config(small).contact_encoder, "query_slot_vectors"))
+        cfg = TrainConfig.from_dict({**small.to_dict(), "contact_pooling": "query_slots", "contact_query_slots": 8})
         net = Net.from_config(cfg)
-        self.assertEqual(net.contact_encoder.pooling, "seed")
-        self.assertEqual(tuple(net.contact_encoder.seed_query.shape), (8, 8))
+        self.assertEqual(net.contact_encoder.pooling, "query_slots")
+        self.assertEqual(tuple(net.contact_encoder.query_slot_vectors.shape), (8, 8))
         self.assertEqual(net.contact_encoder.pool_projection.in_features, 8 * 8)
-        for bad in ({"contact_pooling": "mean"}, {"contact_seed_queries": 0}):
+        for bad in ({"contact_pooling": "mean"}, {"contact_query_slots": 0}):
             with self.assertRaises(ValueError):
                 TrainConfig(**{**small.to_dict(), **bad})
 
