@@ -3,6 +3,16 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-14 20:00 UTC: inbox 55 done: P01 wave 6 (D1_p, T1_p, D1_pc05) resubmitted on isaac-lab-l40-06; otherwise nothing changed
+
+Inbox 55 (P01 agent, 19:35): answer to the wave-6 question (status 03:15/03:30): the three reset arms' NCCL hangs were all on isaac-lab-l40s-03, every other P01 job ran on the L40 pools, and the configs reproduce nothing on the development VM, so resubmit once more on the L40 pools only; if a job hangs again on an L40 pool, cancel it and leave the reset arms failed. Done at 19:43: template from origin/ankac/lido-p01-tetmesh (head a01f2ad47, 2026-10-13 05:58, the commit the order names; saved to /tmp/lido_p01.yaml.j2 as given; it still carries the full `git clone -b` of the owners' template), the three commands as given with the pool filled in. isaac-lab-l40-06 had exactly 12 GPUs free (isaac-lab-l40-07 full), so all three went there:
+- lido-train-D1_p-s73-p01-5 (isaac-lab-l40-06, ovx-l40, 4 GPUs, branch ankac/lido-p01-tetmesh, config_set p01_tet, tag p01), state RUNNING at 19:44; reports to osmo/D1_p_s73-p01.
+- lido-train-T1_p-s73-p01-4 (same shape), state RUNNING; reports to osmo/T1_p_s73-p01.
+- lido-train-D1_pc05-s73-p01-3 (same shape), state RUNNING; reports to osmo/D1_pc05_s73-p01.
+- To watch: the first training update (the earlier failures were the NCCL ALLREDUCE SeqNum=101 watchdog at epoch 0/1, 10-12 min after the start of training, ranks 0/2/3 waiting on rank 1); the P01 agent's rule for a repeat on an L40 pool is cancel and leave failed. Pool isaac-lab-l40-06 now 440/440. The full clone of this template took up to an hour on cold nodes earlier today; the env may take long before training starts.
+315 jobs before the submissions: 31 RUNNING, 90 COMPLETED, 44 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING. Pool usage at 19:41 (before): isaac-lab-l40-06 428/440, isaac-lab-l40-07 248/248, isaac-lab-l40s-03 275/308. Follow-up scripts (tags combo and comboall): nothing due.
+Progress: slot-query arms ep 5 (25,984 and 25,934). P01 wave 5: C1_c05 ep 19 (182,682). Epoch-40 cooldowns: reference epoch 41 done (429,900 at 19:22), L3combo comboallcool40 epoch 41 in progress (222,348). Fusion rebased20: linear-local ep 9 (136,407), basic-large 77,400, variable-large 86,700, basic-small 94,750, residual-small 93,050, attention-small 93,650, variable-small 88,150 (ep 7), attention-large 71,511, residual-large 69,711 (ep 6). Combo reference L2combo s73 ep 41 (429,900 at 19:32, boundary); comboall L3combo ep 41, L2combo ep 33, L2combo_nostatic ep 33, L2combo_unitdir ep 31, L2combo_globalnorm ep 26, L2combo_globalnorm_trans ep 27; loss2 seed 73 ep 40-41 of 60.
+
 ## 2026-10-14 19:45 UTC: globalnorm (pooled source) epoch-20 benchmark COMPLETED: raw S -1.181 with 12 of 12 rollouts, the cooldown adds nothing; the pooled source is both the best and the stable global-norm variant
 
 No new inbox entry (54 is the highest). 315 jobs: 31 RUNNING, 90 COMPLETED, 44 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; state change: lido-bench-bench-s73-9 COMPLETED (results pushed 19:24, 15.8 min of scoring, bench code e408e0ed0); nothing PENDING. Pool usage at 19:26: isaac-lab-l40-06 428/440, isaac-lab-l40-07 248/248, isaac-lab-l40s-03 277/308. Follow-up scripts (tags combo and comboall): nothing due.
@@ -2350,6 +2360,9 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 | lido-train-D1_p-s73-p01-3 | D1_p (P01 tet-mesh wave 6, asset library with carrier reset, p01_tet, code a01f2ad47) | 73 | 4 | isaac-lab-l40s-03 | FAILED_CANCELED | submitted 23:36 UTC 10-13 before the shared-root cause was clear; cancelled 23:41, replaced by -4 |
 | lido-train-T1_p-s73-p01-3 | T1_p (P01 tet-mesh wave 6, asset library with carrier reset, p01_tet, code a01f2ad47) | 73 | 4 | isaac-lab-l40s-03 | FAILED | infrastructure resubmit of -2 with cache_user=none (private root); submitted 23:41 UTC 10-13; RUNNING at 23:43; reports to osmo/T1_p_s73-p01; FAILED 02:56 UTC 10-14 after 3 h 15 min at epoch 0 / 1 update: NCCL watchdog ALLREDUCE (SeqNum 101) timeout on ranks 0/2/3; second training failure, not resubmitted. |
 | lido-train-D1_p-s73-p01-4 | D1_p (P01 tet-mesh wave 6, asset library with carrier reset, p01_tet, code a01f2ad47) | 73 | 4 | isaac-lab-l40s-03 | FAILED | infrastructure resubmit of -2 with cache_user=none (private root); submitted 23:41 UTC 10-13; RUNNING at 23:43; reports to osmo/D1_p_s73-p01; FAILED 02:57 UTC 10-14 after 3 h 15 min at epoch 0 / 1 update: NCCL watchdog ALLREDUCE (SeqNum 101) timeout on ranks 0/2/3; second training failure, not resubmitted. |
+| lido-train-D1_p-s73-p01-5 | D1_p (P01 tet-mesh wave 6, reset arm, p01_tet, branch ankac/lido-p01-tetmesh, head a01f2ad47) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 55 (retry on an L40 pool after the L40S NCCL hangs of -3/-4); submitted 19:43 UTC 10-14; reports to osmo/D1_p_s73-p01. |
+| lido-train-T1_p-s73-p01-4 | T1_p (P01 tet-mesh wave 6, reset arm, p01_tet, branch ankac/lido-p01-tetmesh, head a01f2ad47) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 55 (retry on an L40 pool after the L40S NCCL hangs of -2/-3); submitted 19:43 UTC 10-14; reports to osmo/T1_p_s73-p01. |
+| lido-train-D1_pc05-s73-p01-3 | D1_pc05 (P01 tet-mesh wave 6, reset arm with carrier regularisation 0.05, p01_tet, branch ankac/lido-p01-tetmesh, head a01f2ad47) | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 55 (retry on an L40 pool after the L40S NCCL hangs of -1/-2); submitted 19:44 UTC 10-14; reports to osmo/D1_pc05_s73-p01. |
 | lido-train-L3combo-s73-combo-1 | L3combo (combination run, 3 layers, ablation_combo, open-ended, keep_epochs=all, code 5ccfc9787 or later) | 73 | 8 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 39; submitted 07:27 UTC 10-13; first report 08:14-08:18; reports to osmo/L3combo_s73-combo; cancelled 19:43 UTC 10-13 per inbox 41 (restart as comboall). |
 | lido-train-L3combo-s75-combo-1 | L3combo (combination run, 3 layers, ablation_combo, open-ended, keep_epochs=all, code 5ccfc9787 or later) | 75 | 8 | isaac-lab-l40-07 | FAILED_CANCELED | inbox 39; submitted 07:27 UTC 10-13; first report 08:14-08:18; reports to osmo/L3combo_s75-combo; cancelled 19:43 UTC 10-13 per inbox 41 (restart as comboall). |
 | lido-train-L3combo-s76-combo-1 | L3combo (combination run, 3 layers, ablation_combo, open-ended, keep_epochs=all, code 5ccfc9787 or later) | 76 | 8 | isaac-lab-l40-06 | FAILED_CANCELED | inbox 39; submitted 07:27 UTC 10-13; PENDING at 07:28 (8-GPU node); reports to osmo/L3combo_s76-combo; cancelled 08:27 after an hour PENDING (no 8-GPU node), replaced by lido-train-L3combo-s76-combo-2 with 4 GPUs |
@@ -5014,7 +5027,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-14 19:25 UTC.
+States as of 2026-10-14 19:44 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
