@@ -10,6 +10,7 @@
 # Usage: bash experiments/lido/osmo/combo_followups.sh <pool> [repo-url]      (prints commands; run them with | bash -x)
 set -euo pipefail
 POOL=${1:?usage: combo_followups.sh <pool> [repo-url]}; REPO=${2:-git@github.com:AnkaChan/newton-lido.git}
+PLATFORM=ovx-l40; case "$POOL" in *l40s*) PLATFORM=ovx-l40s;; esac  # the platform follows the pool (isaac-lab-l40s-03 is ovx-l40s)
 STATES=${LIDO_BENCH_STATES:-states_20261012}; TAG=${LIDO_COMBO_TAG:-combo}
 # the selective-token reference (tag combo, started 2026-10-13 08:00) trained with the contact-cell head; its config file
 # in the repository has since moved to "all", so its cooldown copies get the head back by override (the trainer refuses
@@ -23,11 +24,11 @@ for br in $(echo "$refs" | grep -E "^osmo/[A-Za-z0-9_]+_s[0-9]+-${TAG}$"); do
     n=$((10#$(echo "$f" | grep -oE '[0-9]+')))  # epoch_0020.pt -> 20 (the digits only; "10#0020.pt" is not a number)
     cool="osmo/${arm}_s${seed}-cool${n}"; bench="osmo/bench-${arm}_s${seed}-e${n}"
     if ! echo "$refs" | grep -qx "$cool"; then
-      echo "osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool $POOL --set job=train arm=$arm seed=$seed platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 config_set=ablation_combo tag=cool${n} init_branch=$br init_file=$f args=\"--override cooldown_from_epoch=$n$EXTRA\""
+      echo "osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool $POOL --set job=train arm=$arm seed=$seed platform=$PLATFORM num_gpu=4 num_cpu=32 memory=128 config_set=ablation_combo tag=cool${n} init_branch=$br init_file=$f args=\"--override cooldown_from_epoch=$n$EXTRA\""
     elif ! echo "$refs" | grep -qx "$bench"; then
       git fetch -q "$REPO" "+refs/heads/$cool:refs/remotes/combo/${arm}_s${seed}-cool${n}"
       if git cat-file -e "refs/remotes/combo/${arm}_s${seed}-cool${n}:experiments/lido/docs/osmo_runs/${arm}_s${seed}-cool${n}/latest.pt" 2>/dev/null; then
-        echo "osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool $POOL --set job=bench arm=bench seed=$seed platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 args=\"--set $STATES --runs $run ${arm}_s${seed}-cool${n} --files $f latest.pt --tiers A B --quick --name ${arm}_s${seed}-e${n}\""
+        echo "osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool $POOL --set job=bench arm=bench seed=$seed platform=$PLATFORM num_gpu=4 num_cpu=32 memory=128 args=\"--set $STATES --runs $run ${arm}_s${seed}-cool${n} --files $f latest.pt --tiers A B --quick --name ${arm}_s${seed}-e${n}\""
       fi
     fi
   done
