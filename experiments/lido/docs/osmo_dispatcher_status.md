@@ -3,6 +3,11 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-14 17:15 UTC: nothing changed
+
+No new inbox entry (53 is the highest). 309 jobs: 29 RUNNING, 86 COMPLETED, 44 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING. Pool usage at 16:56: isaac-lab-l40-06 428/440, isaac-lab-l40-07 248/248, isaac-lab-l40s-03 246/308. Follow-up scripts (tags combo and comboall): nothing due.
+Progress: global-norm cooldowns globalnorm epoch 21 done (201,398 at 16:45), globalnorm_trans epoch 22 in progress (211,795); their trainers continue at ep 21 (209,145) and ep 22 (221,902). P01 wave 5: C1_c05 ep 18 (171,770), the last of the wave. Fusion rebased20: linear-local ep 8 (116,717), basic-small 83,800, residual-small 84,200, attention-small 77,100 (ep 7), variable-small ep 7 at the boundary since 16:13 (73,449), variable-large 72,861, basic-large 71,111, attention-large 65,561, residual-large 62,461 (ep 6). Combo reference L2combo s73 ep 38 (395,988); comboall L3combo ep 37, L2combo ep 29, L2combo_nostatic ep 29, L2combo_unitdir ep 27; loss2 seed 73 ep 35-37 of 60.
+
 ## 2026-10-14 17:00 UTC: P01 K1_c05 job COMPLETED; globalnorm cooldown verified; otherwise nothing changed
 
 No new inbox entry (53 is the highest). 309 jobs: 29 RUNNING, 86 COMPLETED, 44 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; state change: lido-train-K1_c05-s73-p01-1 COMPLETED (its 20 epochs finished 16:21); nothing PENDING. Pool usage at 16:41: isaac-lab-l40-06 428/440, isaac-lab-l40-07 240/248, isaac-lab-l40s-03 251/308. Follow-up scripts (tags combo and comboall): nothing due.
@@ -4933,7 +4938,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-14 16:40 UTC.
+States as of 2026-10-14 16:55 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
