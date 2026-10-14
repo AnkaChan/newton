@@ -3,6 +3,11 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-14 05:30 UTC: nothing changed
+
+No new inbox entry (51 is the highest). 295 jobs: 30 RUNNING, 73 COMPLETED, 43 FAILED, 147 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING. Pool usage at 05:11: isaac-lab-l40-06 420/440, isaac-lab-l40-07 244/248, isaac-lab-l40s-03 259/308. lido-bench-bench-s73-1 RUNNING 43 min, no result branch yet (the script still prints the benchmark command; not resubmitted). Tag comboall: nothing due.
+Fusion rebased20: all three small U-Nets report again (basic 30,580, residual 31,230, attention 32,980 updates, ep 5); the epoch-boundary pause was 45-60 min; linear-local and variable-large now at the boundary (29,629, ep 5); basic-large 27,948, attention-large 27,048, residual-large 18,898, variable-small 28,098 (ep 4). P01 wave 5: D1_c05 16, D1_c20 16, K1_c05 14, C1_c05 13. Combo reference L2combo s73 ep 25 (258,112); comboall L3combo ep 17, L2combo ep 14, L2combo_nostatic ep 14, L2combo_unitdir ep 12, L2combo_lecoscale ep 9; loss2 seed 73 ep 16-17 of 60.
+
 ## 2026-10-14 05:15 UTC: nothing changed
 
 No new inbox entry (51 is the highest). 295 jobs: 30 RUNNING, 73 COMPLETED, 43 FAILED, 147 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING. Pool usage at 04:56: isaac-lab-l40-06 420/440, isaac-lab-l40-07 244/248, isaac-lab-l40s-03 257/308. lido-bench-bench-s73-1 RUNNING 28 min, no result branch yet (the script still prints the benchmark command; not resubmitted). Tag comboall: nothing due.
@@ -4622,7 +4627,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-14 04:56 UTC.
+States as of 2026-10-14 05:11 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
