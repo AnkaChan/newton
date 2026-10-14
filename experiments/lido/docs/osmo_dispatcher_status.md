@@ -3,6 +3,12 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-14 08:45 UTC: nothing changed; fusion residual-large resumed after a 90-minute boundary pause
+
+No new inbox entry (52 is the highest). 299 jobs: 31 RUNNING, 74 COMPLETED, 44 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING. Pool usage at 08:26: isaac-lab-l40-06 424/440, isaac-lab-l40-07 248/248, isaac-lab-l40s-03 228/308. Follow-up scripts (tags combo and comboall): nothing due.
+Fusion residual-large reports again (30,480 updates at 08:26, ep 5) after 90 min at the epoch-4/5 boundary; the watch from the 08:30 entry is closed. Linear-local crossed into ep 6 (50,810). Other fusion arms ep 5: small U-Nets 45,680-49,880, basic-large 42,230, attention-large 41,180, variable-large 44,330.
+Global-norm arms (inbox 52): L2combo_globalnorm ep 6 (34,602), L2combo_globalnorm_trans ep 6 (37,143). L3combo cooldown 123,526 updates (epoch 23 in progress; epoch 25 and the benchmark about 50 min away). P01 wave 5: D1_c05 17 (167,056), D1_c20 17 (167,719), K1_c05 16, C1_c05 15. Combo reference L2combo s73 ep 29 (289,530); comboall L3combo ep 23, L2combo ep 18, L2combo_nostatic ep 18, L2combo_unitdir ep 16; loss2 seed 73 ep 21-23 of 60.
+
 ## 2026-10-14 08:30 UTC: nothing changed; fusion residual-large 75 min at its epoch boundary (watching)
 
 No new inbox entry (52 is the highest). 299 jobs: 31 RUNNING, 74 COMPLETED, 44 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING. Pool usage at 08:11: isaac-lab-l40-06 424/440, isaac-lab-l40-07 248/248, isaac-lab-l40s-03 226/308. Follow-up scripts (tags combo and comboall): nothing due.
@@ -4713,7 +4719,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-14 08:11 UTC.
+States as of 2026-10-14 08:26 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
