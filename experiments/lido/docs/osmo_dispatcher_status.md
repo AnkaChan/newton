@@ -3,6 +3,11 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-14 07:45 UTC: nothing changed
+
+No new inbox entry (52 is the highest). 299 jobs: 31 RUNNING, 74 COMPLETED, 44 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING. Pool usage at 07:26: isaac-lab-l40-06 424/440, isaac-lab-l40-07 244/248, isaac-lab-l40s-03 243/308. Follow-up scripts (tags combo and comboall): nothing due.
+Global-norm arms (inbox 52): L2combo_globalnorm 14,038 updates, L2combo_globalnorm_trans 13,938 (ep 4, reports at 07:17, training). L3combo cooldown ep 21 done (106,418 at 07:09), epoch 22 in progress. Fusion rebased20: all ep 5; small U-Nets 41,930-46,180 updates, basic-large 35,880, attention-large 34,780, variable-large 40,230, linear-local 44,980; residual-large still at the boundary 29,629 (last report 06:55, 30 min, within the large U-Nets' 80-95 min pause). P01 wave 5: D1_c05 and D1_c20 at ep 17 with no new report since 06:55/06:43 (epoch-boundary validation; jobs RUNNING; re-check next pass), K1_c05 15, C1_c05 14. Combo reference L2combo s73 ep 28 (279,343); comboall L3combo ep 21, L2combo ep 17, L2combo_nostatic ep 16, L2combo_unitdir ep 15; loss2 seed 73 ep 20-21 of 60.
+
 ## 2026-10-14 07:30 UTC: inbox 52 check passed, both global-norm arms train with finite losses on the right configs; otherwise nothing changed
 
 No new inbox entry (52 is the highest). 299 jobs: 31 RUNNING, 74 COMPLETED, 44 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING. Pool usage at 07:11: isaac-lab-l40-06 424/440, isaac-lab-l40-07 244/248, isaac-lab-l40s-03 233/308.
@@ -4692,7 +4697,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-14 07:11 UTC.
+States as of 2026-10-14 07:26 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
