@@ -3,6 +3,11 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-14 13:30 UTC: nothing changed
+
+No new inbox entry (53 is the highest). 306 jobs: 29 RUNNING, 83 COMPLETED, 44 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING. Pool usage at 13:11: isaac-lab-l40-06 424/440, isaac-lab-l40-07 244/248, isaac-lab-l40s-03 308/308. Follow-up scripts (tags combo and comboall): nothing due.
+Progress: unitdir cooldown epoch 23 in progress (221,002 at 13:00; latest.pt and its benchmark around 14:00). Global-norm arms L2combo_globalnorm ep 14 (130,929), L2combo_globalnorm_trans ep 15 (141,954). Fusion rebased20: linear-local ep 7 (89,100), basic-large ep 6 (54,511), variable-large ep 6 (61,361), attention-large ep 6 at the boundary since 12:48 (50,810), residual-large 49,780 (ep 5); small U-Nets ep 6 (64,411-68,761). P01 wave 5: K1_c05 ep 18 (172,820), C1_c05 ep 16 (157,471). Combo reference L2combo s73 ep 34 (351,636); comboall L3combo ep 31, L2combo ep 25, L2combo_nostatic ep 24, L2combo_unitdir ep 22; loss2 seed 73 ep 29-31 of 60.
+
 ## 2026-10-14 13:15 UTC: L2combo and L2combo_nostatic comboall epoch-20 benchmarks COMPLETED; the cooled copies win by 0.30 and 0.26 digits; otherwise nothing changed
 
 No new inbox entry (53 is the highest). 306 jobs: 29 RUNNING, 83 COMPLETED, 44 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; state changes: lido-bench-bench-s73-5 and -6 COMPLETED (results pushed 12:51, about 15.5 min of scoring each, bench code d04f7b606); nothing PENDING. Pool usage at 12:56: isaac-lab-l40-06 424/440, isaac-lab-l40-07 244/248, isaac-lab-l40s-03 308/308. Follow-up scripts (tags combo and comboall): nothing due.
@@ -4845,7 +4850,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-14 12:55 UTC.
+States as of 2026-10-14 13:10 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
