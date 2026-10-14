@@ -172,6 +172,57 @@ class TestGlobalNorm(unittest.TestCase):
             self.assertTrue(torch.allclose(rows, rows[:1].expand_as(rows), atol=1e-10))
 
 
+class TestCellNorm(unittest.TestCase):
+    """`correction_direction` "cell_norm" (Anka, 2026-10-14): the unit direction per cell with a per-cell length
+    exp(step head), no cap; the per-cell counterpart of "global_norm"."""
+
+    def test_fresh_network_moves_every_cell_by_the_start_and_has_no_cap(self):
+        net = Net.from_config(small(correction_direction="cell_norm", cell_norm_start=0.02)).double()
+        self.assertIsNone(net.norm_head)
+        self.assertIsNotNone(net.step_head)
+        self.assertTrue(torch.equal(net.step_head.weight, torch.zeros_like(net.step_head.weight)))
+        self.assertAlmostEqual(float(net.step_head.bias), math.log(0.02), places=6)
+        raw = torch.randn(6, 21, dtype=torch.float64) * torch.logspace(-1, 2, 6, dtype=torch.float64)[:, None]
+        torch.testing.assert_close(
+            net.correction(raw).norm(dim=-1), torch.ones(6, dtype=torch.float64), rtol=0.0, atol=1e-4
+        )
+        torch.nn.init.normal_(net.correction_head.weight, std=1.0)
+        step = Step(net, Fusion())
+        b = box_scene()
+        step.prepare(b, torch.ones(b.O, dtype=torch.bool))
+        out = step.query(b)
+        self.assertTrue(torch.isfinite(out.E_after).all())
+        torch.testing.assert_close(out.step, torch.full((b.C,), 0.02, dtype=torch.float64))  # every cell: the start
+        with torch.no_grad():
+            net.step_head.bias.fill_(math.log(4.0))  # 80 times the old cap: nothing binds
+        out = step.query(b)
+        torch.testing.assert_close(out.step, torch.full((b.C,), 4.0, dtype=torch.float64))
+        self.assertGreater(float(out.step.max()), float(net.step_cap) * 50)
+
+    def test_length_is_per_cell_and_every_parameter_receives_a_gradient(self):
+        torch.manual_seed(3)
+        net = Net.from_config(small(correction_direction="cell_norm")).double()
+        torch.nn.init.normal_(net.correction_head.weight, std=1.0)
+        torch.nn.init.normal_(net.step_head.weight, std=0.5)
+        step = Step(net, Fusion())
+        b = box_scene()
+        step.prepare(b, torch.ones(b.O, dtype=torch.bool))
+        out = step.query(b)
+        self.assertTrue(bool((out.step > 0).all()))
+        self.assertGreater(float(out.step.max() / out.step.min()), 1.02)  # the length differs from cell to cell
+        net.zero_grad()
+        out.E_after.sum().backward()
+        for name, p in net.named_parameters():
+            self.assertIsNotNone(p.grad, name)  # DDP: no parameter without a gradient
+            self.assertTrue(torch.isfinite(p.grad).all(), name)
+        self.assertGreater(float(net.step_head.weight.grad.abs().sum()), 0.0)
+        self.assertEqual(TrainConfig().cell_norm_start, 0.005)
+        with self.assertRaises(ValueError):
+            TrainConfig(cell_norm_start=0.0)
+        again = TrainConfig.from_dict({**small().to_dict(), "correction_direction": "cell_norm"})
+        self.assertEqual(Net.from_config(again).correction_direction, "cell_norm")
+
+
 def translation_norm_config(mode="lognorm", **over) -> TrainConfig:
     return small(
         correction_direction="global_norm",

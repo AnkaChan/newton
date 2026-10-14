@@ -365,6 +365,14 @@ translation. Pinned bodies and bodies without tokens keep a norm (the column is 
 body without tokens). The comparison `L2combo_globalnorm` against `L2combo_globalnorm_trans` is the "separated
 against combined" question of 2026-10-14. Seed 73; 4 GPUs; tag `comboall`.
 
+**Added arm `L2combo_cell_norm` (Anka, 2026-10-14, "the local mode of cell-update should also have a capless
+version, i.e. a unit mode but is capless"):** `correction_direction` "cell_norm": the "unit" direction per cell
+(length 1, eps 1e-3 keeps the zero start defined) with a per-cell length exp(step head), positive and unbounded;
+the step head starts at zero weights and bias log(`cell_norm_start`), 0.005 cells. The per-cell counterpart of
+"global_norm" (one norm per body); against `L2combo_unitdir` it removes only the cap and the sigmoid. With
+`translation_mode` "lognorm" like the other capless arms, so the comparison is: unitdir (capped, per cell) against
+cell_norm (capless, per cell) against globalnorm (capless, per body). Seed 73; 4 GPUs; tag `comboall`.
+
 **Added arms `L2combo_contact_query_slots4` and `L2combo_contact_query_slots8` (Anka, 2026-10-14, "the learnable query variables
 in the global translation module is a good idea ... try having a branch with learned slot query for contacts";
 "why not try both 4 and 8"):** `contact_pooling` "query_slots": the contact encoder pools a cell's contact tokens with k

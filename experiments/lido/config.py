@@ -62,8 +62,12 @@ class TrainConfig:
     # "global_norm" (Anka, 2026-10-14; it replaced LeCO's clamped log-scale state of 2026-10-13): the raw field is
     # normalised to root-mean-square 1 over the body's cells, and ONE norm per body, exp of a linear head on the
     # body's mean cell embedding, scales it: positive, no cap, no state across the queries; the per-cell step head
-    # and the step cap are unused in this form (Anka: a fixed upper bound limits what the physics can do)
+    # and the step cap are unused in this form (Anka: a fixed upper bound limits what the physics can do).
+    # "cell_norm" (Anka, 2026-10-14, "the local mode should also have a capless version"): the "unit" direction per
+    # cell with a per-cell length exp(step head), positive and unbounded; the per-cell counterpart of "global_norm"
     correction_direction: str = "squash"
+    # cell_norm: the per-cell length of a fresh network, in cells (the step head's bias starts at its log)
+    cell_norm_start: float = 0.005
     # global_norm: the norm of a fresh network, in cells (the head's bias starts at its log; the weights at zero).
     # The step cap's ramp of 2026-10-02 started at the same value (step_cap_start x max_step_size)
     global_norm_start: float = 0.005
@@ -322,6 +326,8 @@ class TrainConfig:
             raise ValueError(f"lr_schedule must be 'constant' or 'cosine', got {self.lr_schedule!r}")
         if self.global_norm_start <= 0.0:
             raise ValueError(f"global_norm_start must be > 0 (cells), got {self.global_norm_start}")
+        if self.cell_norm_start <= 0.0:
+            raise ValueError(f"cell_norm_start must be > 0 (cells), got {self.cell_norm_start}")
         if self.contact_pooling not in ("meanmax", "query_slots"):
             raise ValueError(f"contact_pooling must be 'meanmax' or 'query_slots', got {self.contact_pooling!r}")
         if self.contact_query_slots < 1:

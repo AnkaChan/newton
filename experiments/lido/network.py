@@ -32,8 +32,10 @@ USE_WARP = (
 )
 EDGE_MODULES = ("a02", "pair")
 CONTACT_FUSIONS = ("concat", "add")
-CORRECTION_DIRECTIONS = ("squash", "unit", "global_norm")
-"""`Net.correction`: how the head's raw 21-vector becomes the correction (config `correction_direction`)."""
+CORRECTION_DIRECTIONS = ("squash", "unit", "global_norm", "cell_norm")
+"""`Net.correction`: how the head's raw 21-vector becomes the correction (config `correction_direction`). "cell_norm"
+(Anka, 2026-10-14): the "unit" direction per cell with a per-cell length exp(step head), no cap: the per-cell
+counterpart of "global_norm"."""
 UNIT_DIRECTION_EPS = 1e-3
 """The "unit" direction is raw / sqrt(|raw|^2 + eps^2): length 1 once |raw| >> eps, 0 at the zero-initialised start."""
 UNIT_DIRECTION_STEP_BIAS = -5.3
@@ -355,6 +357,7 @@ class Net(nn.Module):
         global_norm_source: str = "pooled",
         contact_pooling: str = "meanmax",
         contact_query_slots: int = 4,
+        cell_norm_start: float = 0.005,
     ):
         super().__init__()
         if contact_fusion not in CONTACT_FUSIONS:
@@ -428,6 +431,13 @@ class Net(nn.Module):
             # the unit direction has length 1 from the first query, so the fresh network's displacement is the step
             # alone: start the step head at a small fraction of the cap instead of sigmoid(0) = 1/2 of it
             nn.init.constant_(self.step_head.bias, UNIT_DIRECTION_STEP_BIAS)
+        if cell_norm_start <= 0.0:
+            raise ValueError(f"cell_norm_start must be > 0 (cells), got {cell_norm_start}")
+        self.cell_norm_start = float(cell_norm_start)
+        if correction_direction == "cell_norm":
+            # Anka, 2026-10-14: the per-cell length is exp(step head), positive and unbounded (no cap, no sigmoid);
+            # zero weights and bias log(cell_norm_start), so a fresh network moves every cell by the start value
+            nn.init.constant_(self.step_head.bias, math.log(self.cell_norm_start))
         # global_norm (Anka, 2026-10-14): ONE norm per body, exp of a linear head on the body's mean cell embedding;
         # zero weights and bias log(global_norm_start), so a fresh network's norm is the start value. No per-cell
         # step head in this form (DDP needs a gradient for every parameter on every update)
@@ -498,6 +508,10 @@ class Net(nn.Module):
                 step = torch.exp(log_norm).detach()[cell_obj]  # the per-cell norm, for the diagnostics (Step.query)
             else:  # "translation": Step.learned_centroid_target fills log_norm from the read-out's norm column
                 step = torch.zeros(y.shape[0], dtype=y.dtype, device=y.device)
+        elif self.correction_direction == "cell_norm":
+            # Anka, 2026-10-14: unit direction per cell, length exp(step head) per cell, no cap
+            corr = self.correction(raw)
+            step = torch.exp(self.step_head(y)).squeeze(-1)
         else:
             corr = self.correction(raw)
             step = self.step_cap * torch.sigmoid(self.step_head(y)).squeeze(-1)
@@ -506,12 +520,13 @@ class Net(nn.Module):
     def correction(self, raw: Tensor) -> Tensor:
         """The correction vector of a cell from the head's raw 21-vector: "squash" raw / sqrt(1 + |raw|^2), bounded
         but with a norm of its own; "unit" raw / sqrt(|raw|^2 + eps^2), length 1 wherever |raw| >> eps, so the
-        magnitude of the displacement is the step head's alone (Anka, 2026-10-13); "global_norm" the raw vector
-        itself (the field is normalised per body in `_forward`, `body_rms_normalise`)."""
+        magnitude of the displacement is the step head's alone (Anka, 2026-10-13); "cell_norm" the same unit direction
+        (its length is exp of the step head, no cap); "global_norm" the raw vector itself (the field is normalised
+        per body in `_forward`, `body_rms_normalise`)."""
         if self.correction_direction == "global_norm":
             return raw
         sq = (raw * raw).sum(-1, keepdim=True)
-        if self.correction_direction == "unit":
+        if self.correction_direction in ("unit", "cell_norm"):
             return raw / torch.sqrt(sq + UNIT_DIRECTION_EPS * UNIT_DIRECTION_EPS)
         return raw / torch.sqrt(1.0 + sq)
 
@@ -560,6 +575,7 @@ class Net(nn.Module):
             global_norm_source=str(getattr(cfg, "global_norm_source", "pooled")),
             contact_pooling=str(getattr(cfg, "contact_pooling", "meanmax")),
             contact_query_slots=int(getattr(cfg, "contact_query_slots", 4)),
+            cell_norm_start=float(getattr(cfg, "cell_norm_start", 0.005)),
         )
 
 

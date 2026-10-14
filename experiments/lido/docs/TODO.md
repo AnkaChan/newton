@@ -57,6 +57,9 @@ is `osmo_dispatcher_todo.md`. Newest first. Format: date added, who asked, the i
 
 ## Done
 
+- 2026-10-14 22:30: **capless per-cell form** (Anka: "the local mode of cell-update should also have a capless
+   version"): `correction_direction` "cell_norm", unit direction per cell and length exp(step head), start
+   `cell_norm_start` 0.005 cells; arm `L2combo_cell_norm`.
 - 2026-10-14 18:30: **learned slot queries in the contact encoder as two arms** (Anka: the translation module's
    learned query vectors "is a good idea", try it for contacts, "both 4 and 8"): `contact_pooling` "query_slots",
    `contact_query_slots` k; `network.query_slot_attention_pool`; arms `L2combo_contact_query_slots4` and `L2combo_contact_query_slots8`.
