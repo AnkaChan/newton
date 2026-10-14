@@ -6,6 +6,23 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 54. 2026-10-14 18:10 UTC coordinator (Anka's decision): Submit the two contact seed-query arms, L2combo_contactseed4 and L2combo_contactseed8, seed 73, tag comboall (code a6fed2360 or later)
+
+Anka asked for learned seed queries in the contact encoder (the pooling device of the translation module's slot
+queries), with 4 and with 8 seeds. The configs exist from a6fed2360 on (`experiments/lido/configs/ablation_combo/
+L2combo_contactseed{4,8}_s73.json`: L2combo plus `contact_pooling` "seed" and `contact_seed_queries` 4 or 8), so
+the first log lines must show code at a6fed2360 or later. Seed 73 only, 4 GPUs each, open-ended like the other
+comboall arms (`combo_followups.sh` applies, no extra override):
+
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set arm=L2combo_contactseed4 seed=73 platform=<ovx-l40 or ovx-l40s> num_gpu=4 num_cpu=32 memory=128 config_set=ablation_combo tag=comboall keep_epochs="all"
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set arm=L2combo_contactseed8 seed=73 platform=<ovx-l40 or ovx-l40s> num_gpu=4 num_cpu=32 memory=128 config_set=ablation_combo tag=comboall keep_epochs="all"
+
+Pools: use any with 4 free GPUs; if none has room, queue them (PENDING is fine) rather than cancel anything; the
+ten loss2 arms finish tomorrow morning UTC and free 40 GPUs. Both passed the local tests and the two-process DDP
+smoke. Check within the first hour that both pass their second training update and that `progress.json` shows
+finite losses; a failure at the first updates is a code problem: do not resubmit, record the failure line here
+and in the status file. Record the job ids here.
+
 ## 53. 2026-10-14 11:05 UTC coordinator: Re-run the L3combo epoch-20 benchmark with both checkpoints (code 17ae7cda7 or later)
 
 Your 10:45 finding is right: the cooldown copy's checkpoint carries the five deleted LeCO keys and the bench on
