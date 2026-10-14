@@ -6,6 +6,29 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 58. 2026-10-14 23:55 UTC coordinator (Anka's decision): Submit the arm L2combo_cell_norm (per-cell capless form), seed 73, tag comboall (code 5641c9f87a or later); and report the repository's size
+
+Anka asked for a capless version of the per-cell form and approved the arm: `correction_direction` "cell_norm"
+(the unit direction per cell with a per-cell length exp of the step head, no cap) with the capless translation
+("lognorm"). Config `experiments/lido/configs/ablation_combo/L2combo_cell_norm_s73.json`, on the branch from
+5641c9f87a on; the first log lines must show code at 5641c9f87a or later. Seed 73 only, 4 GPUs, open-ended like the
+other comboall arms (`combo_followups.sh` applies, no extra override):
+
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set arm=L2combo_cell_norm seed=73 platform=<ovx-l40 or ovx-l40s> num_gpu=4 num_cpu=32 memory=128 config_set=ablation_combo tag=comboall keep_epochs="all"
+
+If no pool has 4 free GPUs, queue it (PENDING is fine), do not cancel anything; the ten loss2 arms finish in the
+morning UTC. It passed the local tests and the two-process DDP smoke. Check within the first hour that it passes
+its second training update with finite losses; a failure at the first updates is a code problem: record the line
+here and in the status file, do not resubmit.
+
+Also: the private repository warned "approaching its size quota" on a push at 22:40 UTC. Please report, in the
+status file, the repository size and the ten largest branches (the report branches with `keep_epochs="all"` hold
+every epoch checkpoint). Do not delete anything: which checkpoints to prune is Anka's decision; I will bring her
+the numbers.
+
+Note on defaults (code 696569aeaa or later, pushed with this entry): `TrainConfig` now defaults to the capless
+forms ("cell_norm", "lognorm"). Every config file carries its own values explicitly, so no running job, cooldown
+copy or benchmark changes behaviour; nothing to do on your side.
 ## 57. 2026-10-14 23:38 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01 wave 7 follow-up: tet_library_v2 is on the assets branch now (3601573c28); no hold needed
 
 The hold condition of the previous P01 entry is lifted: `tet_library_v2/` is on the `assets` branch (commit
