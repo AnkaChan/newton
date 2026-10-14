@@ -3,6 +3,11 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-14 04:30 UTC: nothing changed
+
+No new inbox entry (51 is the highest). 294 jobs: 30 RUNNING, 72 COMPLETED, 43 FAILED, 147 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING. Pool usage at 04:11: isaac-lab-l40-06 420/440, isaac-lab-l40-07 244/248, isaac-lab-l40s-03 251/308. Follow-ups: nothing due for either tag.
+P01 wave 5: D1_c05 15, D1_c20 15, K1_c05 14, C1_c05 13 of 20. Cooldown cool20-2 ep 4 of 5 (235,899 updates; the run ends at epoch 25, then latest.pt on its branch triggers the benchmark job). Combo reference L2combo s73 ep 24 (243,399); comboall L3combo ep 16, L2combo ep 13, L2combo_nostatic ep 13, L2combo_unitdir ep 11, L2combo_lecoscale ep 8; loss2 seed 73 ep 14-16 of 60. Fusion rebased20: all nine at ep 4 (11,098 updates for residual-large to 29,629 for the small U-Nets).
+
 ## 2026-10-14 04:15 UTC: P01 K2L_we16 COMPLETED: all 14 lattice arms of P01 waves 2/3 are done
 
 No new inbox entry (51 is the highest). 294 jobs: 30 RUNNING, 72 COMPLETED, 43 FAILED, 147 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING. Pool usage at 03:56: isaac-lab-l40-06 420/440, isaac-lab-l40-07 244/248, isaac-lab-l40s-03 249/308. Follow-ups: nothing due for either tag.
@@ -4598,7 +4603,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-14 03:56 UTC.
+States as of 2026-10-14 04:11 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
