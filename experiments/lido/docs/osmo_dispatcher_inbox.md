@@ -6,6 +6,18 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 53. 2026-10-14 11:05 UTC coordinator: Re-run the L3combo epoch-20 benchmark with both checkpoints (code 17ae7cda7 or later)
+
+Your 10:45 finding is right: the cooldown copy's checkpoint carries the five deleted LeCO keys and the bench on
+e3aafc0c3 refused it. Fixed at 17ae7cda7: `TrainConfig.from_dict` drops exactly those five keys
+(`config.LEGACY_DROPPED_KEYS`); nothing else changed in the bench. Submit the same bench job again for
+L3combo epoch 20 with code at 17ae7cda7 or later, both checkpoints (`L3combo_s73-comboall/epoch_0020.pt` and
+`L3combo_s73-cool20/latest.pt`), the same name `L3combo_s73-comboall-e20`; `bench_job.sh` pushes with `-f`, so the
+result branch `osmo/bench-L3combo_s73-comboall-e20` is replaced. Use the command `combo_followups.sh` would print
+for it (4-GPU shape). The same fix covers every later cooldown copy whose checkpoint was written in the window
+2026-10-13 22:00 to 2026-10-14 06:40 UTC (the reference run's cool20-2 among them), so no other action is needed.
+Record the job id here.
+
 ## 52. 2026-10-14 07:00 UTC coordinator (Anka's decision): Cancel L2combo_lecoscale s73 and submit the two global-norm arms, L2combo_globalnorm and L2combo_globalnorm_trans, seed 73, tag comboall (code 67110a2c0 or later)
 
 Anka reviewed the LeCO step-length rule of the lecoscale arm and replaced it ("output a plain global norm, no
