@@ -3,6 +3,11 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-14 15:30 UTC: nothing changed
+
+No new inbox entry (53 is the highest). 307 jobs: 28 RUNNING, 85 COMPLETED, 44 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING. Pool usage at 15:11: isaac-lab-l40-06 420/440, isaac-lab-l40-07 244/248, isaac-lab-l40s-03 287/308. Follow-up scripts (tags combo and comboall): nothing due.
+Progress: global-norm arms L2combo_globalnorm ep 18 (169,420), L2combo_globalnorm_trans ep 19 (181,782; its epoch 20 and the first global-norm cooldown about an hour away). Fusion rebased20: linear-local ep 8 (98,817), residual-large resumed (51,411, ep 6, after 83 min at the boundary), basic-large 67,361, attention-large 59,011, variable-large 68,011 (ep 6), basic-small and residual-small ep 7 at the boundary (73,449 since 14:42/14:52), attention-small 71,861, variable-small 70,611 (ep 6). P01 wave 5: K1_c05 ep 19 (180,332), C1_c05 ep 17 (166,506). Combo reference L2combo s73 ep 36 (375,671); comboall L3combo ep 34, L2combo ep 27, L2combo_nostatic ep 27, L2combo_unitdir ep 25; loss2 seed 73 ep 33-34 of 60.
+
 ## 2026-10-14 15:15 UTC: L2combo_unitdir comboall epoch-20 benchmark COMPLETED (cooled copy wins by 0.39 digits); all five epoch-20 benchmarks of the combination campaign are in
 
 No new inbox entry (53 is the highest). 307 jobs: 28 RUNNING, 85 COMPLETED, 44 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; state change: lido-bench-bench-s73-7 COMPLETED (results pushed 14:51 to osmo/bench-L2combo_unitdir_s73-comboall-e20, 15.6 min of scoring, bench code 832cbc27a); nothing PENDING. Pool usage at 14:56: isaac-lab-l40-06 420/440, isaac-lab-l40-07 244/248, isaac-lab-l40s-03 303/308. Follow-up scripts (tags combo and comboall): nothing due.
@@ -4890,7 +4895,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-14 14:55 UTC.
+States as of 2026-10-14 15:10 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
