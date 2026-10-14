@@ -3,6 +3,11 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-14 03:00 UTC: nothing changed
+
+No new inbox entry (51 is the highest). 294 jobs: 36 RUNNING, 69 COMPLETED, 40 FAILED, 147 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING. Pool usage at 02:41: isaac-lab-l40-06 428/440, isaac-lab-l40-07 248/248, isaac-lab-l40s-03 283/308. Follow-ups: nothing due for either tag.
+P01: D1L_self, K2L_we4, K2L_we16 at epoch 19 (189,932-189,982 updates, the last epoch ends near 190,347); wave 5 D1_c05 14, D1_c20 14, K1_c05 13, C1_c05 12; wave 6 on L40S unchanged (epoch 0, 1 update, 3 h 37 min, still RUNNING past the first attempt's failure time). Cooldown cool20-2 ep 1 of the cooldown (202,845 updates). Combo reference L2combo s73 ep 22 (223,002); comboall L3combo ep 13, L2combo ep 11, L2combo_nostatic ep 11, L2combo_unitdir ep 9, L2combo_lecoscale ep 6; loss2 seed 73 ep 12-13 of 60. Fusion rebased20: small U-Nets ep 4 (17,398-18,348 updates), basic/attention/variable-large ep 4, residual-large ep 2, variable-small ep 3, linear-local ep 2.
+
 ## 2026-10-14 02:45 UTC: P01 K2L COMPLETED; all nine fusion rebased20 arms verified (inbox 48/49 checks complete)
 
 No new inbox entry (51 is the highest). 294 jobs: 36 RUNNING, 69 COMPLETED, 40 FAILED, 147 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING. lido-train-K2L-s73-p01-1 COMPLETED (training finished 02:02; record on the branch). P01 tally: 11 of 14 lattice arms done; D1L_self, K2L_we4, K2L_we16 at epoch 19 (reports 02:18-02:24); wave 5: D1_c05 14, D1_c20 14, K1_c05 13, C1_c05 12; wave 6 on L40S unchanged (epoch 0, 1 update, 3 h 22 min; the first attempt died at 3 h 20 min, so these three are now past that point and still RUNNING).
@@ -4561,7 +4566,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-14 02:26 UTC.
+States as of 2026-10-14 02:41 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
