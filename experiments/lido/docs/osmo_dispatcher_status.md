@@ -3,6 +3,12 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-15 13:00 UTC: nothing changed
+
+No new inbox entry (61 is the highest). 347 jobs: 20 RUNNING, 124 COMPLETED, 53 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING, no job changed state since 12:22. Pool usage at 12:41: isaac-lab-l40-06 426/440, isaac-lab-l40-07 248/248, isaac-lab-l40s-03 308/308. Both follow-up scripts printed nothing. No cooldown or benchmark running; next checkpoints due: the combo reference's epoch 60 (ep 58, 634,163 updates; about 45 minutes), globalnorm_trans epoch 60 (ep 58, 630,763; about 50 minutes), globalnorm epoch 60 (ep 57), globalnorm_query_slots epoch 20 (ep 14), the slot-query arms' epoch 40 (ep 26-27).
+P01: ankac/lido-p01-tetmesh head still 7932b0e98, template line 179 still `origin/assets`; inbox 59/60 jobs and the wave-7 retries stay held (01:15 entry). 14 GPUs free in quota on isaac-lab-l40-06, 0 on isaac-lab-l40-07, 0 on isaac-lab-l40s-03.
+Progress: combo reference L2combo ep 58 (634,163); comboall L3combo ep 68 (370,105), L2combo_globalnorm_trans ep 58 (630,763), L2combo_globalnorm ep 57 (612,843), L2combo ep 54 (591,244), L2combo_nostatic ep 54 (590,644), L2combo_unitdir ep 53 (568,173), slot-query arms ep 27 (277,863) and ep 26 (269,027), cell_norm ep 26 (267,277), globalnorm_query_slots ep 14 (121,578). Fusion rebased20: linear-local ep 15 (261,996, at the boundary since 12:11), basic-small ep 11 (178,393), residual-small ep 10 (164,105), attention-small ep 10 (161,405), variable-small ep 10 (153,155), variable-large ep 10 (149,455), basic-large ep 9 (136,307), attention-large ep 9 (127,657), residual-large ep 9 (117,156, at the boundary since 12:07). Nothing submitted, nothing cancelled.
+
 ## 2026-10-15 12:45 UTC: cell_norm comboall epoch-20 benchmark COMPLETED — the raw network (S -1.128, 12 of 12) beats its cooled copy, a first
 
 No new inbox entry (61 is the highest). `lido-bench-bench-s73-20` (06) COMPLETED at 12:22 (wall 16 minutes; results on osmo/bench-L2combo_cell_norm_s73-comboall-e20, states_20261012, quick, tiers A and B, headline pass A1, minimum detectable difference 0.035):
@@ -5519,7 +5525,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-15 12:26 UTC.
+States as of 2026-10-15 12:41 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
