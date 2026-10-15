@@ -397,7 +397,7 @@ kinematics do for the translation slots), a wider contact vector, and the same p
 global-norm head.
 
 The combination: `context_window` ring1, `num_layers` 2 or 3, `contact_fusion` "add", the absolute translation
-module reading all cells (`translation_cells` "all"), width 192, 6 heads, edge width 24 (the base sizes), the current loss (the loss ablation decides the loss
+module reading all cells (`translation_cells` "all"), width 192, 6 heads, edge width 96 (the base sizes; `edge_hidden_dim` 96 in `configs/ablation_combo/L2combo_s73.json`, the text said 24 until 2026-10-15), the current loss (the loss ablation decides the loss
 later), `gradient_input` "local" (Anka: much cheaper than the fusion gradient). Arms `L2combo`, `L3combo`,
 `L2combo_nostatic`, seeds 73, 75, 76 (nine jobs; L3combo on 8 GPUs, the others on 4). Config set
 `experiments/lido/configs/ablation_combo/`, tag `combo`, report branches `osmo/<arm>_s<seed>-combo`, cooldown
