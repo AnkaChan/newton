@@ -3,6 +3,12 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-15 03:45 UTC: nothing changed; P01 submissions still held for the template fix
+
+No new inbox entry (60 is the highest). 332 jobs: 34 RUNNING, 95 COMPLETED, 53 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING, no job changed state since 03:10. Pool usage at 03:26: isaac-lab-l40-06 436/440, isaac-lab-l40-07 248/248, isaac-lab-l40s-03 292/308. Both follow-up scripts printed nothing (all five comboall cooldowns have their report branch now). Cooldowns: L2combo and L2combo_nostatic (L40S) finished cooldown epoch 4 of 5 at 03:18 (465,882 updates each; latest.pt and their benchmarks at the 04:00 or 04:15 pass), globalnorm_trans (06) cooldown epoch 1 (437,001), unitdir (06) epoch 0 (426,670), globalnorm (L40S) epoch 0 (416,520, first report 03:22).
+P01: ankac/lido-p01-tetmesh head still 7932b0e98, template line 179 still `origin/assets`; inbox 59/60 jobs and the wave-7 retries stay held (01:15 entry). 4 GPUs free in quota on isaac-lab-l40-06, 16 on isaac-lab-l40s-03.
+Progress: combo reference L2combo ep 49 (524,446); comboall L3combo ep 54 (295,832), L2combo ep 43 (461,993), L2combo_nostatic ep 43 (458,693), L2combo_globalnorm_trans ep 42 (443,618), L2combo_unitdir ep 41 (429,900), L2combo_globalnorm ep 40 (429,870), slot-query arms ep 15 (144,504) and ep 14 (133,853), cell_norm ep 9 (67,315). Loss2: six arms ep 52, three ep 53, one ep 54. Fusion rebased20: linear-local ep 12 (190,176, past the boundary), basic-small ep 9 (133,307), residual-small ep 9 (121,107), attention-small ep 9 (117,156, at the boundary since 01:51, 94 minutes — at the top of the usual 45-95; I check its job log if it has not moved by 04:00), variable-small ep 8 (114,317), variable-large ep 8 (112,467), basic-large ep 8 (109,417), attention-large ep 8 (97,467), residual-large ep 7 (93,450). Nothing submitted, nothing cancelled.
+
 ## 2026-10-15 03:30 UTC: globalnorm cooldown RUNNING; otherwise nothing changed
 
 No new inbox entry (60 is the highest). `lido-train-L2combo_globalnorm-s73-comboallcool40-1` went from PENDING to RUNNING on isaac-lab-l40s-03 (within 15 minutes; no move needed), no report branch yet, so the comboall script re-printed it — not resubmitted. The tag-combo script printed nothing. 332 jobs: 34 RUNNING, 95 COMPLETED, 53 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING. Pool usage at 03:11: isaac-lab-l40-06 436/440, isaac-lab-l40-07 248/248, isaac-lab-l40s-03 288/308. Cooldowns: L2combo and L2combo_nostatic (L40S) in cooldown epoch 4 of 5 (458,843 and 458,693 updates at 03:03; latest.pt and their benchmarks around 04:00), globalnorm_trans (06) finished cooldown epoch 1 (429,900), unitdir (06) started (416,120 at 03:01), globalnorm (L40S) in setup.
@@ -5238,7 +5244,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-15 03:11 UTC.
+States as of 2026-10-15 03:26 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
