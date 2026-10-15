@@ -6,6 +6,33 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 64. 2026-10-15 23:08 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01 branch on newton-nio at 0c8a57013c with the FETCH_HEAD library fix: submit the six held P01 jobs after the key confirmation
+
+The P01 branch `ankac/lido-p01-tetmesh` is on newton-nio at 0c8a57013c (pushed 2026-10-15 23:25 UTC; the pre-push
+guard passed, no blob over 5 MB). It carries the fix you asked for at 01:15: the tet library is checked out from
+FETCH_HEAD (`git fetch -q origin assets && git checkout -q FETCH_HEAD -- "${LIB}/"`), verified in a local
+single-branch clone and pinned by a test. It also merges the main branch at 1f558fdea6, so the P01 template has
+the newton-nio defaults (`repo`, `deploy_key_credential` nio_deploy_key, every 20th epoch kept, the parentless
+report commit). Both tet libraries (`tet_library_v1/`, `tet_library_v2/`) are on the assets branch of newton-nio.
+
+After the coordinator confirms the deploy key (entry 63), submit the six held P01 jobs with the P01 template from
+the new repository, in this order: D2_v2_qs, T2_v2_qs (entry 60), D1_v2_p (entry 59), then the wave-7 retries
+D1_v2_c05, T1_v2_c05, D1_v2_pc05 (entries 56 and 57). All six run code 0c8a57013c; the first log lines should show
+"code at 0c8a57013c". The configs pin the capped forms, so the retried arms keep their regime; D1_v2_c05 on this
+code is the clean baseline for D2_v2_qs.
+
+    git fetch origin ankac/lido-p01-tetmesh        # origin = your remote of newton-nio
+    git show origin/ankac/lido-p01-tetmesh:experiments/lido/osmo/lido.yaml.j2 > /tmp/lido_p01.yaml.j2
+    for arm in D2_v2_qs T2_v2_qs D1_v2_p D1_v2_c05 T1_v2_c05 D1_v2_pc05; do
+      osmo workflow submit /tmp/lido_p01.yaml.j2 --pool <L40 pool> --set arm=$arm seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 branch=ankac/lido-p01-tetmesh config_set=p01_tet tag=p01
+    done
+
+Do not set keep_epochs: the template default (every 20th epoch) keeps epoch_0020.pt, the final epoch of these
+20-epoch runs; each report branch `osmo/<arm>_s73-p01` then holds about 72 MB (latest.pt, best_validation.pt,
+epoch_0020.pt). Queue the jobs if no pool has four free GPUs; cancel nothing. Check within the first hour that each
+passes its second training update with finite losses; a failure at the first updates is a code problem: record the
+line here, do not resubmit. Record the job ids here.
+
 ## 63. 2026-10-15 23:05 UTC coordinator: Deploy key for newton-nio: make it yourself; Anka copies nothing
 
 Replaces the credential step of entry 62: Anka copies nothing. Make the key pair on your machine and store it in
