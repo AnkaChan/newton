@@ -3,6 +3,13 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-15 08:30 UTC: three more loss2 arms finished training (base, change, cellweight; jobs still finishing); otherwise nothing changed
+
+No new inbox entry (61 is the highest). 341 jobs: 30 RUNNING, 108 COMPLETED, 53 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING; no job changed state in the list since 07:44. Pool usage at 08:11: isaac-lab-l40-06 432/440, isaac-lab-l40-07 228/248, isaac-lab-l40s-03 304/308. Both follow-up scripts printed nothing (all three cooldowns have report branches: L3combo cool60 at cooldown epoch 1, 338,310 updates; slots4 cool20 epoch 1, 202,695; slots8 cool20 epoch 0, 192,298).
+Inbox 61 part 2: base, change and cellweight finished their 60 epochs at 08:09-08:11 (651,747 updates; last-epoch loss 0.380, -0.04, 0.533); their jobs still show RUNNING (pushing and cleaning up), so six of ten are done or finishing, and four RUNNING at epoch 59 (pen0, pen03, pen3, scalefloor; pen3 at 651,090 is minutes from the end, the others about 30 minutes). The finals benchmark goes out when all ten show COMPLETED in the list, expected at the 08:45 or 09:00 pass.
+P01: ankac/lido-p01-tetmesh head still 7932b0e98, template line 179 still `origin/assets`; inbox 59/60 jobs and the wave-7 retries stay held (01:15 entry). 8 GPUs free in quota on isaac-lab-l40-06, 20 on isaac-lab-l40-07, 4 on isaac-lab-l40s-03.
+Progress: combo reference L2combo ep 53 (580,524); comboall L3combo ep 61 (336,703), L2combo_globalnorm_trans ep 50 (536,777), L2combo ep 49 (527,697), L2combo_nostatic ep 49 (524,446), L2combo_globalnorm ep 49 (524,446), L2combo_unitdir ep 47 (500,007), slot-query arms ep 21 (211,895 and 201,444), cell_norm ep 18 (167,719), globalnorm_query_slots ep 6 (30,652). Fusion rebased20: linear-local ep 13 (232,515), basic-small ep 10 (158,005), residual-small ep 10 (141,004, at the boundary since 07:37), attention-small ep 10 (141,004, at the boundary), variable-large ep 9 (137,107), variable-small ep 9 (133,057), basic-large ep 9 (117,156, at the boundary since 06:57, 73 minutes), attention-large ep 8 (114,617), residual-large ep 8 (107,967). Nothing submitted, nothing cancelled.
+
 ## 2026-10-15 08:15 UTC: nothing changed; seven loss2 arms still running (epoch 58-59)
 
 No new inbox entry (61 is the highest). 341 jobs: 30 RUNNING, 108 COMPLETED, 53 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING, no job changed state since 07:44. Pool usage at 07:56: isaac-lab-l40-06 432/440, isaac-lab-l40-07 228/248, isaac-lab-l40s-03 304/308. The comboall script re-printed the slots8 cooldown (job RUNNING since 07:44, no report branch yet) — not resubmitted; the tag-combo script printed nothing. Cooldowns: L3combo cool60 (06) at 334,620 updates (cooldown epoch 0 of 5), slots4 cool20 (L40S) at 201,348 (epoch 0), slots8 cool20 (07) in setup.
@@ -5378,7 +5385,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-15 07:56 UTC.
+States as of 2026-10-15 08:11 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
