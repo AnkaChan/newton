@@ -42,9 +42,11 @@ UNIT_DIRECTION_STEP_BIAS = -5.3
 """Initial bias of the step head in the "unit" form: sigmoid(-5.3) = 0.005 of the step cap, a fresh network barely moves."""  # how the pooled collision vector joins the node features (Anka, 2026-10-09)
 GLOBAL_NORM_EPS = 1e-3
 """The "global_norm" direction field is raw / sqrt(RMS_body(raw)^2 + eps^2): eps only keeps the zero start defined."""
-GLOBAL_NORM_SOURCES = ("pooled", "translation")
+GLOBAL_NORM_SOURCES = ("pooled", "translation", "query_slots")
 """Where the body's log norm comes from in the "global_norm" form: a linear head on the mean cell embedding of the
-body (`Net.norm_head`), or one more column of the translation module's read-out (Anka, 2026-10-14, a second arm)."""
+body (`Net.norm_head`), one more column of the translation module's read-out (Anka, 2026-10-14, a second arm), or
+k learned query slots that attend over the body's cell embeddings, their outputs read by the linear head (Anka,
+2026-10-15, "will it be better if it's also using query variables": query pooling without the translation module)."""
 
 
 def zero_init(layer: nn.Linear) -> nn.Linear:
@@ -358,6 +360,7 @@ class Net(nn.Module):
         contact_pooling: str = "meanmax",
         contact_query_slots: int = 4,
         cell_norm_start: float = 0.005,
+        global_norm_query_slots: int = 4,
     ):
         super().__init__()
         if contact_fusion not in CONTACT_FUSIONS:
@@ -365,6 +368,7 @@ class Net(nn.Module):
         if gradient_input not in ("fusion", "local"):
             raise ValueError(f"gradient_input must be 'fusion' or 'local', got {gradient_input!r}")
         self.gradient_input = gradient_input  # read by Step: how the input gradient is formed (V9, 2026-10-10)
+        self.heads = int(heads)  # the attention heads of the layers; the query-slot norm source reuses the split
         if correction_direction not in CORRECTION_DIRECTIONS:
             raise ValueError(
                 f"correction_direction must be one of {CORRECTION_DIRECTIONS}, got {correction_direction!r}"
@@ -444,9 +448,19 @@ class Net(nn.Module):
         # "translation" (Anka, 2026-10-14, a second arm): no head here, the norm is one more column of the
         # translation module's read-out, which pools the body's cells by attention and sees the other bodies
         self.norm_head = None
+        if int(global_norm_query_slots) < 1:
+            raise ValueError(f"global_norm_query_slots must be at least 1, got {global_norm_query_slots}")
         if correction_direction == "global_norm":
             if global_norm_source == "pooled":
                 self.norm_head = zero_init(nn.Linear(width, 1))
+                nn.init.constant_(self.norm_head.bias, math.log(self.global_norm_start))
+            elif global_norm_source == "query_slots":
+                # Anka, 2026-10-15: k learned query slots (unit variance, the scale of the LayerNormed embeddings)
+                # attend over the body's cells; the k outputs feed the zero-initialised norm head, bias log(start)
+                k = int(global_norm_query_slots)
+                self.global_norm_query_slot_vectors = nn.Parameter(torch.randn(k, width))
+                self.global_norm_query_kv = nn.Linear(width, 2 * width)
+                self.norm_head = zero_init(nn.Linear(k * width, 1))
                 nn.init.constant_(self.norm_head.bias, math.log(self.global_norm_start))
             self.step_head = None
         # v7 (design spec section 13): the free bodies' translation read out of the contact cells' embeddings by a
@@ -503,7 +517,13 @@ class Net(nn.Module):
             # (replaces the LeCO form of 2026-10-13: log step length as a clamped state with growth and shrink rates)
             O = f.cond.shape[0]
             corr = body_rms_normalise(raw, cell_obj, O, GLOBAL_NORM_EPS)
-            if self.norm_head is not None:
+            if self.global_norm_source == "query_slots":
+                kk, vv = self.global_norm_query_kv(y).view(y.shape[0], 2, self.heads, -1).unbind(1)
+                slots = self.global_norm_query_slot_vectors.view(-1, self.heads, y.shape[1] // self.heads)
+                read = query_slot_attention_pool(slots, kk, vv, cell_obj, O)  # [O, k, H, D]
+                log_norm = self.norm_head(read.reshape(O, -1)).squeeze(-1)  # [O]
+                step = torch.exp(log_norm).detach()[cell_obj]
+            elif self.norm_head is not None:
                 log_norm = self.norm_head(segment_mean(y, cell_obj, O)).squeeze(-1)  # [O]
                 step = torch.exp(log_norm).detach()[cell_obj]  # the per-cell norm, for the diagnostics (Step.query)
             else:  # "translation": Step.learned_centroid_target fills log_norm from the read-out's norm column
@@ -576,6 +596,7 @@ class Net(nn.Module):
             contact_pooling=str(getattr(cfg, "contact_pooling", "meanmax")),
             contact_query_slots=int(getattr(cfg, "contact_query_slots", 4)),
             cell_norm_start=float(getattr(cfg, "cell_norm_start", 0.005)),
+            global_norm_query_slots=int(getattr(cfg, "global_norm_query_slots", 4)),
         )
 
 

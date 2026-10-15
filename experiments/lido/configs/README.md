@@ -41,7 +41,8 @@ clamped log-scale state, stopped at epoch 10 and deleted) and `L2combo_globalnor
 instead of a head on the mean cell embedding; Anka, 2026-10-14, "make the global step length a part of the
 translation net"), and `L2combo_contact_query_slots4` / `L2combo_contact_query_slots8` (`contact_pooling` "query_slots" with 4 or 8 slot
 queries: the contact encoder pools a cell's tokens by learned slot queries instead of the mean and the max; Anka,
-2026-10-14, "try both 4 and 8"), and `L2combo_cell_norm` (`correction_direction` "cell_norm": the unit direction per
+2026-10-14, "try both 4 and 8"), `L2combo_globalnorm_query_slots` (`global_norm_source` "query_slots": the body norm read by 4 learned query
+slots over the body's cells instead of a mean; Anka, 2026-10-15), and `L2combo_cell_norm` (`correction_direction` "cell_norm": the unit direction per
 cell with a per-cell length exp(step head), no cap, with the capless translation; Anka, 2026-10-14): the 60-epoch
 base config with
 `num_layers` 2 or 3, `context_window` ring1, `contact_fusion` "add", `gradient_input` "local",

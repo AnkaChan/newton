@@ -57,6 +57,8 @@ is `osmo_dispatcher_todo.md`. Newest first. Format: date added, who asked, the i
 
 ## Done
 
+- 2026-10-15 06:30: **query-slot source for the body norm** (Anka: "will it be better if it's also using query
+   variables"): `global_norm_source` "query_slots", `global_norm_query_slots` k; arm `L2combo_globalnorm_query_slots`.
 - 2026-10-14 22:40: **the capless forms are the defaults** (Anka: "can we make the capless the default", per-cell):
    `correction_direction` "cell_norm" and `translation_mode` "lognorm"; the 95 older configs carry "squash" and
    "absolute" explicitly, `rollout.load_network` fills them into old checkpoints, the trainer's resume guard covers

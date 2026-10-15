@@ -365,6 +365,14 @@ translation. Pinned bodies and bodies without tokens keep a norm (the column is 
 body without tokens). The comparison `L2combo_globalnorm` against `L2combo_globalnorm_trans` is the "separated
 against combined" question of 2026-10-14. Seed 73; 4 GPUs; tag `comboall`.
 
+**Added arm `L2combo_globalnorm_query_slots` (Anka, 2026-10-15, "the body level is pooled... will it be better if
+it's also using query variables"):** `global_norm_source` "query_slots": k = 4 learned query slots attend over the
+body's cell embeddings (`network.query_slot_attention_pool`, segments = bodies) and the zero-initialised norm head
+reads their k outputs (bias log(`global_norm_start`)). It separates query pooling from what `globalnorm_trans` adds
+on top (the translation module's kinematic inputs, its cross-body layers and the shared read-out): the three
+sources are mean pooling, query pooling, and the translation module. Everything else as `L2combo_globalnorm`
+(capless translation included). Seed 73; 4 GPUs; tag `comboall`.
+
 **Added arm `L2combo_cell_norm` (Anka, 2026-10-14, "the local mode of cell-update should also have a capless
 version, i.e. a unit mode but is capless"):** `correction_direction` "cell_norm": the "unit" direction per cell
 (length 1, eps 1e-3 keeps the zero start defined) with a per-cell length exp(step head), positive and unbounded;

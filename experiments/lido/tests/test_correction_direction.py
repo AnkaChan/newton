@@ -225,6 +225,42 @@ class TestCellNorm(unittest.TestCase):
         self.assertEqual(Net.from_config(again).correction_direction, "cell_norm")
 
 
+class TestGlobalNormFromQuerySlots(unittest.TestCase):
+    """`global_norm_source` "query_slots" (Anka, 2026-10-15): k learned query slots attend over the body's cells and
+    the norm head reads their outputs; no translation module involved."""
+
+    def test_shape_start_and_gradients(self):
+        cfg = small(correction_direction="global_norm", global_norm_source="query_slots", global_norm_query_slots=3)
+        net = Net.from_config(cfg).double()
+        self.assertIsNone(net.step_head)
+        self.assertEqual(tuple(net.global_norm_query_slot_vectors.shape), (3, 24))
+        self.assertEqual(net.norm_head.in_features, 3 * 24)
+        self.assertAlmostEqual(float(net.norm_head.bias), math.log(0.005), places=6)
+        torch.manual_seed(4)
+        torch.nn.init.normal_(net.correction_head.weight, std=1.0)
+        step = Step(net, Fusion())
+        b = box_scene()
+        step.prepare(b, torch.ones(b.O, dtype=torch.bool))
+        out = step.query(b)
+        self.assertTrue(torch.isfinite(out.E_after).all())
+        torch.testing.assert_close(out.step, torch.full((b.C,), 0.005, dtype=torch.float64))  # fresh: the start
+        torch.nn.init.normal_(net.norm_head.weight, std=0.1)  # now the norm follows the slot read-out
+        out = step.query(b)
+        self.assertTrue(bool((out.step > 0).all()))
+        self.assertFalse(bool((out.step[b.cell_obj == 0][0] == out.step[b.cell_obj == 1][0]).item()))
+        net.zero_grad()
+        out.E_after.sum().backward()
+        for name, p in net.named_parameters():
+            self.assertIsNotNone(p.grad, name)  # DDP: no parameter without a gradient
+            self.assertTrue(torch.isfinite(p.grad).all(), name)
+        self.assertGreater(float(net.global_norm_query_slot_vectors.grad.abs().sum()), 0.0)
+        self.assertGreater(float(net.global_norm_query_kv.weight.grad.abs().sum()), 0.0)
+        with self.assertRaises(ValueError):
+            TrainConfig(**{**cfg.to_dict(), "global_norm_query_slots": 0})
+        back = TrainConfig.from_dict({**cfg.to_dict()})
+        self.assertEqual(back, cfg)
+
+
 def translation_norm_config(mode="lognorm", **over) -> TrainConfig:
     return small(
         correction_direction="global_norm",

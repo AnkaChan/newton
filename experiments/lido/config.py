@@ -78,7 +78,10 @@ class TrainConfig:
     # (network.Net.norm_head). "translation" (Anka, 2026-10-14, a second arm): one more column of the translation
     # module's read-out, which pools the body's cells by attention, sees its kinematics and the other bodies
     # (needs learned_translation); the per-cell field and the norm then share that body representation
+    # "query_slots" (Anka, 2026-10-15): k learned query slots attend over the body's cell embeddings and the norm head
+    # reads their k outputs; query pooling without the translation module's kinematics and cross-body layers
     global_norm_source: str = "pooled"
+    global_norm_query_slots: int = 4  # query_slots: the number of learned query slots per body
     max_step_size: float = 0.05
     step_cap_start: float = 0.1  # the step cap starts at this fraction of max_step_size (Anka, 2026-10-02)
     step_cap_ramp_epochs: int = 8  # ... and reaches max_step_size after this many advancing epochs
@@ -338,8 +341,12 @@ class TrainConfig:
             raise ValueError(f"contact_pooling must be 'meanmax' or 'query_slots', got {self.contact_pooling!r}")
         if self.contact_query_slots < 1:
             raise ValueError(f"contact_query_slots must be >= 1, got {self.contact_query_slots}")
-        if self.global_norm_source not in ("pooled", "translation"):
-            raise ValueError(f"global_norm_source must be 'pooled' or 'translation', got {self.global_norm_source!r}")
+        if self.global_norm_source not in ("pooled", "translation", "query_slots"):
+            raise ValueError(
+                f"global_norm_source must be 'pooled', 'translation' or 'query_slots', got {self.global_norm_source!r}"
+            )
+        if self.global_norm_query_slots < 1:
+            raise ValueError(f"global_norm_query_slots must be >= 1, got {self.global_norm_query_slots}")
         if self.global_norm_source == "translation" and (
             self.correction_direction != "global_norm" or not self.learned_translation
         ):
