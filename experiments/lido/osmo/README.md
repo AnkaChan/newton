@@ -70,7 +70,7 @@ OSMO reads a workflow file; ours is a Jinja template (the `.j2` suffix keeps the
 | `migrate` | empty | `1`: continue a run migrated from another machine (section 6) |
 | `tag` | empty | a suffix for a repeat of an arm: `-<tag>` on the job name and the report branch (second wave: `60ep`) |
 | `report_minutes` | `15` | minutes between report pushes |
-| `keep_epochs` | `""` | epoch checkpoints pushed with the final report, e.g. `"60 100"` (`epoch_0060.pt`, `epoch_0100.pt`), so one long run is benchmarked at several epochs; `fetch_reports.sh --checkpoints` fetches them |
+| `keep_epochs` | every 20th epoch (`"20 40 60 ... 400"`) | epoch checkpoints pushed as they appear, e.g. `"60 100"` (`epoch_0060.pt`, `epoch_0100.pt`), so one long run is benchmarked at several epochs; `fetch_reports.sh --checkpoints` fetches them. Never `"all"`: that filled the repository on 2026-10-15 (`docs/repository_content_rules.md`) |
 | `cache_user`, `master_port` | `ankac`, `29500` | the shared file system path (`/mnt/amlfs-*/home/<user>`, not mounted on the L40 nodes) and the port of the training processes |
 
 The workflow name is `lido-<job>-<arm>-s<seed>`; OSMO appends `-<n>` and that is the job id
@@ -259,7 +259,7 @@ take about one hour. The job needs no shared file system: everything comes from 
 Anka's scheme, since 2026-10-13 the trainer's default path (`TrainConfig`: `lr_schedule` "constant", `max_epochs` 400 as a
 formality, `checkpoint_interval` 20, `cooldown_epochs` 5, `cooldown_from_epoch` for a cooldown copy): the main run never
 stops (she stops it), it saves a checkpoint every 20 epochs and the job pushes every one of them as it appears
-(`keep_epochs=all`, now the template's default). Every 20 epochs two follow-up jobs give the
+(`keep_epochs`: every 20th epoch is the template's default since 2026-10-15; `all` filled the repository). Every 20 epochs two follow-up jobs give the
 curve its points:
 
 | Job | What |
