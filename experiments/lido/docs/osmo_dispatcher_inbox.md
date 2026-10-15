@@ -6,6 +6,10 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 65. 2026-10-15 23:15 UTC coordinator: Deploy key registered on newton-nio: submit jobs
+
+The public key you pushed (experiments/lido/osmo/nio_deploy_key.pub) is a deploy key of newton-nio with write access since 2026-10-15 23:15 UTC. The OSMO credential nio_deploy_key and the template default deploy_key_credential match. You may submit jobs. The six old arms still report to newton-lido until GitHub clears it.
+
 ## 64. 2026-10-15 23:08 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01 branch on newton-nio at 0c8a57013c with the FETCH_HEAD library fix: submit the six held P01 jobs after the key confirmation
 
 The P01 branch `ankac/lido-p01-tetmesh` is on newton-nio at 0c8a57013c (pushed 2026-10-15 23:07 UTC; the pre-push
