@@ -48,7 +48,9 @@ import numpy as np
 import torch
 
 from .bench import reference
+from .config import TrainConfig
 from .fem_accuracy import (
+    BEAM_LENGTH,
     CELL_COUNTS,
     CELL_SIZE,
     DAMPING,
@@ -65,11 +67,22 @@ from .fusion import Fusion
 from .rollout import load_network
 from .step import Step, translation_options
 
+# Two milder variants of the driven scenarios (added 2026-10-15 after the first pass): the fem_accuracy stretch
+# (twice the length) and twist (a full turn) lie far outside the training deformations, and every learned solver
+# left the position error at or above its start there; a 20 percent stretch and a quarter turn are within range.
+EXTRA_SCENARIOS = {
+    "stretch_mild": Scenario("stretch_mild", (0.0, 0.0, 0.0), 300, 100, None, "translation", 0.2 * BEAM_LENGTH),
+    "twist_mild": Scenario("twist_mild", (0.0, 0.0, 0.0), 300, 100, None, "rotation", 0.25 * math.pi),
+}
+ALL_SCENARIOS = {**SCENARIOS, **EXTRA_SCENARIOS}
 DEFAULT_SUBSTEPS = {
     "extension": (30, 150),  # the beam falls under gravity along its axis; clamp only
     "stretch": (2050, 2400),  # after the 200-frame ramp: the far face is held at twice the length
     "twist": (2050, 2400),  # after the full turn: the far face is held
-    "compression_release": (1520, 1800),  # after the release at frame 150: the far face is free, the beam springs back
+    "compression_release": (1501, 1600, 1800),  # after the release at frame 150: the far face is free (s1501, s1600
+    # buckle into another minimum than the reference finds and are excluded by `assemble`)
+    "stretch_mild": (1050, 1300),  # after the 100-frame ramp to 1.2 times the length: held
+    "twist_mild": (1050, 1300),  # after the 100-frame quarter turn: held
 }
 DEFAULT_KMAX = 64
 DEFAULT_VBD_ITERATIONS = (1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1000)
@@ -87,6 +100,8 @@ class Problem:
     X: torch.Tensor  # [N,3] float32, cpu
     V: torch.Tensor
     X_prev: torch.Tensor
+    source: str = "beam"  # "beam": a fem_accuracy scenario; "state": a held-out benchmark state with contact off
+    record_path: str | None = None  # "state": the StateRecord file (bench/states.py)
 
     def meta(self) -> dict:
         d = asdict(self)
@@ -103,8 +118,6 @@ def _sync(device: torch.device) -> None:
 def _cfg_for(checkpoint: str | None, device):
     """The network and config of a checkpoint, or a default config when no network is needed."""
     if checkpoint is None:
-        from .config import TrainConfig
-
         return None, TrainConfig()
     net, cfg = load_network(checkpoint, device=device)
     net.eval()
@@ -112,14 +125,54 @@ def _cfg_for(checkpoint: str | None, device):
 
 
 def problem_batch(problem: Problem, cfg, device):
-    """The prepared batch of a problem: X, V, X_prev restored, `Step.prepare` run (Y, energy at Y)."""
-    scenario = SCENARIOS[problem.scenario]
+    """The batch of a problem before `Step.prepare`: X, V, X_prev restored (beam problems; the caller prepares).
+    State problems are built and prepared by `state_batch` (restore, then contact off), so the caller must not
+    prepare them again: use `prepared_batch`."""
+    scenario = ALL_SCENARIOS[problem.scenario]
     grid, batch = build_beam(device, problem.both_faces, cfg)
     set_material(batch, grid, scenario, cfg, device)
     batch.X = problem.X.to(device).clone()
     batch.V = problem.V.to(device).clone()
     batch.X_prev = problem.X_prev.to(device).clone()
     batch.x = batch.X.clone()
+    return grid, batch
+
+
+def state_batch(problem: Problem, step, device):
+    """A held-out benchmark state restored exactly as tier A does (`states.batch_from_record` + `restore_state`,
+    so Y is the stored start), then CONTACT OFF (Anka, 2026-10-15: "maybe we can just turn off collision
+    handling"): the pairs are replaced by an empty pair list and the energy and gradient at Y recomputed, so the
+    step's incremental potential has no contact term and every solver sees the same contact-free problem."""
+    from . import physics
+    from .augment import Augmenter
+    from .batch import _empty_pairs
+    from .bench import states
+    from .grid import GridCache
+
+    record = states.load_record(problem.record_path)
+    cfg_record = TrainConfig.from_dict(record.config)
+    grids, aug = GridCache(device, getattr(cfg_record, "context_window", "ring1")), Augmenter(device)
+    batch = states.batch_from_record(record, grids, aug, device)
+    old = physics.DETERMINISTIC
+    physics.DETERMINISTIC = True
+    try:
+        states.restore_state(step, batch, record)
+    finally:
+        physics.DETERMINISTIC = old
+    with torch.no_grad():
+        batch.pairs = _empty_pairs(batch.C, device)
+        batch.E, batch.gX = physics.energy_and_grad(batch, batch.x)
+    return batch
+
+
+def prepared_batch(problem: Problem, step, cfg, device):
+    """(grid or None, batch) prepared for the step: beam problems through `problem_batch` + `step.prepare`, state
+    problems through `state_batch`. `batch.Y` is the common start of every solver."""
+    if problem.source == "state":
+        return None, state_batch(problem, step, device)
+    grid, batch = problem_batch(problem, cfg, device)
+    with torch.no_grad():
+        step.prepare(batch, torch.ones(batch.O, dtype=torch.bool, device=device))
     return grid, batch
 
 
@@ -196,6 +249,44 @@ def roll_problems(scenario: Scenario, substeps: list[int], net, cfg, device) -> 
     return out
 
 
+def state_problems(set_dir: Path, size_class: str, regimes: list[str], count: int) -> list[Problem]:
+    """Pick `count` held-out states of one size class (not excluded, with a reference certificate), spread over the
+    regimes, scenes and steps, and wrap them as problems with contact off."""
+    from .bench import states
+
+    manifest = states.load_manifest(set_dir)
+    pool = [
+        m
+        for m in manifest.states
+        if m.size_class == size_class and m.regime in regimes and not getattr(m, "excluded", False)
+    ]
+    pool.sort(key=lambda m: (m.step, m.scene_index))
+    chosen: list = []
+    by_regime = {r: [m for m in pool if m.regime == r] for r in regimes}
+    while len(chosen) < count and any(by_regime.values()):
+        for r in regimes:
+            if by_regime[r] and len(chosen) < count:
+                # alternate the steps: take from the front and the back of the step-sorted list in turn
+                chosen.append(by_regime[r].pop(0 if len(chosen) % 2 == 0 else -1))
+    out = []
+    for m in chosen:
+        record = states.load_record(set_dir / m.file)
+        out.append(
+            Problem(
+                name=f"state{int(m.index):04d}_{m.regime}_{size_class}_step{int(m.step)}",
+                scenario="extension",  # unused for state problems (kept for the file format)
+                substep=int(m.step),
+                both_faces=False,
+                X=record.X.cpu().clone(),
+                V=record.V.cpu().clone(),
+                X_prev=record.X_prev.cpu().clone(),
+                source="state",
+                record_path=str(set_dir / m.file),
+            )
+        )
+    return out
+
+
 def save_problem(problem: Problem, out: Path) -> Path:
     path = out / "problems" / f"{problem.name}.pt"
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -215,10 +306,9 @@ def load_problems(out: Path) -> list[Problem]:
 
 def solve_problem_reference(problem: Problem, cfg, device) -> dict:
     """x* and the energies of the problem (float64), plus the start Y and the free-corner mask (cpu tensors)."""
-    grid, batch = problem_batch(problem, cfg, device)
     step = Step(_placeholder_net(cfg, device), Fusion())
+    _grid, batch = prepared_batch(problem, step, cfg, device)
     with torch.no_grad():
-        step.prepare(batch, torch.ones(1, dtype=torch.bool, device=device))
         Y = batch.Y.detach().clone()
         sol = reference.solve_reference(batch)
     return {
@@ -230,7 +320,7 @@ def solve_problem_reference(problem: Problem, cfg, device) -> dict:
         "residual_start": float(sol.residual_start),
         "rho_floor": float(sol.rho_floor),
         "r_floor": float(sol.r_floor),
-        "free": (~grid.pinned_mask).cpu(),
+        "free": (~batch.pinned).cpu(),
     }
 
 
@@ -243,10 +333,9 @@ def _placeholder_net(cfg, device):
 
 def twin_energy(problem: Problem, cfg, device, x_list: list[torch.Tensor], load: torch.Tensor) -> list[float]:
     """Phi64 at every position set in `x_list` ([N,3] tensors), under the frozen load of the reference."""
-    _grid, batch = problem_batch(problem, cfg, device)
     step = Step(_placeholder_net(cfg, device), Fusion())
+    _grid, batch = prepared_batch(problem, step, cfg, device)
     with torch.no_grad():
-        step.prepare(batch, torch.ones(1, dtype=torch.bool, device=device))
         twin = reference.build_twin(batch)
         load64 = load.to(device=device, dtype=torch.float64)
         values = [
@@ -263,13 +352,11 @@ def twin_energy(problem: Problem, cfg, device, x_list: list[torch.Tensor], load:
 
 def lido_curve(problem: Problem, net, cfg, kmax: int, device) -> dict:
     """Positions after k = 1..kmax queries and the cumulative wall time; the first pass is the warm-up."""
-    sel = torch.ones(1, dtype=torch.bool, device=device)
     result = {}
     with torch.no_grad():
         for timed in (False, True):
-            _grid, batch = problem_batch(problem, cfg, device)
             step = make_step(net, cfg)
-            step.prepare(batch, sel)
+            _grid, batch = prepared_batch(problem, step, cfg, device)
             positions, seconds = {}, {}
             _sync(device)
             t0 = time.perf_counter()
@@ -286,30 +373,53 @@ def lido_curve(problem: Problem, net, cfg, kmax: int, device) -> dict:
 
 def pd_curve(problem: Problem, cfg, kmax: int, device) -> dict:
     """ADMM projective dynamics on the hex mesh: positions after k = 1..kmax sweeps, cumulative wall time."""
+    from types import SimpleNamespace
+
     from .pd_baseline import ADMMSolver
 
-    grid, batch = problem_batch(problem, cfg, device)
-    solver = ADMMSolver(grid, batch.material)
+    step = Step(_placeholder_net(cfg, device), Fusion())
+    grid, batch = prepared_batch(problem, step, cfg, device)
+    # one ADMM solver per body: without contact the incremental potential decouples over the bodies, and the solver
+    # is written for one grid with its own pin set. Pinned corners go to their end-of-step target Y
+    bodies = []
+    if grid is not None:
+        bodies.append((grid, torch.arange(batch.N, device=device), 0))
+    else:
+        for group in batch.groups:
+            P = group.grid.P
+            for i, o in enumerate(group.objects.tolist()):
+                bodies.append((group.grid, group.corner_idx[i * P : (i + 1) * P], int(o)))
+    solvers = []
+    for g, ids, o in bodies:
+        m = batch.material
+        view = SimpleNamespace(lam=m.lam[o : o + 1], rho=m.rho[o : o + 1], eta=m.eta[o : o + 1], g=m.g[o : o + 1])
+        solvers.append((ADMMSolver(g, view), ids, g))
     result = {}
     with torch.no_grad():
         for timed in (False, True):
-            solver.set_state(batch.X, batch.V)
-            solver.set_pinned(batch.X[grid.pinned])
-            solver.begin_substep()
+            full = batch.Y.detach().clone()
+            for solver, ids, g in solvers:
+                solver.set_state(batch.X[ids], batch.V[ids])
+                solver.set_pinned(batch.Y[ids][g.pinned])
+                solver.begin_substep()
             positions, seconds = {}, {}
             _sync(device)
             t0 = time.perf_counter()
             for k in range(1, kmax + 1):
-                solver.iteration()
+                for solver, _ids, _g in solvers:
+                    solver.iteration()
                 _sync(device)
                 seconds[k] = time.perf_counter() - t0
-                positions[k] = solver.positions().detach().cpu().clone()
+                for solver, ids, _g in solvers:
+                    full[ids] = solver.positions()
+                positions[k] = full.detach().cpu().clone()
             if timed:
                 result = {
                     "positions": positions,
                     "seconds": seconds,
-                    "finite": bool(torch.isfinite(solver.positions()).all()),
-                    "factor_seconds": float(solver.factor_seconds),
+                    "finite": bool(torch.isfinite(full).all()),
+                    "factor_seconds": float(sum(sv.factor_seconds for sv, _, _ in solvers)),
+                    "bodies": len(solvers),
                 }
     return result
 
@@ -318,30 +428,86 @@ def vbd_curve(problem: Problem, cfg, iterations: list[int], device) -> dict:
     """Newton's VBD on the tetrahedral split of the beam, from the same start; positions in cells."""
     from .convergence_vbd import vbd_step_positions
 
-    scenario = SCENARIOS[problem.scenario]
-    grid, _batch = problem_batch(problem, cfg, device)
-    state = {
-        "X": (problem.X.double() * CELL_SIZE).numpy(),
-        "V": (problem.V.double() * CELL_SIZE / TIME_STEP).numpy(),
-        "pinned": grid.pinned_mask.cpu().numpy(),
-        "gravity": np.asarray(scenario.gravity, dtype=np.float64),
-        "dt": TIME_STEP,
-        "E": YOUNG_MODULUS,
-        "nu": POISSON_RATIO,
-        "rho": DENSITY,
-        "eta": DAMPING,
-        "cell_counts": CELL_COUNTS,
-        "cell_size": CELL_SIZE,
-    }
-    res = vbd_step_positions(state, list(iterations), device=str(device))
-    to_cells = lambda a: torch.as_tensor(np.asarray(a) / CELL_SIZE, dtype=torch.float64)  # noqa: E731
+    if problem.source == "beam":
+        scenario = ALL_SCENARIOS[problem.scenario]
+        grid, _batch = problem_batch(problem, cfg, device)
+        state = {
+            "X": (problem.X.double() * CELL_SIZE).numpy(),
+            "V": (problem.V.double() * CELL_SIZE / TIME_STEP).numpy(),
+            "pinned": grid.pinned_mask.cpu().numpy(),
+            "gravity": np.asarray(scenario.gravity, dtype=np.float64),
+            "dt": TIME_STEP,
+            "E": YOUNG_MODULUS,
+            "nu": POISSON_RATIO,
+            "rho": DENSITY,
+            "eta": DAMPING,
+            "cell_counts": CELL_COUNTS,
+            "cell_size": CELL_SIZE,
+        }
+        res = vbd_step_positions(state, list(iterations), device=str(device))
+        to_cells = lambda a: torch.as_tensor(np.asarray(a) / CELL_SIZE, dtype=torch.float64)  # noqa: E731
+        return {
+            "positions": {int(k): to_cells(v) for k, v in res["positions"].items()},
+            "seconds": {int(k): float(v) for k, v in res["seconds"].items()},
+            "reference": to_cells(res["reference"]),
+            "reference_seconds": float(res["reference_seconds"]),
+            "iteration_seconds": float(res["iteration_seconds"]),
+            "finite": all(bool(np.isfinite(np.asarray(v)).all()) for v in res["positions"].values()),
+        }
+    return vbd_state_curve(problem, cfg, iterations, device)
+
+
+def vbd_state_curve(problem: Problem, cfg, iterations: list[int], device) -> dict:
+    """VBD on every voxel body of a held-out state (contact off), one tet model per body, pinned corners fixed at
+    their end-of-step target; the times of the bodies add up (one solve of the whole state)."""
+    from .convergence_vbd import vbd_voxel_step_positions
+
+    step = Step(_placeholder_net(cfg, device), Fusion())
+    _grid, batch = prepared_batch(problem, step, cfg, device)
+    si = batch.material.si  # per object: the SI parameters the material was built from
+    h = float(si[0]["h"]) if "h" in si[0] else CELL_SIZE
+    dt = float(si[0]["dt"]) if "dt" in si[0] else TIME_STEP
+    full = {int(k): batch.Y.detach().double().cpu().clone() for k in iterations}
+    reference = batch.Y.detach().double().cpu().clone()
+    seconds = {int(k): 0.0 for k in iterations}
+    ref_seconds, it_seconds = 0.0, []
+    for group in batch.groups:
+        P = group.grid.P
+        for i, o in enumerate(group.objects.tolist()):
+            ids = group.corner_idx[i * P : (i + 1) * P]
+            X = batch.X[ids].double().clone()
+            pinned = group.grid.pinned_mask
+            X[pinned] = batch.Y[ids][pinned].double()  # moving pins: the end-of-step target
+            s_o = si[o]
+            state = {
+                "X": (X * h).cpu().numpy(),
+                "V": (batch.V[ids].double() * h / dt).cpu().numpy(),
+                "pinned": pinned.cpu().numpy(),
+                "cells": group.grid.cells.cpu().numpy().astype(np.int64),
+                "rest": (group.grid.rest.double() * h).cpu().numpy(),
+                "gravity": (batch.material.g[o].double() * h / dt**2).cpu().numpy(),
+                "dt": dt,
+                "E": float(s_o["E"]),
+                "nu": float(s_o["nu"]),
+                "rho": float(s_o["rho"]),
+                "eta": float(s_o["eta"]),
+                "cell_size": h,
+            }
+            res = vbd_voxel_step_positions(state, list(iterations), device=str(device))
+            for k in iterations:
+                full[int(k)][ids.cpu()] = torch.as_tensor(np.asarray(res["positions"][k]) / h, dtype=torch.float64)
+                seconds[int(k)] += float(res["seconds"][k])
+            reference[ids.cpu()] = torch.as_tensor(np.asarray(res["reference"]) / h, dtype=torch.float64)
+            ref_seconds += float(res["reference_seconds"])
+            it_seconds.append(float(res["iteration_seconds"]))
     return {
-        "positions": {int(k): to_cells(v) for k, v in res["positions"].items()},
-        "seconds": {int(k): float(v) for k, v in res["seconds"].items()},
-        "reference": to_cells(res["reference"]),
-        "reference_seconds": float(res["reference_seconds"]),
-        "iteration_seconds": float(res["iteration_seconds"]),
-        "finite": all(bool(np.isfinite(np.asarray(v)).all()) for v in res["positions"].values()),
+        "positions": full,
+        "seconds": seconds,
+        "reference": reference,
+        "reference_seconds": ref_seconds,
+        "iteration_seconds": float(sum(it_seconds)),
+        "finite": all(bool(torch.isfinite(v).all()) for v in full.values()),
+        "bodies": len(it_seconds),
     }
 
 
@@ -365,10 +531,15 @@ def ratios(curve: dict, ref: dict, own_reference: bool) -> dict:
     Y = ref["Y"].double()
     free = ref["free"]
     start = _rms(Y - x_star, free)
-    rho = {
-        int(k): (_rms(x.double() - x_star, free) / start if start > 0 else 0.0) for k, x in curve["positions"].items()
-    }
-    return {"rho": rho, "seconds": {int(k): float(v) for k, v in curve["seconds"].items()}}
+    # k = 0 is the initialisation Y itself (Anka: "the first data point should always be the initialization"):
+    # error 1 by definition, time 0, the same point for every solver
+    rho = {0: 1.0}
+    rho.update(
+        {int(k): (_rms(x.double() - x_star, free) / start if start > 0 else 0.0) for k, x in curve["positions"].items()}
+    )
+    seconds = {0: 0.0}
+    seconds.update({int(k): float(v) for k, v in curve["seconds"].items()})
+    return {"rho": rho, "seconds": seconds}
 
 
 def assemble(out: Path, cfg, device) -> dict:
@@ -391,10 +562,13 @@ def assemble(out: Path, cfg, device) -> dict:
                 ks = sorted(curve["positions"])
                 energies = twin_energy(p, cfg, device, [curve["positions"][k] for k in ks], refs[p.name]["load"])
                 gap0 = refs[p.name]["Phi_Y"] - refs[p.name]["Phi_star"]
-                rat["r"] = {
-                    int(k): ((e - refs[p.name]["Phi_star"]) / gap0 if gap0 > 0 else float("nan"))
-                    for k, e in zip(ks, energies, strict=True)
-                }
+                rat["r"] = {0: 1.0}
+                rat["r"].update(
+                    {
+                        int(k): ((e - refs[p.name]["Phi_star"]) / gap0 if gap0 > 0 else float("nan"))
+                        for k, e in zip(ks, energies, strict=True)
+                    }
+                )
             rat["finite"] = bool(curve.get("finite", True))
             per_problem[p.name] = rat
         if per_problem:
@@ -428,13 +602,13 @@ def page(results: dict, out: Path, title: str = "LIDO Convergence Study") -> Pat
     )
     html = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.35.2/plotly.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.27.0/plotly.min.js"></script>
 <style>body{{font-family:system-ui,sans-serif;margin:0;padding:28px 20px 48px;background:#FBFAF7;color:#1E232A}}main{{max-width:1180px;margin:0 auto}}
 h1{{font-size:1.5rem;margin:0 0 6px}}h2{{font-size:1.1rem;margin:28px 0 6px}}h3{{font-size:1rem;margin:18px 0 4px}}.sub{{color:#5B6570;margin:0 0 14px;font-size:.95rem}}
 .row{{display:flex;flex-wrap:wrap;gap:12px}}.plot{{flex:1 1 520px;min-width:360px;height:360px}}table{{border-collapse:collapse;font-size:.9rem}}
 th,td{{padding:4px 9px;border-bottom:1px solid #DDD9D0;text-align:right}}th:first-child,td:first-child{{text-align:left}}</style></head><body><main>
 <h1>{title}</h1>
-<p class="sub">One physical step of the contact-free beam scenarios, solved from the same inertial start Y by every solver. Two errors, both relative to the start (1 = no progress, 0 = exact): <b>rho</b> = RMS position error of the free corners against the float64 reference solution x*; <b>r</b> = remaining energy gap (Phi(x_k) - Phi*) / (Phi(Y) - Phi*), the quantity the learned solvers are trained to reduce. VBD runs on the tetrahedral split of the same mesh and is measured against its own converged solution (2000 iterations), position error only. Time = wall clock on one GPU, device synchronised, warm-up pass excluded; learned solvers in eager mode.</p>
+<p class="sub">One physical step of the contact-free beam scenarios, solved from the same inertial start Y by every solver. Two errors, both relative to the start (1 = no progress, 0 = exact): <b>rho</b> = RMS position error of the free corners against the float64 reference solution x*; <b>r</b> = remaining energy gap (Phi(x_k) - Phi*) / (Phi(Y) - Phi*), the quantity the learned solvers are trained to reduce. VBD runs on the tetrahedral split of the same mesh and is measured against its own converged solution (2000 iterations), position error only. Time = wall clock on one GPU, device synchronised, warm-up pass excluded; learned solvers in eager mode. The iteration axis shows 0 to 70 by default (the learned solvers and projective dynamics run 64 iterations, VBD 1000): zoom, or press "log x" to see the whole VBD curve.</p>
 {excluded_html}
 <h2>Mean over the problems (geometric mean), position error rho</h2><div class="row"><div id="mean_rho_iter" class="plot"></div><div id="mean_rho_time" class="plot"></div></div>
 <h2>Mean over the problems (geometric mean), energy gap r</h2><div class="row"><div id="mean_r_iter" class="plot"></div><div id="mean_r_time" class="plot"></div></div>
@@ -447,7 +621,8 @@ const colors = ["#2F6FB0","#C0702A","#5B8F5B","#8E5BA5","#B04A4A","#3D8F8F","#9A
 const color = s => colors[solvers.indexOf(s) % colors.length];
 function series(label, metric) {{ const per = R.solvers[label]; const out = {{}}; for (const p of problems) {{ const d = per[p]; if (!d || !d[metric]) continue; for (const k of Object.keys(d[metric])) {{ (out[k] = out[k] || {{lv: [], t: []}}); out[k].lv.push(Math.log10(Math.max(d[metric][k], 1e-12))); out[k].t.push(d.seconds[k]); }} }}
   const ks = Object.keys(out).map(Number).sort((a,b)=>a-b); return {{ k: ks, v: ks.map(k => Math.pow(10, out[k].lv.reduce((a,b)=>a+b,0)/out[k].lv.length)), t: ks.map(k => 1000*out[k].t.reduce((a,b)=>a+b,0)/out[k].t.length) }}; }}
-const lay = (xt, yt) => ({{ margin: {{l:60,r:10,t:10,b:45}}, xaxis: {{title: xt, type: "log"}}, yaxis: {{title: yt, type: "log"}}, legend: {{orientation: "h", y: -0.28}}, paper_bgcolor: "#FBFAF7", plot_bgcolor: "#FFFFFF" }});
+const buttons = [{{label: "linear x", method: "relayout", args: [{{"xaxis.type": "linear", "xaxis.autorange": true}}]}}, {{label: "log x", method: "relayout", args: [{{"xaxis.type": "log", "xaxis.autorange": true}}]}}];
+const lay = (xt, yt) => ({{ margin: {{l:60,r:10,t:34,b:45}}, xaxis: {{title: xt, type: "linear", range: xt.startsWith("iter") ? [0, 70] : undefined, autorange: xt.startsWith("iter") ? false : true}}, yaxis: {{title: yt, type: "log"}}, legend: {{orientation: "h", y: -0.28}}, updatemenus: [{{type: "buttons", direction: "right", x: 0, xanchor: "left", y: 1.16, showactive: true, buttons}}], paper_bgcolor: "#FBFAF7", plot_bgcolor: "#FFFFFF" }});
 function meanPlots(metric, idIter, idTime, yt) {{ const m = solvers.map(s => [s, series(s, metric)]).filter(([s,d]) => d.k.length);
   Plotly.newPlot(idIter, m.map(([s,d]) => ({{x: d.k, y: d.v, name: s, mode: "lines+markers", line: {{color: color(s)}}}})), lay("iterations", yt), {{responsive: true}});
   Plotly.newPlot(idTime, m.map(([s,d]) => ({{x: d.t, y: d.v, name: s, mode: "lines+markers", line: {{color: color(s)}}}})), lay("wall-clock time (ms)", yt), {{responsive: true}}); return m; }}
@@ -476,7 +651,7 @@ document.getElementById("table").innerHTML = tableFor(meanRho, "position error r
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("command", choices=("problems", "reference", "lido", "pd", "vbd", "page"))
+    ap.add_argument("command", choices=("problems", "problems-from-states", "reference", "lido", "pd", "vbd", "page"))
     ap.add_argument("--out", required=True)
     ap.add_argument("--device", default="cuda:0")
     ap.add_argument(
@@ -488,6 +663,12 @@ def main(argv=None) -> int:
     ap.add_argument("--kmax", type=int, default=DEFAULT_KMAX)
     ap.add_argument("--iterations", nargs="*", type=int, default=list(DEFAULT_VBD_ITERATIONS))
     ap.add_argument("--publish-slug", default=None)
+    ap.add_argument(
+        "--states", default="generated/benchmark_20261012/states", help="problems-from-states: the state set"
+    )
+    ap.add_argument("--size-class", default="8k")
+    ap.add_argument("--regimes", nargs="*", default=["training", "pinned"])
+    ap.add_argument("--count", type=int, default=8)
     args = ap.parse_args(argv)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -501,9 +682,14 @@ def main(argv=None) -> int:
         for name in args.scenarios:
             subs = args.substeps or list(DEFAULT_SUBSTEPS[name])
             t0 = time.perf_counter()
-            for p in roll_problems(SCENARIOS[name], subs, net, cfg, device):
+            for p in roll_problems(ALL_SCENARIOS[name], subs, net, cfg, device):
                 print(f"problem {save_problem(p, out).name}: both_faces={p.both_faces}", flush=True)
             print(f"{name}: rolled to substep {max(subs)} in {time.perf_counter() - t0:.0f} s", flush=True)
+        return 0
+
+    if args.command == "problems-from-states":
+        for p in state_problems(Path(args.states), args.size_class, args.regimes, args.count):
+            print(f"problem {save_problem(p, out).name}: {p.X.shape[0]} corners, contact off", flush=True)
         return 0
 
     if args.command == "reference":

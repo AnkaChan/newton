@@ -36,10 +36,11 @@ class TestRatios(unittest.TestCase):
             "seconds": {1: 0.1, 2: 0.2, 3: 0.3},
         }
         r = ratios(curve, ref, own_reference=False)
+        self.assertEqual((r["rho"][0], r["seconds"][0]), (1.0, 0.0))  # k = 0: the initialisation, every solver
         self.assertAlmostEqual(r["rho"][1], 1.0)
         self.assertAlmostEqual(r["rho"][2], 0.5)
         self.assertAlmostEqual(r["rho"][3], 0.0)
-        self.assertEqual(r["seconds"], {1: 0.1, 2: 0.2, 3: 0.3})
+        self.assertEqual(r["seconds"], {0: 0.0, 1: 0.1, 2: 0.2, 3: 0.3})
         # pinned corners do not count: a move of the pinned rows alone changes nothing
         moved = x_star.clone()
         moved[4:] += 5.0
