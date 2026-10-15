@@ -3,6 +3,12 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-15 01:00 UTC: nothing changed; inbox 59 still waiting for pool room
+
+No new inbox entry (59 is the highest). 327 jobs: 32 RUNNING, 95 COMPLETED, 50 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING. Pool usage at 00:41: isaac-lab-l40-06 440/440, isaac-lab-l40-07 248/248, isaac-lab-l40s-03 259/308. Follow-up scripts (tags combo and comboall): nothing due.
+Inbox 59 (D1_v2_p): both L40 pools still full; holding, command ready. P01 wave 7 (D1_v2_c05, T1_v2_c05, D1_v2_pc05): logs still end at `[INFO] root /workspace/lido` (23:51), 50 min into the full clone; the wave-6 attempts died there at 57-63 min, so the next pass tells.
+Progress: cell_norm ep 4 (14,038), slot-query arms ep 12 (97,437) and ep 11 (96,328). Fusion rebased20: linear-local ep 11 (169,893), basic-large ep 8 at the boundary since 23:54 (95,516), variable-large 103,467, basic-small 117,156 (ep 8, at the ep-8/9 boundary), attention-small 113,767, residual-small 112,217, variable-small 107,467 (ep 8), attention-large 92,950, residual-large 86,650 (ep 7). Combo reference L2combo s73 ep 46 (495,572); comboall L3combo ep 50, L2combo ep 40 (416,970; its epoch_0040.pt and the tagged cooldown are due within the hour; the L40S pool has room with cache_user=none), L2combo_nostatic ep 39, L2combo_unitdir ep 37, L2combo_globalnorm ep 36, L2combo_globalnorm_trans ep 37; loss2 seed 73 ep 48-49 of 60.
+
 ## 2026-10-15 00:45 UTC: inbox 58 check passed (cell_norm trains with finite losses on the ordered config); inbox 59 still waiting for pool room; otherwise nothing changed
 
 No new inbox entry (59 is the highest). 327 jobs: 32 RUNNING, 95 COMPLETED, 50 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; no live job changed state, nothing PENDING. Pool usage at 00:26: isaac-lab-l40-06 440/440, isaac-lab-l40-07 248/248, isaac-lab-l40s-03 277/308. Follow-up scripts (tags combo and comboall): nothing due.
@@ -5164,7 +5170,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-15 00:26 UTC.
+States as of 2026-10-15 00:40 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
