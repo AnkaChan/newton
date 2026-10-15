@@ -29,7 +29,8 @@ cool_run() {  # arm seed N -> the cooldown run name; its branch is osmo/<name> a
 bench_name() { if [ "$TAG" = combo ]; then echo "${1}_s${2}-e${3}"; else echo "${1}_s${2}-${TAG}-e${3}"; fi; }
 refs=$(git ls-remote --heads "$REPO" 'osmo/*' | awk '{print $2}' | sed 's|refs/heads/||')
 for br in $(echo "$refs" | grep -E "^osmo/[A-Za-z0-9_]+_s[0-9]+-${TAG}$"); do
-  run=${br#osmo/}; arm=${run%%_s*}; rest=${run#*_s}; seed=${rest%%-*}
+  # the seed is the digits after the LAST "_s" (an arm name may hold "_s" itself: L2combo_contact_query_slots4; dispatcher 2026-10-15)
+  run=${br#osmo/}; base=${run%-"$TAG"}; seed=${base##*_s}; arm=${base%_s"$seed"}
   files=$(git ls-remote "$REPO" "refs/heads/$br" >/dev/null && git fetch -q "$REPO" "+refs/heads/$br:refs/remotes/combo/$run" && git ls-tree --name-only "refs/remotes/combo/$run" "experiments/lido/docs/osmo_runs/$run/" | grep -oE 'epoch_[0-9]+\.pt$' || true)
   for f in $files; do
     n=$((10#$(echo "$f" | grep -oE '[0-9]+')))  # epoch_0020.pt -> 20 (the digits only; "10#0020.pt" is not a number)
