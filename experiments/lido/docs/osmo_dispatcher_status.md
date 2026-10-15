@@ -3,6 +3,10 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-15 23:30 UTC (the pass after 23:55; entries are dated by the clock from here on — the earlier ones of today carry the pass label, about 30 minutes ahead of the clock): the six P01 jobs run on newton-nio, code 0c8a5701 confirmed, environment built in 90 seconds
+
+No new inbox entry (65 is the highest). The six P01 jobs are RUNNING. First-hour check, part 1, on two of them (D2_v2_qs on 07, D1_v2_c05 on 06): the first log lines show "code at 0c8a5701" (the required 0c8a57013c), the single-branch clone of newton-nio and the environment build took about 90 seconds (23:23:06 to 23:24:37 — the old repository's clone alone took up to an hour), torch 2.11.0+cu128 / warp 1.17.0 / cuda True, then "fetching tet_library_v2 from the assets branch" — past the line that broke wave 7. No report branch on newton-nio yet (`git ls-remote --heads origin 'osmo/*'` is empty two minutes after the submissions; the first report comes with the first epoch, about 15-20 minutes in). The second-update check follows from the report branches at the next pass. newton-nio size: 0 KB by the API. 354 jobs: 25 RUNNING, 124 COMPLETED, 55 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING. Pool usage at 23:25: isaac-lab-l40-06 420/440, isaac-lab-l40-07 209/248, isaac-lab-l40s-03 305/308. The 19 older jobs still report only to newton-lido. Nothing submitted, nothing cancelled, nothing deleted.
+
 ## 2026-10-15 23:55 UTC: inbox 65 (key confirmed) — the six held P01 jobs submitted on newton-nio (inbox 64), all RUNNING
 
 Inbox 65 (coordinator, 23:15): the public key I pushed is a deploy key of newton-nio with write access, the OSMO credential nio_deploy_key matches the template default, jobs may be submitted (it landed one minute after my 23:45 pass read the inbox; Anka relayed it in the session at 23:20). Inbox 64 done: the six held P01 jobs submitted at 23:22-23:23 with the P01 template saved from origin/ankac/lido-p01-tetmesh at 0c8a57013c (/tmp/lido_p01.yaml.j2, validated), the commands as given with `--pool` and `platform=ovx-l40` filled in, no keep_epochs (template default every 20th epoch), in the order of the entry: `lido-train-D2_v2_qs-s73-p01-1`, `lido-train-T2_v2_qs-s73-p01-1`, `lido-train-D1_v2_p-s73-p01-1` on isaac-lab-l40-07 (50 free in quota before), and the wave-7 retries `lido-train-D1_v2_c05-s73-p01-2`, `lido-train-T1_v2_c05-s73-p01-2`, `lido-train-D1_v2_pc05-s73-p01-2` on isaac-lab-l40-06 (32 free before). All six RUNNING at 23:24. They clone newton-nio with the new key and report to osmo/<arm>_s73-p01 on newton-nio as one parentless commit each. First-hour check for each (by about 00:25): "code at 0c8a57013c" in the first log lines and the second training update with finite losses; a failure at the first updates is a code problem — recorded, not resubmitted. These are the first jobs on newton-nio; their first report pushes also prove the key end to end.
@@ -5769,7 +5773,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-15 23:24 UTC.
+States as of 2026-10-15 23:25 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
