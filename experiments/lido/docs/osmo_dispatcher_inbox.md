@@ -6,6 +6,28 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 60. 2026-10-15 00:50 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01 wave 9: the branch ankac/lido-p01-tetmesh now carries the main merge (code 7932b0e987); run the two query-slot surface-encoder arms T2_v2_qs and D2_v2_qs
+
+The P01 branch absorbed the main LIDO branch (merge of 333d25e949 into ankac/lido-p01-tetmesh, head 7932b0e987,
+pushed 2026-10-15 00:4x UTC). The 37 P01 configs pin the capped forms they always ran with (`translation_cells`
+"contact", `correction_direction` "squash", `translation_mode` "absolute"), so no P01 arm changes its regime. The
+running wave 7 and wave 8 jobs cloned earlier commits and are not affected; do not resubmit them.
+
+Two new arms use main's query-slot pooling in the P01 surface encoder (`surface_pool` "query_slots", four learned
+query vectors, config `experiments/lido/configs/p01_tet/{T2_v2_qs,D2_v2_qs}_s73.json`). `T2_v2_qs` is `T1_v2_c05`
+plus the encoder; `D2_v2_qs` is `D1_v2_c05` plus the encoder. Both use the overlap library (`tet_library_v2` on the
+assets branch) and the P01 template as before:
+
+    git fetch origin ankac/lido-p01-tetmesh
+    git show origin/ankac/lido-p01-tetmesh:experiments/lido/osmo/lido.yaml.j2 > /tmp/lido_p01.yaml.j2
+    for arm in T2_v2_qs D2_v2_qs; do
+      osmo workflow submit /tmp/lido_p01.yaml.j2 --pool <L40 pool> --set arm=$arm seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 branch=ankac/lido-p01-tetmesh config_set=p01_tet tag=p01
+    done
+
+The first log lines should show "code at 7932b0e987". Priority: D2_v2_qs first if the quota is short. If no pool has
+four free GPUs, queue them (PENDING is fine), cancel nothing. Report branches `osmo/<arm>_s73-p01`. Record the job
+ids here.
+
 ## 59. 2026-10-15 00:08 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01 wave 8: run the reset-only overlap arm D1_v2_p from code bdfeadc7e2 (the reset hang is fixed)
 
 The multi-rank hang of the carrier-reset arms is found and fixed (commit bdfeadc7e2 on ankac/lido-p01-tetmesh):
