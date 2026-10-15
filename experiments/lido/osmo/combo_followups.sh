@@ -9,7 +9,7 @@
 # Idempotent: the existing branches are the record, so the dispatcher runs it at every pass and submits what it prints.
 # Usage: bash experiments/lido/osmo/combo_followups.sh <pool> [repo-url]      (prints commands; run them with | bash -x)
 set -euo pipefail
-POOL=${1:?usage: combo_followups.sh <pool> [repo-url]}; REPO=${2:-git@github.com:AnkaChan/newton-lido.git}
+POOL=${1:?usage: combo_followups.sh <pool> [repo-url]}; REPO=${2:-git@github.com:AnkaChan/newton-nio.git}
 PLATFORM=ovx-l40; POOLSET=""
 # the platform follows the pool (isaac-lab-l40s-03 is ovx-l40s); on the L40S pool the template's root is a shared file
 # system, so cache_user=none keeps each job in /workspace/lido (concurrent jobs race at the clone otherwise; dispatcher 2026-10-13)

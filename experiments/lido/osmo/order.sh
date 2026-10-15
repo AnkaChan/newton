@@ -15,7 +15,7 @@ TITLE=${1:?usage: order.sh "<title>" "<body>" [--push]}; BODY=${2:?usage: order.
 [ "$BODY" = "-" ] && BODY=$(cat)
 cd "$(dirname "$0")/../../.."
 INBOX=experiments/lido/docs/osmo_dispatcher_inbox.md
-REMOTE=${LIDO_REMOTE:-$(git remote -v | awk '/newton-lido/ && /push/ {print $1; exit}')}
+REMOTE=${LIDO_REMOTE:-$(git remote -v | awk '/newton-nio/ && /push/ {print $1; exit}')}
 BRANCH=ankac/learned-instrinic-solver
 if [ "$PUSH" = "--push" ]; then git fetch -q "$REMOTE" "$BRANCH" && git merge -q --no-edit FETCH_HEAD; fi
 WHO=${LIDO_ORDER_AUTHOR:-coordinator}

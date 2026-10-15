@@ -6,13 +6,13 @@
 #   run-dir       the local run directory: checkpoints/latest.pt, report.json, progress.json, epochs.csv, config.json
 #   run-name      <arm>_s<seed> as the job names it (default: the directory name)
 #   config-label  config.json is stored as config_<label>.json; the label says where the run came from (default dgxc_1gpu)
-# Environment: LIDO_REMOTE = the git remote of the private repository (default: the one whose URL has "newton-lido");
+# Environment: LIDO_REMOTE = the git remote of the private repository (default: the one whose URL has "newton-nio");
 #              DRY_RUN=1 commits in a temporary worktree but does not push.
 set -euo pipefail
 RUN_DIR=${1:?usage: migrate_push.sh <run-dir> [run-name] [config-label]}
 RUN=${2:-$(basename "$RUN_DIR")}; LABEL=${3:-dgxc_1gpu}
 cd "$(dirname "$0")/../../.."
-REMOTE=${LIDO_REMOTE:-$(git remote -v | awk '/newton-lido/ && /push/ {print $1; exit}')}
+REMOTE=${LIDO_REMOTE:-$(git remote -v | awk '/newton-nio/ && /push/ {print $1; exit}')}
 [ -n "$REMOTE" ] || { echo "no git remote of the private repository found; set LIDO_REMOTE" >&2; exit 1; }
 [ -f "$RUN_DIR/checkpoints/latest.pt" ] || { echo "missing $RUN_DIR/checkpoints/latest.pt" >&2; exit 1; }
 git fetch -q "$REMOTE" assets

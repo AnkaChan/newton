@@ -54,3 +54,29 @@ machine. If it is a result, summarise it in a Markdown or JSON file and push the
 Before a report branch is deleted, the coordinator copies the final networks to
 `generated/benchmark_20261012/finals_backup/<run>/` on the development VM (`latest.pt`, `best_validation.pt`,
 `config.json`, `report.json`) with a blobless clone, so no history is downloaded.
+
+## 8. newton-nio: strict rules (2026-10-15)
+
+newton-lido reached 105.8 GB on 2026-10-15 and GitHub refused every change to it, deletions included (git push,
+force push, the REST API: "Repository is above its size quota"; only a Support ticket can clear it). Anka: a new
+repository, `newton-nio`, "this time be very strict about committing and pushing new branches". Rules 1 to 7
+apply to it, plus:
+
+- Branches: `ankac/<topic>` (code, one topic each, deleted when merged), `osmo/<arm>_s<seed>[-<tag>]` (created by
+  the jobs only), `osmo/bench-<name>` (benchmark results), `assets`. No other branch.
+- The pre-push guard `experiments/lido/osmo/pre_push_guard.sh`, installed as the clone's `pre-push` hook, refuses
+  other branch names, blobs over 5 MB on code branches, over 30 MB on report branches, over 100 MB on assets, and
+  the deletion of the code branch or of assets by push. One-time override with a reason:
+  `LIDO_PUSH_ALLOW_LARGE="why" git push ...`.
+- The job template refuses `keep_epochs="all"` at the start of the job (exit 5). Name the epochs, at most every 20th.
+- Reports copied to the code branch (`docs/osmo_runs/`) are gzipped when over 1 MB; nothing over 5 MB.
+- Report branches are deleted when the run is cancelled, or when it is benchmarked and summarised in the docs
+  (finals backed up first, rule 7). Target: fewer than 40 report branches alive.
+- Size watch: the API field `size` of `GET /repos/AnkaChan/newton-nio` at every cluster check. Warn Anka at 20 GB,
+  stop submitting jobs at 50 GB. The hard limit is 100 GB, and above it nothing can be deleted any more.
+- Secrets never go into the repository. The old assets branch held a base64 deploy key; it was not carried over.
+- The jobs use the OSMO credential `nio_deploy_key` (template parameter `deploy_key_credential`); its public key is
+  a deploy key of newton-nio with write access. The old `lido_deploy_key` stays on newton-lido for the jobs still
+  running there (GitHub does not allow one key on two repositories).
+- The assets branch of newton-nio holds `bench/` (state sets), `tet_library_v1/`, `tet_library_v2/` and a README;
+  the migration inputs of superseded runs (`migrate/`, 2.3 GB) stay in the local clones of newton-lido.

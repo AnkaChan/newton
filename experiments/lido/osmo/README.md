@@ -44,7 +44,7 @@ Do this once per machine that submits jobs. Anka has to be present for steps 2 a
    `credentials` block maps payload key `key_b64` into the environment variable `LIDO_DEPLOY_KEY_B64`; the key
    never appears in the template or the repository.
 5. Clone the repository on that machine:
-   `git clone -b ankac/learned-instrinic-solver https://github.com/AnkaChan/newton-lido.git` and run every command
+   `git clone -b ankac/learned-instrinic-solver https://github.com/AnkaChan/newton-nio.git` and run every command
    from its root. On Windows git, turn `autocrlf` off for this checkout: the shell scripts do not tolerate CRLF
    line endings.
 

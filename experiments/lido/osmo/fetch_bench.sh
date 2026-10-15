@@ -5,7 +5,7 @@
 #   uv run -m experiments.lido.bench report --out <out-dir> --publish-slug <slug>
 set -euo pipefail
 NAME=${1:?usage: fetch_bench.sh <name> <out-dir> [repo-url]}; OUT=${2:?usage: fetch_bench.sh <name> <out-dir> [repo-url]}
-REPO=${3:-https://github.com/AnkaChan/newton-lido.git}
+REPO=${3:-https://github.com/AnkaChan/newton-nio.git}
 cd "$(dirname "$0")/../../.."
 git fetch -q "$REPO" "+refs/heads/osmo/bench-$NAME:refs/remotes/osmo/bench-$NAME"
 mkdir -p "$OUT"

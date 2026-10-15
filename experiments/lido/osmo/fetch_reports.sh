@@ -8,7 +8,7 @@
 #   --checkpoints  also extract latest.pt and best_validation.pt (a finished job adds them with its final push)
 set -euo pipefail
 OUT=${1:?usage: fetch_reports.sh <out-dir> [--checkpoints] [repo-url]}; shift
-REPO=https://github.com/AnkaChan/newton-lido.git; CKPT=0
+REPO=https://github.com/AnkaChan/newton-nio.git; CKPT=0
 for a in "$@"; do case "$a" in --checkpoints) CKPT=1;; *) REPO=$a;; esac; done
 FILES="progress.json report.json epochs.csv config.json failure.json train_tail.log"
 [ "$CKPT" = 1 ] && FILES="$FILES latest.pt best_validation.pt"

@@ -11,7 +11,8 @@
 #
 # Defaults (2026-10-09, Anka: 8 GPUs per job): num_gpu 8, num_cpu 64, memory 256 GiB, storage 64 GiB per GPU (OSMO allows a job only its GPU share of the node disk; override with storage=), configs from
 # experiments/lido/configs/ablation_8gpu (the 24-hour regime plus continue_failed_jobs and 16 spare scenes).
-# The job clones the private repository with the deploy key stored as the OSMO credential `lido_deploy_key`
+# The job clones the private repository with the deploy key stored as the OSMO credential named by the template
+# parameter `deploy_key_credential` (default `nio_deploy_key`, the key of newton-nio; `lido_deploy_key` was newton-lido's)
 # (the base64 of the private key file; see README.md), builds the Python environment from uv.lock, trains, and
 # every 15 minutes pushes the run's report files to the branch `osmo/<arm>_s<seed>` of the repository. The run
 # directory lives on the shared file system when one is mounted, so a restarted job resumes from its checkpoint.
@@ -64,12 +65,13 @@ workflow:
         {% endif %}
         GLOO_SOCKET_IFNAME: eth0
       credentials:
-        lido_deploy_key:
+        {{ deploy_key_credential }}:
           LIDO_DEPLOY_KEY_B64: key_b64
       files:
       - path: /tmp/run.sh
         contents: |
           set -euo pipefail
+          case "${LIDO_KEEP_EPOCHS:-}" in all|ALL) echo "[ERROR] keep_epochs=all is not allowed: it filled newton-lido (105 GB, 2026-10-15); name the epochs, at most every 20th" >&2; exit 5;; esac
           echo "[INFO] LIDO job=${LIDO_JOB} arm=${LIDO_ARM} seed=${LIDO_SEED} gpus=${LIDO_NUM_GPU} $(date -u)"
           nvidia-smi --query-gpu=index,name,memory.total --format=csv,noheader || true
 
@@ -135,14 +137,10 @@ workflow:
             fi
             tail -n 200 "${RUN}/logs/train.log" > "${dst}/train_tail.log" 2>/dev/null || true
             if [ "$1" = "final" ]; then for f in latest.pt best_validation.pt; do [ -f "${RUN}/checkpoints/$f" ] && cp "${RUN}/checkpoints/$f" "${dst}/"; done; fi
-            # keep_epochs (2026-10-13): the epoch checkpoints named in LIDO_KEEP_EPOCHS ("60 100"), or every epoch_NNNN.pt the
-            # trainer saved ("all", every checkpoint_interval epochs), go with every report as they appear, so a long run
-            # is benchmarked at several epochs while it trains (the combination runs, every 20 epochs)
-            if [ "${LIDO_KEEP_EPOCHS}" = "all" ]; then
-              for f in "${RUN}"/checkpoints/epoch_*.pt; do [ -f "$f" ] && [ ! -f "${dst}/$(basename "$f")" ] && cp "$f" "${dst}/"; done
-            else
-              for e in ${LIDO_KEEP_EPOCHS}; do f=$(printf 'epoch_%04d.pt' "$e"); [ -f "${RUN}/checkpoints/$f" ] && [ ! -f "${dst}/$f" ] && cp "${RUN}/checkpoints/$f" "${dst}/"; done
-            fi
+            # keep_epochs (2026-10-13): the epoch checkpoints named in LIDO_KEEP_EPOCHS ("20 40 ... 400") go with every
+            # report as they appear, so a long run is benchmarked at several epochs while it trains. "all" is refused at
+            # the start of the job (repository content rules, 2026-10-15)
+            for e in ${LIDO_KEEP_EPOCHS}; do f=$(printf 'epoch_%04d.pt' "$e"); [ -f "${RUN}/checkpoints/$f" ] && [ ! -f "${dst}/$f" ] && cp "${RUN}/checkpoints/$f" "${dst}/"; done
             git add -f "${dst}" && git -c commit.gpgsign=false commit -q -m "osmo ${LIDO_ARM}_s${LIDO_SEED}: report $(date -u +%Y-%m-%dT%H:%MZ)" || true
             git push -q -f origin "HEAD:refs/heads/${REPORT_BRANCH}" || echo "[WARN] report push failed"
           }
@@ -206,7 +204,8 @@ default-values:
   platform: ovx-l40
   image: nvcr.io/nvidia/cuda:12.8.1-devel-ubuntu24.04
   master_port: 29500
-  repo: git@github.com:AnkaChan/newton-lido.git
+  repo: git@github.com:AnkaChan/newton-nio.git  # newton-lido exceeded GitHub's 100 GB limit on 2026-10-15
+  deploy_key_credential: nio_deploy_key
   branch: ankac/learned-instrinic-solver
   cache_user: ankac
   report_minutes: 15

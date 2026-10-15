@@ -3,12 +3,12 @@
 # repository under bench/<name>/, in commits of CHUNK files each (GitHub refuses very large single pushes), so that
 # an OSMO benchmark job can fetch it (bench_job.sh --set <name>). Re-running skips files already on the branch.
 # Usage: bash experiments/lido/osmo/push_states.sh <set-dir> <name>
-# Environment: LIDO_REMOTE (default: the remote whose URL has "newton-lido"); CHUNK (default 40); DRY_RUN=1 = no push.
+# Environment: LIDO_REMOTE (default: the remote whose URL has "newton-nio"); CHUNK (default 40); DRY_RUN=1 = no push.
 set -euo pipefail
 SET_DIR=${1:?usage: push_states.sh <set-dir> <name>}; NAME=${2:?usage: push_states.sh <set-dir> <name>}
 CHUNK=${CHUNK:-40}
 cd "$(dirname "$0")/../../.."
-REMOTE=${LIDO_REMOTE:-$(git remote -v | awk '/newton-lido/ && /push/ {print $1; exit}')}
+REMOTE=${LIDO_REMOTE:-$(git remote -v | awk '/newton-nio/ && /push/ {print $1; exit}')}
 [ -n "$REMOTE" ] || { echo "no git remote of the private repository found; set LIDO_REMOTE" >&2; exit 1; }
 [ -f "$SET_DIR/manifest.json" ] || { echo "missing $SET_DIR/manifest.json" >&2; exit 1; }
 git fetch -q "$REMOTE" assets
