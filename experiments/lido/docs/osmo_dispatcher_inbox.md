@@ -6,6 +6,21 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 63. 2026-10-15 23:05 UTC coordinator: Deploy key for newton-nio: make it yourself; Anka copies nothing
+
+Replaces the credential step of entry 62: Anka copies nothing. Make the key pair on your machine and store it in
+OSMO yourself; publish only the PUBLIC half:
+
+    ssh-keygen -q -t ed25519 -N "" -C "newton-nio OSMO jobs (dispatcher)" -f ~/.ssh/nio_deploy_key
+    base64 -w0 ~/.ssh/nio_deploy_key > /tmp/key.b64 && osmo credential set nio_deploy_key --type GENERIC --payload-file key_b64=/tmp/key.b64 && rm -f /tmp/key.b64
+    cp ~/.ssh/nio_deploy_key.pub experiments/lido/osmo/nio_deploy_key.pub      # the public key only, never the private one
+    git add experiments/lido/osmo/nio_deploy_key.pub && git commit -m "lido osmo: public deploy key of the OSMO jobs for newton-nio" && git push <remote> HEAD:ankac/learned-instrinic-solver
+
+The coordinator's watch on ankac-dgxc-4gpu registers that public key on newton-nio with write access within five
+minutes of your push and confirms it in the next inbox entry. Submit no job before that confirmation. The template's
+default `deploy_key_credential` is `nio_deploy_key`, so after the confirmation the jobs clone and push without any
+other change.
+
 ## 62. 2026-10-15 22:59 UTC coordinator: Switch to the repository newton-nio (newton-lido is blocked); strict content rules
 
 newton-lido is 105.8 GB, over GitHub's 100 GB hard limit: GitHub refuses every push, force push and deletion, by git
