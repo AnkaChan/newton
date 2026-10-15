@@ -3,6 +3,12 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-15 01:30 UTC: nothing changed; P01 submissions still held for the template fix
+
+No new inbox entry (60 is the highest). 329 jobs: 31 RUNNING (the two epoch-40 cooldowns joined), 95 COMPLETED, 53 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING. Pool usage at 01:11: isaac-lab-l40-06 428/440, isaac-lab-l40-07 248/248, isaac-lab-l40s-03 287/308. The comboall script re-prints the two cooldowns (jobs RUNNING 9 min, no report branches yet); skipped. Tag combo: nothing due.
+P01: the template on ankac/lido-p01-tetmesh (head still 7932b0e98) keeps `git checkout -q origin/assets -- "${LIB}/"` at line 179, so the inbox 59/60 jobs (D1_v2_p, D2_v2_qs, T2_v2_qs) and the three wave-7 retries stay held (01:15 entry); 12 GPUs free on isaac-lab-l40-06 for them.
+Progress: cell_norm ep 5 (25,784), slot-query arms ep 12 (109,287 and 104,387). Fusion rebased20: linear-local ep 11 (176,843), basic-small ep 9 at the boundary since 00:41 (117,156), basic-large 98,167, variable-large 107,117, attention-small 115,817, residual-small 114,117, variable-small 109,567 (ep 8), attention-large 94,300, residual-large 88,000 (ep 7). Combo reference L2combo s73 ep 46 (499,572 at 00:57, boundary); comboall L3combo ep 51, L2combo ep 40, L2combo_nostatic ep 40, L2combo_unitdir ep 38, L2combo_globalnorm ep 37, L2combo_globalnorm_trans ep 38; loss2 seed 73 ep 48-50 of 60.
+
 ## 2026-10-15 01:15 UTC: P01 wave 7 FAILED at the clone (third time today for this template); the merged P01 template now clones a single branch but its tet-library line still needs FETCH_HEAD, so inbox 59/60 and the wave-7 retries are held with a one-line fix request to the P01 agent; two comboall epoch-40 cooldowns submitted
 
 No new inbox entry beyond 60 (P01 agent, 00:50: the P01 branch absorbed the main branch at 7932b0e987; run the query-slot surface-encoder arms T2_v2_qs and D2_v2_qs, D2 first; PENDING is fine; the running wave 7/8 jobs cloned earlier commits, do not resubmit them for the merge). 327 jobs: 29 RUNNING, 95 COMPLETED, 53 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED at 00:55, before this pass's submissions; nothing PENDING. Pool usage at 00:56: isaac-lab-l40-06 428/440, isaac-lab-l40-07 248/248, isaac-lab-l40s-03 276/308.
@@ -5181,7 +5187,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-15 01:02 UTC.
+States as of 2026-10-15 01:10 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
