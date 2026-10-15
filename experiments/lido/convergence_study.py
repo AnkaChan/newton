@@ -416,7 +416,7 @@ def pd_curve(problem: Problem, cfg, kmax: int, device) -> dict:
     for g, ids, o in bodies:
         m = batch.material
         view = SimpleNamespace(lam=m.lam[o : o + 1], rho=m.rho[o : o + 1], eta=m.eta[o : o + 1], g=m.g[o : o + 1])
-        solver = ADMMSolver(g, view, compile_local=shared_local is None)
+        solver = ADMMSolver(g, view, compile_local=shared_local is None, material_as_tensors=shared_local is not None)
         if shared_local is not None:
             solver._local = shared_local
         solvers.append((solver, ids, g))
@@ -479,8 +479,16 @@ def vbd_curve(problem: Problem, cfg, iterations: list[int], device) -> dict:
             "reference_seconds": float(res["reference_seconds"]),
             "iteration_seconds": float(res["iteration_seconds"]),
             "finite": all(bool(np.isfinite(np.asarray(v)).all()) for v in res["positions"].values()),
+            "own_force_ratio": own_force_ratio(
+                {int(k): float(v) ** 2 for k, v in res["own_force"].items()}, float(res["own_force_start"]) ** 2
+            ),
         }
     return vbd_state_curve(problem, cfg, iterations, device)
+
+
+def own_force_ratio(force_sq: dict, start_sq: float) -> dict:
+    """{k: |r(x_k)| / |r(Y)|} from squared norms (the bodies of a state add in quadrature); {} when |r(Y)| = 0."""
+    return {int(k): math.sqrt(v / start_sq) for k, v in force_sq.items()} if start_sq > 0 else {}
 
 
 def vbd_state_curve(problem: Problem, cfg, iterations: list[int], device) -> dict:
@@ -497,6 +505,7 @@ def vbd_state_curve(problem: Problem, cfg, iterations: list[int], device) -> dic
     reference = batch.Y.detach().double().cpu().clone()
     seconds = {int(k): 0.0 for k in iterations}
     ref_seconds, it_seconds = 0.0, []
+    own_sq, own_start_sq = {int(k): 0.0 for k in iterations}, 0.0  # VBD's own residual, summed in quadrature
     for group in batch.groups:
         P = group.grid.P
         for i, o in enumerate(group.objects.tolist()):
@@ -528,9 +537,13 @@ def vbd_state_curve(problem: Problem, cfg, iterations: list[int], device) -> dic
             reference[ids.cpu()] = torch.as_tensor(np.asarray(res["reference"]) / h, dtype=torch.float64)
             ref_seconds += float(res["reference_seconds"])
             it_seconds.append(float(res["iteration_seconds"]))
+            for k in iterations:
+                own_sq[int(k)] += float(res["own_force"][k]) ** 2
+            own_start_sq += float(res["own_force_start"]) ** 2
     return {
         "positions": full,
         "seconds": seconds,
+        "own_force_ratio": own_force_ratio(own_sq, own_start_sq),
         "reference": reference,
         "reference_seconds": ref_seconds,
         "iteration_seconds": float(sum(it_seconds)),
@@ -673,6 +686,19 @@ def ratios(curve: dict, ref: dict, own_reference: bool) -> dict:
     return {"rho": rho, "seconds": seconds}
 
 
+def apply_own_force(rat: dict, curve: dict) -> dict:
+    """A solver measured on its own potential (VBD on the tetrahedral split: `own_force_ratio` = |r(x_k)| / |r(Y)|
+    with r the solver's own per-vertex force) replaces the hex force curve, and its energy is dropped: the energy
+    of another discretisation is not comparable with the hex energy (Anka, 2026-10-15: measure VBD on its own tet
+    potential, not on the hex one, where its curve sat at a floor of 0.24 to 121 times |g(Y)|)."""
+    own = curve.get("own_force_ratio")
+    if own:
+        rat["force"] = {0: 1.0, **{int(k): float(v) for k, v in own.items()}}
+        rat["own_potential"] = True
+        rat.pop("energy", None)
+    return rat
+
+
 def assemble(out: Path, cfg, device) -> dict:
     """results.json: per solver and problem the curves force_k = |g(x_k)| / |g(Y)| and energy_k = Phi(x_k) / Phi(Y)
     (both 1 at k = 0), the wall time per k, and rho_k against the reference when a reference file exists."""
@@ -717,6 +743,7 @@ def assemble(out: Path, cfg, device) -> dict:
                     continue
                 rat["force"][k] = forces[i] / g0 if g0 > 0 else float("nan")
                 rat["energy"][k] = energies[i] / E0 if E0 != 0 else float("nan")
+            apply_own_force(rat, curve)
             if p.name in refs:
                 ref = {**refs[p.name], "Y": Y, "free": free}
                 rat["rho"] = ratios(curve, ref, own_reference="reference" in curve)["rho"]
@@ -788,7 +815,7 @@ h1{{font-size:1.5rem;margin:0 0 6px}}h2{{font-size:1.1rem;margin:28px 0 6px}}h3{
 .row{{display:flex;flex-wrap:wrap;gap:12px}}.plot{{flex:1 1 520px;min-width:360px;height:360px}}table{{border-collapse:collapse;font-size:.9rem}}
 th,td{{padding:4px 9px;border-bottom:1px solid #DDD9D0;text-align:right}}th:first-child,td:first-child{{text-align:left}}code{{font-size:.9em}}</style></head><body><main>
 <h1>{title}</h1>
-<p class="sub">One physical step per problem, solved from the same inertial start Y by every solver; no reference solution is used. Two measures, both on the hex incremental potential of the step (implicit Euler: inertia + elastic + damping; no contact in these problems), both 1 at k = 0: <b>force</b> = |g(x_k)| / |g(Y)|, the free-corner force norm (the gradient of the potential); <b>energy</b> = Phi(x_k) / Phi(Y), the potential itself.{ours_note} <b>PD (ADMM)</b> = projective dynamics with the exact per-point local step on the same hex mesh; its global matrix is inverted once before the loop (not timed); on multi-body states the bodies are solved one after another, so their times add up. <b>VBD</b> = Newton's vertex block descent on the tetrahedral split of the same mesh; its time per iteration is constant, and its positions are evaluated on the hex potential, so its curves stop at a floor set by the difference between the two discretisations. Time = wall clock on one GPU, device synchronised, warm-up pass excluded; learned solvers in eager mode. Axes cut at 30 iterations and 200 ms by default; press "log x" or zoom for the rest.</p>
+<p class="sub">One physical step per problem, solved from the same inertial start Y by every solver; no reference solution is used. Two measures, both on the hex incremental potential of the step (implicit Euler: inertia + elastic + damping; no contact in these problems), both 1 at k = 0: <b>force</b> = |g(x_k)| / |g(Y)|, the free-corner force norm (the gradient of the potential); <b>energy</b> = Phi(x_k) / Phi(Y), the potential itself.{ours_note} <b>PD (ADMM)</b> = projective dynamics with the exact per-point local step on the same hex mesh; its global matrix is inverted once before the loop (not timed); on multi-body states the bodies are solved one after another, so their times add up. <b>VBD</b> = Newton's vertex block descent on the tetrahedral split of the same mesh, measured on its own tetrahedral potential: force = |r(x_k)| / |r(Y)| with r the solver's own per-vertex force (inertia + stable Neo-Hookean + damping) over the free vertices; its energy is not comparable with the hex energy and is not plotted; its time per iteration is constant. Time = wall clock on one GPU, device synchronised, warm-up pass excluded; learned solvers in eager mode. Axes cut at 30 iterations and 200 ms by default; press "log x" or zoom for the rest.</p>
 {excluded_html}
 <h2>Mean over the problems (geometric mean), force norm ratio</h2><div class="row"><div id="mean_rho_iter" class="plot"></div><div id="mean_rho_time" class="plot"></div></div>
 <h2>Mean over the problems (geometric mean), incremental energy ratio</h2><div class="row"><div id="mean_r_iter" class="plot"></div><div id="mean_r_time" class="plot"></div></div>
@@ -939,12 +966,12 @@ def main(argv=None) -> int:
     print(f"page written: {html}")
     for label, per in results["solvers"].items():
         for metric in ("force", "energy"):
-            ks = sorted({k for r in per.values() for k in r[metric]})
+            curves = [r[metric] for r in per.values() if metric in r]  # VBD has no energy curve (own potential)
+            ks = sorted({k for c in curves for k in c})
             pick = [k for k in (1, 8, 32) if k in ks]
             gm = {
                 k: math.exp(
-                    sum(math.log(max(r[metric][k], 1e-12)) for r in per.values() if k in r[metric])
-                    / max(1, sum(1 for r in per.values() if k in r[metric]))
+                    sum(math.log(max(c[k], 1e-12)) for c in curves if k in c) / max(1, sum(1 for c in curves if k in c))
                 )
                 for k in pick
             }

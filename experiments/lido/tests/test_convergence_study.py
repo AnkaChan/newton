@@ -10,7 +10,16 @@ from pathlib import Path
 
 import torch
 
-from experiments.lido.convergence_study import Problem, display_names, load_problems, page, ratios, save_problem
+from experiments.lido.convergence_study import (
+    Problem,
+    apply_own_force,
+    display_names,
+    load_problems,
+    own_force_ratio,
+    page,
+    ratios,
+    save_problem,
+)
 
 
 class TestProblems(unittest.TestCase):
@@ -124,6 +133,23 @@ class TestDisplayNames(unittest.TestCase):
             self.assertIn('mode: "lines"', html)
             self.assertNotIn("lines+markers", html)
             self.assertIn("<code>variant_strong</code>", html)
+
+
+class TestOwnPotential(unittest.TestCase):
+    """VBD's own residual replaces the hex force curve and removes its energy curve."""
+
+    def test_ratio_adds_bodies_in_quadrature(self):
+        self.assertEqual(own_force_ratio({1: 9.0, 2: 1.0}, 4.0), {1: 1.5, 2: 0.5})
+        self.assertEqual(own_force_ratio({1: 9.0}, 0.0), {})
+
+    def test_apply_own_force(self):
+        rat = {"force": {0: 1.0, 1: 5.0}, "energy": {0: 1.0, 1: 1.0002}, "seconds": {0: 0.0, 1: 0.001}}
+        out = apply_own_force(rat, {"own_force_ratio": {1: 0.4}})
+        self.assertEqual(out["force"], {0: 1.0, 1: 0.4})
+        self.assertNotIn("energy", out)
+        self.assertTrue(out["own_potential"])
+        plain = apply_own_force({"force": {0: 1.0}, "energy": {0: 1.0}}, {})
+        self.assertIn("energy", plain)
 
 
 if __name__ == "__main__":

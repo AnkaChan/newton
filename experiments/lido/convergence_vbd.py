@@ -20,6 +20,7 @@ particles, and `SolverVBD(particle_enable_self_contact=False, particle_enable_ti
 
 from __future__ import annotations
 
+import functools
 import time
 
 import numpy as np
@@ -211,6 +212,87 @@ def _finalize_with_kinematic(builder, device: str, fixed: np.ndarray):
     return model
 
 
+@functools.lru_cache(maxsize=1)
+def _tet_forces_kernel():
+    """The Warp kernel summing Newton's own per-vertex tetrahedral forces (stable Neo-Hookean + damping) at given
+    positions, built on first use (the newton import stays out of the module import)."""
+    import warp as wp
+
+    from newton._src.solvers.vbd.particle_vbd_kernels import evaluate_volumetric_neo_hookean_force_and_hessian
+
+    @wp.kernel
+    def tet_forces(
+        pos_prev: wp.array[wp.vec3],
+        pos: wp.array[wp.vec3],
+        tet_indices: wp.array2d[wp.int32],
+        tet_poses: wp.array[wp.mat33],
+        tet_materials: wp.array2d[float],
+        dt: float,
+        forces: wp.array[wp.vec3],
+    ):
+        tet = wp.tid()
+        for v in range(4):
+            f, _h = evaluate_volumetric_neo_hookean_force_and_hessian(
+                tet,
+                v,
+                pos_prev,
+                pos,
+                tet_indices,
+                tet_poses[tet],
+                tet_materials[tet, 0],
+                tet_materials[tet, 1],
+                tet_materials[tet, 2],
+                dt,
+            )
+            wp.atomic_add(forces, tet_indices[tet, v], f)
+
+    return tet_forces
+
+
+def tet_residual(model, device: str, dt: float, start_q: np.ndarray, start_qd: np.ndarray):
+    """VBD's own residual for the step from (`start_q`, `start_qd`) (Newton particle order, SI units).
+
+    Returns `(norm, inertia)`: `norm(pos)` is the L2 norm over the free particles of r_i = m_i (y_i - x_i) / dt^2 +
+    (sum of the tetrahedral forces on i at `pos`, Newton's `evaluate_volumetric_neo_hookean_force_and_hessian`
+    with pos_prev = `start_q`: stable Neo-Hookean + damping), y_i = q_i + dt (v_i + dt g) the inertial target
+    (`inertia` [N, 3]; pinned particles keep q_i). r is the negative gradient of the tetrahedral incremental
+    potential that VBD minimises (one VBD vertex update is h_i^-1 r_i), so |r(x_k)| / |r(y)| measures VBD's
+    convergence on its own discretisation (Anka, 2026-10-15). Pinned particles (inverse mass 0) contribute 0.
+    `pos` is a Warp vec3 array or an [N, 3] array."""
+    import warp as wp
+
+    kernel = _tet_forces_kernel()
+    mass = model.particle_mass.numpy().astype(np.float64)
+    free = model.particle_inv_mass.numpy() > 0.0
+    gravity = model.gravity.numpy()[0] if hasattr(model.gravity, "numpy") else model.gravity
+    gravity = np.asarray(gravity, dtype=np.float64).reshape(3)
+    q = np.asarray(start_q, dtype=np.float64)
+    inertia = np.where(free[:, None], q + dt * (np.asarray(start_qd, dtype=np.float64) + dt * gravity), q)
+    pos_prev = wp.array(q.astype(np.float32), dtype=wp.vec3, device=device)
+    forces = wp.zeros(len(q), dtype=wp.vec3, device=device)
+    tet_count = model.tet_indices.shape[0]
+
+    def norm(pos) -> float:
+        pos_wp = (
+            pos
+            if isinstance(pos, wp.array)
+            else wp.array(np.asarray(pos, dtype=np.float32), dtype=wp.vec3, device=device)
+        )
+        forces.zero_()
+        wp.launch(
+            kernel,
+            dim=tet_count,
+            inputs=[pos_prev, pos_wp, model.tet_indices, model.tet_poses, model.tet_materials, float(dt), forces],
+            device=device,
+        )
+        x = pos_wp.numpy().astype(np.float64)
+        total = mass[:, None] * (inertia - x) / dt**2 + forces.numpy().astype(np.float64)
+        total[~free] = 0.0
+        return float(np.sqrt((total * total).sum()))
+
+    return norm, inertia
+
+
 def _timed_steps(
     model,
     device: str,
@@ -252,7 +334,9 @@ def _timed_steps(
     start_qd[mapping] = V
     drift_tolerance = _PINNED_DRIFT_RELATIVE_TOLERANCE * max(1.0, float(np.abs(X).max()))
 
-    def run(k: int) -> tuple[np.ndarray, float]:
+    residual, inertia = tet_residual(model, device, dt, start_q, start_qd)
+
+    def run(k: int) -> tuple[np.ndarray, float, float]:
         for solver_state in (state_in, state_out):
             solver_state.particle_q.assign(start_q)
             solver_state.particle_qd.assign(start_qd)
@@ -263,6 +347,7 @@ def _timed_steps(
         solver.step(state_in, state_out, control, None, dt)
         wp.synchronize_device(device)
         seconds = time.perf_counter() - start
+        own_force = residual(state_out.particle_q)  # VBD's own residual norm, not timed
         positions = state_out.particle_q.numpy().astype(np.float64)[mapping]
         if not np.isfinite(positions).all():
             raise RuntimeError(f"nonfinite positions after {k} VBD iterations")
@@ -271,19 +356,22 @@ def _timed_steps(
             if drift > drift_tolerance:
                 raise RuntimeError(f"a pinned particle moved by {drift:.3e} m after {k} VBD iterations")
             positions[pinned] = X[pinned]
-        return positions, seconds
+        return positions, seconds, own_force
 
     run(counts[0])  # warm-up: kernel compilation and module load, not timed
-    positions, seconds = {}, {}
+    positions, seconds, own_force = {}, {}, {}
     for k in dict.fromkeys(counts):
-        positions[k], seconds[k] = run(k)
-    reference, reference_seconds = run(reference_iterations)
+        positions[k], seconds[k], own_force[k] = run(k)
+    reference, reference_seconds, own_reference = run(reference_iterations)
     return {
         "positions": positions,
         "seconds": seconds,
         "reference": reference,
         "reference_seconds": reference_seconds,
         "iteration_seconds": _iteration_seconds(seconds, reference_iterations, reference_seconds),
+        "own_force": own_force,
+        "own_force_start": residual(inertia),
+        "own_force_reference": own_reference,
     }
 
 
@@ -308,9 +396,11 @@ def vbd_step_positions(
 
     Returns:
         `{"positions": {k: [N, 3] float64 hex-corner order}, "seconds": {k: float}, "reference": [N, 3] positions
-        after `reference_iterations`, "reference_seconds": float, "iteration_seconds": float}` where
-        `iteration_seconds` is the wall-time slope through the two largest k (the reference stands in when only
-        one k ran).
+        after `reference_iterations`, "reference_seconds": float, "iteration_seconds": float, "own_force":
+        {k: float}, "own_force_start": float, "own_force_reference": float}` where `iteration_seconds` is the
+        wall-time slope through the two largest k (the reference stands in when only one k ran) and the
+        `own_force` entries are VBD's own residual norms (`tet_residual`) after k iterations, at the inertial
+        start and at the reference.
 
     Raises:
         ValueError: If the state arrays do not match `cell_counts`, or an iteration count or `dt` is not positive.

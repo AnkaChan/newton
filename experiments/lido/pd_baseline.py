@@ -287,7 +287,11 @@ class ADMMSolver:
         pivot_floor: float = PIVOT_FLOOR,
         compile_local: bool = True,
         dtype=torch.float32,
+        material_as_tensors: bool = False,
     ):
+        """`material_as_tensors`: carry lam, eta and rho as 0-d tensors instead of Python floats, for a local step
+        compiled once and shared by solvers with different materials (torch.compile specialises on Python floats,
+        one graph per material, even with specialize_float off: `___as_tensor(eta).item()` guards, 2026-10-15)."""
         dev = grid.device
         self.device, self.dtype = dev, dtype
         self.rest = grid.rest.to(dtype)
@@ -301,6 +305,10 @@ class ADMMSolver:
         self.eta = float(material.eta[0])
         self.g = material.g[0].to(dtype)
         self.rho = admm_weight(self.lam, self.eta, weight_scale)
+        if material_as_tensors:
+            self.lam, self.eta, self.rho = (
+                torch.tensor(v, dtype=dtype, device=dev) for v in (self.lam, self.eta, self.rho)
+            )
         self.weight_scale, self.newton_iters, self.pivot_floor = weight_scale, newton_iters, pivot_floor
         self.mass_weight = (self.rho_n * grid.mass).masked_fill(self.pinned, 0.0)
         hc = hx.HexConstants.get(dev, dtype)

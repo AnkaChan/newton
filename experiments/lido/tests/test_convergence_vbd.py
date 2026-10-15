@@ -118,6 +118,14 @@ class TestVBDStepPositions(unittest.TestCase):
         self.assertGreater(rms_error(self.result, 1), 0.0)
         self.assertLess(rms_error(self.result, 16), rms_error(self.result, 1))
 
+    def test_own_force_falls_with_iterations(self):
+        r = self.result
+        self.assertGreater(r["own_force_start"], 0.0)
+        self.assertEqual(sorted(r["own_force"]), ITERATIONS)
+        self.assertLess(r["own_force"][ITERATIONS[0]], r["own_force_start"])
+        self.assertLess(r["own_force"][ITERATIONS[-1]], r["own_force"][ITERATIONS[0]])
+        self.assertLess(r["own_force_reference"], 0.5 * r["own_force"][ITERATIONS[-1]])
+
     def test_seconds_increase_with_iterations(self):
         seconds = self.result["seconds"]
         self.assertLess(seconds[1], seconds[4])
@@ -171,6 +179,14 @@ class TestVBDVoxelStepPositions(unittest.TestCase):
         self.assertGreater(rms_error(self.result, 16), 0.0)
         self.assertLess(rms_error(self.result, 16), rms_error(self.result, 4))
         self.assertLess(rms_error(self.result, 4), rms_error(self.result, 1))
+
+    def test_own_force_falls_with_iterations(self):
+        r = self.result
+        self.assertGreater(r["own_force_start"], 0.0)
+        self.assertEqual(sorted(r["own_force"]), ITERATIONS)
+        self.assertLess(r["own_force"][ITERATIONS[0]], r["own_force_start"])
+        self.assertLess(r["own_force"][ITERATIONS[-1]], r["own_force"][ITERATIONS[0]])
+        self.assertLess(r["own_force_reference"], 0.5 * r["own_force"][ITERATIONS[-1]])
 
     def test_seconds_increase_with_iterations(self):
         seconds = self.result["seconds"]
