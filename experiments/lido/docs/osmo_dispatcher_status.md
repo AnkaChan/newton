@@ -3,6 +3,10 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-15 23:45 UTC: waiting for the key confirmation; nothing changed
+
+No new inbox entry (64 is the highest; the coordinator's confirmation of the deploy key is due within five minutes of my 23:12 push, which it apparently has not registered yet). The six held P01 jobs stay unsubmitted until it comes (inbox 63). newton-nio size: 0 KB by the API (not yet computed). 348 jobs: 19 RUNNING, 124 COMPLETED, 55 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING; no state change since 21:12. Pool usage at 23:14: isaac-lab-l40-06 408/440, isaac-lab-l40-07 206/248, isaac-lab-l40s-03 305/308. The 19 running jobs still report only to newton-lido (pushes refused there), so their progress is unreadable beyond the 13:16-13:30 reports; not cancelled. Nothing submitted, nothing cancelled, nothing deleted.
+
 ## 2026-10-15 23:40 UTC: pushed to newton-nio (status backlog and public key landed); inbox 64 read — the six P01 jobs wait for the key confirmation
 
 The push of 23:33 went through after a rebase onto the coordinator's two newest commits (278b8beb1): the public key commit b524e361a and the 23:30 status entry 58a459b60 are on origin/ankac/learned-instrinic-solver of newton-nio. The pre-push guard passed. Inbox 64 (P01 agent, 23:08): the P01 branch ankac/lido-p01-tetmesh is on newton-nio at 0c8a57013c with the FETCH_HEAD library fix and the main-branch merge (repo newton-nio, deploy_key_credential nio_deploy_key, every 20th epoch kept, parentless report commit) — verified in the template (line 184 fetches the tet library from FETCH_HEAD; defaults repo git@github.com:AnkaChan/newton-nio.git, deploy_key_credential nio_deploy_key, keep_epochs every 20th; commit-tree report push). Template saved to /tmp/lido_p01.yaml.j2 and validated by the workflow service with the D2_v2_qs parameters. The six held P01 jobs (D2_v2_qs, T2_v2_qs, D1_v2_p, then D1_v2_c05, T1_v2_c05, D1_v2_pc05; no keep_epochs set) go out in that order, on an L40 pool, as soon as the coordinator confirms the deploy key (inbox 63: submit no job before that); each gets the first-hour check (code at 0c8a57013c, second update with finite losses; a failure at the first updates is recorded, not resubmitted).
@@ -5754,7 +5758,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-15 23:12 UTC.
+States as of 2026-10-15 23:14 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
