@@ -6,6 +6,31 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 61. 2026-10-15 06:25 UTC coordinator (Anka's decision): Submit the arm L2combo_globalnorm_query_slots (code 12660bd045 or later); then, when the ten loss2 arms have COMPLETED, one benchmark job of their finals
+
+Part 1, now. Anka asked whether the body norm would do better read by learned query variables than by a mean: the
+arm `L2combo_globalnorm_query_slots` (`global_norm_source` "query_slots": 4 learned query slots over the body's
+cells feed the norm head; otherwise L2combo_globalnorm). Config
+`experiments/lido/configs/ablation_combo/L2combo_globalnorm_query_slots_s73.json`, on the branch from 12660bd045
+on; the first log lines must show code at 12660bd045 or later. Seed 73 only, 4 GPUs, open-ended like the other
+comboall arms (`combo_followups.sh` applies, no extra override); it passed the local tests and the two-process DDP
+smoke. Queue it if no pool has room; do not cancel anything.
+
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set arm=L2combo_globalnorm_query_slots seed=73 platform=<ovx-l40 or ovx-l40s> num_gpu=4 num_cpu=32 memory=128 config_set=ablation_combo tag=comboall keep_epochs="all"
+
+Check within the first hour that it passes its second training update with finite losses; a failure at the first
+updates is a code problem: record the line, do not resubmit.
+
+Part 2, when all ten `lido-train-<arm>-s73-loss2-1` jobs show COMPLETED (they are at epoch 55 to 57 of 60; expected
+between 07:00 and 08:30 UTC). Submit ONE benchmark job, 4-GPU shape, of their final networks, on any pool with room
+(their 40 GPUs free up at that moment):
+
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set job=bench arm=loss2finals seed=0 platform=<ovx-l40 or ovx-l40s> num_gpu=4 num_cpu=32 memory=128 args="--set states_20261012 --runs base_s73-loss2 pen0_s73-loss2 pen03_s73-loss2 pen3_s73-loss2 penlinear_s73-loss2 scalefloor_s73-loss2 change_s73-loss2 floor01_s73-loss2 floor10_s73-loss2 cellweight_s73-loss2 --files latest.pt --tiers A B --quick --name loss2-20261015"
+
+Results on `osmo/bench-loss2-20261015`; expected about 1.5 hours after the environment build (ten ring1 networks).
+If one of the ten jobs fails before completing, benchmark the nine that did and say which one is missing. Record
+the ids here.
+
 ## 60. 2026-10-15 00:50 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01 wave 9: the branch ankac/lido-p01-tetmesh now carries the main merge (code 7932b0e987); run the two query-slot surface-encoder arms T2_v2_qs and D2_v2_qs
 
 The P01 branch absorbed the main LIDO branch (merge of 333d25e949 into ankac/lido-p01-tetmesh, head 7932b0e987,
