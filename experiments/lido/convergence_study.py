@@ -46,6 +46,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
+import torch._dynamo
 
 from .bench import reference
 from .config import TrainConfig
@@ -57,6 +58,7 @@ from .fem_accuracy import (
     DENSITY,
     POISSON_RATIO,
     SCENARIOS,
+    SUBSTEPS,
     TIME_STEP,
     YOUNG_MODULUS,
     Scenario,
@@ -281,7 +283,7 @@ def state_problems(set_dir: Path, size_class: str, regimes: list[str], count: in
                 V=record.V.cpu().clone(),
                 X_prev=record.X_prev.cpu().clone(),
                 source="state",
-                record_path=str(set_dir / m.file),
+                record_path=str((set_dir / m.file).resolve()),  # absolute: other worktrees run the lido stage too
             )
         )
     return out
@@ -331,20 +333,25 @@ def _placeholder_net(cfg, device):
     return Net.from_config(cfg).to(device).eval()
 
 
-def twin_energy(problem: Problem, cfg, device, x_list: list[torch.Tensor], load: torch.Tensor) -> list[float]:
-    """Phi64 at every position set in `x_list` ([N,3] tensors), under the frozen load of the reference."""
+def twin_energy_force(problem: Problem, cfg, device, x_list: list[torch.Tensor]) -> tuple[list[float], list[float]]:
+    """Reference-free measures of every position set in `x_list` ([N,3] tensors) on the float64 twin of the
+    problem's batch: the incremental energy Phi(x) (implicit Euler potential of the step: inertia + elastic +
+    damping, no contact in these problems) and the force norm |g(x)| over the free corners (the gradient of Phi,
+    pinned rows zero). Anka, 2026-10-15: "we are not taking any reference; evaluate the force norm change and
+    implicit Euler's energy in relative form E_current / E_0"."""
     step = Step(_placeholder_net(cfg, device), Fusion())
     _grid, batch = prepared_batch(problem, step, cfg, device)
+    energies, forces = [], []
     with torch.no_grad():
         twin = reference.build_twin(batch)
-        load64 = load.to(device=device, dtype=torch.float64)
-        values = [
-            float(reference.frozen_load_energy(twin, x.to(device=device, dtype=torch.float64), load64).sum())
-            for x in x_list
-        ]
+        load = torch.zeros(0, dtype=torch.float64, device=device)  # no contact pairs in these problems
+        for x in x_list:
+            E, g = reference.frozen_load_energy_and_grad(twin, x.to(device=device, dtype=torch.float64), load)
+            energies.append(float(E.sum()))
+            forces.append(float(g.norm()))
         if hasattr(reference, "release_twin"):
             reference.release_twin(twin)
-    return values
+    return energies, forces
 
 
 # ------------------------------------------------------------------------------------------------ solvers
@@ -376,6 +383,7 @@ def pd_curve(problem: Problem, cfg, kmax: int, device) -> dict:
     from types import SimpleNamespace
 
     from .pd_baseline import ADMMSolver
+    from .pd_baseline import local_step as pd_local_step
 
     step = Step(_placeholder_net(cfg, device), Fusion())
     grid, batch = prepared_batch(problem, step, cfg, device)
@@ -390,10 +398,28 @@ def pd_curve(problem: Problem, cfg, kmax: int, device) -> dict:
             for i, o in enumerate(group.objects.tolist()):
                 bodies.append((group.grid, group.corner_idx[i * P : (i + 1) * P], int(o)))
     solvers = []
+    # one compiled local step shared by all bodies, with dynamic shapes. Dynamo still specialises on the material
+    # floats (lam, eta, rho) of each body, one graph per distinct material, and its default recompile limit of 8
+    # sent every body beyond the eighth to the eager code, 15 times slower (120-290 ms per iteration on the 8k
+    # states, 2026-10-15). The limit is raised to the body count before the shared compile.
+    if len(bodies) > 1:
+        dcfg = torch._dynamo.config
+        for name, limit in (
+            ("recompile_limit", len(bodies) + 8),
+            ("cache_size_limit", len(bodies) + 8),
+            ("accumulated_recompile_limit", 64 * (len(bodies) + 8)),
+            ("accumulated_cache_size_limit", 64 * (len(bodies) + 8)),
+        ):
+            if hasattr(dcfg, name) and getattr(dcfg, name) < limit:
+                setattr(dcfg, name, limit)
+    shared_local = torch.compile(pd_local_step, dynamic=True) if len(bodies) > 1 else None
     for g, ids, o in bodies:
         m = batch.material
         view = SimpleNamespace(lam=m.lam[o : o + 1], rho=m.rho[o : o + 1], eta=m.eta[o : o + 1], g=m.g[o : o + 1])
-        solvers.append((ADMMSolver(g, view), ids, g))
+        solver = ADMMSolver(g, view, compile_local=shared_local is None)
+        if shared_local is not None:
+            solver._local = shared_local
+        solvers.append((solver, ids, g))
     result = {}
     with torch.no_grad():
         for timed in (False, True):
@@ -493,6 +519,8 @@ def vbd_state_curve(problem: Problem, cfg, iterations: list[int], device) -> dic
                 "eta": float(s_o["eta"]),
                 "cell_size": h,
             }
+            if getattr(group.grid, "voxel_index", None) is not None:
+                state["cell_ijk"] = group.grid.voxel_index.cpu().numpy().astype(np.int64)
             res = vbd_voxel_step_positions(state, list(iterations), device=str(device))
             for k in iterations:
                 full[int(k)][ids.cpu()] = torch.as_tensor(np.asarray(res["positions"][k]) / h, dtype=torch.float64)
@@ -516,6 +544,109 @@ def save_curve(out: Path, label: str, problem: Problem, curve: dict) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     torch.save(curve, path)
     return path
+
+
+# ------------------------------------------------------------------------------------------------ animations
+
+
+GIF_SIZE = (480, 360)
+ANIM_FRAME_MS = 60
+
+
+def _gif(images, path: Path) -> Path:
+    small = [im.resize(GIF_SIZE) for im in images]
+    small[0].save(path, save_all=True, append_images=small[1:], duration=ANIM_FRAME_MS, loop=0, optimize=False)
+    return path
+
+
+def animate_beam(problem: Problem, out: Path, device) -> Path:
+    """Reference animation of a beam problem (Anka, 2026-10-15: "for each example we should show a reference
+    animation (can be VBD)"): Newton's VBD rolls the whole scenario (20 iterations per substep, the 2026-09-30
+    harness), the frames up to 0.5 s after the problem's substep are rendered with the beam's exposed faces."""
+    from experiments.learned_intrinsic_solver import fem_accuracy_scenarios as harness_scenarios
+    from experiments.learned_intrinsic_solver import fem_accuracy_vbd as harness
+
+    from .render_scenes import render_frames, surface_quads
+
+    scenario = ALL_SCENARIOS[problem.scenario]
+    # the harness knows its four 2026-09-30 scenarios by name (the metrics after the rollout are keyed on it); the
+    # mild variants of the study roll under the harness scenario with the same motion, with their own amplitude
+    harness_name = (
+        scenario.name
+        if scenario.name in harness_scenarios.SCENARIOS
+        else {"translation": "stretch", "rotation": "twist"}.get(scenario.motion, "extension")
+    )
+    traj_dir = out / "anim" / f"vbd_{scenario.name}"
+    traj = traj_dir / "trajectory.npz"
+    if not traj.is_file():
+        hs = harness_scenarios.Scenario(
+            harness_name,
+            tuple(scenario.gravity),
+            scenario.frame_count,
+            scenario.ramp_frames,
+            scenario.hold_frames,
+            scenario.motion,
+            scenario.amplitude,
+        )
+        traj_dir.mkdir(parents=True, exist_ok=True)
+        harness.run_scenario(hs, traj_dir, str(device), iterations=20)
+    data = np.load(traj)
+    positions = data["positions"]  # [F+1, N, 3] metres, hex corner order
+    frame = problem.substep // SUBSTEPS
+    last = min(positions.shape[0] - 1, frame + 15)
+    first = max(0, frame - 45)
+    frames = [positions[i].astype(np.float64) for i in range(first, last + 1)]
+    stats = [(i,) for i in range(first, last + 1)]
+    from .config import TrainConfig as _TC
+
+    _grid, batch = build_beam(device, problem.both_faces, _TC())
+    quads, body_ids = surface_quads(batch)
+    floor = float(min(f[:, 1].min() for f in frames)) - 0.05
+    title = f"{problem.name}: VBD reference rollout"
+    caption = lambda i, s: f"{title}\nframe {s[0]} = {s[0] / 30:.2f} s; the problem is the step at frame {frame}"  # noqa: E731
+    images = render_frames(frames, stats, quads, body_ids, [], floor, 1.0 / 30, title, 1, caption=caption)
+    (out / "site" / "anim").mkdir(parents=True, exist_ok=True)
+    return _gif(images, out / "site" / "anim" / f"{problem.name}.gif")
+
+
+def animate_state(problem: Problem, out: Path, net, cfg, device) -> Path:
+    """Reference animation of a held-out state: the scene rolled from its start with the given network (8 queries
+    per step, contact ON, as the benchmark harvest did) past the problem's step, rendered with the scene's floor and
+    static faces."""
+    from .augment import Augmenter
+    from .bench import states
+    from .grid import GridCache
+    from .render_scenes import FRAME_EVERY, render_frames, simulate, surface_quads
+    from .runner import scene_batch
+    from .scenes_v5 import SceneV5
+
+    record = states.load_record(problem.record_path)
+    scene = SceneV5.from_dict(record.scene)
+    cfg_record = TrainConfig.from_dict(record.config)
+    grids, aug = GridCache(device, getattr(cfg, "context_window", "ring1")), Augmenter(device)
+    batch = scene_batch(scene, grids, aug, device, physical_floor=cfg_record.physical_floor)
+    quads, body_ids = surface_quads(batch)
+    step = make_step(net, cfg)
+    steps = max(problem.substep, 60) + 30
+    frames, stats, _done, _nan = simulate(step, batch, steps, scene.h)
+    title = f"{problem.name}: scene rollout, base network, contact on"
+    dt = getattr(scene, "dt", TIME_STEP)
+    caption = lambda i, s: f"{title}\nstep {s[0]} = {s[0] * dt:.2f} s; the problem is the step at {problem.substep}"  # noqa: E731
+    images = render_frames(
+        frames,
+        stats,
+        quads,
+        body_ids,
+        scene.static_faces,
+        scene.plane_height,
+        dt,
+        title,
+        len(scene.bodies),
+        caption=caption,
+    )
+    del FRAME_EVERY
+    (out / "site" / "anim").mkdir(parents=True, exist_ok=True)
+    return _gif(images, out / "site" / "anim" / f"{problem.name}.gif")
 
 
 # ------------------------------------------------------------------------------------------------ ratios and page
@@ -543,101 +674,150 @@ def ratios(curve: dict, ref: dict, own_reference: bool) -> dict:
 
 
 def assemble(out: Path, cfg, device) -> dict:
+    """results.json: per solver and problem the curves force_k = |g(x_k)| / |g(Y)| and energy_k = Phi(x_k) / Phi(Y)
+    (both 1 at k = 0), the wall time per k, and rho_k against the reference when a reference file exists."""
     problems = load_problems(out)
     results = {"problems": [p.meta() for p in problems], "solvers": {}}
-    refs = {
-        p.name: torch.load(out / "reference" / f"{p.name}.pt", map_location="cpu", weights_only=False) for p in problems
-    }
-    for solver_dir in sorted((out / "solvers").glob("*")):
-        label = solver_dir.name
-        per_problem = {}
-        for p in problems:
-            f = solver_dir / f"{p.name}.pt"
-            if not f.is_file():
-                continue
-            curve = torch.load(f, map_location="cpu", weights_only=False)
-            own = "reference" in curve  # VBD: its own converged tet solution
-            rat = ratios(curve, refs[p.name], own)
-            if not own:
-                ks = sorted(curve["positions"])
-                energies = twin_energy(p, cfg, device, [curve["positions"][k] for k in ks], refs[p.name]["load"])
-                gap0 = refs[p.name]["Phi_Y"] - refs[p.name]["Phi_star"]
-                rat["r"] = {0: 1.0}
-                rat["r"].update(
-                    {
-                        int(k): ((e - refs[p.name]["Phi_star"]) / gap0 if gap0 > 0 else float("nan"))
-                        for k, e in zip(ks, energies, strict=True)
-                    }
-                )
-            rat["finite"] = bool(curve.get("finite", True))
-            per_problem[p.name] = rat
-        if per_problem:
-            results["solvers"][label] = per_problem
-    # a hex solver that ends with less energy than the reference proves that the reference is not the minimum of
-    # that problem (the compressed beam buckles: several minima); such a problem cannot be scored and is excluded
-    excluded = {}
+    refs = {}
     for p in problems:
-        below = [
-            label
-            for label, per in results["solvers"].items()
-            if p.name in per and per[p.name].get("r") and min(per[p.name]["r"].values()) < -1e-3
-        ]
-        if below:
-            excluded[p.name] = f"reference is not the minimum: {', '.join(below)} end below Phi*"
-    results["excluded"] = excluded
-    results["problems"] = [m for m in results["problems"] if m["name"] not in excluded]
+        f = out / "reference" / f"{p.name}.pt"
+        if f.is_file():
+            refs[p.name] = torch.load(f, map_location="cpu", weights_only=False)
+    for p in problems:
+        curves = {}
+        for solver_dir in sorted((out / "solvers").glob("*")):
+            f = solver_dir / f"{p.name}.pt"
+            if f.is_file():
+                curves[solver_dir.name] = torch.load(f, map_location="cpu", weights_only=False)
+        if not curves:
+            continue
+        # one twin per problem: Y first, then every solver's positions in order
+        step = Step(_placeholder_net(cfg, device), Fusion())
+        _grid, batch = prepared_batch(problem=p, step=step, cfg=cfg, device=device)
+        Y = batch.Y.detach().cpu()
+        free = (~batch.pinned).cpu()
+        del batch
+        xs, index = [Y], []
+        for label, curve in curves.items():
+            ks = sorted(curve["positions"])
+            for k in ks:
+                index.append((label, int(k), len(xs)))
+                xs.append(curve["positions"][k])
+        energies, forces = twin_energy_force(p, cfg, device, xs)
+        E0, g0 = energies[0], forces[0]
+        for label, curve in curves.items():
+            rat = {
+                "force": {0: 1.0},
+                "energy": {0: 1.0},
+                "seconds": {0: 0.0, **{int(k): float(v) for k, v in curve["seconds"].items()}},
+                "finite": bool(curve.get("finite", True)),
+            }
+            for lab, k, i in index:
+                if lab != label:
+                    continue
+                rat["force"][k] = forces[i] / g0 if g0 > 0 else float("nan")
+                rat["energy"][k] = energies[i] / E0 if E0 != 0 else float("nan")
+            if p.name in refs:
+                ref = {**refs[p.name], "Y": Y, "free": free}
+                rat["rho"] = ratios(curve, ref, own_reference="reference" in curve)["rho"]
+            results["solvers"].setdefault(label, {})[p.name] = rat
     (out / "results.json").write_text(json.dumps(results, indent=1))
     return results
 
 
-def page(results: dict, out: Path, title: str = "LIDO Convergence Study") -> Path:
+BASELINE_NAMES = {"pd": "PD (ADMM)", "vbd": "VBD"}
+
+
+def _at(d: dict, k: int):
+    """`d[k]` whether the curve dict carries int keys (fresh from `assemble`) or str keys (reloaded from JSON)."""
+    return d.get(k, d.get(str(k)))
+
+
+def display_names(results: dict, ours: str | None = None) -> dict[str, str]:
+    """Label -> legend name of every solver SHOWN in the plots: "ours" for one LIDO variant, the baselines by their
+    method name ("PD (ADMM)", "VBD"), U-Net labels (vunet*) as "U-Net baseline". The other LIDO variants are left
+    out of the plots and appear in the table only (Anka, 2026-10-15: "we are having too many variants of our method.
+    just pick one performing the best and call it ours"). `ours` names the variant; None picks the variant with the
+    lowest geometric-mean force ratio at k = 8."""
+    solvers = list(results["solvers"])
+    variants = [s for s in solvers if s not in BASELINE_NAMES and not s.startswith("vunet")]
+    if ours is not None and ours not in solvers:
+        raise KeyError(f"ours={ours!r} is not among the solvers {solvers}")
+    if ours is None and variants:
+
+        def mean_log_force(label: str) -> float:
+            vals = [_at(r.get("force", {}), 8) for r in results["solvers"][label].values()]
+            logs = [math.log(max(v, 1e-12)) for v in vals if v is not None]
+            return sum(logs) / len(logs) if logs else float("inf")
+
+        ours = min(variants, key=mean_log_force)
+    names = {}
+    for s in solvers:
+        if s == ours:
+            names[s] = "ours"
+        elif s in BASELINE_NAMES:
+            names[s] = BASELINE_NAMES[s]
+        elif s.startswith("vunet"):
+            names[s] = "U-Net baseline"
+    return names
+
+
+def page(results: dict, out: Path, title: str = "LIDO Convergence Study", ours: str | None = None) -> Path:
     problems = [p["name"] for p in results["problems"]]
     solvers = list(results["solvers"])
-    excluded = results.get("excluded", {})
-    data = json.dumps(results)
-    excluded_html = (
-        "<p class='sub'>Excluded: " + "; ".join(f"<b>{k}</b> ({v})" for k, v in excluded.items()) + "</p>"
-        if excluded
-        else ""
+    names = display_names(results, ours)
+    shown = [s for s in solvers if s in names]
+    ours_label = next((s for s, n in names.items() if n == "ours"), None)
+    ours_note = (
+        ""
+        if ours_label is None
+        else (
+            f" <b>ours</b> = one LIDO network, <code>{ours_label}</code>"
+            + (" (the variant with the lowest mean force ratio at k = 8)" if ours is None else "")
+            + "; the other LIDO variants are listed in the table only."
+        )
     )
+    data = json.dumps(results)
+    excluded_html = ""
+    gifs = {p: f"anim/{p}.gif" for p in problems if (out / "site" / "anim" / f"{p}.gif").is_file()}
     html = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.27.0/plotly.min.js"></script>
 <style>body{{font-family:system-ui,sans-serif;margin:0;padding:28px 20px 48px;background:#FBFAF7;color:#1E232A}}main{{max-width:1180px;margin:0 auto}}
 h1{{font-size:1.5rem;margin:0 0 6px}}h2{{font-size:1.1rem;margin:28px 0 6px}}h3{{font-size:1rem;margin:18px 0 4px}}.sub{{color:#5B6570;margin:0 0 14px;font-size:.95rem}}
 .row{{display:flex;flex-wrap:wrap;gap:12px}}.plot{{flex:1 1 520px;min-width:360px;height:360px}}table{{border-collapse:collapse;font-size:.9rem}}
-th,td{{padding:4px 9px;border-bottom:1px solid #DDD9D0;text-align:right}}th:first-child,td:first-child{{text-align:left}}</style></head><body><main>
+th,td{{padding:4px 9px;border-bottom:1px solid #DDD9D0;text-align:right}}th:first-child,td:first-child{{text-align:left}}code{{font-size:.9em}}</style></head><body><main>
 <h1>{title}</h1>
-<p class="sub">One physical step of the contact-free beam scenarios, solved from the same inertial start Y by every solver. Two errors, both relative to the start (1 = no progress, 0 = exact): <b>rho</b> = RMS position error of the free corners against the float64 reference solution x*; <b>r</b> = remaining energy gap (Phi(x_k) - Phi*) / (Phi(Y) - Phi*), the quantity the learned solvers are trained to reduce. VBD runs on the tetrahedral split of the same mesh and is measured against its own converged solution (2000 iterations), position error only. Time = wall clock on one GPU, device synchronised, warm-up pass excluded; learned solvers in eager mode. The iteration axis shows 0 to 70 by default (the learned solvers and projective dynamics run 64 iterations, VBD 1000): zoom, or press "log x" to see the whole VBD curve.</p>
+<p class="sub">One physical step per problem, solved from the same inertial start Y by every solver; no reference solution is used. Two measures, both on the hex incremental potential of the step (implicit Euler: inertia + elastic + damping; no contact in these problems), both 1 at k = 0: <b>force</b> = |g(x_k)| / |g(Y)|, the free-corner force norm (the gradient of the potential); <b>energy</b> = Phi(x_k) / Phi(Y), the potential itself.{ours_note} <b>PD (ADMM)</b> = projective dynamics with the exact per-point local step on the same hex mesh; its global matrix is inverted once before the loop (not timed); on multi-body states the bodies are solved one after another, so their times add up. <b>VBD</b> = Newton's vertex block descent on the tetrahedral split of the same mesh; its time per iteration is constant, and its positions are evaluated on the hex potential, so its curves stop at a floor set by the difference between the two discretisations. Time = wall clock on one GPU, device synchronised, warm-up pass excluded; learned solvers in eager mode. Axes cut at 30 iterations and 200 ms by default; press "log x" or zoom for the rest.</p>
 {excluded_html}
-<h2>Mean over the problems (geometric mean), position error rho</h2><div class="row"><div id="mean_rho_iter" class="plot"></div><div id="mean_rho_time" class="plot"></div></div>
-<h2>Mean over the problems (geometric mean), energy gap r</h2><div class="row"><div id="mean_r_iter" class="plot"></div><div id="mean_r_time" class="plot"></div></div>
+<h2>Mean over the problems (geometric mean), force norm ratio</h2><div class="row"><div id="mean_rho_iter" class="plot"></div><div id="mean_rho_time" class="plot"></div></div>
+<h2>Mean over the problems (geometric mean), incremental energy ratio</h2><div class="row"><div id="mean_r_iter" class="plot"></div><div id="mean_r_time" class="plot"></div></div>
 <h2>Per problem</h2><div id="per_problem"></div>
-<h2>Geometric means at selected iteration counts</h2><div id="table"></div>
+<h2>Geometric means at selected iteration counts (every solver, including the LIDO variants not plotted)</h2><div id="table"></div>
 <script>
 const R = {data};
-const problems = {json.dumps(problems)}; const solvers = {json.dumps(solvers)};
-const colors = ["#2F6FB0","#C0702A","#5B8F5B","#8E5BA5","#B04A4A","#3D8F8F","#9AA4AE","#D4A017"];
-const color = s => colors[solvers.indexOf(s) % colors.length];
+const problems = {json.dumps(problems)}; const solvers = {json.dumps(solvers)}; const shown = {json.dumps(shown)}; const names = {json.dumps(names)}; const gifs = {json.dumps(gifs)};
+const styles = {{"ours": {{color: "#2F6FB0", width: 3.2, dash: "solid"}}, "PD (ADMM)": {{color: "#C0702A", width: 2.4, dash: "dash"}}, "VBD": {{color: "#4E8A4E", width: 2.4, dash: "dot"}}, "U-Net baseline": {{color: "#8A94A0", width: 1.6, dash: "solid"}}}};
+const trace = (s, x, y) => ({{x, y, name: names[s] || s, mode: "lines", line: styles[names[s]] || {{width: 1.5}}}});
 function series(label, metric) {{ const per = R.solvers[label]; const out = {{}}; for (const p of problems) {{ const d = per[p]; if (!d || !d[metric]) continue; for (const k of Object.keys(d[metric])) {{ (out[k] = out[k] || {{lv: [], t: []}}); out[k].lv.push(Math.log10(Math.max(d[metric][k], 1e-12))); out[k].t.push(d.seconds[k]); }} }}
   const ks = Object.keys(out).map(Number).sort((a,b)=>a-b); return {{ k: ks, v: ks.map(k => Math.pow(10, out[k].lv.reduce((a,b)=>a+b,0)/out[k].lv.length)), t: ks.map(k => 1000*out[k].t.reduce((a,b)=>a+b,0)/out[k].t.length) }}; }}
 const buttons = [{{label: "linear x", method: "relayout", args: [{{"xaxis.type": "linear", "xaxis.autorange": true}}]}}, {{label: "log x", method: "relayout", args: [{{"xaxis.type": "log", "xaxis.autorange": true}}]}}];
-const lay = (xt, yt) => ({{ margin: {{l:60,r:10,t:34,b:45}}, xaxis: {{title: xt, type: "linear", range: xt.startsWith("iter") ? [0, 70] : undefined, autorange: xt.startsWith("iter") ? false : true}}, yaxis: {{title: yt, type: "log"}}, legend: {{orientation: "h", y: -0.28}}, updatemenus: [{{type: "buttons", direction: "right", x: 0, xanchor: "left", y: 1.16, showactive: true, buttons}}], paper_bgcolor: "#FBFAF7", plot_bgcolor: "#FFFFFF" }});
-function meanPlots(metric, idIter, idTime, yt) {{ const m = solvers.map(s => [s, series(s, metric)]).filter(([s,d]) => d.k.length);
-  Plotly.newPlot(idIter, m.map(([s,d]) => ({{x: d.k, y: d.v, name: s, mode: "lines+markers", line: {{color: color(s)}}}})), lay("iterations", yt), {{responsive: true}});
-  Plotly.newPlot(idTime, m.map(([s,d]) => ({{x: d.t, y: d.v, name: s, mode: "lines+markers", line: {{color: color(s)}}}})), lay("wall-clock time (ms)", yt), {{responsive: true}}); return m; }}
-const meanRho = meanPlots("rho", "mean_rho_iter", "mean_rho_time", "position error rho");
-const meanR = meanPlots("r", "mean_r_iter", "mean_r_time", "energy gap r");
+const lay = (xt, yt) => ({{ margin: {{l:60,r:10,t:34,b:45}}, xaxis: {{title: xt, type: "linear", range: xt.startsWith("iter") ? [0, 30] : [0, 200], autorange: false}}, yaxis: {{title: yt, type: "log"}}, legend: {{orientation: "h", y: -0.28}}, updatemenus: [{{type: "buttons", direction: "right", x: 0, xanchor: "left", y: 1.16, showactive: true, buttons}}], paper_bgcolor: "#FBFAF7", plot_bgcolor: "#FFFFFF" }});
+function meanPlots(metric, idIter, idTime, yt) {{ const all = solvers.map(s => [s, series(s, metric)]).filter(([s,d]) => d.k.length); const m = all.filter(([s,d]) => shown.includes(s));
+  Plotly.newPlot(idIter, m.map(([s,d]) => trace(s, d.k, d.v)), lay("iterations", yt), {{responsive: true}});
+  Plotly.newPlot(idTime, m.map(([s,d]) => trace(s, d.t, d.v)), lay("wall-clock time (ms)", yt), {{responsive: true}}); return all; }}
+const meanRho = meanPlots("force", "mean_rho_iter", "mean_rho_time", "force norm |g| / |g0|");
+const meanR = meanPlots("energy", "mean_r_iter", "mean_r_time", "energy Phi / Phi0");
 const holder = document.getElementById("per_problem");
 function plotPair(p, metric, yt) {{ const row = document.createElement("div"); row.className = "row"; const a = document.createElement("div"); a.className = "plot"; const b = document.createElement("div"); b.className = "plot"; row.appendChild(a); row.appendChild(b); holder.appendChild(row);
-  const tr = solvers.filter(s => R.solvers[s][p] && R.solvers[s][p][metric]).map(s => {{ const d = R.solvers[s][p]; const ks = Object.keys(d[metric]).map(Number).sort((x,y)=>x-y); return [s, ks, ks.map(k => Math.max(d[metric][k], 1e-12)), ks.map(k => 1000*d.seconds[k])]; }});
-  Plotly.newPlot(a, tr.map(([s,ks,v,t]) => ({{x: ks, y: v, name: s, mode: "lines+markers", line: {{color: color(s)}}}})), lay("iterations", yt), {{responsive: true}});
-  Plotly.newPlot(b, tr.map(([s,ks,v,t]) => ({{x: t, y: v, name: s, mode: "lines+markers", line: {{color: color(s)}}}})), lay("wall-clock time (ms)", yt), {{responsive: true}}); }}
-for (const p of problems) {{ const h = document.createElement("h3"); h.textContent = p + " - position error rho"; holder.appendChild(h); plotPair(p, "rho", "rho"); const h2 = document.createElement("h3"); h2.textContent = p + " - energy gap r (hex solvers)"; holder.appendChild(h2); plotPair(p, "r", "r"); }}
-const picks = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1000];
+  const tr = shown.filter(s => R.solvers[s][p] && R.solvers[s][p][metric]).map(s => {{ const d = R.solvers[s][p]; const ks = Object.keys(d[metric]).map(Number).sort((x,y)=>x-y); return [s, ks, ks.map(k => Math.max(d[metric][k], 1e-12)), ks.map(k => 1000*d.seconds[k])]; }});
+  Plotly.newPlot(a, tr.map(([s,ks,v,t]) => trace(s, ks, v)), lay("iterations", yt), {{responsive: true}});
+  Plotly.newPlot(b, tr.map(([s,ks,v,t]) => trace(s, t, v)), lay("wall-clock time (ms)", yt), {{responsive: true}}); }}
+for (const p of problems) {{ if (gifs[p]) {{ const hg = document.createElement("h3"); hg.textContent = p + " - reference animation"; holder.appendChild(hg); const img = document.createElement("img"); img.src = gifs[p]; img.alt = p; img.style.cssText = "max-width:480px;width:100%;border:1px solid #DDD9D0;border-radius:4px"; holder.appendChild(img); }} const h = document.createElement("h3"); h.textContent = p + " - force norm |g| / |g0|"; holder.appendChild(h); plotPair(p, "force", "force norm ratio"); const h2 = document.createElement("h3"); h2.textContent = p + " - energy Phi / Phi0"; holder.appendChild(h2); plotPair(p, "energy", "energy ratio"); }}
+const picks = [1, 2, 4, 8, 16, 32];
 function tableFor(m, name) {{ let tbl = `<h3>${{name}}</h3><table><tr><th>solver</th>` + picks.map(k => `<th>k=${{k}}</th>`).join("") + "<th>ms / iteration</th></tr>";
-  for (const [s,d] of m) {{ const idx = Object.fromEntries(d.k.map((k,i) => [k,i])); const msit = d.k.length > 1 ? (d.t[d.k.length-1]-d.t[0])/(d.k[d.k.length-1]-d.k[0]) : d.t[0]; tbl += `<tr><td>${{s}}</td>` + picks.map(k => idx[k] === undefined ? "<td>-</td>" : `<td>${{d.v[idx[k]].toExponential(2)}}</td>`).join("") + `<td>${{msit.toFixed(2)}}</td></tr>`; }} return tbl + "</table>"; }}
-document.getElementById("table").innerHTML = tableFor(meanRho, "position error rho") + tableFor(meanR, "energy gap r");
+  for (const [s,d] of m) {{ const idx = Object.fromEntries(d.k.map((k,i) => [k,i])); const msit = d.k.length > 1 ? (d.t[d.k.length-1]-d.t[0])/(d.k[d.k.length-1]-d.k[0]) : d.t[0]; const label = names[s] ? `<b>${{names[s]}}</b> = ${{s}}` : s; tbl += `<tr><td>${{label}}</td>` + picks.map(k => idx[k] === undefined ? "<td>-</td>" : `<td>${{d.v[idx[k]].toExponential(2)}}</td>`).join("") + `<td>${{msit.toFixed(2)}}</td></tr>`; }} return tbl + "</table>"; }}
+document.getElementById("table").innerHTML = tableFor(meanRho, "force norm ratio |g| / |g0|") + tableFor(meanR, "energy ratio Phi / Phi0");
 </script></main></body></html>
 """
     site = out / "site"
@@ -651,7 +831,9 @@ document.getElementById("table").innerHTML = tableFor(meanRho, "position error r
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("command", choices=("problems", "problems-from-states", "reference", "lido", "pd", "vbd", "page"))
+    ap.add_argument(
+        "command", choices=("problems", "problems-from-states", "reference", "lido", "pd", "vbd", "animations", "page")
+    )
     ap.add_argument("--out", required=True)
     ap.add_argument("--device", default="cuda:0")
     ap.add_argument(
@@ -663,6 +845,11 @@ def main(argv=None) -> int:
     ap.add_argument("--kmax", type=int, default=DEFAULT_KMAX)
     ap.add_argument("--iterations", nargs="*", type=int, default=list(DEFAULT_VBD_ITERATIONS))
     ap.add_argument("--publish-slug", default=None)
+    ap.add_argument(
+        "--ours",
+        default=None,
+        help="page: the LIDO variant plotted as 'ours' (default: the lowest mean force ratio at k = 8)",
+    )
     ap.add_argument(
         "--states", default="generated/benchmark_20261012/states", help="problems-from-states: the state set"
     )
@@ -690,6 +877,19 @@ def main(argv=None) -> int:
     if args.command == "problems-from-states":
         for p in state_problems(Path(args.states), args.size_class, args.regimes, args.count):
             print(f"problem {save_problem(p, out).name}: {p.X.shape[0]} corners, contact off", flush=True)
+        return 0
+
+    if args.command == "animations":
+        net, cfg = _cfg_for(args.checkpoint, device) if args.checkpoint else (None, None)
+        for p in load_problems(out):
+            t0 = time.perf_counter()
+            if p.source == "beam":
+                gif = animate_beam(p, out, device)
+            else:
+                if net is None:
+                    ap.error("animations of state problems need --checkpoint (the network that rolls the scene)")
+                gif = animate_state(p, out, net, cfg, device)
+            print(f"animation {gif.name}: {time.perf_counter() - t0:.0f} s", flush=True)
         return 0
 
     if args.command == "reference":
@@ -735,19 +935,20 @@ def main(argv=None) -> int:
 
     _, cfg = _cfg_for(None, device)
     results = assemble(out, cfg, device)
-    html = page(results, out)
+    html = page(results, out, ours=args.ours)
     print(f"page written: {html}")
     for label, per in results["solvers"].items():
-        ks = sorted({k for r in per.values() for k in r["rho"]})
-        pick = [k for k in (1, 8, 64, 1000) if k in ks]
-        gm = {
-            k: math.exp(
-                sum(math.log(max(r["rho"][k], 1e-12)) for r in per.values() if k in r["rho"])
-                / max(1, sum(1 for r in per.values() if k in r["rho"]))
-            )
-            for k in pick
-        }
-        print(f"  {label:28s} " + "  ".join(f"k={k}: {v:.3e}" for k, v in gm.items()))
+        for metric in ("force", "energy"):
+            ks = sorted({k for r in per.values() for k in r[metric]})
+            pick = [k for k in (1, 8, 32) if k in ks]
+            gm = {
+                k: math.exp(
+                    sum(math.log(max(r[metric][k], 1e-12)) for r in per.values() if k in r[metric])
+                    / max(1, sum(1 for r in per.values() if k in r[metric]))
+                )
+                for k in pick
+            }
+            print(f"  {label:28s} {metric:6s} " + "  ".join(f"k={k}: {v:.3e}" for k, v in gm.items()))
     if args.publish_slug:
         from .render_scenes import publish
 

@@ -10,7 +10,7 @@ from pathlib import Path
 
 import torch
 
-from experiments.lido.convergence_study import Problem, load_problems, page, ratios, save_problem
+from experiments.lido.convergence_study import Problem, display_names, load_problems, page, ratios, save_problem
 
 
 class TestProblems(unittest.TestCase):
@@ -78,6 +78,52 @@ class TestPage(unittest.TestCase):
             self.assertIn("vbd", html)
             self.assertIn(json.dumps(["lido", "vbd"]), html)
             self.assertIn("plotly", html)
+
+
+_NAMED_RESULTS = {
+    "problems": [{"name": "a"}, {"name": "b"}],
+    "solvers": {
+        "variant_weak": {"a": {"force": {8: 0.5}}, "b": {"force": {8: 0.5}}},
+        "variant_strong": {"a": {"force": {8: 0.1}}, "b": {"force": {8: 0.2}}},
+        "pd": {"a": {"force": {8: 0.01}}},
+        "vbd": {"a": {"force": {8: 5.0}}},
+        "vunet_large": {"a": {"force": {8: 0.9}}},
+    },
+}
+
+
+class TestDisplayNames(unittest.TestCase):
+    """One LIDO variant is plotted as "ours", the baselines keep their method names, the other variants are hidden."""
+
+    def test_best_variant_by_force_at_k8_is_ours(self):
+        names = display_names(_NAMED_RESULTS)
+        self.assertEqual(
+            names, {"variant_strong": "ours", "pd": "PD (ADMM)", "vbd": "VBD", "vunet_large": "U-Net baseline"}
+        )
+
+    def test_explicit_choice_and_string_keys(self):
+        results = json.loads(json.dumps(_NAMED_RESULTS))  # reloaded from JSON: str keys
+        self.assertEqual(display_names(results)["variant_strong"], "ours")
+        self.assertEqual(display_names(results, ours="variant_weak")["variant_weak"], "ours")
+        with self.assertRaises(KeyError):
+            display_names(results, ours="missing")
+
+    def test_page_plots_only_the_shown_solvers(self):
+        results = {
+            "problems": [{"name": "a"}],
+            "solvers": {
+                "variant_weak": {"a": {"force": {8: 0.5}, "energy": {8: 1.0}, "seconds": {8: 0.1}}},
+                "variant_strong": {"a": {"force": {8: 0.1}, "energy": {8: 1.0}, "seconds": {8: 0.1}}},
+                "pd": {"a": {"force": {8: 0.01}, "energy": {8: 1.0}, "seconds": {8: 0.01}}},
+            },
+        }
+        with tempfile.TemporaryDirectory() as d:
+            html = page(results, Path(d)).read_text()
+            self.assertIn(json.dumps(["variant_strong", "pd"]), html)  # shown
+            self.assertIn(json.dumps(["variant_weak", "variant_strong", "pd"]), html)  # the table lists all
+            self.assertIn('mode: "lines"', html)
+            self.assertNotIn("lines+markers", html)
+            self.assertIn("<code>variant_strong</code>", html)
 
 
 if __name__ == "__main__":

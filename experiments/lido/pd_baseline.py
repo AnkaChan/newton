@@ -130,8 +130,13 @@ def gauss_deformation(x_cells: Tensor, Gq: Tensor) -> Tensor:
 
 
 def _lambda_nh(J: Tensor, lam: float) -> Tensor:
-    """Newton's lambda_NH / mu = effective lambda / mu + 1 with the inversion stiffening of `physics`."""
-    return physics.effective_lambda(torch.full_like(J, lam), J) + 1.0
+    """Newton's lambda_NH / mu = effective lambda / mu + 1 with the inversion stiffening of `physics`.
+
+    `torch.zeros_like(J) + lam`, not `torch.full_like(J, lam)`: under torch.compile the fill value of `full_like`
+    must be a concrete number, so every distinct `lam` compiled its own graph (about 80 s each; the multi-body
+    states of the convergence study have one material per body). The sum keeps `lam` symbolic: one graph serves
+    every material (checked 2026-10-15: identical results to 1e-7, one graph for four materials)."""
+    return physics.effective_lambda(torch.zeros_like(J) + lam, J) + 1.0
 
 
 def point_energy(F: Tensor, T: Tensor, C0: Tensor, lam: float, eta: float, rho: float) -> Tensor:

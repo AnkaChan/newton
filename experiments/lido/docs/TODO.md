@@ -55,6 +55,18 @@ is `osmo_dispatcher_todo.md`. Newest first. Format: date added, who asked, the i
    the NaN failure it replaces. Note: the guard applies to every form, so a benchmark rerun of an old checkpoint
    can differ from its 2026-10-12 score on the rare states that produced a NaN there.
 
+11. **2026-10-15, from the convergence study: VBD on its own potential, or out of the convergence plots.** VBD runs
+   on the tetrahedral split of the mesh; its positions evaluated on the hex incremental potential sit at a force
+   floor of 0.24 to 121 times |g(Y)| and an energy ratio above 1 on the stretch and twist beams, so its force and
+   energy curves say nothing about its convergence (its time per iteration is constant, 0.31 ms on the beam).
+   Options: compute |g_tet(x_k)| / |g_tet(Y)| with the Newton tet model's own energy (about an hour of work), or
+   keep VBD only as the animation reference. Decision is Anka's.
+12. **2026-10-15, from the convergence study: a fair time axis.** The study's PD solves the bodies of a state one
+   after another (10 to 24 small solvers, about 1 ms per body and iteration once every body keeps its compiled
+   local step), and LIDO's queries run eager (7 to 9 ms per query at 4000 cells, mostly launch overhead). Batch the
+   ADMM local and global steps over the bodies (one block-diagonal or batched matmul), and time LIDO with the
+   compiled layers and a CUDA graph (item 1).
+
 ## Done
 
 - 2026-10-15 06:30: **query-slot source for the body norm** (Anka: "will it be better if it's also using query
