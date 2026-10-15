@@ -3,6 +3,12 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-15 10:00 UTC: nothing changed
+
+No new inbox entry (61 is the highest). 343 jobs: 25 RUNNING, 115 COMPLETED, 53 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING, no job changed state since 09:25. Pool usage at 09:41: isaac-lab-l40-06 417/440, isaac-lab-l40-07 241/248, isaac-lab-l40s-03 296/308. Both follow-up scripts printed nothing (the cell_norm cooldown has its report branch now). `lido-bench-loss2finals-s0-1` (07) RUNNING since 08:58; results about 10:45. Cooldowns: L3combo cool60 (06) cooldown epoch 3 of 5 (360,959 at 09:32; latest.pt about 10:15), slots4 cool20 (L40S) epoch 4 (236,999; done about 10:00), slots8 cool20 (07) epoch 3 (223,194), cell_norm cool20 (07) epoch 0 (191,998).
+P01: ankac/lido-p01-tetmesh head still 7932b0e98, template line 179 still `origin/assets`; inbox 59/60 jobs and the wave-7 retries stay held (01:15 entry). 23 GPUs free in quota on isaac-lab-l40-06, 7 on isaac-lab-l40-07, 12 on isaac-lab-l40s-03.
+Progress: combo reference L2combo ep 55 (598,337); comboall L3combo ep 63 (348,316), L2combo_globalnorm_trans ep 53 (568,173), L2combo_globalnorm ep 51 (555,845), L2combo ep 51 (545,294), L2combo_nostatic ep 50 (545,228), L2combo_unitdir ep 49 (524,446), slot-query arms ep 23 (229,045) and ep 22 (222,752), cell_norm ep 21 (201,444), globalnorm_query_slots ep 8 (59,239). Fusion rebased20: linear-local ep 14 (237,830, at the boundary since 09:03), basic-small ep 10 (162,005), residual-small ep 10 (150,605), attention-small ep 10 (144,705), variable-large ep 9 (140,707), variable-small ep 9 (139,007), basic-large ep 9 (121,607), attention-large ep 9 (117,156, at the boundary since 09:16), residual-large ep 8 (110,267). Nothing submitted, nothing cancelled.
+
 ## 2026-10-15 09:45 UTC: cell_norm cooldown RUNNING; otherwise nothing changed
 
 No new inbox entry (61 is the highest). `lido-train-L2combo_cell_norm-s73-comboallcool20-1` went from PENDING to RUNNING on isaac-lab-l40-07 within 15 minutes (no move needed), no report branch yet, so the comboall script re-printed it — not resubmitted. The tag-combo script printed nothing. `lido-bench-loss2finals-s0-1` (07) RUNNING since 08:58; results about 10:45. 343 jobs: 25 RUNNING, 115 COMPLETED, 53 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING. Pool usage at 09:26: isaac-lab-l40-06 418/440, isaac-lab-l40-07 244/248, isaac-lab-l40s-03 295/308. Cooldowns: L3combo cool60 (06) cooldown epoch 3 of 5 (358,508; latest.pt about 10:00, its benchmark at the 10:15 pass), slots4 cool20 (L40S) epoch 3 (233,698), slots8 cool20 (07) epoch 2 (222,752), cell_norm cool20 (07) in setup.
@@ -5420,7 +5426,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-15 09:26 UTC.
+States as of 2026-10-15 09:41 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
