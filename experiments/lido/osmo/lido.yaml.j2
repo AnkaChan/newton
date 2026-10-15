@@ -133,7 +133,6 @@ workflow:
             # branch for good (the final checkpoints too). Above 40 MB it is published gzip-compressed instead.
             if [ -f "${dst}/report.json" ] && [ "$(stat -c %s "${dst}/report.json")" -gt 41943040 ]; then
               gzip -c "${dst}/report.json" > "${dst}/report.json.gz" && rm -f "${dst}/report.json"
-              git rm -q --cached "${dst}/report.json" >/dev/null 2>&1 || true
             fi
             tail -n 200 "${RUN}/logs/train.log" > "${dst}/train_tail.log" 2>/dev/null || true
             if [ "$1" = "final" ]; then for f in latest.pt best_validation.pt; do [ -f "${RUN}/checkpoints/$f" ] && cp "${RUN}/checkpoints/$f" "${dst}/"; done; fi
@@ -141,8 +140,16 @@ workflow:
             # report as they appear, so a long run is benchmarked at several epochs while it trains. "all" is refused at
             # the start of the job (repository content rules, 2026-10-15)
             for e in ${LIDO_KEEP_EPOCHS}; do f=$(printf 'epoch_%04d.pt' "$e"); [ -f "${RUN}/checkpoints/$f" ] && [ ! -f "${dst}/$f" ] && cp "${RUN}/checkpoints/$f" "${dst}/"; done
-            git add -f "${dst}" && git -c commit.gpgsign=false commit -q -m "osmo ${LIDO_ARM}_s${LIDO_SEED}: report $(date -u +%Y-%m-%dT%H:%MZ)" || true
-            git push -q -f origin "HEAD:refs/heads/${REPORT_BRANCH}" || echo "[WARN] report push failed"
+            # ONE parentless commit that replaces the branch head (Anka, 2026-10-15: "they should overwrite the head instead
+            # of creating a new commit"): the branch holds only this directory, built in a temporary index, so no history
+            # of copies accumulates; the replaced commit becomes unreachable and GitHub's garbage collection frees it.
+            # Unchanged files (older checkpoints) are not uploaded again: the server still has them under the old head.
+            local idx="${ROOT}/report.index" tree commit
+            rm -f "${idx}"
+            GIT_INDEX_FILE="${idx}" git add -f "${dst}" \
+              && tree=$(GIT_INDEX_FILE="${idx}" git write-tree) \
+              && commit=$(git -c commit.gpgsign=false commit-tree "${tree}" -m "osmo ${LIDO_ARM}_s${LIDO_SEED}: report $(date -u +%Y-%m-%dT%H:%MZ), code $(git rev-parse --short HEAD)") \
+              && { git push -q -f origin "${commit}:refs/heads/${REPORT_BRANCH}" || echo "[WARN] report push failed"; }
           }
           if [ -n "${LIDO_MIGRATE}" ] && [ ! -f "${RUN}/checkpoints/latest.pt" ]; then
             # a run migrated from another machine: its latest checkpoint and records sit on the assets branch;

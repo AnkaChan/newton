@@ -69,6 +69,10 @@ apply to it, plus:
   the deletion of the code branch or of assets by push. One-time override with a reason:
   `LIDO_PUSH_ALLOW_LARGE="why" git push ...`.
 - The job template refuses `keep_epochs="all"` at the start of the job (exit 5). Name the epochs, at most every 20th.
+- Every report and every benchmark result is ONE parentless commit that replaces the branch head (Anka, 2026-10-15:
+  "they should overwrite the head instead of creating a new commit"). A report branch therefore holds exactly one
+  commit with the report directory only; no history of copies accumulates. Consumers read files by path
+  (`git show <branch>:<path>`), which this does not change.
 - Reports copied to the code branch (`docs/osmo_runs/`) are gzipped when over 1 MB; nothing over 5 MB.
 - Report branches are deleted when the run is cancelled, or when it is benchmarked and summarised in the docs
   (finals backed up first, rule 7). Target: fewer than 40 report branches alive.

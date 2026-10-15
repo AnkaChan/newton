@@ -94,6 +94,18 @@ class TestOsmoTemplate(unittest.TestCase):
         self.assertIn("LIDO_KEEP_EPOCHS", yaml.safe_dump(doc))
         self.assertIn("epoch_%04d.pt", text)
 
+    def test_reports_replace_the_branch_head(self):
+        """Repository content rules (2026-10-15): one parentless commit per report, keep_epochs=all refused."""
+        text = "".join(run_scripts(render(arm="L3combo", tag="combo", keep_epochs="60 100")))
+        self.assertIn("commit-tree", text)
+        self.assertIn('"${commit}:refs/heads/${REPORT_BRANCH}"', text)
+        self.assertNotIn('"HEAD:refs/heads/${REPORT_BRANCH}"', text)
+        self.assertIn("keep_epochs=all is not allowed", text)
+        self.assertIn(
+            "{{ deploy_key_credential }}".replace("{{ deploy_key_credential }}", "nio_deploy_key"),
+            yaml.safe_dump(render()),
+        )
+
     def test_init_branch_starts_from_another_run(self):
         doc = render(arm="L3combo", tag="cool20", init_branch="osmo/L3combo_s73-combo", init_file="epoch_0020.pt")
         text = "".join(run_scripts(doc))

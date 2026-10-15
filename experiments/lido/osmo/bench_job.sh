@@ -63,6 +63,11 @@ cp "$OUT"/benchmark.json "$OUT"/index.html "$OUT"/gpu*.log "$DST/" 2>/dev/null |
 while IFS= read -r f; do
   rel=$(dirname "${f#"$OUT"/}"); mkdir -p "$DST/$rel" && cp "$(dirname "$f")"/*.json "$DST/$rel/" 2>/dev/null || true
 done < <(find "$OUT" -name checkpoint.json)
-git add -f "$DST" && git -c commit.gpgsign=false commit -q -m "osmo bench $NAME: results $(date -u +%Y-%m-%dT%H:%MZ)" || true
-git push -q -f origin "HEAD:refs/heads/osmo/bench-$NAME" && echo "[INFO] results pushed to osmo/bench-$NAME" || echo "[WARN] result push failed"
+# one parentless commit that replaces the branch head: the branch holds only the results directory (repository content
+# rules, 2026-10-15); built in a temporary index so the job's checkout stays untouched
+IDX="$(mktemp -u)"
+GIT_INDEX_FILE="$IDX" git add -f "$DST" && TREE=$(GIT_INDEX_FILE="$IDX" git write-tree) \
+  && COMMIT=$(git -c commit.gpgsign=false commit-tree "$TREE" -m "osmo bench $NAME: results $(date -u +%Y-%m-%dT%H:%MZ), code $(git rev-parse --short HEAD)") \
+  && git push -q -f origin "$COMMIT:refs/heads/osmo/bench-$NAME" && echo "[INFO] results pushed to osmo/bench-$NAME" || echo "[WARN] result push failed"
+rm -f "$IDX"
 exit "$STATUS"
