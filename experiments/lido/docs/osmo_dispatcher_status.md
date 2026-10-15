@@ -3,6 +3,12 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-15 13:45 UTC: nothing changed
+
+No new inbox entry (61 is the highest). 347 jobs: 20 RUNNING, 124 COMPLETED, 53 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING, no job changed state since 12:22. Pool usage at 13:26: isaac-lab-l40-06 427/440, isaac-lab-l40-07 248/248, isaac-lab-l40s-03 305/308. Both follow-up scripts printed nothing. No cooldown or benchmark running; the two epoch-60 checkpoints are not on their branches yet: globalnorm_trans is at ep 59 (649,440 updates, about 2,300 short of the 60-epoch mark), the combo reference at ep 59 (639,740, about 12,000 short, roughly 35 minutes); both cooldowns at the 14:00 or 14:15 pass. Then globalnorm epoch 60 (ep 58), globalnorm_query_slots epoch 20 (ep 15), the slot-query arms' epoch 40 (ep 27-28).
+P01: ankac/lido-p01-tetmesh head still 7932b0e98, template line 179 still `origin/assets`; inbox 59/60 jobs and the wave-7 retries stay held (01:15 entry). 13 GPUs free in quota on isaac-lab-l40-06, 0 on isaac-lab-l40-07, 3 on isaac-lab-l40s-03.
+Progress: combo reference L2combo ep 59 (639,740); comboall L3combo ep 69 (379,236), L2combo_globalnorm_trans ep 59 (649,440), L2combo_globalnorm ep 58 (629,263), L2combo ep 55 (603,587), L2combo_nostatic ep 55 (600,487), L2combo_unitdir ep 53 (580,174), slot-query arms ep 28 (284,644) and ep 27 (278,663), cell_norm ep 28 (279,343), globalnorm_query_slots ep 15 (136,404). Fusion rebased20: linear-local ep 15 (271,747), basic-small ep 11 (185,093), residual-small ep 11 (164,842, at the boundary since 13:04), attention-small ep 10 (163,255), variable-small ep 10 (157,905), variable-large ep 10 (155,355), basic-large ep 9 (138,507), attention-large ep 9 (131,707), residual-large ep 9 (117,156, at the boundary since 12:07, 78 minutes). Nothing submitted, nothing cancelled.
+
 ## 2026-10-15 13:30 UTC: nothing changed
 
 No new inbox entry (61 is the highest). 347 jobs: 20 RUNNING, 124 COMPLETED, 53 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING, no job changed state since 12:22. Pool usage at 13:11: isaac-lab-l40-06 425/440, isaac-lab-l40-07 248/248, isaac-lab-l40s-03 305/308. Both follow-up scripts printed nothing. No cooldown or benchmark running; next checkpoints due: globalnorm_trans epoch 60 (ep 59, 639,739 updates; the epoch_0060.pt checkpoint lands within about 20 minutes), the combo reference's epoch 60 (ep 58, 639,739; about 20 minutes) — both cooldowns at the 13:45 or 14:00 pass; globalnorm epoch 60 (ep 58), globalnorm_query_slots epoch 20 (ep 15), the slot-query arms' epoch 40 (ep 27).
@@ -5537,7 +5543,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-15 13:11 UTC.
+States as of 2026-10-15 13:26 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
