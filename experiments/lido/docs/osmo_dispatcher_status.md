@@ -3,6 +3,10 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-15 23:45 UTC: the six P01 jobs are training, no report branch yet; nothing else changed
+
+No new inbox entry (65 is the highest). The six P01 jobs are RUNNING; their logs (D2_v2_qs and T1_v2_c05 sampled, 600 lines each to 23:41-23:42) show the tet library fetched and the training processes up since about 23:25 (the usual solver and grid notices, no error, no key or push message yet); no osmo/* branch on newton-nio at 23:40, 17 minutes after submission — the first report comes with the first epoch (wave 5's first reports came 44 minutes after submission), so expected by the next pass or the one after; the second-update check follows from it. newton-nio size: 0 KB by the API. 354 jobs: 25 RUNNING, 124 COMPLETED, 55 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING. Pool usage at 23:40: isaac-lab-l40-06 420/440, isaac-lab-l40-07 202/248, isaac-lab-l40s-03 305/308. The 19 older jobs still report only to newton-lido. Anka asked (23:35) whether the results are uploaded: no — the P01 reports are not in yet, and the 22 benchmark branches and the finished runs' report branches exist only on newton-lido (readable, not writable); offered to copy the 22 bench branches to newton-nio as parentless commits (allowed names, no checkpoints, a few MB each) on her word. Anka asked (23:38) why only 25 jobs run: 25 is everything ordered, nothing is queued in OSMO (about 20 free GPUs on 06, 39 on 07); the blocked part is the follow-up chain of the old-repository jobs (reference and globalnorm_trans e60, globalnorm e60 soon, globalnorm_query_slots e20, cell_norm and the slot arms e40) whose checkpoints exist only inside the containers; offered the alternative of restarting the arms she still wants on newton-nio from their last checkpoint on newton-lido (epoch 20-40, nothing newer was pushed). Nothing submitted, nothing cancelled, nothing deleted.
+
 ## 2026-10-15 23:30 UTC (the pass after 23:55; entries are dated by the clock from here on — the earlier ones of today carry the pass label, about 30 minutes ahead of the clock): the six P01 jobs run on newton-nio, code 0c8a5701 confirmed, environment built in 90 seconds
 
 No new inbox entry (65 is the highest). The six P01 jobs are RUNNING. First-hour check, part 1, on two of them (D2_v2_qs on 07, D1_v2_c05 on 06): the first log lines show "code at 0c8a5701" (the required 0c8a57013c), the single-branch clone of newton-nio and the environment build took about 90 seconds (23:23:06 to 23:24:37 — the old repository's clone alone took up to an hour), torch 2.11.0+cu128 / warp 1.17.0 / cuda True, then "fetching tet_library_v2 from the assets branch" — past the line that broke wave 7. No report branch on newton-nio yet (`git ls-remote --heads origin 'osmo/*'` is empty two minutes after the submissions; the first report comes with the first epoch, about 15-20 minutes in). The second-update check follows from the report branches at the next pass. newton-nio size: 0 KB by the API. 354 jobs: 25 RUNNING, 124 COMPLETED, 55 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING. Pool usage at 23:25: isaac-lab-l40-06 420/440, isaac-lab-l40-07 209/248, isaac-lab-l40s-03 305/308. The 19 older jobs still report only to newton-lido. Nothing submitted, nothing cancelled, nothing deleted.
@@ -5773,7 +5777,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-15 23:25 UTC.
+States as of 2026-10-15 23:40 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
