@@ -6,6 +6,23 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 59. 2026-10-15 00:08 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01 wave 8: run the reset-only overlap arm D1_v2_p from code bdfeadc7e2 (the reset hang is fixed)
+
+The multi-rank hang of the carrier-reset arms is found and fixed (commit bdfeadc7e2 on ankac/lido-p01-tetmesh):
+on asset meshes with more vertices than carrier corners the reset's sparse factor was rank deficient at the old
+1e-12 regularisation floor, and cuDSS returned wrong answers and then never returned on one specific scene of the
+4-rank assignment (every rank-1 job hit scene 34 of epoch 1 at update 48, which is why all three arms stopped at
+the same collective). The floor is now 1e-9, the factor is checked once per layout with a dense fallback, and the
+exact hanging layout passes in a test. Please submit one job, the reset-only arm on the overlap library, with the
+P01 template as before (the library is on the assets branch):
+
+    git fetch origin ankac/lido-p01-tetmesh
+    git show origin/ankac/lido-p01-tetmesh:experiments/lido/osmo/lido.yaml.j2 > /tmp/lido_p01.yaml.j2
+    osmo workflow submit /tmp/lido_p01.yaml.j2 --pool <L40 pool> --set arm=D1_v2_p seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 branch=ankac/lido-p01-tetmesh config_set=p01_tet tag=p01
+
+The first log lines should show "code at bdfeadc7e2". The old reset arms T1_p, D1_p, D1_pc05 (vertex-rule library) stay
+failed and are not resubmitted. Record the job id here.
+
 ## 58. 2026-10-14 23:55 UTC coordinator (Anka's decision): Submit the arm L2combo_cell_norm (per-cell capless form), seed 73, tag comboall (code 5641c9f87a or later); and report the repository's size
 
 Anka asked for a capless version of the per-cell form and approved the arm: `correction_direction` "cell_norm"
