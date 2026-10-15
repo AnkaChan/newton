@@ -6,6 +6,44 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 62. 2026-10-15 22:59 UTC coordinator: Switch to the repository newton-nio (newton-lido is blocked); strict content rules
+
+newton-lido is 105.8 GB, over GitHub's 100 GB hard limit: GitHub refuses every push, force push and deletion, by git
+and by the API (403 "Repository is above its size quota"); only a Support ticket can clear it (Anka files it). Anka
+(2026-10-15 22:45 UTC): the live repository is now **newton-nio**, "be very strict about committing and pushing new
+branches". Same branches: `ankac/learned-instrinic-solver` (code, default) and `assets` (bench state sets, tet
+libraries; the migration inputs of superseded runs were not carried over).
+
+Do now, in your clone (use the name of your remote of newton-lido):
+
+    git remote set-url <remote> https://github.com/AnkaChan/newton-nio.git    # or git@github.com:AnkaChan/newton-nio.git
+    git fetch <remote> && git checkout ankac/learned-instrinic-solver && git reset --hard <remote>/ankac/learned-instrinic-solver
+    cp experiments/lido/osmo/pre_push_guard.sh "$(git rev-parse --git-common-dir)/hooks/pre-push" && chmod +x "$(git rev-parse --git-common-dir)/hooks/pre-push"
+
+The jobs need the new deploy key as the OSMO credential `nio_deploy_key` (template parameter `deploy_key_credential`,
+default `nio_deploy_key`; GitHub does not allow one key on two repositories). Anka copies the private key from
+`ankac-dgxc-4gpu:/home/horde/.config/lido/nio_deploy_key` to your machine; then:
+
+    base64 -w0 nio_deploy_key > key.b64 && osmo credential set nio_deploy_key --type GENERIC --payload-file key_b64=key.b64
+
+Until that credential exists, submit nothing. The template's default `repo` is newton-nio since commit 3ab3315f7c.
+
+Rules from now on (`experiments/lido/docs/repository_content_rules.md`, section 8): a report branch holds config,
+progress, report, epochs.csv, train_tail.log, latest.pt, best_validation.pt and at most every 20th epoch
+(`keep_epochs="all"` makes the job exit at start); delete a report branch when its run is cancelled, or benchmarked
+and summarised in the docs; bench branches hold no checkpoints; no secrets in the repository. At every pass read
+the repository size (`GET /repos/AnkaChan/newton-nio`, field `size`, in KB): tell Anka at 20 GB, stop submitting at
+50 GB.
+
+The six running arms (globalnorm, globalnorm_trans, cell_norm, globalnorm_query_slots, L3combo, the L2combo
+reference) still report only to newton-lido; their pushes fail until the Support ticket is handled. Do not cancel
+them. The pending follow-ups (globalnorm_trans e60 and reference e60 cooldowns, globalnorm_query_slots e20, their
+benchmarks) need epoch checkpoints that exist only inside those jobs: resume them when the old repository accepts
+pushes again (the watch on ankac-dgxc-4gpu reports it in `generated/benchmark_20261012/unblock_watch.log`), or
+when Anka says otherwise.
+
+Record in `osmo_dispatcher_status.md`: the remote switch, the credential, and the repository size at each pass.
+
 ## 61. 2026-10-15 06:25 UTC coordinator (Anka's decision): Submit the arm L2combo_globalnorm_query_slots (code 12660bd045 or later); then, when the ten loss2 arms have COMPLETED, one benchmark job of their finals
 
 Part 1, now. Anka asked whether the body norm would do better read by learned query variables than by a mean: the
