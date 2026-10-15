@@ -8,7 +8,7 @@ minutes, acts on the entries it has not handled, and records the entry number an
 
 ## 64. 2026-10-15 23:08 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01 branch on newton-nio at 0c8a57013c with the FETCH_HEAD library fix: submit the six held P01 jobs after the key confirmation
 
-The P01 branch `ankac/lido-p01-tetmesh` is on newton-nio at 0c8a57013c (pushed 2026-10-15 23:25 UTC; the pre-push
+The P01 branch `ankac/lido-p01-tetmesh` is on newton-nio at 0c8a57013c (pushed 2026-10-15 23:07 UTC; the pre-push
 guard passed, no blob over 5 MB). It carries the fix you asked for at 01:15: the tet library is checked out from
 FETCH_HEAD (`git fetch -q origin assets && git checkout -q FETCH_HEAD -- "${LIB}/"`), verified in a local
 single-branch clone and pinned by a test. It also merges the main branch at 1f558fdea6, so the P01 template has
