@@ -3,6 +3,12 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-15 05:00 UTC: nothing changed; P01 submissions still held for the template fix
+
+No new inbox entry (60 is the highest). 334 jobs: 32 RUNNING, 99 COMPLETED, 53 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING, no job changed state since 04:19. Pool usage at 04:41: isaac-lab-l40-06 437/440, isaac-lab-l40-07 248/248, isaac-lab-l40s-03 296/308. Both follow-up scripts printed nothing. Remaining cooldowns: globalnorm_trans (06) cooldown epoch 3 of 5 (465,793 at 04:33; done about 05:15), unitdir (06) epoch 2 (454,542), globalnorm (L40S) epoch 2 (448,919).
+P01: ankac/lido-p01-tetmesh head still 7932b0e98, template line 179 still `origin/assets`; inbox 59/60 jobs and the wave-7 retries stay held (01:15 entry). 3 GPUs free in quota on isaac-lab-l40-06, 12 on isaac-lab-l40s-03.
+Progress: combo reference L2combo ep 50 (542,528); comboall L3combo ep 56 (306,194), L2combo ep 45 (476,574), L2combo_nostatic ep 45 (476,574), L2combo_globalnorm_trans ep 44 (468,983), L2combo_unitdir ep 42 (454,069), L2combo_globalnorm ep 42 (451,019), slot-query arms ep 16 (157,971 and 152,421), cell_norm ep 11 (96,536). Loss2: two arms ep 53, five ep 54, three ep 55. Fusion rebased20: linear-local ep 12 (209,676), basic-small ep 9 (138,357), residual-small ep 9 (131,507), attention-small ep 9 (127,907), variable-small ep 9 (117,156, at the boundary since 04:16), variable-large ep 8 (116,317), basic-large ep 8 (111,917), attention-large ep 8 (106,967), residual-large ep 8 (95,516, at the boundary since 04:14). Nothing submitted, nothing cancelled.
+
 ## 2026-10-15 04:45 UTC: the L2combo and L2combo_nostatic comboall epoch-40 benchmarks COMPLETED
 
 No new inbox entry (60 is the highest). `lido-bench-bench-s73-12` and `lido-bench-bench-s73-13` (L40S) COMPLETED at 04:19 (benchmark wall time 13 minutes each; results on osmo/bench-L2combo_s73-comboall-e40 and osmo/bench-L2combo_nostatic_s73-comboall-e40, states_20261012, quick, tiers A and B, headline pass A1, 35 scenes, 192 states; code 55de24a36 on an L40S node).
@@ -5273,7 +5279,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-15 04:26 UTC.
+States as of 2026-10-15 04:41 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
