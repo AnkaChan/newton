@@ -30,7 +30,9 @@ direction and the log of the increment's length, t = exp(raw[3]) x raw[:3] / |ra
 
 from __future__ import annotations
 
+import time
 import warnings
+from dataclasses import asdict
 
 import torch
 
@@ -41,6 +43,7 @@ from .frames import frames
 from .fusion import Fusion
 from .global_translation import CELL_SETS, READOUT_WIDTHS, all_cells, contact_cells
 from .grid import reference_rotation
+from .proposal_check import check_proposal
 from .structs import QueryOutput
 
 Tensor = torch.Tensor
@@ -160,6 +163,7 @@ class Step:
         translation_cells: str = "contact",
         *,
         physical_translation_correction: bool = False,
+        bounded_proposal_check: bool = False,
     ):
         if translation not in TRANSLATIONS:
             raise ValueError(f"translation must be one of {TRANSLATIONS}, got {translation!r}")
@@ -216,6 +220,7 @@ class Step:
         self.translation_mode = translation_mode
         self.translation_scale_max = float(translation_scale_max)
         self.physical_translation_correction = bool(physical_translation_correction)
+        self.bounded_proposal_check = bool(bounded_proposal_check)
         # C0 diagnostics describe the last query only. Distances use solver cells; residuals use solver units.
         self.last_diagnostics: dict = {}
         self.node_features = node_features
@@ -233,6 +238,8 @@ class Step:
     # ------------------------------------------------------------------ query
     def query(self, batch) -> QueryOutput:
         self.last_diagnostics = {}
+        if self.bounded_proposal_check and torch.is_grad_enabled():
+            raise RuntimeError("bounded_proposal_check is an inference option; use torch.no_grad()")
         x = batch.x
         m_c, F_c = physics.modes_and_center(x, batch)
         R = frames(F_c.detach().float(), batch.R_ref[batch.cell_obj].float()).to(x.dtype)  # float32 Warp kernel
@@ -297,7 +304,41 @@ class Step:
             cand = cand + correction[batch.corner_obj]
             d = cand - x
             self.last_diagnostics["residual_after_correction"] = translation_residual(batch, cand)
-        E_after, gX_after = physics.energy_and_grad(batch, cand)
+        scene_accepted, rejected_nonfinite = None, False
+        if self.bounded_proposal_check:
+            # One scene-wide decision. The helper keeps physical anchors and the
+            # lagged comparison data fixed. It returns actual accepted coordinates.
+            started = time.perf_counter()
+            checked = check_proposal(batch, x, cand)
+            cand = checked.candidate
+            d = cand - x
+            scene_accepted = checked.accepted
+            rejected_nonfinite = any("nonfinite" in reason for trial in checked.trials for reason in trial.reasons)
+            self.last_diagnostics["proposal_check"] = {
+                "accepted": checked.accepted,
+                "accepted_scale": checked.accepted_scale,
+                "objective_before": checked.objective_before,
+                "objective_after": checked.objective_after,
+                "trials": [asdict(trial) for trial in checked.trials],
+                "failure_reason": checked.failure_reason,
+                "seconds": time.perf_counter() - started,
+            }
+        if scene_accepted is False:
+            E_after, gX_after = batch.E.detach().clone(), batch.gX.detach().clone()
+        else:
+            E_after, gX_after = physics.energy_and_grad(batch, cand)
+        if scene_accepted is True and not bool(torch.isfinite(E_after).all() & torch.isfinite(gX_after).all()):
+            scene_accepted, rejected_nonfinite = False, True
+            diagnostic = self.last_diagnostics["proposal_check"]
+            diagnostic["accepted"] = False
+            diagnostic["failure_reason"] = "nonfinite_accepted_native_derivatives"
+            diagnostic["trials"].append(
+                {
+                    "scale": checked.accepted_scale,
+                    "objective": checked.objective_after,
+                    "reasons": ("nonfinite_accepted_native_derivatives",),
+                }
+            )
         achieved = hx.modes(d.detach()[batch.cells], batch.hc)
         return QueryOutput(
             E_before=batch.E,
@@ -310,6 +351,8 @@ class Step:
             inverted=physics.inverted_cells(F_c.detach(), batch),
             step=step_used,
             picard_constant=picard,
+            scene_accepted=scene_accepted,
+            rejected_nonfinite=rejected_nonfinite,
         )
 
     def learned_centroid_target(self, batch, x: Tensor, out) -> tuple[Tensor, Tensor]:
@@ -464,6 +507,25 @@ class Step:
         inf: an inverted or exploded candidate) rejects the query: its candidate, energy, gradient and history stay
         those of the previous query and `batch.rejected` counts it (Anka, 2026-10-14, with the removal of the step
         caps: the validity check replaces the bound). torch.where, not a branch: no host synchronisation."""
+        if out.scene_accepted is not None:
+            # S0 preserves the whole scene and all history on failure. A successful
+            # query stores its actual accepted transition with the trained input-
+            # gradient history meaning. Native derivatives were refreshed there.
+            finite = bool(
+                torch.isfinite(out.E_after).all()
+                & torch.isfinite(out.gX_after).all()
+                & torch.isfinite(out.cand_after).all()
+            )
+            if not out.scene_accepted or not finite:
+                batch.rejected += int(out.rejected_nonfinite or not finite)
+                if not finite:
+                    out.scene_accepted, out.rejected_nonfinite = False, True
+                    self.last_diagnostics["proposal_check"]["accepted"] = False
+                    self.last_diagnostics["proposal_check"]["failure_reason"] = (
+                        "nonfinite_commit_candidate_or_derivatives"
+                    )
+                return
+            batch.rejected += int(out.rejected_nonfinite)
         keep = ~torch.isfinite(out.E_after)  # [O]
         rows, cells = keep[batch.corner_obj][:, None], keep[batch.cell_obj][:, None, None]
         batch.x.copy_(torch.where(rows, batch.x, out.cand_after.detach()))

@@ -194,6 +194,8 @@ class QueryOutput:
     inverted: Tensor  # [O] number of cells with det F_centre <= 0 at the input candidate
     step: Tensor = None  # [C] per-cell step size (detached)
     picard_constant: Tensor = None  # [O] sum_active ke / M_tot at the input candidate (unpinned objects; eq. 7.13)
+    scene_accepted: bool | None = None  # S0 joint decision; None preserves the legacy per-body commit path
+    rejected_nonfinite: bool = False  # S0 attempted nonfinite proposal or native derivative calculation
 
 
 @dataclass
