@@ -72,6 +72,26 @@ is `osmo_dispatcher_todo.md`. Newest first. Format: date added, who asked, the i
    magnification failures), (b) one 4-GPU arm that separates the capless step from the capless translation (the
    capless arms also switched `translation_mode` to lognorm), (c) a second seed of the chosen form.
 
+13. **2026-10-16, Anka: "the ghost global sliding has been a big problem... do they still exist in our newest best
+   model?"** Yes, in all three newest checkpoints (globalnorm_trans e80 cooled, cell_norm e60 cooled, mission e40
+   raw). Probe on the 4-GPU VM: in a static scene (four boxes at rest on the floor, zero velocity) the learned
+   translation head shifts every resting body by 2e-4 to 5e-4 cells per query (2e-3 to 4e-3 cells per step, about
+   the gravity increment g dt^2 = 4.4e-3 cells); the fusion completes the centroid to the shifted target exactly,
+   the next step's inertial target carries the shift as velocity, and the bodies reach 1 to 4 m/s within 1 s. With
+   the implicit-contact Newton step on the same weights the bodies stay at rest (2 to 6 mm/s). The friction law
+   (Newton's smoothed Coulomb law with the held load, slip band friction_epsilon = 1 cm/s, anchor reset every step)
+   can creep at most 1 cm/s under a load below the Coulomb bound, so it is not the cause. The benchmark missed it:
+   the rest-bias diagnostic averages over bodies already at rest (a pushed body leaves that set), no failure
+   criterion or headline metric sees translation; the one footprint is the free-fall momentum drift (0.006 to 0.1
+   for the all-cells head against 5e-5 for the contact-cells head of L2combo_s73-combo). Page with the friction
+   energy, gradient, formulas and the probe:
+   https://ankachen.com/artifacts/lido-friction-ghost-sliding-20261016/index.html . Options for Anka, none
+   implemented: (a) a sliding metric in the benchmark and the validation (mean horizontal speed of the floor bodies
+   after N steps of a static scene; the head's shift over ALL floor bodies), (b) a translation read-out that is
+   exactly zero for a body in equilibrium, (c) the benchmark's 12 rollout scenes with translation=implicit_contact
+   to quantify the inference-time switch (it holds the static and random-box scenes but launches bodies in the
+   stack scene with these weights).
+
 ## Done
 
 - 2026-10-15 22:45: **VBD measured on its own tetrahedral potential** (Anka chose it over animation-only and
