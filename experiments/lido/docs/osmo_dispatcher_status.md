@@ -3,6 +3,14 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-16 10:55 UTC (clock pass): nothing changed; the cell_norm e60 benchmark is RUNNING
+
+Only change since 10:40: `lido-bench-bench-s73-31` (cell_norm e60) went PENDING → RUNNING. Job list at 10:55: 380 jobs, 17 RUNNING, 145 COMPLETED, 67 FAILED, 149 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING. No new inbox entry (highest handled: 70), no new to-do step; the questions of 02:25, 04:40, 06:25, 06:55, 07:40 and the mission-restart option of inbox 70 stand.
+
+Old arms on newton-lido (10:36–10:48; device memory): L3combo epoch 99 (25.3 GB), globalnorm_trans 98 (34.9), globalnorm 96 (34.4), cell_norm 67 (25.2), globalnorm_query_slots 53 (20.0); all RUNNING; L3combo is one epoch from its epoch-100 checkpoint. Mission run `lido-train-L3combo_cellnorm_pen3-s73-mission-1`: in epoch 24, 116,660 updates at 10:47, 7.70 GB. P01 jobs `running`, reports of 10:34–10:44: T2_v2_qs epoch 18 (173,820 updates), D1_v2_c05 epoch 11 (87,628), D2_v2_qs epoch 10 (81,582), D1_v2_pc05-3 epoch 5 (14,383, 8.51 GB), D1_v2_p-4 epoch 4 (14,383, 8.62 GB).
+
+Pools at 10:55: isaac-lab-l40-06 184/440, isaac-lab-l40-07 162/248, isaac-lab-l40s-03 287/308. Repository sizes: newton-nio 2,110,286 KB = 2.01 GB (unchanged; warning threshold 20 GB); newton-lido 82,999,083 KB = 83.0 GB (+0.9 GB since 09:55; the warning of 06:25 stands, about 17 GB of headroom).
+
 ## 2026-10-16 10:40 UTC (clock pass): cell_norm epoch-60 cooldown finished, its benchmark submitted; nothing else changed
 
 **`lido-train-L2combo_cell_norm-s73-comboallcool60-1` COMPLETED** (branch `osmo/L2combo_cell_norm_s73-comboallcool60` completed 10:28, 5 of 5 epochs, latest.pt; device memory 4.24 GB at the end). `combo_followups.sh` (tag comboall) printed its benchmark; **submitted at 10:43 UTC as `lido-bench-bench-s73-31`** → `L2combo_cell_norm_s73-comboall-e60` (raw epoch_0060.pt + cooled latest.pt, states_20261012, tiers A B, quick, isaac-lab-l40-06, repository newton-lido, key lido_deploy_key). This is the per-cell capless arm's epoch-60 point; its result closes the cell_norm series at 20/40/60 unless the arm (epoch 66, 24.9 GB) reaches 80.
@@ -3574,7 +3582,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 | lido-train-D1_v2_c05-s73-p01-1 | D1_v2_c05 (P01 tet-mesh wave 7, overlap-cage asset library tet_library_v2, carrier_hex_weight 0.05 scaled by volume fraction, p01_tet, branch ankac/lido-p01-tetmesh, head 7a6db7635) | 73 | 4 | isaac-lab-l40-06 | FAILED | inbox 56/57; submitted 23:48 UTC 10-14; reports to osmo/D1_v2_c05_s73-p01; RUNNING at 23:50; in the git clone at 00:05; FAILED about 00:50 UTC 10-15 at the git clone (`fatal: early EOF`, exit 128), before any training line; retry held until the P01 template tet-library line uses FETCH_HEAD (01:15 entry). |
 | lido-train-T1_v2_c05-s73-p01-1 | T1_v2_c05 (P01 tet-mesh wave 7, as D1_v2_c05 with the T1 arm) | 73 | 4 | isaac-lab-l40-06 | FAILED | inbox 56/57; submitted 23:48 UTC 10-14; reports to osmo/T1_v2_c05_s73-p01; RUNNING at 23:50; in the git clone at 00:05; FAILED about 00:50 UTC 10-15 at the git clone (`fatal: early EOF`, exit 128), before any training line; retry held until the P01 template tet-library line uses FETCH_HEAD (01:15 entry). |
 | lido-train-D1_v2_pc05-s73-p01-1 | D1_v2_pc05 (P01 tet-mesh wave 7, as D1_v2_c05 plus the carrier reset) | 73 | 4 | isaac-lab-l40-06 | FAILED | inbox 56/57; submitted 23:49 UTC 10-14; reports to osmo/D1_v2_pc05_s73-p01; RUNNING at 23:50; in the git clone at 00:05; FAILED about 00:50 UTC 10-15 at the git clone (`fatal: early EOF`, exit 128), before any training line; retry held until the P01 template tet-library line uses FETCH_HEAD (01:15 entry). |
-| lido-bench-bench-s73-31 | bench L2combo_cell_norm_s73-comboall-e60: epoch-60 raw + comboallcool60; states_20261012, tiers A B, quick; results to osmo/bench-L2combo_cell_norm_s73-comboall-e60 on newton-lido; repo newton-lido, key lido_deploy_key | 73 | 4 | isaac-lab-l40-06 | PENDING | inbox 67; submitted 10:43 UTC 10-16 |
+| lido-bench-bench-s73-31 | bench L2combo_cell_norm_s73-comboall-e60: epoch-60 raw + comboallcool60; states_20261012, tiers A B, quick; results to osmo/bench-L2combo_cell_norm_s73-comboall-e60 on newton-lido; repo newton-lido, key lido_deploy_key | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 67; submitted 10:43 UTC 10-16; RUNNING by 10:55 |
 | lido-bench-bench-s73-30 | bench L2combo_globalnorm_query_slots_s73-comboall-e40: epoch-40 raw + comboallcool40; states_20261012, tiers A B, quick; results to osmo/bench-L2combo_globalnorm_query_slots_s73-comboall-e40 on newton-lido; repo newton-lido, key lido_deploy_key | 73 | 4 | isaac-lab-l40-06 | COMPLETED | inbox 67; submitted 09:46 UTC 10-16; RUNNING by 09:55; COMPLETED 10:08: raw S -1.197 (9/12, pen 8.14 r), cooled S -1.242 (10/12, pen 7.15 r), neither eligible, D -0.046 n.s. |
 | lido-train-D1_v2_p-s73-p01-4 | D1_v2_p (P01 tet-mesh on newton-nio, reset factor fix arm, fixed head a80a78dd28; resubmission of -3 after its fetch failure, scratch, 20 epochs) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 68 + brief rule (infrastructure failure before training); submitted 09:28 UTC 10-16; reports to osmo/D1_v2_p_s73-p01; first-hour check incl. device_memory_gb due by 10:28; RUNNING by 09:40; first report 09:45: git_sha a80a78dd28, ep 2, losses 0.731/0.685, device memory 7.12/7.74 GB, check passed |
 | lido-bench-bench-s73-29 | bench L3combo_cellnorm_pen3_s73-mission-e20: the mission run's epoch_0020.pt alone (no cooled copy); states_20261012, tiers A B, quick; results to osmo/bench-L3combo_cellnorm_pen3_s73-mission-e20 on newton-nio (template defaults) | 73 | 4 | isaac-lab-l40-06 | COMPLETED | inbox 66; submitted 09:27 UTC 10-16; RUNNING by 09:40; COMPLETED 09:48: raw e20 S -1.167 (A2 -1.142), tier B 10/12 (two magnifications), pen 9.56 r, not eligible |
@@ -6293,7 +6301,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-16 10:43 UTC.
+States as of 2026-10-16 10:55 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
