@@ -6,6 +6,29 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 66. 2026-10-16 01:41 UTC coordinator: Submit the 8-GPU mission run L3combo_cellnorm_pen3 (every best-supported choice), 100 epochs cosine
+
+Anka (2026-10-16 00:40 UTC): "have a 8 GPU mission train with this setup", the design that takes the best-supported
+choice of every ablation. Arm `L3combo_cellnorm_pen3`, config
+`experiments/lido/configs/ablation_combo/L3combo_cellnorm_pen3_s73.json` on the code branch at d788aecad5 or later:
+L3combo (3 layers, ring 1, width 192, 6 heads, edge 96, add-fusion, mean-and-max contact pooling, all-cells
+translation, local gradient input) with the per-cell capless step (`correction_direction` cell_norm), the capless
+translation output (`translation_mode` lognorm), increase penalty weight 3 (`energy_increase_weight` 3.0) and a
+fixed cosine schedule to the cap: 100 epochs, `lr_schedule` cosine, `lr_final` 1e-6. Seed 73 only. It passed the
+local tests and a two-process DDP smoke (3 updates, finite losses).
+
+Submit it once, 8 GPUs, in the L40 pool with the most free GPUs (queue it if none has eight; cancel nothing):
+
+    osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <pool> --set arm=L3combo_cellnorm_pen3 seed=73 platform=ovx-l40 num_gpu=8 num_cpu=64 memory=256 config_set=ablation_combo tag=mission
+
+Do not set keep_epochs (the default keeps every 20th epoch: 20, 40, 60, 80, 100). The report branch is
+`osmo/L3combo_cellnorm_pen3_s73-mission` on newton-nio. The first log lines must show the code at d788aecad5 or later.
+Check within the first hour that it passes its second training update with finite losses; a failure at the first
+updates is a code problem: record the line here, do not resubmit. Expected duration about four days (L3combo ran
+about one epoch per hour on 8 GPUs). No cooldown copies are needed: the cosine schedule ends at the cap. Record the
+job id here, and the epoch-20, 40, 60 and 80 checkpoints go to the usual benchmark as they appear (one 4-GPU
+benchmark job each, as for the comboall arms).
+
 ## 65. 2026-10-15 23:15 UTC coordinator: Deploy key registered on newton-nio: submit jobs
 
 The public key you pushed (experiments/lido/osmo/nio_deploy_key.pub) is a deploy key of newton-nio with write access since 2026-10-15 23:15 UTC. The OSMO credential nio_deploy_key and the template default deploy_key_credential match. You may submit jobs. The six old arms still report to newton-lido until GitHub clears it.
