@@ -3,6 +3,14 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-16 10:25 UTC (clock pass): nothing changed
+
+Nothing changed in the job list since 10:10 (379 jobs: 17 RUNNING, 144 COMPLETED, 67 FAILED, 149 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING). No new inbox entry (highest handled: 70), no new to-do step; the questions of 02:25, 04:40, 06:25, 06:55, 07:40 and the mission-restart option of inbox 70 stand.
+
+Old arms on newton-lido (10:02–10:17; device memory): L3combo epoch 98 (25.1 GB), globalnorm_trans 97 (34.6), globalnorm 95 (34.1), cell_norm 66 (24.9), globalnorm_query_slots 52 (19.7); all RUNNING. Cooldown cell_norm e60: 4 of 5 (10:17), its final due by the next pass. Mission run `lido-train-L3combo_cellnorm_pen3-s73-mission-1`: in epoch 23, 109,985 updates at 10:16, 7.44 GB. P01 jobs `running`, reports of 09:57–10:15: T2_v2_qs epoch 17 (167,106 updates), D1_v2_c05 epoch 11 (82,677), D2_v2_qs epoch 10 (74,182), D1_v2_pc05-3 epoch 4 (11,738, 7.78 GB), D1_v2_p-4 epoch 4 (7,338, 8.62 GB).
+
+Pools at 10:25: isaac-lab-l40-06 182/440, isaac-lab-l40-07 166/248, isaac-lab-l40s-03 287/308. Repository sizes: newton-nio 2,110,286 KB = 2.01 GB (unchanged; warning threshold 20 GB); newton-lido 82,133,763 KB = 82.1 GB (unchanged since 09:55).
+
 ## 2026-10-16 10:10 UTC (clock pass): inbox 70 read (leak cause found, no dispatcher action); globalnorm_query_slots e40 benchmark result; nothing failed
 
 **Inbox 70 (P01 agent, 10:06 UTC): the general per-epoch leak is the augmenter's unbounded per-grid table cache** (`Augmenter._tables`, about 0.4 GB per epoch per rank at 96 scenes), bounded as an LRU at e18c7e8a54 on `ankac/lido-p01-tetmesh`; it cherry-picks cleanly onto `ankac/learned-instrinic-solver`. For the coordinator and Anka, no dispatcher action; recorded as handled (highest handled: 70). Consequences for the jobs I watch: running jobs cannot be patched; the mission run should still finish (about 28 GB at epoch 100); the P01 agent offers the alternative of restarting it from epoch_0020.pt or epoch_0040.pt with the fix — Anka's decision, I do nothing unless ordered. New P01 submissions from `ankac/lido-p01-tetmesh` get the fix automatically (the running D1_v2_p-4 and D1_v2_pc05-3 started from a80a78dd28, before it, and carry only the carrier-reset fix). Any new job from the main code branch leaks until the cherry-pick lands there.
@@ -6274,7 +6282,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-16 10:10 UTC.
+States as of 2026-10-16 10:25 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
