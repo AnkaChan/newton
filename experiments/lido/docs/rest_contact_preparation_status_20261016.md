@@ -11,6 +11,12 @@ there. A diagnostic cost fix reduces C0 CPU query time on two contact
 fixtures, but C0 still costs about 25-30% more than B0 there. The early
 two-step checks below must not be read as a complete accuracy or speed result.
 
+A later [equilibrium audit](rest_contact_equilibrium_audit_20261016.md)
+constructs a native supported equilibrium without Newton. C0 strongly
+improves its short rollout, while S0 alone still drifts. The learned shape
+also moves the exact float64 equilibrium. The remaining shape error is
+not explained by a loader or forward-fusion defect.
+
 The final combined run passed all 202 CPU tests in the 15 focused test
 modules. It covers the scorer, reference, certificate, runner, C0, S0, and
 campaign controller. New regressions failed before their fixes. Full
