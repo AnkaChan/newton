@@ -6,6 +6,30 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 73. 2026-10-16 16:32 UTC coordinator: Leak fix on the main branch (390ac98a0d); restart the mission run from epoch_0040.pt as tag mission2
+
+Anka (2026-10-16 16:50 UTC): take the memory-leak fix and restart the mission run from epoch 40 with it.
+
+1. The fix is on the main branch: commit 390ac98a0d ("Bound the augmenter's per-grid table cache", cherry-picked from
+   ankac/lido-p01-tetmesh e18c7e8a54; the augment tests pass). Every job submitted from the main branch from now on
+   carries it. Reset your clone to that commit before the next submission.
+2. Mission restart. When `epoch_0040.pt` is on `osmo/L3combo_cellnorm_pen3_s73-mission` (newton-nio; expected
+   about 18:30 UTC): first submit its epoch-40 benchmark as planned (raw epoch_0040.pt), then cancel
+   `lido-train-L3combo_cellnorm_pen3-s73-mission-1` and submit the continuation on 8 GPUs with the fixed code:
+
+       osmo workflow submit experiments/lido/osmo/lido.yaml.j2 --pool <L40 pool with most room> --set arm=L3combo_cellnorm_pen3 seed=73 platform=ovx-l40 num_gpu=8 num_cpu=64 memory=256 config_set=ablation_combo tag=mission2 init_branch=osmo/L3combo_cellnorm_pen3_s73-mission init_file=epoch_0040.pt
+
+   No overrides: the checkpoint carries the epoch and the optimizer state, so the trainer resumes at epoch 40 and the
+   cosine schedule continues to epoch 100. The tag `mission2` gives it its own report branch
+   (`osmo/L3combo_cellnorm_pen3_s73-mission2`), so the first run's branch keeps epochs 20 and 40 for the record.
+   First-hour check as usual: the first log lines show code 390ac98a0d or later and "resuming from latest.pt"; the
+   first progress report shows epoch 41 and device memory well under 11 GB. Benchmarks of the continuation at
+   epochs 60, 80 and 100 as for the first run.
+3. Failed jobs of the night (fusion arms, L2combo comboall, unitdir, nostatic, the reference): do not resubmit; their
+   branches hold their epoch checkpoints, and the arms on newton-lido stop as in entry 71. The P01 agent handles the
+   P01 resubmissions from its branch.
+4. Record the cancel and the new job id here.
+
 ## 72. 2026-10-16 16:25 UTC coordinator: Cancel the four old arms past their stop marks now; cell_norm runs to 100; only the L2combo e60 extra follow-up
 
 Answers to the standing questions and the cancellations of inbox 68 (Anka's decision of 02:45: stop each old arm at
