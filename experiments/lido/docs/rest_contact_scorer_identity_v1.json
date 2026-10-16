@@ -8,14 +8,16 @@
       "experiments/lido/bench/rest_contact_inputs.py": "9666baa0a6c35d751040d459d2086d32851c078670000eb36096c0d68ca29746",
       "experiments/lido/bench/rest_contact_metrics.py": "fcbd898b2a0aeb55dae0cabd73ad4ee240f4710bfed6a9d56063f96ad3044b93",
       "experiments/lido/bench/rest_contact_observations.py": "5a1c805106a610bd4dbf885e7b8cd086adacb1edaf0410a5e6767d925696a630",
-      "experiments/lido/bench/rest_contact_scene.py": "f9e27da065f7f073776ecf86f14e0b1b18ce5ea9a07910a417a897e38f28782b",
+      "experiments/lido/bench/rest_contact_scene.py": "22cfd8dbf3ba46d819fd0ed4a7ced09d9fe2a4c8c85bb60f1c2c16d5b3db31ee",
       "experiments/lido/bench/rest_contact_support.py": "b17b65a03ed9feb39c4d244f162f4e04a92a9a575afe5a9fd9caa925c04c5ade",
       "experiments/lido/docs/rest_contact_fall_rule_v1.md": "aca5bb7f0f8104473860350150dc5c8a10398044cbeadf9c3fbbcc97dfc98038",
       "experiments/lido/docs/rest_contact_scorer_approval_v1.json": "d2ea4c9e4542517d9b4705a5f5b01bf5f8f52caa546189a088adfd405b0f189d",
       "experiments/lido/docs/rest_contact_scorer_proposal_v1.md": "0370f8589b75f74161cca0d70e60a98eb6303c598c24616c201655b253d4ef20",
       "experiments/lido/docs/rest_contact_support_patches_proposed_v1.json": "48ee564a821cf7add4a955a13d5df4f04ff5b86e17d6f3629f2bff0f38097a22"
     },
-    "sha256": "45d1857bb3ab54b92f8660e0382f05a120d2e6b19fd5cdfea0174fd902334801"
+    "sha256": "a6fae9097b401dfdaa25093414680bcce4696bbe238f60b8adea42d439c4a28a"
   },
-  "scope": "Scorer and policy identity. Native solver and observer dependencies must also be pinned by the solver identity for each job."
+  "scope": "Scorer and policy identity. Native solver and observer dependencies must also be pinned by the solver identity for each job.",
+  "previous_source_sha256": "45d1857bb3ab54b92f8660e0382f05a120d2e6b19fd5cdfea0174fd902334801",
+  "source_change": "Expose copied committed-state trace fields. No scoring rule changed; see rest_contact_scene_output_review_v1.md."
 }

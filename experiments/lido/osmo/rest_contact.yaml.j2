@@ -1,0 +1,75 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 The Newton Developers
+# SPDX-License-Identifier: Apache-2.0
+# Inactive evaluation template. It is not referenced by the dispatcher or order.sh.
+# All UNCONFIGURED values must be replaced after review and explicit launch approval.
+workflow:
+  name: nio-rest-{{ job_id }}
+  timeout:
+    exec_timeout: {{ (1200 if stage == 'quick' else 3540) - initialization_limit_s - teardown_limit_s }}s
+    queue_timeout: 12h
+  resources:
+    default:
+      gpu: 4
+      cpu: 32
+      memory: 128Gi
+      storage: 256Gi
+      platform: {{ platform }}
+  groups:
+  - name: rest-evaluation
+    ignoreNonleadStatus: false
+    tasks:
+    - name: supervisor
+      lead: true
+      image: {{ image }}
+      command: [python3]
+      args:
+      - /tmp/rest_contact_campaign.py
+      - bootstrap
+      - --plan
+      - /tmp/rest_contact_plan.json
+      - --reservation
+      - /tmp/rest_contact_reservation.json
+      - --script
+      - /tmp/rest_contact_job.sh
+      - --root
+      - "{{ durable_mount }}/nio-rest-campaign"
+      environment:
+        OMP_NUM_THREADS: "8"
+        MKL_NUM_THREADS: "8"
+        NIO_TEMPLATE_JOB_ID: "{{ job_id }}"
+        NIO_TEMPLATE_STAGE: "{{ stage }}"
+        NIO_TEMPLATE_IMAGE: "{{ image }}"
+        NIO_TEMPLATE_EXECUTION_LIMIT_S: "{{ (1200 if stage == 'quick' else 3540) - initialization_limit_s - teardown_limit_s }}"
+      credentials:
+        nio_deploy_key:
+          NIO_DEPLOY_KEY_B64: key_b64
+      volumeMounts:
+      - "{{ durable_mount }}"
+      exitActions:
+        COMPLETE: "0"
+        FAIL: "1-65535"  # Includes OSMO preemption 3006. No RESCHEDULE action.
+      files:
+      - localpath: ../bench/rest_contact_campaign.py
+        path: /tmp/rest_contact_campaign.py
+      - localpath: rest_contact_job.sh
+        path: /tmp/rest_contact_job.sh
+      - localpath: "{{ plan_file }}"
+        path: /tmp/rest_contact_plan.json
+      - localpath: "{{ reservation_file }}"
+        path: /tmp/rest_contact_reservation.json
+      - localpath: "{{ known_hosts_file }}"
+        path: /tmp/nio_known_hosts
+      # Results are written to the verified durable mount within the deadline.
+      # No OSMO post-exit upload and no automatic Git push are configured.
+
+default-values:
+  job_id: UNCONFIGURED
+  stage: UNCONFIGURED
+  platform: ovx-l40
+  image: UNCONFIGURED
+  durable_mount: UNCONFIGURED
+  plan_file: UNCONFIGURED
+  reservation_file: UNCONFIGURED
+  known_hosts_file: UNCONFIGURED
+  initialization_limit_s: UNCONFIGURED
+  teardown_limit_s: UNCONFIGURED

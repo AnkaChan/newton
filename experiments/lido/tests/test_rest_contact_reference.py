@@ -248,6 +248,28 @@ class TestReferenceContactDevelopment(unittest.TestCase):
                 device="cpu",
             )
 
+    def test_nonfinite_initial_velocity_is_rejected_before_stepping(self):
+        """Reject invalid native velocity even when all current positions are finite."""
+        session = self.ref.build_reference(
+            self.bodies,
+            self.mapping,
+            gravity_m_s2=(0.0, -9.81, 0.0),
+            ground_height_m=0.0,
+            iterations=2,
+            budget=self.ref.PreparationBudget(time.monotonic()),
+            device="cpu",
+            development_fixture=True,
+        )
+        saved_velocity = session.state.particle_qd.numpy().copy()
+        saved_position = session.state.particle_q.numpy().copy()
+        try:
+            session.state.particle_qd.assign(np.full_like(saved_velocity, np.nan))
+            with self.assertRaisesRegex(ValueError, "nonfinite_initial_reference_velocity"):
+                session.step(1 / 300)
+            np.testing.assert_array_equal(session.state.particle_q.numpy(), saved_position)
+        finally:
+            session.state.particle_qd.assign(saved_velocity)
+
     def test_absent_source_ground_stays_absent(self):
         """Preserve no-ground scenes while retaining deformable contact."""
         session = self.ref.build_reference(
@@ -265,6 +287,34 @@ class TestReferenceContactDevelopment(unittest.TestCase):
         self.assertEqual(snapshot["ground_count"], 0)
         self.assertTrue(snapshot["observations"])
         self.assertTrue(all(row["partner"] is not None for row in snapshot["observations"]))
+
+    def test_deadline_after_commit_retains_native_evidence(self):
+        """Return the failed final state so its caller can record the evidence."""
+        session = self.ref.build_reference(
+            self.bodies,
+            self.mapping,
+            gravity_m_s2=(0.0, -9.81, 0.0),
+            ground_height_m=0.0,
+            iterations=2,
+            budget=self.ref.PreparationBudget(time.monotonic()),
+            device="cpu",
+            development_fixture=True,
+        )
+
+        class CrossingBudget:
+            """Expire at the post-commit check, after allowing one physical step."""
+
+            calls = 0
+
+            def check(self):
+                self.calls += 1
+                if self.calls > 1:
+                    raise TimeoutError("development deadline")
+
+        session.budget = CrossingBudget()
+        snapshot = session.step(1 / 300)
+        self.assertIn("reference_allocation_deadline_exceeded_after_commit", snapshot["invalid_reasons"])
+        self.assertTrue(snapshot["observations"])
 
 
 if __name__ == "__main__":

@@ -234,6 +234,20 @@ class FrozenNioSceneScorer:
         for interface, reason in support.reasons.items():
             self._diagnostics.setdefault((interface, reason), step_index)
         self.scorer.add_step(step_index, observation.positions_m, support.valid, invalid_reasons=invalid)
+        return {
+            "physical_step": step_index,
+            "com_trace_coordinates_m": {
+                key: None if value is None else value.copy() for key, value in self.scorer._previous.items()
+            },
+            "support_valid": support.valid,
+            "support_reasons": support.reasons,
+            "support_location_counts": support.location_counts,
+            "native_contacts": observation.contacts,
+            "contact_data_complete": observation.contact_data_complete,
+            "invalid_reasons": invalid,
+            "fallen": falls.fallen,
+            "fall_reasons": falls.reasons,
+        }
 
     def summarize(self) -> dict:
         """Report metrics without claiming the unfinished qualification gates."""

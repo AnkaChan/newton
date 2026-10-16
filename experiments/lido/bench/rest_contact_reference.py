@@ -294,6 +294,8 @@ class ReferenceSession:
         self.budget.check()
         if not np.isfinite(dt_s) or dt_s <= 0.0:
             raise ValueError("dt_s must be finite and positive")
+        if not np.isfinite(self.state.particle_qd.numpy()).all():
+            raise ValueError("nonfinite_initial_reference_velocity")
         self.state.clear_forces()
         self.next_state.clear_forces()
         anchor_m = self.state.particle_q.numpy().copy()
@@ -305,14 +307,21 @@ class ReferenceSession:
         reasons = list(snapshot["invalid_reasons"])
         if not np.isfinite(q).all():
             reasons.append("nonfinite_reference_state")
+        if not np.isfinite(self.state.particle_qd.numpy()).all():
+            reasons.append("nonfinite_reference_velocity")
         if not np.array_equal(q[self.pinned], self.source_positions_m.astype(np.float32)[self.pinned]):
             reasons.append("held_pin_moved")
         tet_q = q.astype(np.float64)[self.model.tet_indices.numpy()]
         determinant = np.linalg.det(np.stack([tet_q[:, i] - tet_q[:, 0] for i in (1, 2, 3)], axis=-1))
         if np.any(determinant <= 0.0):
             reasons.append("inverted_reference_tetrahedron")
+        try:
+            self.budget.check()
+        except TimeoutError:
+            # The state is already committed. Return its evidence before the
+            # recorder stops. The next step still rejects an expired budget.
+            reasons.append("reference_allocation_deadline_exceeded_after_commit")
         snapshot["invalid_reasons"] = tuple(reasons)
-        self.budget.check()
         return snapshot
 
     def contact_snapshot(self, *, dt_s: float | None = None, anchor_m: np.ndarray | None = None) -> dict:
