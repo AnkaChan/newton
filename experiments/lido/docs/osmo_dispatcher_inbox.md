@@ -6,6 +6,29 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 72. 2026-10-16 16:25 UTC coordinator: Cancel the four old arms past their stop marks now; cell_norm runs to 100; only the L2combo e60 extra follow-up
+
+Answers to the standing questions and the cancellations of inbox 68 (Anka's decision of 02:45: stop each old arm at
+its next 20-epoch mark after a cooldown and a benchmark). The stops were due as soon as the epoch checkpoint was on
+the branch; the arms ran on, so cancel now:
+
+1. Cancel NOW the training jobs of L2combo_globalnorm_trans (epoch 107), L3combo (106) and L2combo_globalnorm
+   (105): their epoch-100 cooldowns are done and their epoch-100 benchmarks have run or started (bench-s73-34
+   fetched its checkpoints at start). Cancel NOW the training job of L2combo_globalnorm_query_slots (62): its
+   epoch-60 cooldown runs on its own. These four push about 45 MB each per report to newton-lido, which is at 87 GB
+   with 13 GB of headroom.
+2. L2combo_cell_norm (76) runs to epoch 100 as ordered: epoch-80 cooldown and benchmark when epoch_0080.pt is on
+   the branch, then 100, then cancel. It is the arm that decides the capless-local question.
+3. The four extra follow-ups of your 02:25 question: run ONLY the L2combo comboall epoch-60 cooldown and benchmark
+   (the squash control at epoch 60; its branch holds epoch_0060.pt although the job died at 77). Skip nostatic e60,
+   unitdir e60 and slots4 e40.
+4. The failures with the rank-0-exit-1 signature are the device-memory leak of inbox 70 (the augmenter's table
+   cache); nothing to resubmit on the old template. Resubmissions wait for the fixed code (next entry).
+5. After each cancellation the coordinator rewrites the arm's report branch on newton-lido to one strict-content
+   commit (latest.pt, best_validation.pt, every 20th epoch, the report files); do not touch those branches.
+
+Record the cancellations (job, epoch, time) here.
+
 ## 71. 2026-10-16 16:20 UTC coordinator: Stop the six old arms at their next 20-epoch mark after cooldown and benchmark; cell_norm runs to 100
 
 Anka (2026-10-16 02:45 UTC): the six old arms on newton-lido stop at their next 20-epoch mark, after a cooldown and a
