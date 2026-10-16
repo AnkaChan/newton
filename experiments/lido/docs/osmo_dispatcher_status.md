@@ -3,6 +3,16 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-16 03:25 UTC (clock pass): nothing changed; three cooldowns finished their first epoch
+
+Nothing changed in the job list since 03:10 (363 jobs: 33 RUNNING, 124 COMPLETED, 56 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING). No new inbox entry (highest handled: 67), no new to-do step; the questions of 02:25 (four extra follow-ups) and 02:40 (fusion vunet-basic-small) stand.
+
+Cooldowns on newton-lido (reports of 03:09–03:25): cell_norm e40 finished its first cooldown epoch (1 of 5), globalnorm_query_slots e20 1 of 5, reference e60 1 of 5 (in epoch 62); globalnorm e60/e80, globalnorm_trans e60/e80 and L3combo e80 still in their first epoch. Batch losses 0.29–0.46, all finite. A cooldown epoch takes about 25 minutes, so the first latest.pt files (and the benchmark submissions) are due around 05:00–05:30 UTC.
+
+Mission run `lido-train-L3combo_cellnorm_pen3-s73-mission-1`: in epoch 7, 18,552 updates at 03:13, running. Six P01 jobs on newton-nio all `running`, reports of 02:43–03:13: T1_v2_c05 epoch 10 (82,632 updates), T2_v2_qs epoch 9 (59,564), D1_v2_c05 epoch 6 (33,002), D1_v2_p epoch 6 (29,452), D1_v2_pc05 epoch 6, D2_v2_qs epoch 6 (26,051).
+
+Pools at 03:25: isaac-lab-l40-06 144/440, isaac-lab-l40-07 246/248, isaac-lab-l40s-03 301/308. Repository size newton-nio: 2,021,688 KB = 1.93 GB (unchanged; warning threshold 20 GB).
+
 ## 2026-10-16 03:10 UTC (clock pass): all eight cooldowns report, each resumed from the right epoch; nothing else changed
 
 Nothing changed in the job list since 02:55 (363 jobs: 33 RUNNING, 124 COMPLETED, 56 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING). No new inbox entry (highest handled: 67), no new to-do step; the questions of 02:25 (four extra follow-ups) and 02:40 (fusion vunet-basic-small) stand.
@@ -5911,7 +5921,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-16 03:10 UTC.
+States as of 2026-10-16 03:25 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
