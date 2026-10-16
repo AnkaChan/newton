@@ -3,6 +3,16 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-16 08:25 UTC (clock pass): nothing changed
+
+Nothing changed in the job list since 08:10 (374 jobs: 21 RUNNING, 140 COMPLETED, 63 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING). No new inbox entry (highest handled: 67), no new to-do step; the questions of 02:25, 04:40, 06:25, 06:55, 07:10 and 07:40 stand.
+
+Cooldowns on newton-lido: globalnorm_query_slots e40 2 of 5 epochs (08:22), cell_norm e60 in its first epoch (08:17). Old arms: L3combo epoch 95, globalnorm_trans 93, globalnorm 92, reference 77 (08:05–08:14); the next follow-up points are globalnorm/globalnorm_trans/L3combo epoch 100 and the reference epoch 80.
+
+Mission run `lido-train-L3combo_cellnorm_pen3-s73-mission-1`: epoch 18 done, 83,989 updates at 08:15, running. P01 jobs on newton-nio `running`, reports of 07:52–08:14: T1_v2_c05 epoch 18 (179,781 updates), T2_v2_qs epoch 15 (137,604), D1_v2_c05 epoch 9 (70,515), D2_v2_qs epoch 9 (59,564), D1_v2_p-2 epoch 4 (14,383).
+
+Pools at 08:25: isaac-lab-l40-06 156/440, isaac-lab-l40-07 206/248, isaac-lab-l40s-03 285/308. Repository sizes: newton-nio 2,057,027 KB = 1.96 GB (unchanged; warning threshold 20 GB); newton-lido 80,818,260 KB = 80.8 GB (unchanged since 07:55).
+
 ## 2026-10-16 08:10 UTC (clock pass): nothing changed; the cell_norm e60 cooldown reports, resumed from epoch 60
 
 Nothing changed in the job list since 07:55 (374 jobs: 21 RUNNING, 140 COMPLETED, 63 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING). No new inbox entry (highest handled: 67), no new to-do step; the questions of 02:25, 04:40, 06:25, 06:55, 07:10 and 07:40 stand.
@@ -6164,7 +6174,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-16 08:10 UTC.
+States as of 2026-10-16 08:25 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
