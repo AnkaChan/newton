@@ -3,6 +3,14 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-16 13:40 UTC (clock pass): nothing changed; all three epoch-100 cooldowns report
+
+Nothing changed in the job list since 13:25 (383 jobs: 17 RUNNING, 147 COMPLETED, 68 FAILED, 149 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING). No new inbox entry (highest handled: 70), no new to-do step; the questions of 02:25, 04:40, 06:25, 06:55, 07:40 and the mission-restart option of inbox 70 stand.
+
+Cooldowns on newton-lido: `L2combo_globalnorm_s73-comboallcool100` published its first report (13:35; code c5266b1cf4, resumed from epoch 100, max 105); L3combo e100 2 of 5 epochs (13:31), globalnorm_trans e100 2 of 5 (13:21). Old arms (13:26–13:38; device memory): L3combo epoch 102 (26.1 GB), globalnorm_trans 103 (36.3), globalnorm 101 (35.9), cell_norm 72 (26.7), globalnorm_query_slots 57 (21.3); all RUNNING. Mission run `lido-train-L3combo_cellnorm_pen3-s73-mission-1`: in epoch 30, 151,264 updates at 13:33, 9.23 GB. P01 jobs `running`, reports of 12:59–13:30: D1_v2_pc05-3 epoch 6 (36,802, 8.60 GB), D1_v2_p-4 epoch 6 (30,902, 9.38 GB), D1_v2_c05 epoch 13 (109,607 at 13:12), D2_v2_qs epoch 12 (96,536 at 12:59; the job is RUNNING, the log gateway returned no window; the same report gap as before, checked again next pass). The two remaining fusion arms still RUNNING.
+
+Pools at 13:40: isaac-lab-l40-06 176/440, isaac-lab-l40-07 146/248, isaac-lab-l40s-03 288/308. Repository sizes: newton-nio 2,163,593 KB = 2.06 GB (unchanged; warning threshold 20 GB); newton-lido 84,542,217 KB = 84.5 GB (unchanged since 12:55).
+
 ## 2026-10-16 13:25 UTC (clock pass): nothing new; the globalnorm e100 cooldown is RUNNING
 
 Only change since 13:10: `lido-train-L2combo_globalnorm-s73-comboallcool100-1` went PENDING → RUNNING on isaac-lab-l40-06 (no report branch yet). Job list at 13:25: 383 jobs, 17 RUNNING, 147 COMPLETED, 68 FAILED, 149 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING. No new inbox entry (highest handled: 70), no new to-do step; the questions of 02:25, 04:40, 06:25, 06:55, 07:40 and the mission-restart option of inbox 70 stand.
@@ -3674,7 +3682,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 | lido-train-D1_v2_c05-s73-p01-1 | D1_v2_c05 (P01 tet-mesh wave 7, overlap-cage asset library tet_library_v2, carrier_hex_weight 0.05 scaled by volume fraction, p01_tet, branch ankac/lido-p01-tetmesh, head 7a6db7635) | 73 | 4 | isaac-lab-l40-06 | FAILED | inbox 56/57; submitted 23:48 UTC 10-14; reports to osmo/D1_v2_c05_s73-p01; RUNNING at 23:50; in the git clone at 00:05; FAILED about 00:50 UTC 10-15 at the git clone (`fatal: early EOF`, exit 128), before any training line; retry held until the P01 template tet-library line uses FETCH_HEAD (01:15 entry). |
 | lido-train-T1_v2_c05-s73-p01-1 | T1_v2_c05 (P01 tet-mesh wave 7, as D1_v2_c05 with the T1 arm) | 73 | 4 | isaac-lab-l40-06 | FAILED | inbox 56/57; submitted 23:48 UTC 10-14; reports to osmo/T1_v2_c05_s73-p01; RUNNING at 23:50; in the git clone at 00:05; FAILED about 00:50 UTC 10-15 at the git clone (`fatal: early EOF`, exit 128), before any training line; retry held until the P01 template tet-library line uses FETCH_HEAD (01:15 entry). |
 | lido-train-D1_v2_pc05-s73-p01-1 | D1_v2_pc05 (P01 tet-mesh wave 7, as D1_v2_c05 plus the carrier reset) | 73 | 4 | isaac-lab-l40-06 | FAILED | inbox 56/57; submitted 23:49 UTC 10-14; reports to osmo/D1_v2_pc05_s73-p01; RUNNING at 23:50; in the git clone at 00:05; FAILED about 00:50 UTC 10-15 at the git clone (`fatal: early EOF`, exit 128), before any training line; retry held until the P01 template tet-library line uses FETCH_HEAD (01:15 entry). |
-| lido-train-L2combo_globalnorm-s73-comboallcool100-1 | L2combo_globalnorm epoch-100 cooldown (init osmo/L2combo_globalnorm_s73-comboall epoch_0100.pt, 5 epochs; report branch osmo/L2combo_globalnorm_s73-comboallcool100 on newton-lido); repo newton-lido, key lido_deploy_key, current template | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 67; submitted 13:13 UTC 10-16; RUNNING by 13:25 |
+| lido-train-L2combo_globalnorm-s73-comboallcool100-1 | L2combo_globalnorm epoch-100 cooldown (init osmo/L2combo_globalnorm_s73-comboall epoch_0100.pt, 5 epochs; report branch osmo/L2combo_globalnorm_s73-comboallcool100 on newton-lido); repo newton-lido, key lido_deploy_key, current template | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 67; submitted 13:13 UTC 10-16; RUNNING by 13:25; first report 13:35: resumed from epoch 100, code c5266b1cf4 |
 | lido-train-L2combo_globalnorm_trans-s73-comboallcool100-1 | L2combo_globalnorm_trans epoch-100 cooldown (init osmo/L2combo_globalnorm_trans_s73-comboall epoch_0100.pt, 5 epochs; report branch osmo/L2combo_globalnorm_trans_s73-comboallcool100 on newton-lido); repo newton-lido, key lido_deploy_key, current template | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 67; submitted 12:13 UTC 10-16; RUNNING by 12:25; first report 12:31: code c5266b1cf4, resumed from epoch 100, cooldown_from_epoch 100, max 105 |
 | lido-train-L3combo-s73-comboallcool100-1 | L3combo epoch-100 cooldown (init osmo/L3combo_s73-comboall epoch_0100.pt, 5 epochs; report branch osmo/L3combo_s73-comboallcool100 on newton-lido); repo newton-lido, key lido_deploy_key, current template | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 67; submitted 11:43 UTC 10-16; RUNNING by 11:55; first report 12:01: resumed from epoch 100, code c5266b1cf4 |
 | lido-bench-bench-s73-31 | bench L2combo_cell_norm_s73-comboall-e60: epoch-60 raw + comboallcool60; states_20261012, tiers A B, quick; results to osmo/bench-L2combo_cell_norm_s73-comboall-e60 on newton-lido; repo newton-lido, key lido_deploy_key | 73 | 4 | isaac-lab-l40-06 | COMPLETED | inbox 67; submitted 10:43 UTC 10-16; RUNNING by 10:55; COMPLETED 11:06: raw S -1.208 (12/12, pen 1.87 r) ELIGIBLE, cooled S -1.200 (12/12, pen 2.28 r) ELIGIBLE, D -0.008 n.s. |
@@ -6396,7 +6404,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-16 13:25 UTC.
+States as of 2026-10-16 13:40 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
