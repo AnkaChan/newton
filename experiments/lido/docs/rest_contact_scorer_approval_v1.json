@@ -1,0 +1,32 @@
+{
+  "format": "nio-rest-contact-scorer-approval-v1",
+  "date": "2026-10-16",
+  "authority": "Anka, explicit reply in this task session",
+  "answer": "Approve these scorer choices",
+  "proposal_sha256": "0370f8589b75f74161cca0d70e60a98eb6303c598c24616c201655b253d4ef20",
+  "patch_json_sha256": "48ee564a821cf7add4a955a13d5df4f04ff5b86e17d6f3629f2bff0f38097a22",
+  "manifest_sha256": "8746979374035f2d138a40680c00c8f8ffc599373c77dfb49fc6c7826773447e",
+  "approved": [
+    "fixed support-side patch vertex IDs and equal weights",
+    "numerical geometry and frame-fit tolerances",
+    "forward and reciprocal NIO contact-row mapping",
+    "strictly positive elastic compressive load",
+    "per-interface location and per-child union rank conditions",
+    "missing-data rules and unresolved native detection overflow"
+  ],
+  "unresolved": [
+    "Newton contact mapping and reference qualification"
+  ],
+  "delegated_fall_decision": {
+    "answer": "you decide",
+    "record": "rest_contact_fall_rule_v1.md",
+    "sha256": "aca5bb7f0f8104473860350150dc5c8a10398044cbeadf9c3fbbcc97dfc98038",
+    "rule": "Every expected interface is known invalid and the mass COM is below every current fixed support patch minimum, or below the ground plane. Strict zero crossing, no added distance or speed threshold."
+  },
+  "not_authorized": [
+    "OSMO submission or GPU budget spending",
+    "push",
+    "training or fine-tuning"
+  ],
+  "note": "The original proposal and patch JSON retain their original status text and exact approved bytes. This separate record supplies approval. It does not certify code review or benchmark readiness."
+}
