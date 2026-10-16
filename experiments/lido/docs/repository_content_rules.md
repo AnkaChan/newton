@@ -65,7 +65,7 @@ apply to it, plus:
 - Branches: `ankac/<topic>` (code, one topic each, deleted when merged), `osmo/<arm>_s<seed>[-<tag>]` (created by
   the jobs only), `osmo/bench-<name>` (benchmark results), `assets`. No other branch.
 - The pre-push guard `experiments/lido/osmo/pre_push_guard.sh`, installed as the clone's `pre-push` hook, refuses
-  other branch names, blobs over 5 MB on code branches, over 30 MB on report branches, over 100 MB on assets, and
+  other branch names, blobs over 5 MB on code branches, over 50 MB on report branches, over 100 MB on assets, and
   the deletion of the code branch or of assets by push. One-time override with a reason:
   `LIDO_PUSH_ALLOW_LARGE="why" git push ...`.
 - The job template refuses `keep_epochs="all"` at the start of the job (exit 5). Name the epochs, at most every 20th.

@@ -19,7 +19,7 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   fi
   case "$remote_ref" in
     refs/heads/ankac/*) limit=5000000 ;;
-    refs/heads/osmo/*) limit=30000000 ;;
+    refs/heads/osmo/*) limit=50000000 ;;  # a 3-layer checkpoint is 38 MB
     refs/heads/assets) limit=100000000 ;;
     *) echo "pre-push: branch $remote_ref is not allowed (ankac/<topic>, osmo/<run>, osmo/bench-<name>, assets)" >&2; status=1; continue ;;
   esac
