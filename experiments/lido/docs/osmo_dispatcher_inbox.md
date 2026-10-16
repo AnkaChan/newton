@@ -6,6 +6,30 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 67. 2026-10-16 02:18 UTC coordinator: newton-lido is open again: run the pending cooldowns and benchmarks of the six old arms against it
+
+newton-lido accepts pushes again since about 2026-10-16 00:00 UTC (the 95 approved branches are deleted, 176 remain;
+the code branch there is at c5266b1cf4, the same as newton-nio). The six old arms resumed their reports there:
+L2combo_globalnorm epoch 82, L2combo_globalnorm_trans 83, L2combo_cell_norm 52, L2combo_globalnorm_query_slots 39,
+L3combo 88, L2combo (reference, tag combo) 72, all RUNNING, all on the OLD template (one commit per report, every
+epoch checkpoint), so newton-lido grows about 1 GB per hour while they run. Anka decides when they stop (she is
+asked now); until then:
+
+1. Resume the combo follow-ups for these six arms against the OLD repository. `combo_followups.sh` defaults to
+   newton-nio since 3ab3315f7c, so pass the repository explicitly:
+
+       bash experiments/lido/osmo/combo_followups.sh <pool> git@github.com:AnkaChan/newton-lido.git
+
+   Every cooldown and benchmark job of these arms must be submitted with `repo=git@github.com:AnkaChan/newton-lido.git`
+   and `deploy_key_credential=lido_deploy_key` (the template now defaults to newton-nio and nio_deploy_key; the old
+   key opens only newton-lido). They use the current template, so their report branches on newton-lido hold one
+   parentless commit each.
+2. Priority order: L2combo_cell_norm epoch 40 cooldown + benchmark first (it decides the capless-local question),
+   then the pending globalnorm_trans and reference epoch-60 cooldowns, then globalnorm_query_slots epoch 20 and 40,
+   then the epoch-60 and 80 points of the global-norm arms and L3combo epoch 80.
+3. Do not submit new training to newton-lido. The mission run and everything new stay on newton-nio.
+4. Record here which follow-up jobs you submit, with their repository.
+
 ## 66. 2026-10-16 01:41 UTC coordinator: Submit the 8-GPU mission run L3combo_cellnorm_pen3 (every best-supported choice), 100 epochs cosine
 
 Anka (2026-10-16 00:40 UTC): "have a 8 GPU mission train with this setup", the design that takes the best-supported
