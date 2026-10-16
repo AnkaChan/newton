@@ -5,10 +5,11 @@
 
 import math
 import unittest
+from unittest.mock import patch
 
 import torch
 
-from experiments.lido import physics
+from experiments.lido import contact, physics
 from experiments.lido.config import TrainConfig
 from experiments.lido.fusion import Fusion
 from experiments.lido.network import Net
@@ -218,6 +219,63 @@ class TestRestContactTranslation(unittest.TestCase):
         self.assertTrue(
             (step.last_diagnostics["physical_correction_norm"] <= step.last_diagnostics["effective_trust_bound"]).all()
         )
+
+    def test_diagnostics_reuse_each_contact_force_evaluation(self):
+        """Avoid repeated force passes at the same query state just for logging."""
+        _, batch = free_batch(20.0, -0.4)
+        self.addCleanup(batch.release)
+        step = correction_step(shape=True)
+        prepare(step, batch)
+        force_states = []
+        native_force = contact.contact_force
+
+        def record_force(batch, x):
+            force_states.append(x.detach().clone())
+            return native_force(batch, x)
+
+        with torch.no_grad(), patch.object(contact, "contact_force", side_effect=record_force):
+            result = step.query(batch)
+        # The input, shaped proposal, and corrected proposal are distinct.
+        # A diagnostic must reuse the force already evaluated at that state.
+        for index, current in enumerate(force_states):
+            self.assertFalse(any(torch.equal(current, prior) for prior in force_states[:index]))
+        self.assertEqual(len(force_states), 3)
+        for key, state in zip(
+            ("residual_before_query", "residual_after_shape", "residual_after_correction"), force_states, strict=True
+        ):
+            torch.testing.assert_close(step.last_diagnostics[key], translation_residual(batch, state), rtol=0, atol=0)
+        torch.testing.assert_close(result.cand_after, force_states[-1], rtol=0, atol=0)
+
+    def test_target_helpers_preserve_last_query_diagnostics(self):
+        """A standalone target calculation must not mix states in the query record."""
+        _, batch = free_batch(20.0, -0.4)
+        self.addCleanup(batch.release)
+        step = correction_step(shape=True)
+        prepare(step, batch)
+        network_outputs = []
+        handle = step.net.register_forward_hook(lambda _module, _inputs, output: network_outputs.append(output))
+        try:
+            with torch.no_grad():
+                step.query(batch)
+        finally:
+            handle.remove()
+        saved = {
+            key: value.clone() if isinstance(value, torch.Tensor) else value
+            for key, value in step.last_diagnostics.items()
+        }
+        shifted = batch.x + torch.tensor([0.3, 0.2, 0.0], dtype=batch.x.dtype)
+        for name, arguments in (
+            ("centroid_target", (batch, shifted)),
+            ("learned_centroid_target", (batch, shifted, network_outputs[0])),
+        ):
+            with self.subTest(helper=name), torch.no_grad():
+                getattr(step, name)(*arguments)
+                self.assertEqual(step.last_diagnostics.keys(), saved.keys())
+                for key, expected in saved.items():
+                    if isinstance(expected, torch.Tensor):
+                        torch.testing.assert_close(step.last_diagnostics[key], expected, rtol=0, atol=0)
+                    else:
+                        self.assertEqual(step.last_diagnostics[key], expected)
 
     def test_large_residual_obeys_existing_motion_bound(self):
         """Keep the one-cell base bound and its existing inertial-motion increase."""

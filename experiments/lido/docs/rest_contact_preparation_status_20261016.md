@@ -4,6 +4,13 @@ Date: 2026-10-16. Status: prepared locally and checked on CPU development
 fixtures. No frozen trajectory, GPU job, training, or push has run.
 There is no frozen benchmark result or claim that ghost sliding is fixed.
 
+Later [development controls](rest_contact_development_findings_20261016.md)
+show a material limit: C0 removes most COM error but worsens unwanted
+rotation and strain in three no-contact controls. S0/CS reject every proposal
+there. A diagnostic cost fix reduces C0 CPU query time on two contact
+fixtures, but C0 still costs about 25-30% more than B0 there. The early
+two-step checks below must not be read as a complete accuracy or speed result.
+
 The final combined run passed all 202 CPU tests in the 15 focused test
 modules. It covers the scorer, reference, certificate, runner, C0, S0, and
 campaign controller. New regressions failed before their fixes. Full

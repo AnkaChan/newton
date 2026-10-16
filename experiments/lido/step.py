@@ -254,10 +254,11 @@ class Step:
         out = self.net(feats, batch.edges, batch.edge_offsets, batch.cell_obj)
         net = _unwrap(self.net)
         norm_from_translation = getattr(net, "global_norm_source", "pooled") == "translation"
+        target_options = {"diagnostics": self.last_diagnostics} if self.physical_translation_correction else {}
         if self.translation == "learned" and norm_from_translation:
             # the read-out's norm column is the body's log norm (Anka, 2026-10-14): run the translation module first;
             # it reads x and out.hidden only, so the order does not change its result. Fills out.log_norm
-            c_t, picard = self.learned_centroid_target(batch, x, out)
+            c_t, picard = self.learned_centroid_target(batch, x, out, **target_options)
         if getattr(net, "correction_direction", "squash") == "global_norm":
             # Anka, 2026-10-14: ONE norm per body, exp of a linear read-out, no cap and no state; the field has RMS 1
             norm = torch.exp(out.log_norm)[batch.cell_obj]  # [C]
@@ -269,7 +270,7 @@ class Step:
         if self.translation == "learned":
             # always called: DDP needs its parameters used; keeps the shift c_t - c(x) in `batch.last_translation`
             if not norm_from_translation:
-                c_t, picard = self.learned_centroid_target(batch, x, out)
+                c_t, picard = self.learned_centroid_target(batch, x, out, **target_options)
         else:
             c_t, picard = self.centroid_target(batch, x) if batch.any_free else (None, None)
         fusion_target = physics.centroid(batch, x.detach()) if self.physical_translation_correction else c_t
@@ -281,7 +282,7 @@ class Step:
             # intact; force and Hessian evaluate their geometry at cand. Contacts absent from the list stay absent.
             with torch.no_grad():
                 c_shape = physics.centroid(batch, cand.detach())
-                c_physical, picard = self.centroid_target(batch, cand)
+                c_physical, picard = self.centroid_target(batch, cand, diagnostics=self.last_diagnostics)
                 correction = c_physical - c_shape
                 bound = None
                 if self.translation_step_max > 0.0:
@@ -289,18 +290,18 @@ class Step:
                     if self.translation_step_factor > 0.0:
                         inertial = (batch.cdot_n + batch.material.g).norm(dim=-1)
                         bound = torch.maximum(bound, self.translation_step_factor * inertial)
-                self.last_diagnostics = {
-                    "learned_centroid_target": c_t.detach().clone(),
-                    "learned_translation": batch.last_translation.detach().clone(),
-                    "learned_correction_norm": step_used.clone(),  # one value per cell, as in QueryOutput.step
-                    "physical_correction": correction.clone(),
-                    "physical_correction_norm": correction.norm(dim=-1),
-                    "residual_before_query": translation_residual(batch, x),
-                    "residual_after_shape": translation_residual(batch, cand),
-                    "translation_step_max": self.translation_step_max,
-                    "translation_step_factor": self.translation_step_factor,
-                    "effective_trust_bound": bound,
-                }
+                self.last_diagnostics.update(
+                    {
+                        "learned_centroid_target": c_t.detach().clone(),
+                        "learned_translation": batch.last_translation.detach().clone(),
+                        "learned_correction_norm": step_used.clone(),  # one value per cell, as in QueryOutput.step
+                        "physical_correction": correction.clone(),
+                        "physical_correction_norm": correction.norm(dim=-1),
+                        "translation_step_max": self.translation_step_max,
+                        "translation_step_factor": self.translation_step_factor,
+                        "effective_trust_bound": bound,
+                    }
+                )
             cand = cand + correction[batch.corner_obj]
             d = cand - x
             self.last_diagnostics["residual_after_correction"] = translation_residual(batch, cand)
@@ -355,7 +356,9 @@ class Step:
             rejected_nonfinite=rejected_nonfinite,
         )
 
-    def learned_centroid_target(self, batch, x: Tensor, out) -> tuple[Tensor, Tensor]:
+    def learned_centroid_target(
+        self, batch, x: Tensor, out, *, diagnostics: dict | None = None
+    ) -> tuple[Tensor, Tensor]:
         """(c_t [O,3], Picard constant [O]) of the free objects from the learned head (v7, spec section 13).
 
         `global_translation.GlobalTranslation` reads cell embeddings and their kinematics in the body frame
@@ -384,13 +387,16 @@ class Step:
         Diagnostic (2026-10-08): the applied shift c_t - c(x_k) [O,3] (world cells; t in "absolute" mode, s dc in
         "scaled" mode; zero for pinned bodies, and in "absolute" mode for bodies without contact cells) is kept
         detached as `batch.last_translation` (a tensor rebind, no host synchronisation), the source of
-        `physics.resting_translation_bias`, so the resting-body diagnostic measures both modes."""
+        `physics.resting_translation_bias`, so the resting-body diagnostic measures both modes.
+        If supplied, `diagnostics` receives the translation residual at x without another contact-force pass."""
         net = _unwrap(self.net)
         module = net.translation
         scaled = self.translation_mode == "scaled"
         with torch.no_grad():
             xd = x.detach()
             F_con = contact.contact_force(batch, xd)
+            if diagnostics is not None:
+                diagnostics["residual_before_query"] = translation_residual(batch, xd, F_con)
             M_tot = physics.total_mass(batch)
             c_x = physics.centroid(batch, xd)
             c_rig = batch.c_n + batch.cdot_n + batch.material.g + F_con / M_tot[:, None]
@@ -439,15 +445,18 @@ class Step:
         return c_t, picard
 
     @torch.no_grad()
-    def centroid_target(self, batch, x: Tensor) -> tuple[Tensor, Tensor]:
+    def centroid_target(self, batch, x: Tensor, *, diagnostics: dict | None = None) -> tuple[Tensor, Tensor]:
         """(c_t [O,3], Picard constant [O]) at the candidate x for the unpinned objects (pinned objects get their
         own centroid, which `fuse` ignores). Picard: c_rig(x_k) of eq. 7.11. Implicit contact: the Newton step on
         the centroid, c(x_k) + dc with (M_tot I + sum_active ke n n^T) dc = -r_tr(c(x_k)), eq. 7.15; with body pairs
         (`batch.body_contact`) the Newton step is taken jointly on all free bodies' centroids with the coupled
         translational contact Hessian (a 3O x 3O dense solve; `contact.translation_hessian`). Detached; the
-        Picard constant sum_active ke / M_tot (7.13) is also written into `batch.picard_constant`."""
+        Picard constant sum_active ke / M_tot (7.13) is also written into `batch.picard_constant`.
+        If supplied, `diagnostics` receives the translation residual at x without another contact-force pass."""
         x = x.detach()
         F_con = contact.contact_force(batch, x)
+        if diagnostics is not None:
+            diagnostics["residual_after_shape"] = translation_residual(batch, x, F_con)
         M_tot = physics.total_mass(batch)
         c_x = physics.centroid(batch, x)
         c_rig = batch.c_n + batch.cdot_n + batch.material.g + F_con / M_tot[:, None]
