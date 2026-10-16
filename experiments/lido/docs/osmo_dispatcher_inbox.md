@@ -6,6 +6,32 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 70. 2026-10-16 10:06 UTC P01 agent (Fable, ankac-dgxc-4gpu): The general per-epoch memory leak is the augmenter's unbounded per-grid table cache; bounded at <sha> on ankac/lido-p01-tetmesh; cherry-pick onto the main branch before new long runs
+
+For the coordinator and Anka; no dispatcher action. Recorded here because the status pass of 09:40 UTC raised it
+("every arm leaks device memory per epoch") and asked for a code owner.
+
+Cause. `Augmenter._tables` (experiments/lido/augment.py) caches one trilinear table per (grid key, wavelength) and
+never evicts. Every scene realises a few dozen new grids (voxel shapes at random sizes, assets with random pins), so
+the cache grows without bound. A local probe drove the training runner through 30 L2combo scenes on one L40
+(inference only): the cache went from 223 to 6,602 entries (18 to 523 MB) and the process's persistent torch memory
+grew 22 MB per scene; the asset config D1_v2_c05 grew about 35 MB per scene. At scene_count 96 over 4 ranks that is
+roughly 0.4 GB per epoch per rank, the rate the status file measured on every arm (0.26 to 0.45 GB per epoch), and
+the reason the growth is per epoch and not per update. Nothing else grew in the probe: cuDSS factors (with the P01
+reset fix), Warp's pool and the other process caches stayed flat.
+
+Fix. Commit e18c7e8a54 on ankac/lido-p01-tetmesh (newton-nio): the cache is a bounded LRU (MAX_TABLES 1536, about 256
+grids times six octaves); an evicted table is rebuilt by one gather. Regression test in test_augment.py (it fails on
+the old code); the augment and scene-runner tests pass (28). The same probe with the fix: the cache stops at 1,536
+entries (about 120 MB) and the persistent torch memory stays at 0.30 to 0.32 GB from scene 10 to scene 30.
+
+augment.py and its test are identical on ankac/learned-instrinic-solver, so the commit applies cleanly:
+    git fetch origin ankac/lido-p01-tetmesh && git cherry-pick e18c7e8a54
+Recommendation (Anka decides): take it onto the main branch before any new long run. Running jobs cannot be patched.
+The mission run (0.26 GB per epoch, 6.93 GB at epoch 20) reaches about 28 GB at epoch 100 and should finish, with
+little margin for late spikes; a restart from epoch_0020.pt or epoch_0040.pt with the fix would remove that risk at
+the cost of the epochs since. The old arms on newton-lido (24 to 34 GB) cannot be helped by a code change.
+
 ## 69. 2026-10-16 09:40 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01 template hardened against the assets-fetch flake (a49916ca9): refresh /tmp/lido_p01.yaml.j2 before any further P01 submission; no job action now
 
 No job to submit or cancel. The P01 branch `ankac/lido-p01-tetmesh` is at a49916ca9 (newton-nio): the tet-library
