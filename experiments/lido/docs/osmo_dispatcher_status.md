@@ -3,6 +3,14 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-16 14:55 UTC (clock pass): nothing changed
+
+Nothing changed in the job list since 14:40 (383 jobs: 16 RUNNING, 147 COMPLETED, 69 FAILED, 149 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING). No new inbox entry (highest handled: 70), no new to-do step; the questions of 02:25, 04:40, 06:25, 06:55, 07:40 and the mission-restart option of inbox 70 stand.
+
+Cooldowns on newton-lido: L3combo e100 and globalnorm_trans e100 both 4 of 5 epochs, in their last (14:46); globalnorm e100 2 of 5 (14:50). Old arms (14:37–14:54; device memory): L3combo epoch 104 (26.5 GB), globalnorm_trans 105 (36.9), globalnorm 103 (36.5), cell_norm 74 (27.3), globalnorm_query_slots 59 (21.9); all RUNNING. Mission run `lido-train-L3combo_cellnorm_pen3-s73-mission-1`: in epoch 33, 167,672 updates at 14:49, 9.96 GB. P01 jobs `running`, reports of 14:33–14:46: D1_v2_c05 epoch 14 (121,578 updates, 9.96 GB), D2_v2_qs epoch 12 (109,437, 10.6), D1_v2_pc05-3 epoch 7 (42,394, 8.83), D1_v2_p-4 epoch 7 (37,143, 9.69). The last fusion arm (attention-large-2) still RUNNING.
+
+Pools at 14:55: isaac-lab-l40-06 169/440, isaac-lab-l40-07 146/248, isaac-lab-l40s-03 289/308. Repository sizes: newton-nio 2,165,611 KB = 2.07 GB (unchanged; warning threshold 20 GB); newton-lido 86,178,695 KB = 86.2 GB (+0.8 GB since 13:55; the warning of 06:25 stands, about 14 GB of headroom).
+
 ## 2026-10-16 14:40 UTC (clock pass): nothing changed
 
 Nothing changed in the job list since 14:25 (383 jobs: 16 RUNNING, 147 COMPLETED, 69 FAILED, 149 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING). No new inbox entry (highest handled: 70), no new to-do step; the questions of 02:25, 04:40, 06:25, 06:55, 07:40 and the mission-restart option of inbox 70 stand.
@@ -6438,7 +6446,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-16 14:40 UTC.
+States as of 2026-10-16 14:55 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
