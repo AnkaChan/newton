@@ -4,7 +4,9 @@
 """The training curve of the open-ended runs on the benchmark (Anka, 2026-10-13: a cooldown copy and a benchmark
 every 20 epochs). Every follow-up benchmark job pushes its results to `osmo/bench-<run>-e<N>` (bench_job.sh); this
 script fetches those branches, reads the headline numbers of the raw epoch-N network and of its cooled copy, and
-writes one table per arm (epoch, raw S, cooled S, residual after 8 queries, rollout survivors) plus a page.
+writes one table per arm (epoch, error left after 8 queries in percent for the raw and the cooled network, residual
+after 8 queries, rollout survivors) plus a page. Anka, 2026-10-16: never show S; show 100 * 10^S, the share of the
+starting error that is left after 8 queries.
 
     python -m experiments.lido.combo_curve --out generated/benchmark_20261012/combo_curve [--publish-slug S]
 """
@@ -65,6 +67,7 @@ def point(dst: Path, run: str, epoch: int) -> dict:
         r = ck.get("rollout")
         return {
             "S": a["S"],
+            "error_left": 100.0 * 10.0 ** a["S"],  # percent of the starting error left after 8 queries
             "residual_8": a.get("residual_n_8"),
             "energy_change_8": a.get("energy_change_8"),
             "survivors": (r["survivors"], len(r["scenes"])) if r else None,
@@ -75,7 +78,7 @@ def point(dst: Path, run: str, epoch: int) -> dict:
 
 def table(points: list[dict]) -> str:
     rows = [
-        "| Run | Epoch | Raw: S | Raw: residual (N) | Raw: survivors | Cooled: S | Cooled: residual (N) | Cooled: survivors |",
+        "| Run | Epoch | Raw: error left (%) | Raw: residual (N) | Raw: survivors | Cooled: error left (%) | Cooled: residual (N) | Cooled: survivors |",
         "|---|---|---|---|---|---|---|---|",
     ]
     by_run = defaultdict(list)
@@ -90,11 +93,11 @@ def table(points: list[dict]) -> str:
                 v = h[key]
                 if key == "survivors":
                     return f"{v[0]}/{v[1]}"
-                return f"{v:.3f}" if key == "S" else f"{v:.0f}"
+                return f"{v:.1f}" if key == "error_left" else f"{v:.0f}"
 
             rows.append(
-                f"| {run} | {p['epoch']} | {cell(p['raw'], 'S')} | {cell(p['raw'], 'residual_8')} | {cell(p['raw'], 'survivors')} | "
-                f"{cell(p['cooled'], 'S')} | {cell(p['cooled'], 'residual_8')} | {cell(p['cooled'], 'survivors')} |"
+                f"| {run} | {p['epoch']} | {cell(p['raw'], 'error_left')} | {cell(p['raw'], 'residual_8')} | {cell(p['raw'], 'survivors')} | "
+                f"{cell(p['cooled'], 'error_left')} | {cell(p['cooled'], 'residual_8')} | {cell(p['cooled'], 'survivors')} |"
             )
     return "\n".join(rows)
 
@@ -112,7 +115,7 @@ def page(points: list[dict]) -> str:
 table{{border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.92rem}}th,td{{padding:5px 10px;border-bottom:1px solid #DDD9D0;text-align:right}}
 th:first-child,td:first-child{{text-align:left}}th{{color:#5B6570}}.sub{{color:#5B6570}}</style></head><body><main>
 <h1>LIDO Open-Ended Runs</h1>
-<p class="sub">Every 20 epochs: the raw checkpoint and its 5-epoch cooldown copy on the shared benchmark states (192 states, 8k rollouts). S = class mean of log10(residual after 8 queries / start residual); -1.0 means 10 percent left. Survivors of 12 rollouts.</p>
+<p class="sub">Every 20 epochs: the raw checkpoint and its 5-epoch cooldown copy on the shared benchmark states (192 states, 8k rollouts). Error left = the share of the starting force residual that remains after 8 queries, in percent (the mean of log10 of the ratio per size class, then over the classes, as 100 x 10^S); lower is better. The one-seed noise is about 5 percent of the value.</p>
 <div style="overflow-x:auto"><table><tr>{th}</tr>{trs}</table></div>
 <p class="sub">Source: the branches <code>osmo/bench-&lt;run&gt;-e&lt;N&gt;</code>; tool <code>experiments/lido/combo_curve.py</code>.</p>
 </main></body></html>

@@ -100,7 +100,7 @@ class TestPage(unittest.TestCase):
         flags = site._flags_html(self.result, self.manifest)
         self.assertIn("SKIPPED on purpose", flags)
         self.assertIn("the drift guard was skipped", flags)
-        self.assertIn("differs from S by more than R", flags)
+        self.assertIn("differs from the headline by more than R", flags)
         self.assertIn("References with an energy increase", flags)
         self.assertIn("0 of 1", flags)  # the manifest's one certificate shows no energy increase
         out = self.tmp / "page"
@@ -123,7 +123,7 @@ class TestPage(unittest.TestCase):
         )  # run record + headline + tier A + tier B + speed + beam + excluded + matrix
         states = [s for s in self.result.checkpoints["a"].passes["A1"].states if not s.excluded]
         S_all, _, _, _ = stats.group_summary(states)
-        self.assertIn(site.fmt(10.0**S_all, 4), site.tier_a_table(self.result, "A1"))
+        self.assertIn(site.fmt(site.pct(S_all), 1), site.tier_a_table(self.result, "A1"))
         self.assertEqual(site.fmt(None), site.MISSING)
         self.assertEqual(site.fmt(float("nan")), site.MISSING)
         self.assertEqual(site.fmt(True), "yes")

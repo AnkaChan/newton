@@ -222,21 +222,48 @@ def beats(name_a: str, a: Score, name_b: str, b: Score) -> str:
     """One clause without a final period: who is better by how much in S, graded by the noise rule."""
     d = b.S - a.S
     if grade(d) == "noise":
-        return f"{name_a} and {name_b} differ by {abs(d):.3f} in S (noise)"
+        return f"{name_a} and {name_b} tie: {fmt_err(a.S)} against {fmt_err(b.S)} of the error left (noise)"
     better, worse = (name_a, name_b) if d > 0 else (name_b, name_a)
-    return f"{better} beats {worse} by {abs(d):.3f} in S ({grade(d)})"
+    bs, ws = (a.S, b.S) if d > 0 else (b.S, a.S)
+    return f"{better} beats {worse}: {fmt_err(bs)} against {fmt_err(ws)} of the error left ({grade(d)}, {rel(d):.0f} % less)"
 
 
 def fmt(x: float | None, digits: int = 3) -> str:
     return "-" if x is None else f"{x:.{digits}f}"
 
 
+def pct(S: float | None) -> float | None:
+    """Error left after 8 queries in percent: 100 * 10^S (Anka, 2026-10-16: never show S itself)."""
+    return None if S is None else 100.0 * 10.0**S
+
+
+def fmt_err(S: float | None) -> str:
+    """'6.3 %' for S = -1.2: the share of the starting error left after 8 queries."""
+    return "-" if S is None else f"{pct(S):.1f} %"
+
+
+def rel(d: float) -> float:
+    """A difference d in S as a change of the error left, in percent of the value: 100 (1 - 10^-|d|)."""
+    return 100.0 * (1.0 - 10.0 ** (-abs(d)))
+
+
+def fmt_change(d: float | None) -> str:
+    """A signed change of the error left in percent of the value, for a change d in S: '-8.8 %' means less error."""
+    return "-" if d is None else f"{'-' if d < 0 else '+'}{rel(d):.1f} %"
+
+
+def fmt_diff(d: float | None) -> str:
+    """'8.8 % of the value' for a difference of 0.04 in S."""
+    return "-" if d is None else f"{rel(d):.1f} % of the value"
+
+
 def mark_best(rows: list[Row], column: int, group: int | None = None) -> None:
-    """Bold the lowest S (the winning arm) among the rows that carry a number in `column`, per group column."""
+    """Bold the lowest error left (the winning arm) among the rows that carry a number in `column`, per group column."""
     groups: dict[str, list[tuple[float, Row]]] = {}
     for r in rows:
-        if re.fullmatch(r"-?\d+\.\d+", r.cells[column]):
-            groups.setdefault("" if group is None else r.cells[group], []).append((float(r.cells[column]), r))
+        m = re.fullmatch(r"(-?\d+\.\d+)( %)?", r.cells[column])
+        if m:
+            groups.setdefault("" if group is None else r.cells[group], []).append((float(m.group(1)), r))
     for scored in groups.values():
         if len(scored) > 1:
             min(scored, key=lambda t: t[0])[1].best = True
@@ -269,8 +296,8 @@ class Data:
     def a_row(self, arm: str, name: str, keys: list[str]) -> Row:
         s = self.finals[arm]
         cfg = full_config("ablation_60ep", f"base_s{SEED}.json", None if arm == "base" else arm)
-        cross = "; ".join(f"{o.S:.3f} ({o.surv}, {job})" for o, job in self.osmo.get(arm, [])) or "-"
-        cells = [fmt(s.S), f"{s.residual:.0f}", s.surv, f"{s.epoch}, cosine", f"{COST_PER_UPDATE[arm]:g}", cross]
+        cross = "; ".join(f"{fmt_err(o.S)} ({o.surv}, {job})" for o, job in self.osmo.get(arm, [])) or "-"
+        cells = [fmt_err(s.S), f"{s.residual:.0f}", s.surv, f"{s.epoch}, cosine", f"{COST_PER_UPDATE[arm]:g}", cross]
         return Row(name, f"{arm}_s{SEED}-60ep", config_text(cfg, keys), cells)
 
     def a_table(self, caption: str, arms: list[tuple[str, str]], keys: list[str]) -> Table:
@@ -282,7 +309,7 @@ class Data:
     def b_row(self, arm: str, name: str, keys: list[str]) -> Row:
         s = self.loss[arm]
         cfg = full_config("ablation_loss", f"base_s{SEED}.json", None if arm == "base" else arm)
-        cells = [fmt(s.S), f"{s.residual:.0f}", s.surv, f"{s.epoch}, cosine"]
+        cells = [fmt_err(s.S), f"{s.residual:.0f}", s.surv, f"{s.epoch}, cosine"]
         return Row(name, f"{arm}_s{SEED}-loss2", config_text(cfg, keys), cells)
 
     def b_table(self, caption: str, arms: list[tuple[str, str]], keys: list[str]) -> Table:
@@ -301,10 +328,10 @@ class Data:
         cfg = full_config("ablation_combo", f"L2combo_s{SEED}.json", None if arm == "L2combo" else arm)
         cells = [
             f"{epoch} (+5)" if cooled else str(epoch),
-            fmt(cooled.S) if cooled else "-",
+            fmt_err(cooled.S) if cooled else "-",
             f"{cooled.residual:.0f}" if cooled else "-",
             cooled.surv if cooled else "-",
-            fmt(raw.S) if raw else "-",
+            fmt_err(raw.S) if raw else "-",
             raw.surv if raw else "-",
         ]
         return Row(name, run, config_override or config_text(cfg, keys), cells)
@@ -317,20 +344,20 @@ class Data:
 
 
 A_HEADERS = [
-    "S",
+    "Error left after 8 queries (%)",
     "Residual after 8 queries (N)",
     "Rollouts survived",
     "Epochs, schedule",
     "Cost per update vs baseline",
-    "S on the cluster (cross-check; survivors, job)",
+    "Error left on the cluster (%; survivors, job)",
 ]
-B_HEADERS = ["S", "Residual after 8 queries (N)", "Rollouts survived", "Epochs, schedule"]
+B_HEADERS = ["Error left after 8 queries (%)", "Residual after 8 queries (N)", "Rollouts survived", "Epochs, schedule"]
 C_HEADERS = [
     "Epoch (cooled copy: +5)",
-    "S, cooled",
+    "Error left, cooled (%)",
     "Residual after 8 queries, cooled (N)",
     "Rollouts survived, cooled",
-    "S, raw",
+    "Error left, raw (%)",
     "Rollouts survived, raw",
 ]
 C_SCHEDULE = "Constant learning rate 1.4e-4; the cooled copy lowers it to 1e-6 over 5 more epochs."
@@ -343,9 +370,10 @@ UNIT = "L2combo_unitdir_s73-comboall"
 CELLNORM = "L2combo_cell_norm_s73-comboall"
 GNORM = "L2combo_globalnorm_s73-comboall"
 GNORM_T = "L2combo_globalnorm_trans_s73-comboall"
+GNORM_Q = "L2combo_globalnorm_query_slots_s73-comboall"
 SLOTS4 = "L2combo_contact_query_slots4_s73-comboall"
 SLOTS8 = "L2combo_contact_query_slots8_s73-comboall"
-CAPLESS_RUNS = {CELLNORM, GNORM, GNORM_T}
+CAPLESS_RUNS = {CELLNORM, GNORM, GNORM_T, GNORM_Q}
 
 ARM_NAMES = {
     "base": "1 attention layer, ring-1 neighbourhood of 27 cells (the v8 baseline)",
@@ -374,6 +402,7 @@ RUN_NAMES = {
     CELLNORM: "2-layer combination, capless per-cell norm",
     GNORM: "2-layer combination, capless global norm (pooled source)",
     GNORM_T: "2-layer combination, capless global norm (translation source)",
+    GNORM_Q: "2 layers, capless global step length read by 4 learned query slots over the body (constant rate, cooled copies)",
     SLOTS4: "2-layer combination, contact pooling by 4 query slots",
     SLOTS8: "2-layer combination, contact pooling by 8 query slots",
 }
@@ -384,7 +413,7 @@ def legend(d: Data) -> list[Section]:
     for arm, local in sorted(d.finals.items()):
         for o, job in d.osmo.get(arm, []):
             diffs.append(abs(o.S - local.S))
-            cells = [fmt(local.S), local.surv, fmt(o.S), o.surv, fmt(abs(o.S - local.S))]
+            cells = [fmt_err(local.S), local.surv, fmt_err(o.S), o.surv, fmt_diff(abs(o.S - local.S))]
             machine_rows.append(Row(ARM_NAMES[arm], f"{arm}_s{SEED}-60ep ({job})", "", cells))
     return [
         Section(
@@ -394,13 +423,13 @@ def legend(d: Data) -> list[Section]:
                 "192 shared states from 35 scenes of 8k, 32k and 128k cells (states are snapshots of running "
                 "simulations). A query is one pass of the network that corrects the mesh; the benchmark runs 8 "
                 "queries on each state.",
-                "S (the headline): the force residual is the out-of-balance force on the free mesh corners, in "
-                "newtons (a settled state has none). S is the mean over the states of log10(residual after 8 "
-                "queries / residual at the start). -1.0 means 10 percent of the start residual is left, -1.3 means "
-                "5 percent. Lower is better.",
+                "Error left after 8 queries (the headline), in percent: the force residual is the out-of-balance force on the "
+                "free mesh corners, in newtons (a settled state has none). The benchmark takes, per state, the ratio of "
+                "the residual after 8 queries to the residual at the start, averages log10 of it per size class and over "
+                "the classes, and the page shows 100 x 10^that: the share of the starting error that is left. 6.3 % "
+                "means the network removed 93.7 % of the error in 8 queries. Lower is better.",
                 "Residual (N): the mean force residual in newtons after 8 queries over the same states. It follows "
-                "S but weighs the large, stiff states more, so two networks can swap order between S and the "
-                "residual.",
+                "the error left but weighs the large, stiff states more, so two networks can swap order between the two."
                 "Rollouts survived: 12 scenes of 8k cells are simulated for 300 steps with 8 queries per step; the "
                 "count is how many finished without an explosion (an edge stretched above 10 times its rest "
                 "length, a residual above 1e6 N, or a non-finite number). Penetration is reported but not counted "
@@ -416,24 +445,31 @@ def legend(d: Data) -> list[Section]:
                 f"Seeds: every run uses seed {SEED} and there is one run per arm. All results on this page are "
                 "single-seed. A second seed was never trained, so a difference inside the noise band can be luck.",
                 f"Noise rule of the verdicts: reruns of the same network on another machine differ by about "
-                f"{NOISE:.2f} in S (table below), and the benchmark's own minimum detectable difference is "
-                f"{min(d.mdd_loss, d.mdd_osmo_finals):.3f} to {d.mdd_local:.3f} depending on the set. A difference "
-                f"below {NOISE:.2f} is called 'noise', {NOISE:.2f} to {WEAK:.2f} 'weak', above {WEAK:.2f} 'clear'. "
-                "In the tables the arm with the lowest S is in bold (per epoch in the set C tables).",
+                f"{rel(NOISE):.0f} % of the value (table below), and the benchmark's own minimum detectable difference is "
+                f"{rel(min(d.mdd_loss, d.mdd_osmo_finals)):.0f} to {rel(d.mdd_local):.0f} % of the value depending on "
+                f"the set. A difference below {rel(NOISE):.0f} % of the value is called 'noise', {rel(NOISE):.0f} to "
+                f"{rel(WEAK):.0f} % 'weak', above {rel(WEAK):.0f} % 'clear'. In the tables the arm with the least error "
+                "left is in bold (per epoch in the set C tables).",
                 "Three benchmark sets, not comparable with each other. Set A: the 16 arms of the 2026-10-09 "
                 "ablation (the v8 baseline; the network's input gradient comes through the fusion solve; the "
                 "translation module reads the contact cells; 60 epochs cosine). Set B: the 10 loss arms "
                 "(local-mode input gradient, translation module reads all cells; 60 epochs cosine). Set C: the "
                 "combination runs (2 attention layers, contact vector added, local gradient, all-cells "
                 "translation, 10 percent static scenes; constant learning rate with cooled copies every 20 "
-                "epochs). A difference in S is read only within one set, and only between arms with the same "
+                "epochs). A difference is read only within one set, and only between arms with the same "
                 "epochs and schedule.",
             ],
             [
                 Table(
                     "Same network, two machines (set A finals: development VM against the OSMO cluster). "
-                    f"Mean difference {sum(diffs) / len(diffs):.3f}, largest {max(diffs):.3f} in S.",
-                    ["S (VM)", "Survived (VM)", "S (cluster)", "Survived (cluster)", "Difference in S"],
+                    f"Mean difference {rel(sum(diffs) / len(diffs)):.1f} % of the value, largest {rel(max(diffs)):.1f} %.",
+                    [
+                        "Error left (VM, %)",
+                        "Survived (VM)",
+                        "Error left (cluster, %)",
+                        "Survived (cluster)",
+                        "Difference",
+                    ],
                     machine_rows,
                 )
             ],
@@ -903,7 +939,7 @@ def sections(d: Data) -> list[Section]:
                 + beats("capless global norm (pooled)", L(GNORM, 40), "unit direction", L(UNIT, 40))
                 + "; "
                 + beats("unit direction", L(UNIT, 40), "squash", L(COMBO, 40))
-                + f"; the translation-source variant reaches {fmt(L(GNORM_T, 40).S)}. Epoch 20: "
+                + f"; the translation-source variant reaches {fmt_err(L(GNORM_T, 40).S)}. Epoch 20: "
                 + beats("capless per-cell norm", L(CELLNORM, 20), "unit direction", L(UNIT, 20))
                 + "; "
                 + beats("capless global norm (pooled)", L(GNORM, 20), "capless per-cell norm", L(CELLNORM, 20))
@@ -949,7 +985,7 @@ def sections(d: Data) -> list[Section]:
                 + beats("translation module", L(GNORM_T, 40), "pooled", L(GNORM, 40))
                 + f" at epoch 40. Rollouts: the translation source survived {L(GNORM_T, 20).surv} at epoch 20 "
                 f"against {L(GNORM, 20).surv} for pooled, and {L(GNORM_T, 40).surv} against {L(GNORM, 40).surv} at "
-                "epoch 40, so its lead in S came with worse survival early on. The query-slots source has no result "
+                "epoch 40, so its lead in error left came with worse survival early on. The query-slots source has no result "
                 "yet. Single seed.",
             ],
         )
@@ -995,7 +1031,14 @@ def sections(d: Data) -> list[Section]:
         if "raw" in p and "cooled" in p:
             gap = p["raw"].S - p["cooled"].S
             (capless if run in CAPLESS_RUNS else capped).append(gap)
-            cells = [str(epoch), fmt(p["raw"].S), p["raw"].surv, fmt(p["cooled"].S), p["cooled"].surv, fmt(gap)]
+            cells = [
+                str(epoch),
+                fmt_err(p["raw"].S),
+                p["raw"].surv,
+                fmt_err(p["cooled"].S),
+                p["cooled"].surv,
+                f"{10.0**gap:.2f}",
+            ]
             gaps.append(Row(RUN_NAMES[run], run, "", cells))
     out.append(
         Section(
@@ -1010,19 +1053,26 @@ def sections(d: Data) -> list[Section]:
             ],
             [
                 Table(
-                    "Set C: raw network at the constant rate against its cooled copy, same epoch. Raw minus cooled "
-                    f"in S: {min(capped + capless):.3f} to {max(capped + capless):.3f} (positive: the cooled copy "
+                    "Set C: raw network at the constant rate against its cooled copy, same epoch. Raw error divided by "
+                    f"cooled error: {10 ** min(capped + capless):.2f} to {10 ** max(capped + capless):.2f} (above 1: the cooled copy "
                     "is better).",
-                    ["Epoch", "S, raw", "Survived, raw", "S, cooled", "Survived, cooled", "Raw minus cooled"],
+                    [
+                        "Epoch",
+                        "Error left, raw (%)",
+                        "Survived, raw",
+                        "Error left, cooled (%)",
+                        "Survived, cooled",
+                        "Raw error / cooled error",
+                    ],
                     gaps,
                 )
             ],
             [
                 "No verdict on cosine against constant + cooldown: no same-network comparison exists (set A ran "
                 "cosine, set C constant, with other changes between them). What is measured: for the capped forms "
-                f"(squash, unit direction) a raw constant-rate checkpoint reads {min(capped):.2f} to "
-                f"{max(capped):.2f} worse in S than its cooled copy; for the capless forms the gap is "
-                f"{min(capless):+.2f} to {max(capless):+.2f} (the raw network is sometimes the better one). Read "
+                f"(squash, unit direction) a raw constant-rate checkpoint carries {10 ** min(capped):.1f} to "
+                f"{10 ** max(capped):.1f} times the error of its cooled copy; for the capless forms the factor is "
+                f"{10 ** min(capless):.2f} to {10 ** max(capless):.2f} (the raw network is sometimes the better one). Read "
                 "only cooled networks.",
             ],
         )
@@ -1032,11 +1082,11 @@ def sections(d: Data) -> list[Section]:
     length_rows = []
     for run in (COMBO, COMBO_CONTACT, L3, NOSTATIC, UNIT, GNORM, GNORM_T):
         epochs = sorted(e for (r, e) in d.points if r == run and "cooled" in d.points[(r, e)])
-        cells = [fmt(L(run, e).S) if e in epochs else "-" for e in (20, 40, 60)]
+        cells = [fmt_err(L(run, e).S) if e in epochs else "-" for e in (20, 40, 60)]
         steps = []
         for a, b in itertools.pairwise(epochs):
             change = L(run, b).S - L(run, a).S
-            steps.append(f"{change:+.3f} ({grade(change)})")
+            steps.append(f"{fmt_change(change)} ({grade(change)})")
         cells.append("; ".join(steps) or "-")
         length_rows.append(Row(RUN_NAMES[run], run, "", cells))
     final_rows, exceptions = [], []
@@ -1044,7 +1094,13 @@ def sections(d: Data) -> list[Section]:
         fin, best = d.finals[arm], d.bests[arm]
         if fin.S >= best.S:
             exceptions.append(f"`{arm}` ({grade(fin.S - best.S)})")
-        cells = [fmt(fin.S), fin.surv, str(best.epoch), fmt(best.S), f"{fin.S - best.S:+.3f} ({grade(fin.S - best.S)})"]
+        cells = [
+            fmt_err(fin.S),
+            fin.surv,
+            str(best.epoch),
+            fmt_err(best.S),
+            f"{'final' if fin.S < best.S else 'best-validation'} by {rel(fin.S - best.S):.1f} % ({grade(fin.S - best.S)})",
+        ]
         final_rows.append(Row(ARM_NAMES[arm], f"{arm}_s{SEED}-60ep", "", cells))
     better_final = len(final_rows) - len(exceptions)
     wave_rows = []
@@ -1066,19 +1122,25 @@ def sections(d: Data) -> list[Section]:
             ],
             [
                 Table(
-                    "Set C: S of the cooled copies by epoch (lower is better); the last column is the change in S "
-                    "per 20 epochs with its grade (negative: better). " + C_SCHEDULE,
-                    ["S at epoch 20", "S at epoch 40", "S at epoch 60", "Change in S per 20 epochs"],
+                    "Set C: error left (%) of the cooled copies by epoch (lower is better); the last column is the change "
+                    "of the error left per 20 epochs, in percent of the value, with its grade (negative: less error). "
+                    + C_SCHEDULE,
+                    [
+                        "Error left at epoch 20 (%)",
+                        "Error left at epoch 40 (%)",
+                        "Error left at epoch 60 (%)",
+                        "Change per 20 epochs",
+                    ],
                     length_rows,
                 ),
                 Table(
                     "Set A: the epoch-60 network against the best-validation checkpoint of the same run "
                     f"(the final is better in {better_final} of {len(final_rows)} arms).",
                     [
-                        "S, final (epoch 60)",
+                        "Error left, final (epoch 60) (%)",
                         "Survived, final",
                         "Best-validation epoch",
-                        "S, best-validation",
+                        "Error left, best-validation (%)",
                         "Final minus best",
                     ],
                     final_rows,
@@ -1139,46 +1201,51 @@ def closing(d: Data) -> list[Section]:
             "No second seed for any arm.",
         ],
     )
-    rel = {k: str(v.relative_to(ROOT)) for k, v in SOURCES.items()}
+    rel_sources = {k: str(v.relative_to(ROOT)) for k, v in SOURCES.items()}
     sources = Section(
         "Sources",
         [
             "Files read by `experiments/lido/ablation_summary.py` (paths relative to the worktree). Arm definitions: "
             "`experiments/lido/configs/ablation_60ep/` (set A), `ablation_loss/` (set B), `ablation_combo/` (set "
-            f"C), each arm compared with its set's base config. Option descriptions and cost factors: `{rel['plan']}`. "
-            f"Validation metrics: `{rel['results']}`.",
+            f"C), each arm compared with its set's base config. Option descriptions and cost factors: `{rel_sources['plan']}`. "
+            f"Validation metrics: `{rel_sources['results']}`.",
         ],
         [
             Table(
-                "Benchmark files and their minimum detectable difference in S",
+                "Benchmark files and their minimum detectable difference (percent of the value)",
                 ["Minimum detectable difference"],
                 [
                     Row(
                         "Set A, all 16 finals and best-validation checkpoints (VM)",
-                        rel["A_local"],
+                        rel_sources["A_local"],
                         "",
-                        [fmt(d.mdd_local)],
+                        [fmt_diff(d.mdd_local)],
                     ),
                     Row(
                         "Set A, 8 finals rescored on the OSMO cluster (finals job)",
-                        rel["A_osmo_finals"],
+                        rel_sources["A_osmo_finals"],
                         "",
-                        [fmt(d.mdd_osmo_finals)],
+                        [fmt_diff(d.mdd_osmo_finals)],
                     ),
                     Row(
                         "Set A, 4 finals rescored on the OSMO cluster (test job)",
-                        rel["A_osmo_test"],
+                        rel_sources["A_osmo_test"],
                         "",
-                        [fmt(d.mdd_osmo_test)],
+                        [fmt_diff(d.mdd_osmo_test)],
                     ),
                     Row(
                         "Set A, best-validation checkpoints on the OSMO cluster",
-                        rel["A_osmo_bests"],
+                        rel_sources["A_osmo_bests"],
                         "",
-                        [fmt(d.mdd_osmo_bests)],
+                        [fmt_diff(d.mdd_osmo_bests)],
                     ),
-                    Row("Set B, the 10 loss arms", rel["B_loss"], "", [fmt(d.mdd_loss)]),
-                    Row("Set C, the combination runs every 20 epochs (raw and cooled)", rel["C_points"], "", ["-"]),
+                    Row("Set B, the 10 loss arms", rel_sources["B_loss"], "", [fmt_diff(d.mdd_loss)]),
+                    Row(
+                        "Set C, the combination runs every 20 epochs (raw and cooled)",
+                        rel_sources["C_points"],
+                        "",
+                        ["-"],
+                    ),
                 ],
                 first_headers=["Set", "File"],
             )

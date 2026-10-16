@@ -62,6 +62,23 @@ def table_html(
     return "\n".join(parts)
 
 
+def pct(S) -> float | None:
+    """Error left after 8 queries in percent, 100 * 10^S, for a log10 ratio S (Anka, 2026-10-16: pages show this,
+    never S itself); None stays None, non-finite stays non-finite."""
+    if S is None:
+        return None
+    try:
+        return 100.0 * 10.0 ** float(S)
+    except (TypeError, ValueError):
+        return None
+
+
+def pct_ci_text(interval) -> str:
+    if interval is None:
+        return MISSING
+    return f"[{fmt(pct(interval.lo), 1)}, {fmt(pct(interval.hi), 1)}] % (n = {interval.cluster_count})"
+
+
 def fmt(value, digits: int = 3) -> str:
     """Cell text of a number: fixed digits, `MISSING` for None or non-finite, integers as they are."""
     if value is None:
@@ -130,27 +147,35 @@ def headline_table(result: BenchmarkResult, manifest: Manifest | None = None) ->
     ratio_name = "residual_8 / residual_0" if reference_free else "rho_8"
     row("Rank", lambda ck: str(labels.index(ck.checkpoint.label) + 1))
     row("Eligible", lambda ck: fmt(ck.eligible))
-    row(f"G = 10^S ({pass_name}, {PASSES.get(pass_name, pass_name)})", from_summary("G", 4))
-    row(f"S (log10 {ratio_name}, class mean)", from_summary("S", 4))
-    row("S 95 % CI (clusters)", lambda ck: _ci_text(getattr(_summary(ck, pass_name), "S_ci", None)))
+    row(
+        f"Error left after 8 queries, % of the start ({pass_name}, {PASSES.get(pass_name, pass_name)}; 100 x the class mean of {ratio_name} in log10)",
+        lambda ck: fmt(pct(getattr(_summary(ck, pass_name), "S", None)), 1),
+    )
+    row("Error left, 95 % CI (clusters)", lambda ck: pct_ci_text(getattr(_summary(ck, pass_name), "S_ci", None)))
     row("Residual after 8 queries, class mean (N)", from_summary("residual_n_8"))
     row("Energy removed by 8 queries, fraction of the start energy", from_summary("energy_change_8", 4))
-    row("Against the leader (S)", lambda ck: _leader_mark(result, ck.checkpoint.label))
+    row("Against the leader (error left)", lambda ck: _leader_mark(result, ck.checkpoint.label))
     row("Digits above the floor", from_summary("digits_above_floor"))
-    row("S_E (log10 r_8, no wall crossings)", from_summary("S_E", 4))
-    row("Per-body median (log10)", from_summary("body_median"))
+    row(
+        "Error left against the reference solution, % (r_8, no wall crossings)",
+        lambda ck: fmt(pct(getattr(_summary(ck, pass_name), "S_E", None)), 1),
+    )
+    row("Per-body median error left, %", lambda ck: fmt(pct(getattr(_summary(ck, pass_name), "body_median", None)), 1))
     for c in SIZE_CLASSES:
         row(
-            f"S per class: {c}",
-            lambda ck, c=c: fmt((getattr(_summary(ck, pass_name), "class_means", None) or {}).get(c)),
+            f"Error left per class, %: {c}",
+            lambda ck, c=c: fmt(pct((getattr(_summary(ck, pass_name), "class_means", None) or {}).get(c)), 1),
         )
     for r in REGIMES:
         row(
-            f"S per regime: {r}",
-            lambda ck, r=r: fmt((getattr(_summary(ck, pass_name), "regime_means", None) or {}).get(r)),
+            f"Error left per regime, %: {r}",
+            lambda ck, r=r: fmt(pct((getattr(_summary(ck, pass_name), "regime_means", None) or {}).get(r)), 1),
         )
-    row("S over the other driver's states", _other_driver_cell(pass_name))
-    row("S over own-trajectory states", from_summary("S_own_driver", 4))
+    row("Error left over the other driver's states, %", _other_driver_cell(pass_name))
+    row(
+        "Error left over own-trajectory states, %",
+        lambda ck: fmt(pct(getattr(_summary(ck, pass_name), "S_own_driver", None)), 1),
+    )
     row("Failed states", from_summary("failed_count"))
     row("Excluded states", from_summary("excluded_count"))
     row("Failure column (failed + excluded)", from_summary("failure_count"))
@@ -159,7 +184,8 @@ def headline_table(result: BenchmarkResult, manifest: Manifest | None = None) ->
     for other in PASSES:
         if other != pass_name:
             row(
-                f"S ({other}, {PASSES[other]})", lambda ck, other=other: fmt(getattr(_summary(ck, other), "S", None), 4)
+                f"Error left, % ({other}, {PASSES[other]})",
+                lambda ck, other=other: fmt(pct(getattr(_summary(ck, other), "S", None)), 1),
             )
     if manifest is not None:
         for r in REGIMES:
@@ -187,7 +213,7 @@ def _other_driver_cell(pass_name: str):
         s = _summary(ck, pass_name)
         if s is None:
             return MISSING
-        text = fmt(s.S_other_driver, 4)
+        text = fmt(pct(s.S_other_driver), 1) + " %"
         if s.driver_split_ok is None:
             return text
         return f"{text} ({'within R' if s.driver_split_ok else 'OUTSIDE R'})"
@@ -224,12 +250,13 @@ def _beam_cell(ck: CheckpointResult) -> str:
 
 
 def tier_a_table(result: BenchmarkResult, pass_name: str) -> str:
-    """Compact tier A table of one pass: per size class and regime the `G`, `S_E`, failed, wall-crossing counts,
+    """Compact tier A table of one pass: per size class and regime the error left (percent), the error left against the
+    reference, failed and wall-crossing counts,
     through `stats.group_summary` (the headline's own aggregation, so the "all" row equals the headline)."""
     from .stats import group_summary
 
     labels = _ranked(result)
-    headers = ["Group"] + [f"{label}: G | S_E | failed | wall" for label in labels]
+    headers = ["Group"] + [f"{label}: error left % | vs reference % | failed | wall" for label in labels]
     rows: list[list[str]] = []
     groups = [("all", lambda s: True)]
     groups += [(f"class {c}", lambda s, c=c: s.size_class == c) for c in SIZE_CLASSES]
@@ -246,8 +273,7 @@ def tier_a_table(result: BenchmarkResult, pass_name: str) -> str:
                 row.append(MISSING)
                 continue
             S, S_E, failed, wall = group_summary(states)
-            G = 10.0**S if math.isfinite(S) else float("nan")
-            row.append(f"{fmt(G, 4)} | {fmt(S_E)} | {failed} | {wall}")
+            row.append(f"{fmt(pct(S), 1)} | {fmt(pct(S_E), 1)} | {failed} | {wall}")
         rows.append(row)
     return table_html(headers, rows, caption=f"Tier A, pass {pass_name} ({PASSES.get(pass_name, pass_name)})")
 
@@ -525,7 +551,7 @@ def _flags_html(result: BenchmarkResult, manifest: Manifest | None) -> str:
     ]
     if split_bad:
         warning += (
-            '<p class="failure">Warning: the headline over the other driver\'s states differs from S by more than R '
+            '<p class="failure">Warning: the headline over the other driver\'s states differs from the headline by more than R '
             "for: " + html.escape(", ".join(split_bad)) + "</p>"
         )
     rows = [
@@ -561,7 +587,7 @@ def build_page(result: BenchmarkResult, out: str | Path, manifest: Manifest | No
     ranking = ", ".join(f"{i + 1}. {html.escape(label)}" for i, label in enumerate(_ranked(result))) or MISSING
     sections = [
         "<h1>LIDO evaluation benchmark</h1>",
-        f'<p class="lead">Ranking (eligible first, ascending S, ties by R and the paired CI): {ranking}</p>',
+        f'<p class="lead">Ranking (eligible first, least error left first, ties by R and the paired CI): {ranking}</p>',
         '<div class="card">' + _flags_html(result, manifest) + "</div>",
         '<div class="card">' + headline_table(result, manifest) + "</div>",
     ]
