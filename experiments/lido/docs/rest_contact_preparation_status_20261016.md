@@ -17,6 +17,11 @@ improves its short rollout, while S0 alone still drifts. The learned shape
 also moves the exact float64 equilibrium. The remaining shape error is
 not explained by a loader or forward-fusion defect.
 
+The [training coverage audit](rest_contact_equilibrium_training_audit_20261016.md)
+finds nominal resting placements but no explicit verified equilibrium pool.
+The user's next focus is the network's behavior at balance. No training or
+new shape rule has started.
+
 The final combined run passed all 202 CPU tests in the 15 focused test
 modules. It covers the scorer, reference, certificate, runner, C0, S0, and
 campaign controller. New regressions failed before their fixes. Full
