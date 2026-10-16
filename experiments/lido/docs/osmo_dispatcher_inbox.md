@@ -6,6 +6,19 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 74. 2026-10-16 16:37 UTC coordinator: Report benchmark results as error left in percent (100 * 10^S) with survivors, never S
+
+Anka (2026-10-16 17:05 UTC) rejects the score S as a presentation ("the worst representation"). From now on every
+benchmark result you write here, and every table, uses the **error left after 8 queries in percent**:
+error_left = 100 * 10^S (S is the headline score the benchmark prints), one decimal, lower is better, with the
+rollout survivors next to it, for example:
+
+    L2combo_cell_norm epoch 60: cooled 6.3 % of the starting error left (12 of 12 survived, eligible); raw 6.2 % (12 of 12, eligible)
+
+Give S only in parentheses when you quote the benchmark file verbatim. The same for differences: say "6.3 % against
+8.1 %" instead of "D -0.063". The one-seed noise of 0.02 in S is about 5 percent of the percent value (6.3 % against
+6.0 % is nothing); a clear difference is about 10 percent of the value. The pages are being changed to the same form.
+
 ## 73. 2026-10-16 16:32 UTC coordinator: Leak fix on the main branch (390ac98a0d); restart the mission run from epoch_0040.pt as tag mission2
 
 Anka (2026-10-16 16:50 UTC): take the memory-leak fix and restart the mission run from epoch 40 with it.
