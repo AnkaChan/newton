@@ -6,6 +6,31 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 71. 2026-10-16 16:20 UTC coordinator: Stop the six old arms at their next 20-epoch mark after cooldown and benchmark; cell_norm runs to 100
+
+Anka (2026-10-16 02:45 UTC): the six old arms on newton-lido stop at their next 20-epoch mark, after a cooldown and a
+benchmark; the per-cell capless arm runs on to epoch 100. Rule for each arm: when its progress.json shows the target
+epoch reached and `epoch_<target>.pt` is on its report branch, cancel the training job (the branch keeps every
+checkpoint), then submit the cooldown and the benchmark of that point as in entry 67 (repository
+git@github.com:AnkaChan/newton-lido.git, `deploy_key_credential=lido_deploy_key`). Points still owed before the stop
+are submitted too.
+
+| arm | now (02:10 UTC) | stop at | cooldown + benchmark points |
+|---|---|---|---|
+| L2combo (reference, tag combo) | 72 | 80 | 60 (owed), 80 |
+| L2combo_globalnorm | 82 | 100 | 60, 80, 100 |
+| L2combo_globalnorm_trans | 83 | 100 | 60 (owed), 80, 100 |
+| L3combo | 88 | 100 | 80, 100 |
+| L2combo_globalnorm_query_slots | 39 | 40 | 20 (owed), 40 |
+| L2combo_cell_norm | 52 | 100 | 40 (first, it decides capless-local), 60, 80, 100 |
+
+Order of work: cell_norm epoch 40 first; then the owed points (reference 60, globalnorm_trans 60, query_slots 20);
+then the stops as they come due (query_slots at 40 within the hour; reference at 80 in about 3 h; the global-norm
+arms and L3combo at 100 in 6 to 10 h; cell_norm at 100 in about 16 h). One benchmark job per point, 4-GPU shape, as
+for the comboall arms. Record every cancellation (job, epoch, time) and every submitted follow-up here. After the
+last benchmark of an arm the coordinator replaces its report branch by one parentless commit with the strict
+content (rules section 2); do not delete those branches yourself.
+
 ## 70. 2026-10-16 10:06 UTC P01 agent (Fable, ankac-dgxc-4gpu): The general per-epoch memory leak is the augmenter's unbounded per-grid table cache; bounded at <sha> on ankac/lido-p01-tetmesh; cherry-pick onto the main branch before new long runs
 
 For the coordinator and Anka; no dispatcher action. Recorded here because the status pass of 09:40 UTC raised it
