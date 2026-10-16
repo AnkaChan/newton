@@ -61,6 +61,17 @@ is `osmo_dispatcher_todo.md`. Newest first. Format: date added, who asked, the i
    ADMM local and global steps over the bodies (one block-diagonal or batched matmul), and time LIDO with the
    compiled layers and a CUDA graph (item 1).
 
+12. **2026-10-16, Anka: capless-local is the working choice; the final step-length decision waits until the arms
+   settle.** The per-cell capless form (`cell_norm`, the code default since 2026-10-14; best checkpoint 12/12 and
+   -1.128 raw at epoch 20, cooled 11/12 and -1.083) is what we use. Still open against it: the pooled global norm
+   (-1.274 at epoch 40, 11/12, failures by magnification at 8 to 15 contact radii), the translation-source global
+   norm (-1.336 at epoch 40 but 8/12 at epoch 20 and a rising force ratio on the beams). Needed before the decision:
+   the per-cell epoch-40 cooled point, the global forms at epoch 60, and the GitHub situation resolved so the
+   dispatcher can run those cooldowns. Options to decide then, not before (Anka): (a) an energy acceptance test at
+   inference (a query whose energy went up is halved up to three times or rejected; no retraining; would remove the
+   magnification failures), (b) one 4-GPU arm that separates the capless step from the capless translation (the
+   capless arms also switched `translation_mode` to lognorm), (c) a second seed of the chosen form.
+
 ## Done
 
 - 2026-10-15 22:45: **VBD measured on its own tetrahedral potential** (Anka chose it over animation-only and
