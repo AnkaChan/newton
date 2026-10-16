@@ -3,6 +3,10 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-16 00:15 UTC: nothing changed; the P01 branches update in place
+
+No new inbox entry (65 is the highest). The six P01 report branches on newton-nio were refreshed at 23:54-23:57 and each still holds exactly one commit — the parentless report push replaces the head as intended, nothing accumulates. Progress: T1_v2_c05 ep 5 (14,383 updates), T2_v2_qs ep 4 (12,538), D1_v2_c05 ep 3 (4,075), D1_v2_p ep 3 (4,025), D1_v2_pc05 ep 3 (3,975), D2_v2_qs ep 3 (3,825); all running. newton-nio size 2,014,829 KB = 1.92 GB (unchanged). 354 jobs: 25 RUNNING, 124 COMPLETED, 55 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING; no state change since 23:24. Pool usage at 00:10: isaac-lab-l40-06 420/440, isaac-lab-l40-07 196/248, isaac-lab-l40s-03 305/308. The 19 older jobs still report only to newton-lido; their follow-ups stay blocked. Nothing submitted, nothing cancelled, nothing deleted.
+
 ## 2026-10-16 00:00 UTC: the six P01 jobs passed their first-hour check — first reports on newton-nio as single parentless commits, code 0c8a57013c, finite losses; newton-nio at 1.92 GB
 
 No new inbox entry (65 is the highest). All six P01 report branches exist on newton-nio (osmo/<arm>_s73-p01), each with exactly one commit holding config.json, epochs.csv, progress.json, report.json and train_tail.log — the parentless report push and the new deploy key work end to end. report.json git_sha 0c8a57013c on all six; finite, falling losses: D2_v2_qs ep 2 (0.731, 0.696; 1,128 updates), T2_v2_qs ep 3 (0.771, 0.737, 0.702; 3,975), D1_v2_p ep 2 (0.730, 0.689; 1,178), D1_v2_c05 ep 2 (0.732, 0.696; 1,178), T1_v2_c05 ep 4 (0.770, 0.739, 0.703; 5,038), D1_v2_pc05 ep 2 (0.736, 0.713; 1,128); reports at 23:41-23:42. Inbox 64's first-hour check passed for all six; nothing to resubmit. newton-nio size now computed by the API: 2,014,829 KB = 1.92 GB (code history plus assets; far from the 20 GB warning). 354 jobs: 25 RUNNING, 124 COMPLETED, 55 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING. Pool usage at 23:55: isaac-lab-l40-06 420/440, isaac-lab-l40-07 190/248, isaac-lab-l40s-03 305/308. The 19 older jobs still report only to newton-lido; their follow-ups stay blocked (23:45 entry). Nothing submitted, nothing cancelled, nothing deleted.
@@ -5781,7 +5785,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-15 23:55 UTC.
+States as of 2026-10-16 00:10 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
