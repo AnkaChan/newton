@@ -3,6 +3,16 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-16 08:10 UTC (clock pass): nothing changed; the cell_norm e60 cooldown reports, resumed from epoch 60
+
+Nothing changed in the job list since 07:55 (374 jobs: 21 RUNNING, 140 COMPLETED, 63 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING). No new inbox entry (highest handled: 67), no new to-do step; the questions of 02:25, 04:40, 06:25, 06:55, 07:10 and 07:40 stand.
+
+`L2combo_cell_norm_s73-comboallcool60` published its first report on newton-lido (08:02; code c5266b1cf4, resumed from the arm's latest.pt at epoch 60, cooldown_from_epoch 60, max 65, in epoch 61). `L2combo_globalnorm_query_slots_s73-comboallcool40`: 2 of 5 epochs (07:55).
+
+Mission run `lido-train-L3combo_cellnorm_pen3-s73-mission-1`: epoch 17 done, 79,226 updates at 08:00, running. P01 jobs on newton-nio `running`, reports of 07:52–07:59: T1_v2_c05 epoch 18 (179,020 updates), T2_v2_qs epoch 14 (133,829), D1_v2_c05 epoch 9 (66,715), D2_v2_qs epoch 9 (59,564), D1_v2_p-2 epoch 4 (11,588).
+
+Pools at 08:10: isaac-lab-l40-06 116/432 (limit 432 this pass), isaac-lab-l40-07 206/248, isaac-lab-l40s-03 285/308. Repository sizes: newton-nio 2,057,027 KB = 1.96 GB (−20 MB after GitHub's recount; warning threshold 20 GB); newton-lido 80,818,260 KB = 80.8 GB (unchanged since 07:55).
+
 ## 2026-10-16 07:55 UTC (clock pass): nothing new; the cell_norm e60 cooldown is RUNNING
 
 Only change since 07:40: `lido-train-L2combo_cell_norm-s73-comboallcool60-1` went PENDING → RUNNING on isaac-lab-l40-06 (no report branch yet). Job list at 07:55: 374 jobs, 21 RUNNING, 140 COMPLETED, 63 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING. No new inbox entry (highest handled: 67), no new to-do step; the questions of 02:25, 04:40, 06:25, 06:55, 07:10 and 07:40 stand.
@@ -3441,7 +3451,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 | lido-train-D1_v2_c05-s73-p01-1 | D1_v2_c05 (P01 tet-mesh wave 7, overlap-cage asset library tet_library_v2, carrier_hex_weight 0.05 scaled by volume fraction, p01_tet, branch ankac/lido-p01-tetmesh, head 7a6db7635) | 73 | 4 | isaac-lab-l40-06 | FAILED | inbox 56/57; submitted 23:48 UTC 10-14; reports to osmo/D1_v2_c05_s73-p01; RUNNING at 23:50; in the git clone at 00:05; FAILED about 00:50 UTC 10-15 at the git clone (`fatal: early EOF`, exit 128), before any training line; retry held until the P01 template tet-library line uses FETCH_HEAD (01:15 entry). |
 | lido-train-T1_v2_c05-s73-p01-1 | T1_v2_c05 (P01 tet-mesh wave 7, as D1_v2_c05 with the T1 arm) | 73 | 4 | isaac-lab-l40-06 | FAILED | inbox 56/57; submitted 23:48 UTC 10-14; reports to osmo/T1_v2_c05_s73-p01; RUNNING at 23:50; in the git clone at 00:05; FAILED about 00:50 UTC 10-15 at the git clone (`fatal: early EOF`, exit 128), before any training line; retry held until the P01 template tet-library line uses FETCH_HEAD (01:15 entry). |
 | lido-train-D1_v2_pc05-s73-p01-1 | D1_v2_pc05 (P01 tet-mesh wave 7, as D1_v2_c05 plus the carrier reset) | 73 | 4 | isaac-lab-l40-06 | FAILED | inbox 56/57; submitted 23:49 UTC 10-14; reports to osmo/D1_v2_pc05_s73-p01; RUNNING at 23:50; in the git clone at 00:05; FAILED about 00:50 UTC 10-15 at the git clone (`fatal: early EOF`, exit 128), before any training line; retry held until the P01 template tet-library line uses FETCH_HEAD (01:15 entry). |
-| lido-train-L2combo_cell_norm-s73-comboallcool60-1 | L2combo_cell_norm epoch-60 cooldown (init osmo/L2combo_cell_norm_s73-comboall epoch_0060.pt, 5 epochs; report branch osmo/L2combo_cell_norm_s73-comboallcool60 on newton-lido); repo newton-lido, key lido_deploy_key, current template | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 67; submitted 07:44 UTC 10-16; RUNNING by 07:55 |
+| lido-train-L2combo_cell_norm-s73-comboallcool60-1 | L2combo_cell_norm epoch-60 cooldown (init osmo/L2combo_cell_norm_s73-comboall epoch_0060.pt, 5 epochs; report branch osmo/L2combo_cell_norm_s73-comboallcool60 on newton-lido); repo newton-lido, key lido_deploy_key, current template | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 67; submitted 07:44 UTC 10-16; RUNNING by 07:55; first report 08:02: resumed from epoch 60, code c5266b1cf4, in epoch 61 |
 | lido-train-D1_v2_p-s73-p01-2 | D1_v2_p (rank-deficient reset factor fix of inbox 59, P01 tet-mesh on newton-nio, tet_library_v2, p01_tet, branch ankac/lido-p01-tetmesh, template default every 20th epoch; resubmission of -1 after its failure at epoch 8, scratch start) | 73 | 4 | isaac-lab-l40-07 | RUNNING | inbox 59/64, brief rule (first failure during training); submitted 06:58 UTC 10-16; reports to osmo/D1_v2_p_s73-p01 on newton-nio; first-hour check due by 07:58; RUNNING by 07:10; first report 07:14: git_sha 0c8a57013c, ep 2, 317 updates, losses 0.729/0.686, first-hour check passed |
 | lido-train-L2combo_globalnorm_query_slots-s73-comboallcool40-1 | L2combo_globalnorm_query_slots epoch-40 cooldown (init osmo/L2combo_globalnorm_query_slots_s73-comboall epoch_0040.pt, 5 epochs; report branch osmo/L2combo_globalnorm_query_slots_s73-comboallcool40 on newton-lido); repo newton-lido, key lido_deploy_key, current template | 73 | 4 | isaac-lab-l40-06 | RUNNING | inbox 67; submitted 06:31 UTC 10-16; RUNNING by 06:40 |
 | lido-bench-bench-s73-28 | bench L3combo_s73-comboall-e80: epoch-80 raw + comboallcool80; states_20261012, tiers A B, quick; results to osmo/bench-L3combo_s73-comboall-e80 on newton-lido; repo newton-lido, key lido_deploy_key | 73 | 4 | isaac-lab-l40-06 | COMPLETED | inbox 67; submitted 06:14 UTC 10-16; COMPLETED 06:42: raw S -0.869 (12/12, pen 4.41 r), cooled S -1.148 (11/12, pen 4.16 r), neither eligible, D -0.279 Holm-sig. |
@@ -6154,7 +6164,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-16 07:55 UTC.
+States as of 2026-10-16 08:10 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
