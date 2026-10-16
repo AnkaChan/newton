@@ -3,6 +3,35 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-16 16:40 UTC (clock pass): inbox 73 (leak fix on main; mission restart from epoch 40 at ~18:30) and 74 (results as error left in percent) read; today's results converted; nothing changed in the jobs
+
+**Inbox 73 (coordinator, 16:32 UTC; Anka 16:50): the leak fix is on the main branch as 390ac98a0d** ("Bound the augmenter's per-grid table cache", 16:31). My clone is at 3e7a47550c, which contains it (every submission from `experiments/lido/osmo/lido.yaml.j2` with the default branch carries the fix from now on). **Mission restart:** when `epoch_0040.pt` is on `osmo/L3combo_cellnorm_pen3_s73-mission` (the run is at epoch 36 done, 190,349 updates at 16:36, 10.88 GB; epoch 40 expected about 18:30–19:00 UTC), I submit the epoch-40 benchmark (raw epoch_0040.pt), then cancel `lido-train-L3combo_cellnorm_pen3-s73-mission-1` and submit the continuation with the command of item 2 (8 GPUs, `tag=mission2 init_branch=osmo/L3combo_cellnorm_pen3_s73-mission init_file=epoch_0040.pt`, no overrides, L40 pool with the most room) with the first-hour check of item 2 (code 390ac98a0d or later, "resuming from latest.pt", first report at epoch 41 with device memory well under 11 GB). Item 3: the night's failed jobs stay down; the P01 agent handles P01 resubmissions. Nothing to do until the checkpoint lands.
+
+**Inbox 74 (coordinator, 16:37 UTC; Anka 17:05): results are reported as error left after 8 queries in percent, 100 × 10^S, one decimal, lower is better, with the survivors; never S alone** (S only in parentheses when quoting the file). Applied from here on. Today's results in that form (survivors of 12 tier-B scenes; "elig." = eligible):
+
+| arm, epoch | raw | cooled |
+|---|---|---|
+| cell_norm e20 | 7.4 % (12, elig.) | 8.3 % (11) |
+| cell_norm e40 | 8.0 % (11) | 7.0 % (11, blow-up) |
+| **cell_norm e60** | **6.2 % (12, elig.)** | **6.3 % (12, elig.)** |
+| globalnorm_query_slots e20 | 8.2 % (12) | 7.1 % (11) |
+| globalnorm_query_slots e40 | 6.4 % (9) | 5.7 % (10) |
+| globalnorm e60 | 5.2 % (11) | 5.3 % (12) |
+| globalnorm e80 | 4.6 % (11) | 5.2 % (11) |
+| globalnorm_trans e60 | 5.1 % (12) | 4.6 % (10) |
+| **globalnorm_trans e80** | 5.0 % (10) | **4.5 % (12, elig.)** |
+| globalnorm_trans e100 | 5.3 % (11) | 4.6 % (11) |
+| L3combo e80 | 13.5 % (12) | 7.1 % (11) |
+| L3combo e100 | 26.2 % (11) | 6.2 % (8) |
+| reference (tag combo) e60 | 40.0 % (11) | 8.2 % (11) |
+| mission L3combo_cellnorm_pen3 e20 | 6.8 % (10) | — |
+
+For reference: the loss2 finals of yesterday read pen3 7.8 % against base 8.7 %; slots8 e20 cooled 9.1 %. In this form the global-norm family sits at 4.5–5.3 % but keeps losing scenes by magnification (only globalnorm_trans cooled e80 is eligible at 12 of 12), the per-cell capless arm at epoch 60 is at 6.2–6.3 % with both networks eligible, and the mission arm at epoch 20 is at 6.8 % with two scenes lost. Earlier entries keep S as written; the Jobs-table notes keep S until a result is next touched. The noise of one seed (0.02 in S) is about 5 percent of the percent value.
+
+Nothing changed in the job list since 16:27 (388 jobs: 12 RUNNING, 152 COMPLETED, 69 FAILED, 153 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING). Highest handled inbox entry: 74; no new to-do step. `lido-bench-bench-s73-34` (globalnorm e100) still RUNNING; cooldowns globalnorm_query_slots e60 1 of 5 (16:30), L2combo comboall e60 no branch yet. cell_norm epoch 77 (16:35, 28.2 GB). P01 jobs `running`, reports of 16:12–16:31: D1_v2_c05 epoch 15 (133,853 updates, 10.24 GB), D2_v2_qs epoch 13 (121,408, 10.69), D1_v2_pc05-3 epoch 8 (55,089, 9.08), D1_v2_p-4 epoch 8 (48,988, 9.97). The last fusion arm (attention-large-2) and the two slots arms still RUNNING.
+
+Pools at 16:40: isaac-lab-l40-06 156/440, isaac-lab-l40-07 130/248, isaac-lab-l40s-03 287/308. Repository sizes: newton-nio 2,169,947 KB = 2.07 GB (unchanged; warning threshold 20 GB); newton-lido 87,082,334 KB = 87.1 GB (unchanged since 15:55).
+
 ## 2026-10-16 16:25 UTC (clock pass): inbox 71 and 72 done — four old arms cancelled at their stop marks; L2combo comboall e60 cooldown submitted; cell_norm runs on to 100
 
 **Inbox 71 (coordinator, 16:20 UTC; Anka's decision of 02:45): the six old arms stop at their next 20-epoch mark after a cooldown and a benchmark; cell_norm runs to 100.** **Inbox 72 (16:25 UTC): cancel the four arms past their marks now.** Done at 16:26–16:27 UTC (all four FAILED_CANCELED in the 16:27 list):
@@ -6518,7 +6547,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-16 16:27 UTC.
+States as of 2026-10-16 16:40 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
