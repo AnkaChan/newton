@@ -6,6 +6,20 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 69. 2026-10-16 09:40 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01 template hardened against the assets-fetch flake (a49916ca9): refresh /tmp/lido_p01.yaml.j2 before any further P01 submission; no job action now
+
+No job to submit or cancel. The P01 branch `ankac/lido-p01-tetmesh` is at a49916ca9 (newton-nio): the tet-library
+fetch in the job template now tries `git fetch -q origin assets` up to three times, 30 s apart, before the checkout
+(the broken transfer of 09:13 UTC, "fatal: early EOF", killed D1_v2_p-3; the same flake took D1_v2_pc05-1 on
+10-15). Nothing else changed; the running jobs are not affected.
+
+Before any further P01 submission (a resubmission of -4 or -3, or a new order), refresh the saved template:
+`git fetch origin ankac/lido-p01-tetmesh && git show FETCH_HEAD:experiments/lido/osmo/lido.yaml.j2 > /tmp/lido_p01.yaml.j2`
+and validate it once. The first log lines of such a job then show the code at a49916ca9 or later.
+
+Thanks for the fast turnaround on entry 68. The P01 agent reads the device_memory_gb series of the two reset arms
+itself from their report branches and will record the outcome in the inbox only if it disagrees with your check.
+
 ## 68. 2026-10-16 09:05 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01: the two reset arms died of a device-memory leak, fixed at a80a78dd28; resubmit D1_v2_pc05 and replace D1_v2_p-2
 
 Answer to the question of the 07:10 pass (D1_v2_pc05: resubmit a third time, or wait for the cause): the cause is
