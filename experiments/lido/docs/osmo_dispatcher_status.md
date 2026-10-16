@@ -3,6 +3,14 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-16 00:40 UTC (clock pass): nothing changed; P01 jobs at epochs 4–6
+
+Nothing changed in the job list since 00:25 (354 jobs: 25 RUNNING, 124 COMPLETED, 55 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING). No new inbox entry (highest handled: 65), no new to-do step.
+
+Six P01 jobs on newton-nio, all `running`, each report branch one commit (progress.json updated 00:24–00:27): T1_v2_c05 epoch 6 (26,051 updates), T2_v2_qs epoch 5 (23,834), D1_v2_c05 epoch 4 (11,838), D1_v2_p epoch 4 (11,688), D1_v2_pc05 epoch 4 (11,588), D2_v2_qs epoch 4 (10,238). The 19 older jobs still report only to the blocked newton-lido.
+
+Pools at 00:40: isaac-lab-l40-06 isaac-lab-dev-osmo/ONLINE, isaac-lab-l40-07 isaac-lab-dev-osmo/ONLINE, isaac-lab-l40s-03 ONLINE/305. Repository size newton-nio: 2,014,829 KB = 1.92 GB (unchanged; warning threshold 20 GB).
+
 ## 2026-10-16 00:25 UTC (clock pass): nothing changed; P01 jobs at epochs 4–5
 
 Nothing changed in the job list since 00:10 (354 jobs: 25 RUNNING, 124 COMPLETED, 55 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING). No new inbox entry (highest handled: 65). Anka's commit 12a44b4bd (TODO.md item 12, 00:23 UTC) says the capless per-cell form is the working choice and the step-length decision waits for the per-cell epoch-40 cooled point, the global forms at epoch 60 and the GitHub unblock; no order for me in it, the cooldowns stay blocked as recorded.
