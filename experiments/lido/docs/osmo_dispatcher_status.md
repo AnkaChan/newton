@@ -3,6 +3,14 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-16 14:25 UTC (clock pass): nothing changed
+
+Nothing changed in the job list since 14:10 (383 jobs: 16 RUNNING, 147 COMPLETED, 69 FAILED, 149 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING). No new inbox entry (highest handled: 70), no new to-do step; the questions of 02:25, 04:40, 06:25, 06:55, 07:40 and the mission-restart option of inbox 70 stand.
+
+Cooldowns on newton-lido: L3combo e100 3 of 5 epochs (14:16), globalnorm_trans e100 3 of 5 (14:16), globalnorm e100 1 of 5 (14:20). Old arms (14:18–14:22; device memory): L3combo epoch 103 (26.2 GB), globalnorm_trans 104 (36.7), globalnorm 102 (36.1), cell_norm 73 (27.1), globalnorm_query_slots 59 (21.9); all RUNNING. Mission run `lido-train-L3combo_cellnorm_pen3-s73-mission-1`: in epoch 32, 160,152 updates at 14:19, 9.72 GB. P01 jobs `running`, reports of 14:00–14:15: D1_v2_c05 epoch 13 (119,408 updates), D2_v2_qs epoch 12 (107,937), D1_v2_pc05-3 epoch 7 (37,143, 8.83 GB), D1_v2_p-4 epoch 6 (36,902, 9.38 GB). The last fusion arm (attention-large-2) still RUNNING.
+
+Pools at 14:25: isaac-lab-l40-06 171/440, isaac-lab-l40-07 146/248, isaac-lab-l40s-03 288/308. Repository sizes: newton-nio 2,165,611 KB = 2.07 GB (unchanged; warning threshold 20 GB); newton-lido 85,348,249 KB = 85.3 GB (unchanged since 13:55).
+
 ## 2026-10-16 14:10 UTC (clock pass): seventh fusion arm FAILED (vunet-basic-large, 33 GB device memory); nothing else changed
 
 **Fusion `lido-fusion_joint-vunet-basic-large-s73-fusion-rebased20-20261013-3ea7d411c-2` FAILED at about 14:00 UTC** (isaac-lab-l40-06, running since 23:55 UTC 10-13, about 62 hours) at epoch 14 of 60 (13 done, 214,264 updates at its last progress report of 12:17, batch loss 0.29, **device_memory_gb 33.21** — the augmenter leak at the fatal level). This time the log window ends inside a rank-0 Python traceback (13:59:37, in torch `_call_impl` of a module forward) without reaching the exception line; the pattern is the same as the six arms before. Branch `osmo/fusion-rebased20-20261013-3ea7d411c/vunet-basic-large_s73` holds its every-epoch checkpoints to epoch 13, latest.pt and best_validation.pt (head 13:59). Not resubmitted (inbox 67 item 3; the un-fixed fusion code dies at this point). **Seven of the eight fusion rebased20 arms are dead; only attention-large-2 is RUNNING**, at the same memory level. The question of 04:40 covers seven arms; the fusion owners need the cherry-pick of e18c7e8a54 (inbox 70) before any restart.
@@ -6422,7 +6430,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-16 14:10 UTC.
+States as of 2026-10-16 14:25 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
