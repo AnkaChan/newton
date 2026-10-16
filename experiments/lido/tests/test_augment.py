@@ -128,6 +128,25 @@ class TestAugmenter(unittest.TestCase):
             self.assertGreater(free_rms, 0.03)  # a fixed 5 % request stays near 5 % on the free corners
             self.assertLess(free_rms, 0.07)
 
+    def test_table_cache_is_bounded(self):
+        """The per-grid trilinear tables are a bounded LRU (`augment.MAX_TABLES`): a long run realises tens of
+        thousands of distinct grids, and the unbounded cache grew about 17 MB per scene until the device was full
+        (2026-10-16). Evicted tables are rebuilt on demand with the same values."""
+        from unittest import mock
+
+        from experiments.lido import augment
+
+        aug = Augmenter("cpu")
+        grids = [Grid.build((3 + i, 3, 4)) for i in range(6)]  # six distinct keys, two octaves each
+        with mock.patch.object(augment, "MAX_TABLES", 4):
+            first = aug.field(grids[0], self.gen("cpu", 1), 0.1)
+            for g in grids[1:]:
+                aug.field(g, self.gen("cpu", 1), 0.1)
+                self.assertLessEqual(len(aug._tables), 4)
+            self.assertNotIn((grids[0].key, 2), aug._tables)  # evicted
+            again = aug.field(grids[0], self.gen("cpu", 1), 0.1)  # rebuilt
+        self.assertTrue(torch.equal(first, again))
+
     def test_batched_equals_single(self):
         for device in DEVICES:
             aug = Augmenter(device)

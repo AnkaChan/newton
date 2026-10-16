@@ -29,6 +29,12 @@ Tensor = torch.Tensor
 # attempt) gave 10-40 times larger deformations and deep initial contact penetration.
 DISPLACEMENT_SCALE = 4.45
 
+# The per-grid trilinear tables (`Augmenter._table`) are cached per (grid key, wavelength). Scenes realise a few dozen
+# new grids each (voxel shapes at random sizes, assets with random pins), so an unbounded cache grew by about 20 MB per
+# scene and ran every long training run out of device memory (2026-10-16: the comboall arms died near epoch 77 at
+# 28 GB, 0.3 to 0.45 GB per epoch). The cache is a bounded LRU now; a table costs one gather to rebuild.
+MAX_TABLES = 1536  # about 256 grids (the GridCache bound) times six octaves
+
 
 class Augmenter:
     def __init__(self, device):
@@ -48,7 +54,9 @@ class Augmenter:
     def _table(self, grid: Grid, w: int) -> tuple[Tensor, Tensor, tuple]:
         """(idx [P,8] flat lattice node ids, wts [P,8] trilinear weights, lattice shape) for wavelength w."""
         key = (grid.key, w)
-        if key not in self._tables:
+        if key in self._tables:
+            self._tables[key] = self._tables.pop(key)  # most recently used last
+        else:
             shape = tuple(n // w + 2 for n in grid.cell_counts)
             u = grid.rest / w
             i0 = u.floor()
@@ -60,6 +68,8 @@ class Augmenter:
             frac_hi = offs.to(f.dtype)[None]  # [1,8,3]
             wts = (frac_hi * f[:, None, :] + (1 - frac_hi) * (1 - f[:, None, :])).prod(-1)  # [P,8]
             self._tables[key] = (idx, wts, shape)
+            while len(self._tables) > MAX_TABLES:
+                self._tables.pop(next(iter(self._tables)))  # the least recently used table
         return self._tables[key]
 
     def _raw(self, grid: Grid, gens: list) -> Tensor:
