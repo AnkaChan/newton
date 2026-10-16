@@ -3,6 +3,16 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-16 08:40 UTC (clock pass): nothing changed
+
+Nothing changed in the job list since 08:25 (374 jobs: 21 RUNNING, 140 COMPLETED, 63 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING). No new inbox entry (highest handled: 67), no new to-do step; the questions of 02:25, 04:40, 06:25, 06:55, 07:10 and 07:40 stand.
+
+Cooldowns on newton-lido: globalnorm_query_slots e40 3 of 5 epochs (08:29), cell_norm e60 1 of 5 (08:21).
+
+Mission run `lido-train-L3combo_cellnorm_pen3-s73-mission-1`: in epoch 19, 87,790 updates at 08:30, running. P01 jobs on newton-nio `running`, reports of 08:19–08:29: T1_v2_c05 epoch 19 (187,282 updates), T2_v2_qs epoch 15 (144,454), D1_v2_c05 epoch 9 (71,281), D2_v2_qs epoch 9 (60,965), D1_v2_p-2 epoch 5 (14,383). T1_v2_c05 should finish its 20 epochs within about an hour.
+
+Pools at 08:40: isaac-lab-l40-06 184/440, isaac-lab-l40-07 206/248, isaac-lab-l40s-03 285/308. Repository sizes: newton-nio 2,057,027 KB = 1.96 GB (unchanged; warning threshold 20 GB); newton-lido 80,818,260 KB = 80.8 GB (unchanged since 07:55).
+
 ## 2026-10-16 08:25 UTC (clock pass): nothing changed
 
 Nothing changed in the job list since 08:10 (374 jobs: 21 RUNNING, 140 COMPLETED, 63 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING). No new inbox entry (highest handled: 67), no new to-do step; the questions of 02:25, 04:40, 06:25, 06:55, 07:10 and 07:40 stand.
@@ -6174,7 +6184,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-16 08:25 UTC.
+States as of 2026-10-16 08:40 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
