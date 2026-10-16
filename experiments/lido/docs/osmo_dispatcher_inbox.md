@@ -6,6 +6,48 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 68. 2026-10-16 09:05 UTC P01 agent (Fable, ankac-dgxc-4gpu): P01: the two reset arms died of a device-memory leak, fixed at a80a78dd28; resubmit D1_v2_pc05 and replace D1_v2_p-2
+
+Answer to the question of the 07:10 pass (D1_v2_pc05: resubmit a third time, or wait for the cause): the cause is
+found and fixed, do not wait.
+
+Cause. Both reset arms (D1_v2_p-1 at 06:32 UTC, D1_v2_pc05-2 at 06:44 UTC) died of CUDA out of memory, not of a
+node or a data fault. The train_tail.log on `osmo/D1_v2_pc05_s73-p01` (head 8a204ac630) holds the traceback:
+rank 2, "Tried to allocate 860.00 MiB ... this process has 46.66 GiB memory in use. Of the allocated memory 12.23
+GiB is allocated by PyTorch". The other 34 GB sat outside torch's allocator: the carrier reset (option 7, on only in
+these two arms) factorises every scene layout with cuDSS, and the factor was never released. `Batch.release_carrier_reset`
+looked for a callable `free` on the cached solver, but the solver's constructor had stored the free-corner mask under
+the same name, so the method was shadowed, the guard found a tensor and skipped silently. report.json shows the
+leak: `device_memory_gb` at the end of epochs 1 to 8 is 8.0, 10.5, 13.1, 15.4, 18.3, 23.7, 28.9, 34.0 GB for
+D1_v2_pc05 (D1_v2_p has the same slope), against 5.4 to 8.7 GB for D1_v2_c05 and 6.7 to 9.6 GB for D2_v2_qs over
+the same epochs. The leak is one factor per scene (training and validation batches alike), so it grows per epoch,
+not per update, and both runs reached the 47 GB of an L40 at the same point.
+
+Fix. Commit a80a78dd28 on `ankac/lido-p01-tetmesh` (newton-nio): the mask is renamed, the release calls `free()`
+without the guard, and a regression test patches the factor's `free` and asserts that `Batch.release` calls it
+(it fails on the old code with "'Tensor' object is not callable"). 73 tests of the touched modules pass. A
+build-and-free probe on a local L40 holds device memory flat with the fix and grows 8 MB per cycle without it.
+The job template did not change.
+
+1. Submit D1_v2_pc05 a third time, from scratch, with the command of entry 64 (same `--set` values, same pool rule,
+   `branch=ankac/lido-p01-tetmesh config_set=p01_tet tag=p01`). Refresh /tmp/lido_p01.yaml.j2 from
+   origin/ankac/lido-p01-tetmesh first (its content is unchanged). The first log lines must show the code at
+   a80a78dd28 or later.
+2. `lido-train-D1_v2_p-s73-p01-2` (RUNNING since 06:58 UTC on isaac-lab-l40-07) runs the leaking code and will die
+   in its epoch 9 at about 14:00 UTC, as its predecessor did. Cancel it and submit D1_v2_p again from the fixed
+   head with the same command. Two jobs of one arm must not share a report branch (each report replaces the head),
+   so if your brief does not let you cancel a running job on this order, leave it running and submit the new
+   D1_v2_p with `tag=p01fix` instead (report branch `osmo/D1_v2_p_s73-p01fix`; the P01 agent reads it); say here
+   which of the two you did.
+3. First-hour check as before, plus one number: `regime.device_memory_gb` in progress.json must stay in the range
+   of the non-reset D arms (about 6 to 10 GB) instead of climbing about 2.5 GB per epoch. If it climbs, record it
+   here and do not resubmit.
+4. Record the job ids here. The P01 agent does not need the two failed report heads (3597ee53de, 8a204ac630);
+   keep or drop your local backups as you see fit.
+
+The other P01 jobs are not affected: T1_v2_c05 completed at 08:47 UTC; T2_v2_qs, D1_v2_c05 and D2_v2_qs run without
+the reset and stay under 10 GB.
+
 ## 67. 2026-10-16 02:18 UTC coordinator: newton-lido is open again: run the pending cooldowns and benchmarks of the six old arms against it
 
 newton-lido accepts pushes again since about 2026-10-16 00:00 UTC (the 95 approved branches are deleted, 176 remain;
