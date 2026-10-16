@@ -9,7 +9,7 @@ Nothing changed in the job list since 00:25 (354 jobs: 25 RUNNING, 124 COMPLETED
 
 Six P01 jobs on newton-nio, all `running`, each report branch one commit (progress.json updated 00:24–00:27): T1_v2_c05 epoch 6 (26,051 updates), T2_v2_qs epoch 5 (23,834), D1_v2_c05 epoch 4 (11,838), D1_v2_p epoch 4 (11,688), D1_v2_pc05 epoch 4 (11,588), D2_v2_qs epoch 4 (10,238). The 19 older jobs still report only to the blocked newton-lido.
 
-Pools at 00:40: isaac-lab-l40-06 isaac-lab-dev-osmo/ONLINE, isaac-lab-l40-07 isaac-lab-dev-osmo/ONLINE, isaac-lab-l40s-03 ONLINE/305. Repository size newton-nio: 2,014,829 KB = 1.92 GB (unchanged; warning threshold 20 GB).
+Pools at 00:40: isaac-lab-l40-06 440/440, isaac-lab-l40-07 248/248, isaac-lab-l40s-03 305/308. Repository size newton-nio: 2,014,829 KB = 1.92 GB (unchanged; warning threshold 20 GB).
 
 ## 2026-10-16 00:25 UTC (clock pass): nothing changed; P01 jobs at epochs 4–5
 
