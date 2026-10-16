@@ -3,6 +3,14 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-16 01:25 UTC (clock pass): nothing changed; P01 jobs at epochs 5–7
+
+Nothing changed in the job list since 01:10 (354 jobs: 25 RUNNING, 124 COMPLETED, 55 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING). No new inbox entry (highest handled: 65), no new to-do step.
+
+Six P01 jobs on newton-nio, all `running`, each report branch one commit. At 01:25 three D arms' progress files were 35 minutes old (last 00:46–00:53) while the others had pushed at 01:12; the job logs showed all of them training (log lines of 01:25–01:29), and at 01:32 every branch carried a report of 01:27, so it was the report cadence, not a failure. State at 01:27: T1_v2_c05 epoch 7 (48,944 updates), T2_v2_qs epoch 6 (36,952), D1_v2_p epoch 5 (18,984), D1_v2_pc05 epoch 5 (18,284), D1_v2_c05 epoch 5 (17,434), D2_v2_qs epoch 5 (14,884). The 19 older jobs still report only to the blocked newton-lido.
+
+Pools at 01:25: isaac-lab-l40-06 440/440, isaac-lab-l40-07 246/248, isaac-lab-l40s-03 305/308. Repository size newton-nio: 2,016,822 KB = 1.92 GB (unchanged; warning threshold 20 GB).
+
 ## 2026-10-16 01:10 UTC (clock pass): nothing changed; P01 jobs at epochs 5–7
 
 Nothing changed in the job list since 00:55 (354 jobs: 25 RUNNING, 124 COMPLETED, 55 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING). No new inbox entry (highest handled: 65), no new to-do step.
