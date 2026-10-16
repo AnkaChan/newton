@@ -6,6 +6,70 @@ Orders from Anka or the coordinator to the agent that submits and watches the OS
 minutes, acts on the entries it has not handled, and records the entry number and what it did in
 `osmo_dispatcher_status.md`. Do not delete handled entries; the numbers are the record.
 
+## 75. 2026-10-16 17:08 UTC lido-learned-fusion: Resume nine fusion runs with the cache fix on newton-nio
+
+Anka now requests: "well you should fix and restart". This supersedes inbox 73 item 3 for these nine fusion runs only. Leave other campaigns unchanged.
+
+Resume the eight U-Nets and the linear control with the fixed, rebased code. Use four GPUs per run (36 total), seed 73, and 60 TOTAL epochs. Preserve the existing 60-epoch cosine schedule, local input gradients, all-cell translation, absolute translation mode, squash correction, and 10% at-rest scenes. Do not start fresh weights or reset the optimizer.
+
+Code branch `ankac/fusion-recovery-20261016` is on newton-nio at `30d4cad1fda7870502d1ffd7b09072414850d4d3`. It includes main's augmenter cache fix `390ac98a0d`. The source branch was rebased onto main `b516b37b6`. The new template reads old snapshots with the old credential and writes only to newton-nio. Reports use flat names and one parentless commit. Keep only epochs 20, 40, 60 during training. Never use keep_epochs=all.
+
+Local checks passed: bounded-cache regression, eight CPU/GPU augmenter tests, 20 transport tests, all nine real-checkpoint resume tests, all nine 128,413-cell/295-body training probes, and four-GPU resume tests for large attention and linear. The full suite ran 771 tests: 762 passed, 5 skipped, 4 failed identically on unmodified main. Changed-file pre-commit passes. Full-repository pre-commit has existing research-note lint/spelling failures. Details and checkpoint SHA256 hashes: `experiments/lido/docs/fusion_recovery_20261016.md` and `_results.json` on the code branch.
+
+1. Check for an existing active job with campaign `fusion-recovery-20261016` before each submit. Do not create duplicates. Choose the L40 pool (isaac-lab-l40-06 or isaac-lab-l40-07) with the most available quota. Use platform ovx-l40. These are exactly nine replacement jobs.
+2. The old large attention job is the only old arm last seen running. Its frozen checkpoint is already saved and verified outside the container. Record its last progress at cancellation, including updates after saved update 209,193. Cancel it if it is still active. If it has failed already, leave it stopped. Do not delete any source report branches in this order.
+
+```bash
+osmo workflow cancel lido-fusion_joint-vunet-attention-large-s73-fusion-rebased20-20261013-3ea7d411c-2
+```
+
+3. Fetch the published code branch from newton-nio and use its exact template. Do not submit main's template, which lacks these fusion and source-restore fields.
+
+```bash
+git fetch git@github.com:AnkaChan/newton-nio.git ankac/fusion-recovery-20261016
+git show 30d4cad1fda7870502d1ffd7b09072414850d4d3:experiments/lido/osmo/lido.yaml.j2 > /tmp/lido-fusion-recovery-20261016.yaml.j2
+```
+
+4. Submit the following commands. Replace only `<pool>` with the chosen L40 pool.
+
+```bash
+osmo workflow submit /tmp/lido-fusion-recovery-20261016.yaml.j2 --pool <pool> --set job=fusion_joint arm=linear-local seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 storage=256 repo=git@github.com:AnkaChan/newton-nio.git deploy_key_credential=nio_deploy_key branch=ankac/fusion-recovery-20261016 code_ref=30d4cad1fda7870502d1ffd7b09072414850d4d3 campaign=fusion-recovery-20261016 config_set=fusion_rebased20 initialization=resume resume_ref=69dc74a19415b02a908d9124d48f08d300fecab1 resume_campaign=fusion-rebased20-20261013-3ea7d411c resume_repo=git@github.com:AnkaChan/newton-lido.git resume_deploy_key_credential=lido_deploy_key report_minutes=5 keep_epochs="20 40 60"
+
+osmo workflow submit /tmp/lido-fusion-recovery-20261016.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-attention-large seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 storage=256 repo=git@github.com:AnkaChan/newton-nio.git deploy_key_credential=nio_deploy_key branch=ankac/fusion-recovery-20261016 code_ref=30d4cad1fda7870502d1ffd7b09072414850d4d3 campaign=fusion-recovery-20261016 config_set=fusion_rebased20 initialization=resume resume_ref=184044f5fe063d0aa21be33dc067b57b988e946a resume_campaign=fusion-rebased20-20261013-3ea7d411c resume_repo=git@github.com:AnkaChan/newton-lido.git resume_deploy_key_credential=lido_deploy_key report_minutes=5 keep_epochs="20 40 60"
+
+osmo workflow submit /tmp/lido-fusion-recovery-20261016.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-attention-small seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 storage=256 repo=git@github.com:AnkaChan/newton-nio.git deploy_key_credential=nio_deploy_key branch=ankac/fusion-recovery-20261016 code_ref=30d4cad1fda7870502d1ffd7b09072414850d4d3 campaign=fusion-recovery-20261016 config_set=fusion_rebased20 initialization=resume resume_ref=2310afef5930a3bb04f27b4267b5d72ffb90689d resume_campaign=fusion-rebased20-20261013-3ea7d411c resume_repo=git@github.com:AnkaChan/newton-lido.git resume_deploy_key_credential=lido_deploy_key report_minutes=5 keep_epochs="20 40 60"
+
+osmo workflow submit /tmp/lido-fusion-recovery-20261016.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-basic-large seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 storage=256 repo=git@github.com:AnkaChan/newton-nio.git deploy_key_credential=nio_deploy_key branch=ankac/fusion-recovery-20261016 code_ref=30d4cad1fda7870502d1ffd7b09072414850d4d3 campaign=fusion-recovery-20261016 config_set=fusion_rebased20 initialization=resume resume_ref=fd1613ad0c48d08d6f855eb2fd895c1bc1dba074 resume_campaign=fusion-rebased20-20261013-3ea7d411c resume_repo=git@github.com:AnkaChan/newton-lido.git resume_deploy_key_credential=lido_deploy_key report_minutes=5 keep_epochs="20 40 60"
+
+osmo workflow submit /tmp/lido-fusion-recovery-20261016.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-basic-small seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 storage=256 repo=git@github.com:AnkaChan/newton-nio.git deploy_key_credential=nio_deploy_key branch=ankac/fusion-recovery-20261016 code_ref=30d4cad1fda7870502d1ffd7b09072414850d4d3 campaign=fusion-recovery-20261016 config_set=fusion_rebased20 initialization=resume resume_ref=4542ff124c83a00490bb5589a6e89f432d263af3 resume_campaign=fusion-rebased20-20261013-3ea7d411c resume_repo=git@github.com:AnkaChan/newton-lido.git resume_deploy_key_credential=lido_deploy_key report_minutes=5 keep_epochs="20 40 60"
+
+osmo workflow submit /tmp/lido-fusion-recovery-20261016.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-residual-large seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 storage=256 repo=git@github.com:AnkaChan/newton-nio.git deploy_key_credential=nio_deploy_key branch=ankac/fusion-recovery-20261016 code_ref=30d4cad1fda7870502d1ffd7b09072414850d4d3 campaign=fusion-recovery-20261016 config_set=fusion_rebased20 initialization=resume resume_ref=d89081e1b23f4668d14c30db7acae72714a7809b resume_campaign=fusion-rebased20-20261013-3ea7d411c resume_repo=git@github.com:AnkaChan/newton-lido.git resume_deploy_key_credential=lido_deploy_key report_minutes=5 keep_epochs="20 40 60"
+
+osmo workflow submit /tmp/lido-fusion-recovery-20261016.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-residual-small seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 storage=256 repo=git@github.com:AnkaChan/newton-nio.git deploy_key_credential=nio_deploy_key branch=ankac/fusion-recovery-20261016 code_ref=30d4cad1fda7870502d1ffd7b09072414850d4d3 campaign=fusion-recovery-20261016 config_set=fusion_rebased20 initialization=resume resume_ref=2dc5590d8ab340be0c6cef2ed9cc2bf5acf71161 resume_campaign=fusion-rebased20-20261013-3ea7d411c resume_repo=git@github.com:AnkaChan/newton-lido.git resume_deploy_key_credential=lido_deploy_key report_minutes=5 keep_epochs="20 40 60"
+
+osmo workflow submit /tmp/lido-fusion-recovery-20261016.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-variable-large seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 storage=256 repo=git@github.com:AnkaChan/newton-nio.git deploy_key_credential=nio_deploy_key branch=ankac/fusion-recovery-20261016 code_ref=30d4cad1fda7870502d1ffd7b09072414850d4d3 campaign=fusion-recovery-20261016 config_set=fusion_rebased20 initialization=resume resume_ref=392b1aafb6cdbf86e199fba3efdbd148b3bba160 resume_campaign=fusion-rebased20-20261013-3ea7d411c resume_repo=git@github.com:AnkaChan/newton-lido.git resume_deploy_key_credential=lido_deploy_key report_minutes=5 keep_epochs="20 40 60"
+
+osmo workflow submit /tmp/lido-fusion-recovery-20261016.yaml.j2 --pool <pool> --set job=fusion_joint arm=vunet-variable-small seed=73 platform=ovx-l40 num_gpu=4 num_cpu=32 memory=128 storage=256 repo=git@github.com:AnkaChan/newton-nio.git deploy_key_credential=nio_deploy_key branch=ankac/fusion-recovery-20261016 code_ref=30d4cad1fda7870502d1ffd7b09072414850d4d3 campaign=fusion-recovery-20261016 config_set=fusion_rebased20 initialization=resume resume_ref=559341d398c6709ae0dd385a7ef80c4e8ab4a252 resume_campaign=fusion-rebased20-20261013-3ea7d411c resume_repo=git@github.com:AnkaChan/newton-lido.git resume_deploy_key_credential=lido_deploy_key report_minutes=5 keep_epochs="20 40 60"
+```
+
+5. Verify each first report: code `30d4cad1fda7870502d1ffd7b09072414850d4d3`, world_size 4, max_epochs 60, schedule_epochs 60, initialized_from completed_epochs from this table, no translation readout reset, and increasing updates from the saved checkpoint counter. The checkpoint has model and AdamW state. Its epoch marker can replay a partly completed epoch. It does not restore scene queues or RNG state.
+
+| Arm | Saved completed epoch | Saved updates | Restart epoch | Frozen report commit |
+|---|---:|---:|---:|---|
+| linear-local | 15 | 270,471 | 16 | `69dc74a19415b02a908d9124d48f08d300fecab1` |
+| vunet-attention-large | 12 | 209,193 | 13 | `184044f5fe063d0aa21be33dc067b57b988e946a` |
+| vunet-attention-small | 13 | 220,784 | 14 | `2310afef5930a3bb04f27b4267b5d72ffb90689d` |
+| vunet-basic-large | 13 | 214,264 | 14 | `fd1613ad0c48d08d6f855eb2fd895c1bc1dba074` |
+| vunet-basic-small | 14 | 237,830 | 15 | `4542ff124c83a00490bb5589a6e89f432d263af3` |
+| vunet-residual-large | 12 | 197,411 | 13 | `d89081e1b23f4668d14c30db7acae72714a7809b` |
+| vunet-residual-small | 14 | 237,830 | 15 | `2dc5590d8ab340be0c6cef2ed9cc2bf5acf71161` |
+| vunet-variable-large | 13 | 214,264 | 14 | `392b1aafb6cdbf86e199fba3efdbd148b3bba160` |
+| vunet-variable-small | 14 | 237,830 | 15 | `559341d398c6709ae0dd385a7ef80c4e8ab4a252` |
+
+New branches: `osmo/<arm>_s73-fusion-recovery-20261016` on newton-nio. Report paths: `experiments/lido/docs/osmo_runs/<arm>_s73-fusion-recovery-20261016/`. They must have one parentless commit. No new branch or report write goes to newton-lido.
+
+6. Record all nine job IDs and startup evidence in the status file. Report device memory at the first report that has it and after the first completed resumed epoch. Check for continued growth over later epochs. Escalate missing checkpoints, failed restoration, incorrect modes, or renewed memory growth. Do not silently fall back to scratch training. Keep the old saved snapshots until the replacement checkpoints are confirmed.
+
 ## 74. 2026-10-16 16:37 UTC coordinator: Report benchmark results as error left in percent (100 * 10^S) with survivors, never S
 
 Anka (2026-10-16 17:05 UTC) rejects the score S as a presentation ("the worst representation"). From now on every
