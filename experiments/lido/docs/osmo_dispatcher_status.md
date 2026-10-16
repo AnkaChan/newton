@@ -3,6 +3,14 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-16 11:25 UTC (clock pass): nothing changed
+
+Nothing changed in the job list since 11:10 (380 jobs: 16 RUNNING, 146 COMPLETED, 67 FAILED, 149 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING). No new inbox entry (highest handled: 70), no new to-do step; the questions of 02:25, 04:40, 06:25, 06:55, 07:40 and the mission-restart option of inbox 70 stand.
+
+Old arms on newton-lido (11:11–11:20; device memory): L3combo epoch 99 (25.3 GB), globalnorm_trans 99 (35.2), globalnorm 97 (34.7), cell_norm 68 (25.5), globalnorm_query_slots 53 (20.0); all RUNNING; no epoch_0100.pt yet (L3combo and globalnorm_trans are in their 100th epoch). Mission run `lido-train-L3combo_cellnorm_pen3-s73-mission-1`: in epoch 25, 122,915 updates at 11:16, 7.97 GB. P01 jobs `running`, reports of 10:49–11:15: T2_v2_qs epoch 18 (179,620 updates), D1_v2_c05 epoch 11 (95,928), D2_v2_qs epoch 10 (82,677), D1_v2_pc05-3 epoch 5 (19,434, 8.51 GB), D1_v2_p-4 epoch 5 (14,383 at 10:49, 8.79 GB; the job is RUNNING, the same report gap as seen before).
+
+Pools at 11:25: isaac-lab-l40-06 176/440, isaac-lab-l40-07 162/248, isaac-lab-l40s-03 288/308. Repository sizes: newton-nio 2,113,050 KB = 2.02 GB (unchanged; warning threshold 20 GB); newton-lido 82,999,083 KB = 83.0 GB (unchanged since 10:55).
+
 ## 2026-10-16 11:10 UTC (clock pass): cell_norm epoch-60 benchmark — both networks eligible at 12 of 12; nothing failed
 
 **Benchmark `lido-bench-bench-s73-31` COMPLETED** (11:06; `osmo/bench-L2combo_cell_norm_s73-comboall-e60` on newton-lido, code c5266b1cf4, states_20261012, quick, tiers A B): **L2combo_cell_norm comboall epoch 60: raw S -1.208 (A2 -1.220), tier B 12 of 12, max penetration 1.87 r, eligible; cooled S -1.200 (A2 -1.199), 12 of 12, max penetration 2.28 r, eligible**; D -0.008 (CI -0.039 to 0.023, win rate 0.54, not significant) — raw and cooled are the same network to within the benchmark's resolution (MDD 0.031). This is the first point of the whole combination campaign where both the raw and the cooled network are eligible with all twelve scenes, and the lowest penetration of any point (1.87 r). Series of the per-cell capless arm: epoch 20 raw -1.128 (12 of 12, eligible) / cooled -1.083 (11 of 12); epoch 40 raw -1.096 (11 of 12) / cooled -1.158 (11 of 12, blow-up); **epoch 60 raw -1.208 / cooled -1.200, both 12 of 12 eligible**. Against the best eligible score so far, globalnorm_trans cooled epoch 80 (-1.343, 12 of 12, penetration 2.69 r, no eligible raw point and 10 of 12 at epoch 60), cell_norm is 0.14 behind but eligible on both sides at every one of its three points except epoch 40. For TODO item 12 (the capless-local decision waits for the per-cell epoch-40 cooled point and the global forms at epoch 60): the epoch-40 cooled point is ineligible (blow-up), the epoch-60 pair is clean. The arm is at epoch 67 (25.2 GB device memory, climbing 0.33 GB/epoch; at that rate it reaches the fatal level before epoch 80).
@@ -6311,7 +6319,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-16 11:10 UTC.
+States as of 2026-10-16 11:25 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
