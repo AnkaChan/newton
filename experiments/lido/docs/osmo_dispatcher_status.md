@@ -3,6 +3,16 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-16 03:40 UTC (clock pass): nothing changed; all eight cooldowns past their first epoch
+
+Nothing changed in the job list since 03:25 (363 jobs: 33 RUNNING, 124 COMPLETED, 56 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING). No new inbox entry (highest handled: 67), no new to-do step; the questions of 02:25 (four extra follow-ups) and 02:40 (fusion vunet-basic-small) stand.
+
+Cooldowns on newton-lido (reports of 03:16–03:40): all eight have finished 1 of their 5 cooldown epochs, batch losses 0.20–0.50, all finite. First latest.pt files and benchmark submissions still expected around 05:00–05:30 UTC.
+
+Mission run `lido-train-L3combo_cellnorm_pen3-s73-mission-1`: epoch 7 done, 19,950 updates at 03:29, running. Six P01 jobs on newton-nio all `running`, reports of 03:27–03:28: T1_v2_c05 epoch 11 (89,728 updates), T2_v2_qs epoch 9 (65,865), D1_v2_c05 epoch 6 (36,602), D1_v2_p epoch 6 (33,702), D1_v2_pc05 epoch 6 (29,552), D2_v2_qs epoch 6 (28,202).
+
+Pools at 03:40: isaac-lab-l40-06 144/440, isaac-lab-l40-07 246/248, isaac-lab-l40s-03 301/308. Repository size newton-nio: 2,021,688 KB = 1.93 GB (unchanged; warning threshold 20 GB).
+
 ## 2026-10-16 03:25 UTC (clock pass): nothing changed; three cooldowns finished their first epoch
 
 Nothing changed in the job list since 03:10 (363 jobs: 33 RUNNING, 124 COMPLETED, 56 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING). No new inbox entry (highest handled: 67), no new to-do step; the questions of 02:25 (four extra follow-ups) and 02:40 (fusion vunet-basic-small) stand.
@@ -5921,7 +5931,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-16 03:25 UTC.
+States as of 2026-10-16 03:40 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
