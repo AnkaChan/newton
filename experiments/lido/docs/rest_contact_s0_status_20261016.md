@@ -36,13 +36,15 @@ loaded sliding and coupled-contact fixtures retained motion. Several S0/CS
 queries also failed their search. These short diagnostics do not select a
 benchmark candidate.
 
-Full traces and the reproduction script stay outside Git at
-`generated/rest_contact_development_20261016/`. The checkpoint hash before
-and after matched `46fe7bba6e2a99e65751f0c7e48de1011491ddaea4a4cb57258df1c8c408000b`.
+Anka requested removal of the CPU experiment files at handoff. The full
+traces and reproduction script were removed. This historical summary is
+not benchmark qualification. The checkpoint hash before and after the
+original check matched
+`46fe7bba6e2a99e65751f0c7e48de1011491ddaea4a4cb57258df1c8c408000b`.
 
 Full pre-commit ran in an isolated snapshot and reports the existing baseline
 issues. Scoped checks pass. No frozen input, threshold, or protocol changed.
-No GPU job, training, or push ran. Next: finish driver and job preparation,
-then report the remaining approval gates to Anka.
+No GPU job, training, or push ran. Solver work stopped at Anka's request.
+See the [benchmark handoff](rest_contact_benchmark_handoff_20261016.md).
 
 See the [independent integration review](rest_contact_s0_integration_review_v1.md).
