@@ -122,12 +122,13 @@ def translation_features(
     return kin, body_kin
 
 
-def translation_options(cfg, translation: str | None = None) -> dict:
+def translation_options(cfg, translation: str | None = None, *, physical_translation_correction: bool = False) -> dict:
     """Keyword arguments of `Step` for the free bodies' centroid target, read from a `TrainConfig`: `translation`
     ("learned" when cfg.learned_translation, else "implicit_contact"; a given `translation` overrides it), the trust
     region of the Newton step, and the learned head's cap, mode and scale range. One place lists the keys for
-    train.py, render_scenes.load_step, rollout.rollout and newton_solver.SolverLIDO."""
-    return {
+    train.py, render_scenes.load_step, rollout.rollout and newton_solver.SolverLIDO.
+    The optional physical correction is a runtime switch; it does not change the saved network configuration."""
+    options = {
         "translation": translation or ("learned" if getattr(cfg, "learned_translation", False) else "implicit_contact"),
         "translation_step_max": getattr(cfg, "translation_step_max", 1.0),
         "translation_step_factor": getattr(cfg, "translation_step_factor", 2.0),
@@ -136,6 +137,9 @@ def translation_options(cfg, translation: str | None = None) -> dict:
         "translation_scale_max": getattr(cfg, "translation_scale_max", 2.0),
         "translation_cells": getattr(cfg, "translation_cells", "contact"),
     }
+    if physical_translation_correction:
+        options["physical_translation_correction"] = True
+    return options
 
 
 class Step:
@@ -154,9 +158,13 @@ class Step:
         translation_mode: str | None = None,
         translation_scale_max: float = 2.0,
         translation_cells: str = "contact",
+        *,
+        physical_translation_correction: bool = False,
     ):
         if translation not in TRANSLATIONS:
             raise ValueError(f"translation must be one of {TRANSLATIONS}, got {translation!r}")
+        if physical_translation_correction and translation != "learned":
+            raise ValueError('physical_translation_correction needs translation="learned"')
         if translation_mode is None:
             # the network's own mode (GlobalTranslation.mode): the step and the read-out can never disagree by
             # default; "absolute" for a network without a translation module (the mode is unused then)
@@ -207,6 +215,9 @@ class Step:
         # and the zero read-out (s = translation_scale_max / 2, 1 at the default) is the Newton step exactly
         self.translation_mode = translation_mode
         self.translation_scale_max = float(translation_scale_max)
+        self.physical_translation_correction = bool(physical_translation_correction)
+        # C0 diagnostics describe the last query only. Distances use solver cells; residuals use solver units.
+        self.last_diagnostics: dict = {}
         self.node_features = node_features
         self.edge_features = edge_features
         # the "pair" edge module reads the per-edge sender block; the a02 module does not need it built
@@ -221,6 +232,7 @@ class Step:
 
     # ------------------------------------------------------------------ query
     def query(self, batch) -> QueryOutput:
+        self.last_diagnostics = {}
         x = batch.x
         m_c, F_c = physics.modes_and_center(x, batch)
         R = frames(F_c.detach().float(), batch.R_ref[batch.cell_obj].float()).to(x.dtype)  # float32 Warp kernel
@@ -253,8 +265,38 @@ class Step:
                 c_t, picard = self.learned_centroid_target(batch, x, out)
         else:
             c_t, picard = self.centroid_target(batch, x) if batch.any_free else (None, None)
-        d = self.fusion.fuse(batch, hx.modes_to_gauss(dm_world, batch.hc), centroid_target=c_t)
+        fusion_target = physics.centroid(batch, x.detach()) if self.physical_translation_correction else c_t
+        d = self.fusion.fuse(batch, hx.modes_to_gauss(dm_world, batch.hc), centroid_target=fusion_target)
         cand = x + d
+        if self.physical_translation_correction:
+            # Keep the learned shape and its norm. Replace only the free bodies' rigid shift with one physical
+            # Newton correction at that shape. The fixed pair list and the physical step's slip anchors remain
+            # intact; force and Hessian evaluate their geometry at cand. Contacts absent from the list stay absent.
+            with torch.no_grad():
+                c_shape = physics.centroid(batch, cand.detach())
+                c_physical, picard = self.centroid_target(batch, cand)
+                correction = c_physical - c_shape
+                bound = None
+                if self.translation_step_max > 0.0:
+                    bound = torch.full_like(picard, self.translation_step_max)
+                    if self.translation_step_factor > 0.0:
+                        inertial = (batch.cdot_n + batch.material.g).norm(dim=-1)
+                        bound = torch.maximum(bound, self.translation_step_factor * inertial)
+                self.last_diagnostics = {
+                    "learned_centroid_target": c_t.detach().clone(),
+                    "learned_translation": batch.last_translation.detach().clone(),
+                    "learned_correction_norm": step_used.clone(),  # one value per cell, as in QueryOutput.step
+                    "physical_correction": correction.clone(),
+                    "physical_correction_norm": correction.norm(dim=-1),
+                    "residual_before_query": translation_residual(batch, x),
+                    "residual_after_shape": translation_residual(batch, cand),
+                    "translation_step_max": self.translation_step_max,
+                    "translation_step_factor": self.translation_step_factor,
+                    "effective_trust_bound": bound,
+                }
+            cand = cand + correction[batch.corner_obj]
+            d = cand - x
+            self.last_diagnostics["residual_after_correction"] = translation_residual(batch, cand)
         E_after, gX_after = physics.energy_and_grad(batch, cand)
         achieved = hx.modes(d.detach()[batch.cells], batch.hc)
         return QueryOutput(
