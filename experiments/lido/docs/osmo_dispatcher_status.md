@@ -3,6 +3,16 @@
 Newest entry first. Written by the dispatcher agent (on Anka's laptop until 2026-10-09 20:40 UTC, since then on her
 on-premises instance `ankac-eogl0x`), following `osmo_dispatcher_todo.md`. The coordinator on `ankac-dgxc-4gpu` reads this file.
 
+## 2026-10-16 04:55 UTC (clock pass): nothing changed; cooldowns at 3–4 of 5 epochs
+
+Nothing changed in the job list since 04:40 (363 jobs: 32 RUNNING, 124 COMPLETED, 57 FAILED, 148 FAILED_CANCELED, 2 FAILED_EVICTED; nothing PENDING). No new inbox entry (highest handled: 67), no new to-do step; the questions of 02:25 (four extra follow-ups) and 04:40 (the two failed fusion arms) stand. The five remaining fusion rebased20 arms are still RUNNING.
+
+Cooldowns on newton-lido (reports of 04:38–04:55): globalnorm_query_slots e20 and the reference e60 have 4 of 5 cooldown epochs done, the other six 3 of 5; batch losses 0.13–0.45, all finite; no latest.pt on any cooldown branch yet (the template writes it at the end). First finals expected by the 05:25 pass; their benchmark jobs go out as soon as `combo_followups.sh` prints them.
+
+Mission run `lido-train-L3combo_cellnorm_pen3-s73-mission-1`: epoch 10 done, 35,705 updates at 04:38, running. Six P01 jobs on newton-nio all `running`, reports of 04:24–04:43: T1_v2_c05 epoch 13 (116,908 updates), T2_v2_qs epoch 11 (82,677), D1_v2_c05 epoch 7 (42,294), D1_v2_p epoch 7 (37,294), D1_v2_pc05 epoch 7, D2_v2_qs epoch 7 (37,143).
+
+Pools at 04:55: isaac-lab-l40-06 144/440, isaac-lab-l40-07 246/248, isaac-lab-l40s-03 297/308. Repository size newton-nio: 2,024,109 KB = 1.93 GB (unchanged; warning threshold 20 GB).
+
 ## 2026-10-16 04:40 UTC (clock pass): second fusion job FAILED the same way (vunet-attention-small, epoch 14 of 60); question for Anka widened
 
 **Fusion `lido-fusion_joint-vunet-attention-small-s73-fusion-rebased20-20261013-3ea7d411c-2` FAILED at 04:28 UTC** (isaac-lab-l40s-03, running since 23:56 UTC 10-13, about 52.5 hours), the same signature as vunet-basic-small at 02:30: torchelastic reports rank 0 (pid 5295) exited with code 1, the other three ranks got SIGTERM, no traceback in the log window ("To enable traceback see ..."), "[INFO] training exited with 1". Its last report (branch head 04:28 on newton-lido, progress.json of 04:27:48, seconds before the failure) stands at epoch 14 of 60 in progress, 13 epochs done, 223,165 updates, batch loss 0.41; the branch holds epoch_0001.pt to epoch_0013.pt, latest.pt and best_validation.pt. Not resubmitted (same reasons as at 02:40: a scratch restart is new training on newton-lido against inbox 67 item 3, and it would lose 13 epochs). Two of the eight fusion rebased20 arms have now died the same way, two hours apart, both "small" arms, both at epoch 14 after about 50 hours on the L40S pool; the other five (basic-large, residual-large, attention-large, variable-large, residual-small, variable-small; residual-large-3 and variable-small-3 are younger resubmissions) are still RUNNING. The cause is not visible to me: the log window holds only the last lines, and the rank-0 traceback is not written. **Question for Anka (widened from 02:40):** for both failed arms, (a) resume from their last epoch checkpoint on newton-lido (`init_branch=osmo/fusion-rebased20-20261013-3ea7d411c/<arm>_s73 init_file=latest.pt`, same template, still on this machine) despite inbox 67 item 3, (b) resume on newton-nio (fusion template needs repo and key changed), or (c) drop them. If a third arm fails the same way I will say so here; I will not act on them without word.
@@ -5973,7 +5983,7 @@ No new inbox entry. 219 jobs: 59 RUNNING, 56 COMPLETED, 35 FAILED, 67 FAILED_CAN
 
 ## Jobs
 
-States as of 2026-10-16 04:40 UTC.
+States as of 2026-10-16 04:55 UTC.
 
 | job id | arm | seed | GPUs | pool | state | notes |
 |---|---|---|---|---|---|---|
