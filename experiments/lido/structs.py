@@ -196,6 +196,8 @@ class QueryOutput:
     picard_constant: Tensor = None  # [O] sum_active ke / M_tot at the input candidate (unpinned objects; eq. 7.13)
     scene_accepted: bool | None = None  # S0 joint decision; None preserves the legacy per-body commit path
     rejected_nonfinite: bool = False  # S0 attempted nonfinite proposal or native derivative calculation
+    proposed_modes: Tensor = None  # [C,7,3] learned world modes before fusion; retains the training graph
+    centroid_target: Tensor = None  # [O,3] requested centroid before fusion; retains the learned head graph
 
 
 @dataclass

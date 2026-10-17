@@ -354,6 +354,8 @@ class Step:
             picard_constant=picard,
             scene_accepted=scene_accepted,
             rejected_nonfinite=rejected_nonfinite,
+            proposed_modes=dm_world,
+            centroid_target=c_t,
         )
 
     def learned_centroid_target(
