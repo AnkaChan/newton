@@ -235,11 +235,19 @@ def query_with_raw(step, batch):
             handle.remove()
 
 
-def raw_proposal_terms(batch, student, teacher, *, zero=False):
-    """Use fixed teacher raw scales, equal body means, and no logarithmic loss."""
-    from .network import GLOBAL_NORM_EPS
+def raw_proposal_terms(batch, student, teacher, *, zero=False, zero_loss="teacher_mse", active_loss="raw"):
+    """Compare raw or normalized outputs with equal body means.
+
+    The default forms preserve V5. The experimental epsilon-log zero loss
+    maintains a radial gradient above the normalization epsilon. Normalized
+    active preservation uses the inference formulas and keeps both separate
+    raw log-length errors. Teacher outputs always remain detached.
+    """
+    from .network import GLOBAL_NORM_EPS, body_rms_normalise
     from .step import LOGNORM_DIRECTION_EPS
 
+    if zero_loss not in ("teacher_mse", "epsilon_log") or active_loss not in ("raw", "normalized"):
+        raise ValueError("invalid raw supervision loss form")
     if not torch.equal(student["translation_bodies"], teacher["translation_bodies"]):
         raise ValueError("student and teacher raw translation body IDs differ")
     for raw in (student, teacher):
@@ -252,12 +260,36 @@ def raw_proposal_terms(batch, student, teacher, *, zero=False):
     shape, reference_shape = student["shape"], teacher["shape"].detach()
     direction, reference = student["translation"], teacher["translation"].detach()
     bodies = student["translation_bodies"]
-    shape_scale = _mean_by_body(reference_shape.square().sum(-1), batch.cell_obj, batch.O).clamp_min(GLOBAL_NORM_EPS**2)
-    direction_scale = reference[:, :3].square().sum(-1).clamp_min(LOGNORM_DIRECTION_EPS**2)
-    if not bool(torch.isfinite(shape_scale).all()) or not bool(torch.isfinite(direction_scale).all()):
-        raise RuntimeError("nonfinite raw teacher denominator")
-    shape_error = shape if zero else shape - reference_shape
-    direction_error = direction[:, :3] if zero else direction[:, :3] - reference[:, :3]
+    shape_squared = _mean_by_body(shape.square().sum(-1), batch.cell_obj, batch.O)
+    reference_shape_squared = _mean_by_body(reference_shape.square().sum(-1), batch.cell_obj, batch.O)
+    direction_squared = direction[:, :3].square().sum(-1)
+    reference_direction_squared = reference[:, :3].square().sum(-1)
+    squared_norms = (shape_squared, reference_shape_squared, direction_squared, reference_direction_squared)
+    if not all(bool(torch.isfinite(value).all()) for value in squared_norms):
+        raise RuntimeError("nonfinite raw squared norm or teacher denominator")
+    if zero and zero_loss == "epsilon_log":
+        shape_values = torch.log1p(shape_squared / GLOBAL_NORM_EPS**2)
+        direction_values = torch.log1p(direction_squared / LOGNORM_DIRECTION_EPS**2)
+    elif not zero and active_loss == "normalized":
+        normalized_shape = body_rms_normalise(shape, batch.cell_obj, batch.O, GLOBAL_NORM_EPS)
+        normalized_reference_shape = body_rms_normalise(reference_shape, batch.cell_obj, batch.O, GLOBAL_NORM_EPS)
+        normalized_direction = direction[:, :3] / torch.sqrt(direction_squared + LOGNORM_DIRECTION_EPS**2)[:, None]
+        normalized_reference_direction = (
+            reference[:, :3] / torch.sqrt(reference_direction_squared + LOGNORM_DIRECTION_EPS**2)[:, None]
+        )
+        shape_values = _mean_by_body(
+            (normalized_shape - normalized_reference_shape).square().sum(-1), batch.cell_obj, batch.O
+        )
+        direction_values = (normalized_direction - normalized_reference_direction).square().sum(-1)
+    else:
+        shape_scale = reference_shape_squared.clamp_min(GLOBAL_NORM_EPS**2)
+        direction_scale = reference_direction_squared.clamp_min(LOGNORM_DIRECTION_EPS**2)
+        shape_error = shape if zero else shape - reference_shape
+        direction_error = direction[:, :3] if zero else direction[:, :3] - reference[:, :3]
+        shape_values = _mean_by_body(shape_error.square().sum(-1), batch.cell_obj, batch.O) / shape_scale
+        direction_values = direction_error.square().sum(-1) / direction_scale
+    if not all(bool(torch.isfinite(value).all()) for value in (shape_values, direction_values)):
+        raise RuntimeError("nonfinite raw loss before body masking")
 
     def masked_mean(values, mask):
         # Indexing avoids inf * 0. Empty selections still retain a gradient path.
@@ -265,10 +297,8 @@ def raw_proposal_terms(batch, student, teacher, *, zero=False):
 
     active, free = batch.active[bodies], (batch.active & batch.free_objects)[bodies]
     terms = {
-        "raw_shape": masked_mean(
-            _mean_by_body(shape_error.square().sum(-1), batch.cell_obj, batch.O) / shape_scale, batch.active
-        ),
-        "raw_direction": masked_mean(direction_error.square().sum(-1) / direction_scale, free),
+        "raw_shape": masked_mean(shape_values, batch.active),
+        "raw_direction": masked_mean(direction_values, free),
     }
     if not zero:
         terms["raw_translation_log_length"] = masked_mean((direction[:, 3] - reference[:, 3]).square(), free)
@@ -339,6 +369,7 @@ def train_supervised_chain(
     fixed_scale=False,
     source_metadata=None,
     raw_zero_weight: float = 0.0,
+    raw_zero_loss="teacher_mse",
     teacher=None,
 ):
     """Accumulate averaged local gradients on committed student queries.
@@ -351,6 +382,8 @@ def train_supervised_chain(
         raise ValueError("a supervised chain must have one to eight queries")
     if not math.isfinite(raw_zero_weight) or raw_zero_weight < 0 or (raw_zero_weight and teacher is None):
         raise ValueError("raw-zero supervision needs a nonnegative finite weight and a teacher")
+    if raw_zero_loss not in ("teacher_mse", "epsilon_log"):
+        raise ValueError("invalid raw-zero loss form")
     target = target.detach().clone()
     initial_scale2 = _displacement_scale2(batch, target, floor) if fixed_scale else None
     totals, raw_totals, rows = {}, {}, []
@@ -369,7 +402,7 @@ def train_supervised_chain(
                 output, student_raw = query_with_raw(step, batch)
                 raw_report = raw_output_diagnostics(batch, student_raw)
                 if teacher_raw is not None:
-                    raw_terms = raw_proposal_terms(batch, student_raw, teacher_raw, zero=True)
+                    raw_terms = raw_proposal_terms(batch, student_raw, teacher_raw, zero=True, zero_loss=raw_zero_loss)
                     raw_report["teacher"] = raw_output_diagnostics(batch, teacher_raw)
             else:
                 eligibility = {"eligible": False, "reason": "disabled"}
@@ -392,6 +425,7 @@ def train_supervised_chain(
                         "committed": False,
                         "error": str(error),
                         "raw_zero": eligibility,
+                        "raw_zero_loss": raw_zero_loss,
                         "raw_outputs": raw_report,
                         "scale2_by_body": used_scale2.tolist(),
                         "proposal": None if output is None else proposal_diagnostics(batch, output),
@@ -409,6 +443,7 @@ def train_supervised_chain(
                 "query": query + 1,
                 "loss": float(loss.detach()),
                 "raw_zero": eligibility,
+                "raw_zero_loss": raw_zero_loss,
                 "raw_outputs": raw_report,
                 "raw_zero_terms": {key: float(value.detach()) for key, value in raw_terms.items()},
                 "scale2_by_body": used_scale2.tolist(),
@@ -672,10 +707,23 @@ def train_pilot(args) -> dict:
             else None
         ),
         raw_supervision={
+            "zero_loss": args.raw_zero_loss,
+            "active_loss": args.active_raw_loss,
             "zero_scope": "certified equilibrium source, initial query only, exact whole-group candidate equals target",
             "zero_chain_weight": "outside the regular 1/K chain average",
-            "shape_scale": "detached same-query primary mean cell sum(raw21 squared), floor 1e-6",
-            "direction_scale": "detached same-query primary sum(raw3 squared), floor 1e-6",
+            "shape_scale": (
+                "fixed normalization epsilon squared, 1e-6"
+                if args.raw_zero_loss == "epsilon_log"
+                else "detached same-query primary mean cell sum(raw21 squared), floor 1e-6"
+            ),
+            "direction_scale": (
+                "fixed normalization epsilon squared, 1e-6"
+                if args.raw_zero_loss == "epsilon_log"
+                else "detached same-query primary sum(raw3 squared), floor 1e-6"
+            ),
+            "epsilon_log": "log1p(body mean cell sum(raw21 squared) / 1e-6); log1p(sum(raw3 squared) / 1e-6)",
+            "normalized_active": "exact body_rms_normalise and raw3/sqrt(sum(raw3 squared)+1e-6); squared differences",
+            "shape_reduction": "sum over 21 components, mean over body cells, equal active body mean",
             "body_weight": "equal active body means; translation direction/log-length require free bodies",
             "active_log_lengths": "separate unnormalized squared errors; shape norm includes pinned active bodies",
             "zero_log_length_target": None,
@@ -823,6 +871,7 @@ def train_pilot(args) -> dict:
                         fixed_scale=args.fixed_chain_scale,
                         source_metadata=query_record,
                         raw_zero_weight=args.raw_zero_weight,
+                        raw_zero_loss=args.raw_zero_loss,
                         teacher=teacher,
                     )
                 except SupervisedChainFailure as error:
@@ -885,7 +934,9 @@ def train_pilot(args) -> dict:
                         per_term=args.active_per_term,
                     )
                     raw_active_terms = (
-                        raw_proposal_terms(batch, student_raw, teacher_raw) if args.active_raw_weight else {}
+                        raw_proposal_terms(batch, student_raw, teacher_raw, active_loss=args.active_raw_loss)
+                        if args.active_raw_weight
+                        else {}
                     )
                     terms.update({key: value * args.active_raw_weight for key, value in raw_active_terms.items()})
                     if args.energy_weight:
@@ -904,6 +955,7 @@ def train_pilot(args) -> dict:
                         )
                     loss = sum(terms.values())
                     query_record = {
+                        "active_raw_loss": args.active_raw_loss,
                         "raw_terms_unweighted": {key: float(value.detach()) for key, value in raw_active_terms.items()},
                         "raw_student": raw_output_diagnostics(batch, student_raw) if args.active_raw_weight else None,
                         "raw_teacher": raw_output_diagnostics(batch, teacher_raw) if args.active_raw_weight else None,
@@ -1103,6 +1155,8 @@ def main():
     parser.add_argument("--deterministic-physics", action="store_true")
     parser.add_argument("--raw-zero-weight", type=float, default=0.0)
     parser.add_argument("--active-raw-weight", type=float, default=0.0)
+    parser.add_argument("--raw-zero-loss", choices=("teacher_mse", "epsilon_log"), default="teacher_mse")
+    parser.add_argument("--active-raw-loss", choices=("raw", "normalized"), default="raw")
     parser.add_argument("--head-only", action="store_true", help="train only correction_head and translation.head")
     parser.add_argument("--student-replay", action="store_true", help="advance active scenes through student commits")
     parser.add_argument("--active-per-term", action="store_true", help="normalize each teacher target term separately")

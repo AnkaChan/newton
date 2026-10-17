@@ -156,3 +156,31 @@ before it releases the GPU lock. The inner 1790-second wrapper includes
 input audits, training, private validation, monitoring, and cleanup. The
 training clone stays fixed while v4 accuracy uses the unchanged main source.
 No result is claimed from this launch record.
+
+## Completed training and private checks
+
+All 8192 updates completed. Training plus private validation took
+1013.628 seconds. The complete owned interval took 1018.150 seconds.
+All source, data, launch-manifest, and frozen-input audits passed. The
+primary checkpoint bytes stayed unchanged. The separate candidate SHA256 is
+`cda324ef9e08f3ab170959a14e8cc95a2594f2a63908474f7823328bdc6eb071`.
+
+| Private pool | Primary first update, cells | V5 first update, cells | Primary error after eight queries, cells | V5 error after eight queries, cells |
+| --- | ---: | ---: | ---: | ---: |
+| Single | 0.000444569988 | 6.15619044e-05 | 0.0104696566 | 0.00135920174 |
+| Mixed | 0.000154794625 | 3.8899702e-05 | 0.000494208012 | 0.000101880311 |
+| Incremental | 0.000946696495 | 0.000123139613 | 0.00846673844 | 0.00142890531 |
+| Coupled | 0.000283757581 | 3.821263e-05 | 0.0054833137 | 0.000106176394 |
+| Trajectory | 1.32983405e-05 | 7.6253926e-06 | 3.483441e-05 | 1.36422416e-05 |
+
+These are errors on fixed solved objectives. They are not physical rest
+results. All reported pools stayed finite. The raw shape norms remain
+1083–11921 times the normalization epsilon. The free translation norms
+remain 298–5076 times the epsilon. The direction normalization therefore
+still has almost unit length. No held-out raw norm reaches the epsilon.
+Shorter learned lengths explain part of the smaller physical updates.
+The new loss does not yet establish zero proposals at balance.
+
+The main source milestone is `427be74d6`. Its source files match the training
+clone. The frozen rest and reference-free evaluation results will be
+recorded separately. No successful fix is claimed here.
