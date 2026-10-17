@@ -610,6 +610,13 @@ class Fusion:
         solver = self.batched_solver(batch, dF.dtype) if d_pinned is None else None
         if solver is not None:
             return self._fuse_batched(batch, dF, solver, centroid_target)
+        from . import physics
+
+        c_x = (
+            physics.centroid(batch, batch.x.detach()).to(dF.dtype)
+            if centroid_target is not None and batch.any_free
+            else None
+        )
         d = torch.zeros(batch.N, 3, dtype=dF.dtype, device=dF.device)
         for grp in batch.groups:
             grid = grp.grid
@@ -625,14 +632,12 @@ class Fusion:
             if dp is not None:
                 dg = dg.index_copy_(1, grid.pinned, dp)
             if centroid_target is not None and grid.pinned.numel() == 0:
-                # the centroid weights and the sum over x_k in float64 (see physics.centroid): float32 weights sum
-                # to 1 + eta with eta ~ 1e-7 fixed per grid, a bias of eta |c| ~ 6e-6 cells per step at 60 cells
+                # Use the same current centroid as the target builders. Different rounding can otherwise move
+                # a body even when its proposed shape and centroid increments are exactly zero.
                 m = batch.material.rho[grp.objects].double()[:, None] * grid.mass.double()[None]  # [n,P]
                 w = (m / m.sum(1, keepdim=True))[..., None]
-                x_k = batch.x.detach()[grp.corner_idx].view(n, grid.P, 3)
-                c_x = (w * x_k.double()).sum(1).to(dF.dtype)
                 c_d = (w.to(dF.dtype) * dg).sum(1)
-                dg = dg + (centroid_target[grp.objects] - c_x - c_d)[:, None, :]
+                dg = dg + (centroid_target[grp.objects] - c_x[grp.objects] - c_d)[:, None, :]
             d = d.index_copy_(0, grp.corner_idx, dg.reshape(-1, 3))
         return d
 
@@ -662,10 +667,9 @@ class Fusion:
             m = (unit_rho(batch.material).double()[o] * batch.mass.double()).masked_fill(~batch.free_objects[o], 0.0)
             M = physics._seg(m, o, batch.corner_off, batch.O)
             w = (m / M.clamp_min(1e-300)[o])[:, None]  # [N,1], zero on the pinned objects' rows
-            x_k = batch.x.detach().double()
-            c_x = physics._seg(w * x_k, o, batch.corner_off, batch.O)
+            c_x = physics.centroid(batch, batch.x.detach()).to(dF.dtype)
             c_d = physics._seg(w.to(dF.dtype) * d, o, batch.corner_off, batch.O)
-            shift = (centroid_target - c_x.to(dF.dtype) - c_d).masked_fill(~batch.free_objects[:, None], 0.0)
+            shift = (centroid_target - c_x - c_d).masked_fill(~batch.free_objects[:, None], 0.0)
             d = d + shift[o]
         return d
 
