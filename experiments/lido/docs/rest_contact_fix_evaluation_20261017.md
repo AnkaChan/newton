@@ -155,3 +155,150 @@ cuda:3`, an exact candidate hash, and the allocation's original
 output must remain inside the original deadline. Preserve the raw status and
 all failure rows. No compatible raw OSMO submission command or job has been
 created by this evaluation preparation.
+
+## Complete primary raw quick run
+
+The primary run completed all 12 frozen scenes. Each scene has 600 physical
+steps and 4,800 queries. All 12 raw results are `quick_fail`. The formal status
+is still `inputs_not_ready`. Input hashes, primary checkpoint bytes, scorer
+identity, and runtime source identity passed before and after the run.
+The invocation took 331.22 seconds. Its runtime source SHA256 is
+`4b935c7a9e0625406191cd420acebfb745933336b9c089adb9fdb7e5aeb59d14`.
+
+| Scene | Largest scored COM travel [mm] | Largest support loss [ms] | Wall time per step [ms] | Confirmed fallen bodies | Committed query inversion records |
+|---|---:|---:|---:|---:|---:|
+| G01 | 1.216 | 1,000.0 | 240.51 | 0 | 0 |
+| G02 | 2.069 | 586.7 | 138.99 | 0 | 0 |
+| G03 | 10.446 | 0.0 | 178.34 | 0 | 0 |
+| G04 | 3.924 | 30.0 | 127.24 | 0 | 0 |
+| G05 | 3.171 | 0.0 | 129.83 | 0 | 0 |
+| G06 | 4.188 | 6.7 | 130.71 | 0 | 0 |
+| O01 | 8,465.287 | 1,000.0 | 115.99 | 1 | 0 |
+| O02 | 10,174.500 | 1,000.0 | 107.85 | 1 | 0 |
+| O03 | 12,040.933 | 1,000.0 | 169.98 | 1 | 130 |
+| O04 | 56,545.268 | 1,000.0 | 147.35 | 3 | 3,246 |
+| O05 | 294.761 | 886.7 | 149.14 | 1 | 0 |
+| O06 | 227,077.152 | 1,000.0 | 197.62 | 3 | 3,984 |
+
+The mean measured cost is 152.80 ms per physical step. This is the sum of
+scene wall times divided by 7,200 steps. It includes scoring and trace writes.
+Thirteen outside GPU process IDs appeared during 66 process samples. The
+samples were taken every five seconds. This load makes the timing comparison
+unqualified. A clear GPU check and four exclusive claims did not prevent
+outside jobs from entering later. The records retain those observations.
+
+All six object-contact scenes contain confirmed falls. Three also contain
+committed query inversions. Acquisition completion does not mean survival. No
+failed query, committed state, or scene was replaced or removed. Evidence is
+under `generated/rest_contact_fix_20261016/primary_quick_20261017/`. The sibling
+`primary_quick_20261017_inputs_before.json` and `_inputs_after.json` files hold
+the explicit input audits. The `_gpu_load.jsonl` and `_timing_observation.json`
+files hold the timing evidence.
+
+## Saved G01 motion analysis
+
+This analysis uses the saved primary and pilot-v1 G01 traces. It does not
+change any benchmark metric. The scored window is still steps 301 through
+600, with step 300 as the anchor. World y is vertical. World x and z are
+horizontal. The supplementary 3D path calculation matches the saved scorer
+travel for every body.
+
+The primary horizontal path is 1.06 to 1.17 mm per body. Pilot v1 increases it
+to 5.45 to 5.47 mm. In each block's initial local frame, the pilot's net
+displacement is 5.23 to 5.25 mm along x and -1.47 to -1.49 mm along z. The four
+different headings give almost the same local displacement. This supports a
+body-frame direction bias. It does not prove its source.
+
+Pilot-v1 vertical total variation is 0.87 to 1.03 mm, but net vertical shift
+is only -0.009 to -0.033 mm. Its horizontal paths are more than 99.7 percent
+straight. It worsens mainly sideways sliding. It moves about 5.48 to 5.55 mm/s
+while the unchanged scorer marks support valid.
+
+Primary bodies 0, 2 and 3 have positive minimum native contact clearance in
+300, 281 and 298 of the 300 scored endpoints. Their mean minimum clearance
+is 2.60 to 2.87 micrometers. Body 0 has zero recorded elastic ground load
+throughout that window, but its COM height spans only 9.10 micrometers.
+Pilot v1 reduces full native-contact separation to 7, 9, 3 and 1 endpoints.
+All invalid support reasons are `support_union_degenerate`. That reason can
+also mean too few loaded locations; it does not by itself mean a body is
+airborne. No residual tensors were saved. These records cannot establish
+physical force balance. The full supplementary data is in
+`generated/rest_contact_fix_20261016/G01_primary_vs_pilot_v1_motion_analysis.json`.
+
+## Fixed source for the pilot-v2 comparison
+
+The candidate uses `/tmp/nio-rest-finetune-validation-20261017`. Its full
+runtime source identity matches the completed primary run. Its imported
+evaluation module resolves inside that copy. The shared virtual environment
+is selected with `UV_PROJECT_ENVIRONMENT`; the working directory and `--repo`
+both select the fixed copy.
+
+A symlink for the whole `generated` directory failed the unchanged origin
+containment audit. The fixed copy now contains real copies of the frozen
+bundle, preview scenes, and primary checkpoint. Their strict input audit
+passes. Only the output subtree links to the shared result directory. The
+readiness record is `generated/rest_contact_fix_20261016/pilot_v2_snapshot_readiness.json`.
+Main source may change after that readiness check. The fixed evaluation copy
+must remain unchanged through the candidate run.
+
+## Complete pilot-v2 raw comparison
+
+Pilot v2 also completed all 12 scenes, with 600 steps and 4,800 queries each.
+All 12 raw results are `quick_fail`. All identity checks passed. Its candidate
+SHA256 is `513828f0a679756607aad7460f6a95ac4c5ed8cbaaed2b53301b74861f38e8f3`.
+Its runtime source and scorer identities exactly match the primary run.
+Both runs retain `inputs_not_ready` and `benchmark_qualified: false`.
+
+| Scene | Primary COM travel [mm] | Pilot-v2 COM travel [mm] | Pilot-v2 support loss [ms] | Primary wall per step [ms] | Pilot-v2 wall per step [ms] |
+|---|---:|---:|---:|---:|---:|
+| G01 | 1.216 | 10.815 | 0.0 | 240.51 | 150.69 |
+| G02 | 2.069 | 480.646 | 0.0 | 138.99 | 139.97 |
+| G03 | 10.446 | 365.416 | 0.0 | 178.34 | 363.69 |
+| G04 | 3.924 | 345.490 | 0.0 | 127.24 | 134.69 |
+| G05 | 3.171 | 201.799 | 0.0 | 129.83 | 159.56 |
+| G06 | 4.188 | 265.611 | 0.0 | 130.71 | 127.72 |
+| O01 | 8,465.287 | 9,539.387 | 1,000.0 | 115.99 | 121.35 |
+| O02 | 10,174.500 | 10,019.656 | 1,000.0 | 107.85 | 109.54 |
+| O03 | 12,040.933 | 11,305.109 | 1,000.0 | 169.98 | 135.95 |
+| O04 | 56,545.268 | 120,282.880 | 1,000.0 | 147.35 | 160.59 |
+| O05 | 294.761 | 648.623 | 1,000.0 | 149.14 | 150.84 |
+| O06 | 227,077.152 | 38,922.867 | 1,000.0 | 197.62 | 177.61 |
+
+COM travel and support loss are the largest values across the scored traces
+and expected interfaces of each scene. The frozen quick limits remain
+0.125 mm and 10 ms. Pilot v2 increases COM travel in every ground scene,
+although the scorer marks support valid at all scored endpoints in those
+scenes. All six object-contact scenes still contain confirmed falls. O04
+contains 2,931 committed query inversions. O06 contains 4,438 committed query
+inversions and 1,273 rejected nonfinite query records. A query can have more
+than one fault record. No failed scene or trace was discarded or rerun.
+
+The pilot invocation took 388.86 seconds. Mean measured cost is 161.02 ms per
+physical step, beside the primary's 152.80 ms. This does not establish the
+speed cost. Outside GPU jobs appeared in 44 of 66 primary samples and 71 of
+77 pilot samples. The sample interval was five seconds. Timing remains
+unqualified for both runs.
+
+The pilot waited for an idle allocation first. Outside jobs kept arriving.
+The coordinator then approved measured shared load. The existing local
+`--claim-gpus` mode rejects any active GPU compute job. That check was reported
+and left unchanged. Four external shells used the required claim script to
+hold exclusive campaign locks. The existing `--workers --devices` mode then
+ran the fixed four shards inside that allocation. The source, inputs, query
+count, scoring limits, and deadline stayed unchanged. Outside jobs were not
+stopped. The locks were released after final output and the post-run audit.
+The allocation record states that speed is unqualified.
+
+The saved G01 trace again shows mostly sideways motion. Horizontal travel is
+10.72 to 10.75 mm per body. Vertical total variation is 0.588 to 0.611 mm, and
+net vertical shift is 0.023 to 0.029 mm. This analysis does not alter the score.
+It is stored in `generated/rest_contact_fix_20261016/G01_pilot_v2_motion_analysis.json`.
+
+The complete paired record is
+`generated/rest_contact_fix_20261016/primary_vs_pilot_v2_raw_quick_comparison.json`.
+It includes all 12 rows, runtime components, checkpoint hashes, shared source
+identities, fall counts, and query fault reasons. Full pilot traces are under
+`generated/rest_contact_fix_20261016/pilot_v2_quick_20261017/`. Its sibling
+input-audit, GPU-load, timing-observation, and allocation files record the
+checks and limitations. Neither fine-tuning pilot fixes the observed rest
+motion. Reference qualification and a clean speed comparison remain pending.

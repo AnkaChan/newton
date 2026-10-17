@@ -13,6 +13,42 @@ from experiments.lido.tests.test_free_body import free_batch
 
 
 class TestEquilibriumProposalGraph(unittest.TestCase):
+    def test_committed_chain_keeps_physical_state_and_trains_both_heads(self):
+        from experiments.lido.equilibrium_finetune import train_supervised_chain
+
+        torch.manual_seed(617)
+        _, batch = free_batch(1.0, 0.0, dtype=torch.float32, y0=0.49)
+        self.addCleanup(batch.release)
+        net = Net(
+            learned_translation=True,
+            translation_mode="lognorm",
+            global_norm_source="translation",
+            correction_direction="global_norm",
+        )
+        with torch.no_grad():
+            for parameter in net.parameters():
+                parameter.add_(0.02 * torch.randn_like(parameter))
+        step = Step(net, translation="learned", translation_cells="all", noise_prob=0.0)
+        step.prepare(batch, batch.active)
+        fixed = {name: getattr(batch, name).clone() for name in ("X", "X_prev", "V", "Y", "C_prev")}
+        anchors = batch.pairs.anchor.clone()
+        target = batch.x.clone()
+        backward_calls = []
+        handle = net.translation.head.weight.register_hook(lambda gradient: backward_calls.append(gradient.clone()))
+        self.addCleanup(handle.remove)
+        loss, terms, rows = train_supervised_chain(step, batch, target, floor=1e-6, queries=4)
+        self.assertEqual(len(backward_calls), 4)
+        self.assertEqual(len(rows), 4)
+        self.assertTrue(bool(torch.isfinite(loss)))
+        self.assertTrue(all(bool(torch.isfinite(value)) for value in terms.values()))
+        self.assertGreater(float(net.correction_head.weight.grad.abs().sum()), 0.0)
+        self.assertGreater(float(net.translation.head.weight.grad.abs().sum()), 0.0)
+        self.assertTrue(bool(batch.hist_valid.all()))
+        self.assertFalse(torch.equal(batch.x, target))
+        for name, value in fixed.items():
+            torch.testing.assert_close(getattr(batch, name), value, rtol=0, atol=0)
+        torch.testing.assert_close(batch.pairs.anchor, anchors, rtol=0, atol=0)
+
     def test_identity_loss_teaches_nonzero_heads_to_stop(self):
         from experiments.lido.equilibrium_finetune import supervised_loss
 

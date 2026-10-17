@@ -15,6 +15,22 @@ from experiments.lido.step import Step
 
 
 class TestEquilibriumReporting(unittest.TestCase):
+    def test_rejected_nonfinite_proposals_cannot_pass_heldout(self):
+        previous_threads = torch.get_num_threads()
+        torch.set_num_threads(1)
+        self.addCleanup(torch.set_num_threads, previous_threads)
+        record = generate_equilibrium(EquilibriumSpec(seed=618, kind="free", cell_counts=(1, 1, 1)))
+        net = Net()
+        with torch.no_grad():
+            net.correction_head.weight.fill_(float("nan"))
+        step = Step(net, noise_prob=0.0)
+        result = evaluate_equilibria(step, [record], "cpu")
+        self.assertFalse(result["all_finite"])
+        for row in result["rows"]:
+            self.assertFalse(row["finite"])
+            self.assertEqual(row["nonfinite_query_count"], 8)
+            self.assertGreater(row["rejected_queries_by_body"][0], 0)
+
     def test_mixed_heldout_history_results_are_json_serializable(self):
         previous_threads = torch.get_num_threads()
         torch.set_num_threads(1)
