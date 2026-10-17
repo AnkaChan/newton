@@ -202,6 +202,124 @@ def supervised_loss(batch, output, target, *, floor: float, teacher=None, per_te
     }
 
 
+def query_with_raw(step, batch):
+    """Capture differentiable head outputs for one query and remove every hook."""
+    net = step.net
+    if net.translation is None or net.translation.mode != "lognorm" or not net.translation.norm_column:
+        raise ValueError("raw supervision requires lognorm translation with a shape norm column")
+    captured, handles = {}, []
+
+    def shape_hook(_module, _inputs, output):
+        captured["shape"] = output
+
+    def translation_inputs(_module, inputs):
+        captured["translation_bodies"] = torch.unique(inputs[2], sorted=True)
+
+    def translation_hook(_module, _inputs, output):
+        captured["translation"] = output
+
+    try:
+        handles.append(net.correction_head.register_forward_hook(shape_hook))
+        handles.append(net.translation.register_forward_pre_hook(translation_inputs))
+        handles.append(net.translation.head.register_forward_hook(translation_hook))
+        output = step.query(batch)
+        if "translation" not in captured and captured.get("translation_bodies", batch.active).numel() == 0:
+            captured["translation"] = net.translation.head.bias[:0].reshape(0, net.translation.head.out_features)
+        if set(captured) != {"shape", "translation", "translation_bodies"}:
+            raise RuntimeError("query did not execute both raw output heads")
+        if not all(bool(torch.isfinite(captured[key]).all()) for key in ("shape", "translation")):
+            raise RuntimeError("nonfinite raw output")
+        return output, captured
+    finally:
+        for handle in handles:
+            handle.remove()
+
+
+def raw_proposal_terms(batch, student, teacher, *, zero=False):
+    """Use fixed teacher raw scales, equal body means, and no logarithmic loss."""
+    from .network import GLOBAL_NORM_EPS
+    from .step import LOGNORM_DIRECTION_EPS
+
+    if not torch.equal(student["translation_bodies"], teacher["translation_bodies"]):
+        raise ValueError("student and teacher raw translation body IDs differ")
+    for raw in (student, teacher):
+        if raw["shape"].shape != (batch.cell_obj.numel(), 21):
+            raise ValueError("raw shape output must have 21 channels per cell")
+        if raw["translation"].shape != (raw["translation_bodies"].numel(), 5):
+            raise ValueError("raw translation output must have five channels per token body")
+        if not all(bool(torch.isfinite(raw[key]).all()) for key in ("shape", "translation")):
+            raise RuntimeError("nonfinite raw output")
+    shape, reference_shape = student["shape"], teacher["shape"].detach()
+    direction, reference = student["translation"], teacher["translation"].detach()
+    bodies = student["translation_bodies"]
+    shape_scale = _mean_by_body(reference_shape.square().sum(-1), batch.cell_obj, batch.O).clamp_min(GLOBAL_NORM_EPS**2)
+    direction_scale = reference[:, :3].square().sum(-1).clamp_min(LOGNORM_DIRECTION_EPS**2)
+    if not bool(torch.isfinite(shape_scale).all()) or not bool(torch.isfinite(direction_scale).all()):
+        raise RuntimeError("nonfinite raw teacher denominator")
+    shape_error = shape if zero else shape - reference_shape
+    direction_error = direction[:, :3] if zero else direction[:, :3] - reference[:, :3]
+
+    def masked_mean(values, mask):
+        # Indexing avoids inf * 0. Empty selections still retain a gradient path.
+        return values[mask].sum() / mask.sum().clamp_min(1)
+
+    active, free = batch.active[bodies], (batch.active & batch.free_objects)[bodies]
+    terms = {
+        "raw_shape": masked_mean(
+            _mean_by_body(shape_error.square().sum(-1), batch.cell_obj, batch.O) / shape_scale, batch.active
+        ),
+        "raw_direction": masked_mean(direction_error.square().sum(-1) / direction_scale, free),
+    }
+    if not zero:
+        terms["raw_translation_log_length"] = masked_mean((direction[:, 3] - reference[:, 3]).square(), free)
+        terms["raw_shape_log_length"] = masked_mean((direction[:, 4] - reference[:, 4]).square(), active)
+    if not all(bool(torch.isfinite(value)) for value in terms.values()):
+        raise RuntimeError("nonfinite raw loss")
+    return terms
+
+
+def raw_output_diagnostics(batch, raw):
+    """Record pre-normalization norms and compact translation body identities."""
+    return {
+        "shape_rms_by_body": _mean_by_body(raw["shape"].detach().square().sum(-1), batch.cell_obj, batch.O)
+        .sqrt()
+        .tolist(),
+        "translation_bodies": raw["translation_bodies"].tolist(),
+        "translation_direction_norm": raw["translation"].detach()[:, :3].norm(dim=-1).tolist(),
+        "translation_log_lengths": raw["translation"].detach()[:, 3:].tolist(),
+    }
+
+
+def source_target_certified(record, population):
+    """Use the stored native float64 certificates, never a query-kind label."""
+    if population == "mixed":
+        return bool(record) and all(r.get("certificate", {}).get("certified") is True for r in record)
+    if population == "incremental":
+        return (
+            record.get("certificate", {}).get("certified_float64") is True
+            and bool(record.get("bodies"))
+            and all(body.get("certificate", {}).get("success") is True for body in record["bodies"])
+        )
+    return record.get("certificate", {}).get("certified") is True
+
+
+def raw_zero_eligibility(batch, target, source_metadata, *, query):
+    """Require the certified initial target for the whole coupled group."""
+    source = source_metadata or {}
+    reason = (
+        "later_query"
+        if query != 0
+        else "not_equilibrium_source"
+        if source.get("query_kind") != "equilibrium"
+        else "uncertified_source"
+        if source.get("source_certified") is not True
+        else "candidate_not_exact_target"
+        if not torch.equal(batch.x.detach(), target.detach())
+        else "eligible"
+    )
+    return {"eligible": reason == "eligible", "reason": reason}
+
+
 class SupervisedChainFailure(RuntimeError):
     """Retain the completed prefix and failed raw proposal when a chain stops."""
 
@@ -211,7 +329,17 @@ class SupervisedChainFailure(RuntimeError):
 
 
 def train_supervised_chain(
-    step, batch, target, *, floor: float, queries: int, weight: float = 1.0, fixed_scale=False, source_metadata=None
+    step,
+    batch,
+    target,
+    *,
+    floor: float,
+    queries: int,
+    weight: float = 1.0,
+    fixed_scale=False,
+    source_metadata=None,
+    raw_zero_weight: float = 0.0,
+    teacher=None,
 ):
     """Accumulate averaged local gradients on committed student queries.
 
@@ -221,15 +349,39 @@ def train_supervised_chain(
     """
     if not 1 <= queries <= 8:
         raise ValueError("a supervised chain must have one to eight queries")
+    if not math.isfinite(raw_zero_weight) or raw_zero_weight < 0 or (raw_zero_weight and teacher is None):
+        raise ValueError("raw-zero supervision needs a nonnegative finite weight and a teacher")
     target = target.detach().clone()
     initial_scale2 = _displacement_scale2(batch, target, floor) if fixed_scale else None
-    totals, rows = {}, []
+    totals, raw_totals, rows = {}, {}, []
     for query in range(queries):
-        output = step.query(batch)
+        eligibility = raw_zero_eligibility(batch, target, source_metadata, query=query)
+        raw_terms, raw_report, output, teacher_output = {}, None, None, None
         used_scale2 = _displacement_scale2(batch, target, floor) if initial_scale2 is None else initial_scale2
-        terms = supervised_loss(batch, output, target, floor=floor, scale2=used_scale2)
-        loss = weight * sum(terms.values())
-        if not bool(torch.isfinite(loss)) or not _proposal_finite(output):
+        try:
+            if raw_zero_weight:
+                teacher_raw = None
+                if eligibility["eligible"]:
+                    with torch.no_grad():
+                        teacher_output, teacher_raw = query_with_raw(teacher, batch)
+                    if not _proposal_finite(teacher_output):
+                        raise RuntimeError("nonfinite raw-zero teacher proposal")
+                output, student_raw = query_with_raw(step, batch)
+                raw_report = raw_output_diagnostics(batch, student_raw)
+                if teacher_raw is not None:
+                    raw_terms = raw_proposal_terms(batch, student_raw, teacher_raw, zero=True)
+                    raw_report["teacher"] = raw_output_diagnostics(batch, teacher_raw)
+            else:
+                eligibility = {"eligible": False, "reason": "disabled"}
+                output = step.query(batch)
+            terms = supervised_loss(batch, output, target, floor=floor, scale2=used_scale2)
+            loss = weight * sum(terms.values())
+            auxiliary = raw_zero_weight * sum(raw_terms.values())
+            total = loss / queries + auxiliary
+            if not bool(torch.isfinite(total)) or not _proposal_finite(output):
+                raise RuntimeError("nonfinite supervised proposal or weighted loss")
+            total.backward()
+        except (RuntimeError, ValueError) as error:
             raise SupervisedChainFailure(
                 {
                     "source_query": source_metadata,
@@ -238,17 +390,27 @@ def train_supervised_chain(
                     "failed_query": {
                         "query": query + 1,
                         "committed": False,
-                        "loss": float(loss.detach()) if bool(torch.isfinite(loss)) else None,
+                        "error": str(error),
+                        "raw_zero": eligibility,
+                        "raw_outputs": raw_report,
                         "scale2_by_body": used_scale2.tolist(),
-                        "proposal": proposal_diagnostics(batch, output),
+                        "proposal": None if output is None else proposal_diagnostics(batch, output),
+                        "teacher_proposal": None
+                        if teacher_output is None
+                        else proposal_diagnostics(batch, teacher_output),
                     },
                 }
-            )
-        (loss / queries).backward()
+            ) from error
+        for name, value in raw_terms.items():
+            raw_totals[name.replace("raw_", "raw_zero_", 1)] = value.detach()
+
         rows.append(
             {
                 "query": query + 1,
                 "loss": float(loss.detach()),
+                "raw_zero": eligibility,
+                "raw_outputs": raw_report,
+                "raw_zero_terms": {key: float(value.detach()) for key, value in raw_terms.items()},
                 "scale2_by_body": used_scale2.tolist(),
                 "error_rms_cells_by_body": _mean_by_body(
                     (output.cand_after.detach() - target).square().sum(-1), batch.corner_obj, batch.O
@@ -267,7 +429,7 @@ def train_supervised_chain(
             totals[name] = totals.get(name, 0.0) + value.detach() / queries
         step.commit(batch, output)
         del output, terms, loss
-    return weight * sum(totals.values()), totals, rows
+    return weight * sum(totals.values()) + raw_zero_weight * sum(raw_totals.values()), totals | raw_totals, rows
 
 
 class ActiveReplay:
@@ -283,7 +445,7 @@ class ActiveReplay:
         self.index = self.queries = 0
         self.scenes = []
 
-    def next(self):
+    def next(self, *, capture_raw=False):
         if self.batch is None or self.queries == 32:
             if self.batch is not None:
                 self.batch.release()
@@ -294,7 +456,10 @@ class ActiveReplay:
             self.index += 1
             self.queries = 0
         with torch.no_grad():
-            output = self.teacher.query(self.batch)
+            if capture_raw:
+                output, self.last_teacher_raw = query_with_raw(self.teacher, self.batch)
+            else:
+                output = self.teacher.query(self.batch)
         self.last_teacher_diagnostics = proposal_diagnostics(self.batch, output)
         if not self.last_teacher_diagnostics["finite"]:
             raise RuntimeError("nonfinite active replay teacher; keep the failed run record")
@@ -318,6 +483,7 @@ def evaluate_equilibria(
     incremental: bool = False,
     coupled: bool = False,
     trajectory: bool = False,
+    capture_raw: bool = False,
 ) -> dict:
     """Independent held-out query checks. This is not the frozen benchmark."""
     from .equilibrium_data import build_query
@@ -369,7 +535,11 @@ def evaluate_equilibria(
                     query_finite = []
                     rejected_before = batch.rejected.clone()
                     for query in range(1, 9):
-                        output = step.query(batch)
+                        if capture_raw and query == 1:
+                            output, raw = query_with_raw(step, batch)
+                            row["raw_outputs"] = raw_output_diagnostics(batch, raw)
+                        else:
+                            output = step.query(batch)
                         query_finite.append(_proposal_finite(output))
                         if query == 1:
                             row["shape_rms_cells"] = float(output.proposed_modes.square().sum(-1).mean().sqrt())
@@ -463,7 +633,7 @@ def train_pilot(args) -> dict:
     teacher_net, _, teacher, _ = load_checkpoint_network(args.checkpoint, device)
     teacher_net.requires_grad_(False)
     physics.INVERSION_LAMBDA_FACTOR = cfg.inversion_lambda_factor
-    if args.head_only:
+    if args.head_only or args.deterministic_physics:
         physics.DETERMINISTIC = True
     frozen = configure_trainable_parameters(net, head_only=args.head_only)
     trainable = [parameter for parameter in net.parameters() if parameter.requires_grad]
@@ -501,6 +671,17 @@ def train_pilot(args) -> dict:
             if trajectory_data is not None
             else None
         ),
+        raw_supervision={
+            "zero_scope": "certified equilibrium source, initial query only, exact whole-group candidate equals target",
+            "zero_chain_weight": "outside the regular 1/K chain average",
+            "shape_scale": "detached same-query primary mean cell sum(raw21 squared), floor 1e-6",
+            "direction_scale": "detached same-query primary sum(raw3 squared), floor 1e-6",
+            "body_weight": "equal active body means; translation direction/log-length require free bodies",
+            "active_log_lengths": "separate unnormalized squared errors; shape norm includes pinned active bodies",
+            "zero_log_length_target": None,
+            "data_scope": "training split only; heldout evaluation never calls training loss",
+        },
+        parameter_state_sha256_before=frozen_state_sha256(_network_state(net)),
         legacy_single_mixed_perturbation="independent corner noise; three coherent modes are available in newer pools",
         dataset_manifest={
             split: [{"spec": record["spec"], "certificate": record["certificate"]} for record in data[split]]
@@ -520,23 +701,29 @@ def train_pilot(args) -> dict:
         metadata["trajectory_data_sha256"] = sha256(args.trajectory_data)
         metadata["trajectory_manifest"] = trajectory_data["manifest"]
     (args.out / "training.json").write_text(json.dumps(metadata, indent=2) + "\n")
-    before = evaluate_equilibria(step, data["heldout"], device)
+    before = evaluate_equilibria(step, data["heldout"], device, capture_raw=args.eval_raw)
     (args.out / "heldout_before.json").write_text(json.dumps(before, indent=2) + "\n")
     mixed_before = None
     if mixed_data is not None:
-        mixed_before = evaluate_equilibria(step, mixed_data["heldout"], device, mixed=True)
+        mixed_before = evaluate_equilibria(step, mixed_data["heldout"], device, mixed=True, capture_raw=args.eval_raw)
         (args.out / "mixed_heldout_before.json").write_text(json.dumps(mixed_before, indent=2) + "\n")
     incremental_before = None
     if incremental_data is not None:
-        incremental_before = evaluate_equilibria(step, incremental_data["heldout"], device, incremental=True)
+        incremental_before = evaluate_equilibria(
+            step, incremental_data["heldout"], device, incremental=True, capture_raw=args.eval_raw
+        )
         (args.out / "incremental_heldout_before.json").write_text(json.dumps(incremental_before, indent=2) + "\n")
     coupled_before = None
     if coupled_data is not None:
-        coupled_before = evaluate_equilibria(step, coupled_data["heldout"], device, coupled=True)
+        coupled_before = evaluate_equilibria(
+            step, coupled_data["heldout"], device, coupled=True, capture_raw=args.eval_raw
+        )
         (args.out / "coupled_heldout_before.json").write_text(json.dumps(coupled_before, indent=2) + "\n")
     trajectory_before = None
     if trajectory_data is not None:
-        trajectory_before = evaluate_equilibria(step, trajectory_data["heldout"], device, trajectory=True)
+        trajectory_before = evaluate_equilibria(
+            step, trajectory_data["heldout"], device, trajectory=True, capture_raw=args.eval_raw
+        )
         (args.out / "trajectory_heldout_before.json").write_text(json.dumps(trajectory_before, indent=2) + "\n")
     net.train()
     train_started = time.perf_counter()
@@ -607,6 +794,7 @@ def train_pilot(args) -> dict:
                     **extra,
                 )
                 query_record = {key: value for key, value in certificate.items() if not isinstance(value, torch.Tensor)}
+                query_record["source_certified"] = source_target_certified(record, population)
                 query_record["perturbation_rms_cells"] = rms
                 query_record["mixed"] = mixed
                 query_record["incremental"] = incremental
@@ -634,6 +822,8 @@ def train_pilot(args) -> dict:
                         weight=args.rest_weight,
                         fixed_scale=args.fixed_chain_scale,
                         source_metadata=query_record,
+                        raw_zero_weight=args.raw_zero_weight,
+                        teacher=teacher,
                     )
                 except SupervisedChainFailure as error:
                     log.write(
@@ -655,7 +845,11 @@ def train_pilot(args) -> dict:
             else:
                 kind = "active"
                 try:
-                    batch, reference = replay.next()
+                    if args.active_raw_weight:
+                        batch, reference = replay.next(capture_raw=True)
+                        teacher_raw = replay.last_teacher_raw
+                    else:
+                        batch, reference = replay.next()
                 except RuntimeError:
                     log.write(
                         json.dumps(
@@ -671,44 +865,77 @@ def train_pilot(args) -> dict:
                         + "\n"
                     )
                     raise
-                rejected_before = batch.rejected.clone()
-                output = step.query(batch)
-                terms = supervised_loss(
-                    batch,
-                    output,
-                    reference.cand_after,
-                    floor=args.active_floor,
-                    teacher=reference,
-                    per_term=args.active_per_term,
-                )
-                if args.energy_weight:
-                    terms["energy"] = (
-                        local_objective(
-                            output.E_after,
-                            output.E_before,
-                            batch.material.floor,
-                            cfg.energy_increase_weight,
-                            cfg.bounded_increase,
-                            form=cfg.loss_form,
-                            scale_mode=cfg.loss_scale,
-                            floor_scale=cfg.loss_floor_scale,
-                        ).mean()
-                        * args.energy_weight
-                    )
-                loss = sum(terms.values())
                 query_record = {
                     "scene_index": replay.index - 1,
                     "query_in_scene": replay.queries + 1,
                     "student_commits": args.student_replay,
-                    "student": proposal_diagnostics(batch, output),
-                    "teacher": replay.last_teacher_diagnostics,
-                    "student_centroid_shift_cells": (output.centroid_target - physics.centroid(batch, batch.x))
-                    .detach()
-                    .tolist(),
-                    "teacher_centroid_shift_cells": (
-                        reference.centroid_target - physics.centroid(batch, batch.x)
-                    ).tolist(),
                 }
+                try:
+                    rejected_before = batch.rejected.clone()
+                    if args.active_raw_weight:
+                        output, student_raw = query_with_raw(step, batch)
+                    else:
+                        output = step.query(batch)
+                    terms = supervised_loss(
+                        batch,
+                        output,
+                        reference.cand_after,
+                        floor=args.active_floor,
+                        teacher=reference,
+                        per_term=args.active_per_term,
+                    )
+                    raw_active_terms = (
+                        raw_proposal_terms(batch, student_raw, teacher_raw) if args.active_raw_weight else {}
+                    )
+                    terms.update({key: value * args.active_raw_weight for key, value in raw_active_terms.items()})
+                    if args.energy_weight:
+                        terms["energy"] = (
+                            local_objective(
+                                output.E_after,
+                                output.E_before,
+                                batch.material.floor,
+                                cfg.energy_increase_weight,
+                                cfg.bounded_increase,
+                                form=cfg.loss_form,
+                                scale_mode=cfg.loss_scale,
+                                floor_scale=cfg.loss_floor_scale,
+                            ).mean()
+                            * args.energy_weight
+                        )
+                    loss = sum(terms.values())
+                    query_record = {
+                        "raw_terms_unweighted": {key: float(value.detach()) for key, value in raw_active_terms.items()},
+                        "raw_student": raw_output_diagnostics(batch, student_raw) if args.active_raw_weight else None,
+                        "raw_teacher": raw_output_diagnostics(batch, teacher_raw) if args.active_raw_weight else None,
+                        "scene_index": replay.index - 1,
+                        "query_in_scene": replay.queries + 1,
+                        "student_commits": args.student_replay,
+                        "student": proposal_diagnostics(batch, output),
+                        "teacher": replay.last_teacher_diagnostics,
+                        "student_centroid_shift_cells": (output.centroid_target - physics.centroid(batch, batch.x))
+                        .detach()
+                        .tolist(),
+                        "teacher_centroid_shift_cells": (
+                            reference.centroid_target - physics.centroid(batch, batch.x)
+                        ).tolist(),
+                    }
+                except (RuntimeError, ValueError) as error:
+                    log.write(
+                        json.dumps(
+                            _encode(
+                                {
+                                    "update": update + 1,
+                                    "kind": kind,
+                                    "failure": "active student query or loss",
+                                    "error": str(error),
+                                    "query": query_record,
+                                }
+                            ),
+                            allow_nan=False,
+                        )
+                        + "\n"
+                    )
+                    raise
             if not bool(torch.isfinite(loss)):
                 log.write(
                     json.dumps({"update": update + 1, "kind": kind, "failure": "nonfinite loss", "query": query_record})
@@ -740,7 +967,7 @@ def train_pilot(args) -> dict:
                     )
                     for prefix in ("correction_head.", "translation.head.")
                 }
-                if args.head_only
+                if args.head_only or args.raw_zero_weight or args.active_raw_weight
                 else None
             )
             grad_norm = torch.nn.utils.clip_grad_norm_(trainable, cfg.gradient_clip_norm)
@@ -779,30 +1006,36 @@ def train_pilot(args) -> dict:
     assert_frozen_parameters(net, frozen)
     path = args.out / "checkpoints" / "latest.pt"
     save_checkpoint(path, net, optimizer, 0, args.updates, None, cfg)
-    after = evaluate_equilibria(step, data["heldout"], device)
+    after = evaluate_equilibria(step, data["heldout"], device, capture_raw=args.eval_raw)
     (args.out / "heldout_after.json").write_text(json.dumps(after, indent=2) + "\n")
     (args.out / "active_scenes.json").write_text(json.dumps(replay.scenes, indent=2) + "\n")
     mixed_after = None
     if mixed_data is not None:
-        mixed_after = evaluate_equilibria(step, mixed_data["heldout"], device, mixed=True)
+        mixed_after = evaluate_equilibria(step, mixed_data["heldout"], device, mixed=True, capture_raw=args.eval_raw)
         (args.out / "mixed_heldout_after.json").write_text(json.dumps(mixed_after, indent=2) + "\n")
         if sha256(args.mixed_data) != metadata["mixed_data_sha256"]:
             raise RuntimeError("mixed input changed during training")
     incremental_after = None
     if incremental_data is not None:
-        incremental_after = evaluate_equilibria(step, incremental_data["heldout"], device, incremental=True)
+        incremental_after = evaluate_equilibria(
+            step, incremental_data["heldout"], device, incremental=True, capture_raw=args.eval_raw
+        )
         (args.out / "incremental_heldout_after.json").write_text(json.dumps(incremental_after, indent=2) + "\n")
         if sha256(args.incremental_data) != metadata["incremental_data_sha256"]:
             raise RuntimeError("incremental input changed during training")
     coupled_after = None
     if coupled_data is not None:
-        coupled_after = evaluate_equilibria(step, coupled_data["heldout"], device, coupled=True)
+        coupled_after = evaluate_equilibria(
+            step, coupled_data["heldout"], device, coupled=True, capture_raw=args.eval_raw
+        )
         (args.out / "coupled_heldout_after.json").write_text(json.dumps(coupled_after, indent=2) + "\n")
         if sha256(args.coupled_data) != metadata["coupled_data_sha256"]:
             raise RuntimeError("coupled input changed during training")
     trajectory_after = None
     if trajectory_data is not None:
-        trajectory_after = evaluate_equilibria(step, trajectory_data["heldout"], device, trajectory=True)
+        trajectory_after = evaluate_equilibria(
+            step, trajectory_data["heldout"], device, trajectory=True, capture_raw=args.eval_raw
+        )
         (args.out / "trajectory_heldout_after.json").write_text(json.dumps(trajectory_after, indent=2) + "\n")
         if sha256(args.trajectory_data) != metadata["trajectory_data_sha256"]:
             raise RuntimeError("trajectory input changed during training")
@@ -817,6 +1050,8 @@ def train_pilot(args) -> dict:
         "frozen_state_sha256_before": metadata["frozen_state_sha256_before"],
         "frozen_state_sha256_after": frozen_state_sha256({name: _network_state(net)[name] for name in frozen}),
         "frozen_state_bitwise_unchanged": True if args.head_only else None,
+        "parameter_state_sha256_before": metadata["parameter_state_sha256_before"],
+        "parameter_state_sha256_after": frozen_state_sha256(_network_state(net)),
         "supervised_queries": (args.updates - counts["active"]) * args.rest_queries,
         "active_queries": counts["active"],
         "seconds": time.perf_counter() - started,
@@ -864,6 +1099,10 @@ def main():
     parser.add_argument("--active-floor", type=float, default=1e-2)
     parser.add_argument("--rest-weight", type=float, default=1.0)
     parser.add_argument("--energy-weight", type=float, default=0.1)
+    parser.add_argument("--eval-raw", action="store_true", help="record private heldout first-query raw norms")
+    parser.add_argument("--deterministic-physics", action="store_true")
+    parser.add_argument("--raw-zero-weight", type=float, default=0.0)
+    parser.add_argument("--active-raw-weight", type=float, default=0.0)
     parser.add_argument("--head-only", action="store_true", help="train only correction_head and translation.head")
     parser.add_argument("--student-replay", action="store_true", help="advance active scenes through student commits")
     parser.add_argument("--active-per-term", action="store_true", help="normalize each teacher target term separately")
@@ -877,6 +1116,8 @@ def main():
         parser.error("updates >= 2, positive learning rate and positive active cell count are required")
     if args.active_per_supervised < 1 or min(args.rest_floor, args.active_floor) <= 0:
         parser.error("positive active ratio and displacement floors are required")
+    if any(not math.isfinite(value) or value < 0 for value in (args.raw_zero_weight, args.active_raw_weight)):
+        parser.error("raw loss weights must be finite and nonnegative")
     out_existed = args.out.exists()
     try:
         train_pilot(args)

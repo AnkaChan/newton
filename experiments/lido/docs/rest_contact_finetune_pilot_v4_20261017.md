@@ -210,3 +210,78 @@ All checks pass for the eight changed task files. A full
 Ruff and spelling findings in unrelated notes and older documents. The log
 is `v4_precommit_all.log`. Formatter changes stayed in that isolated clone.
 No other agent's working files were changed or staged.
+
+## Sealed data and launch
+
+Collection saved 182 of 240 planned objectives. It retained all 58 missing
+IDs and 14 triggering replay failures. All four primary held-out starting
+states are available. No raw inversion, nonfinite proposal, or rejected
+commit occurred in the 7376 saved queries. Geometry spans 80 to 378 cells.
+The observation audit is `v4_trajectory_observation_audit.md`.
+
+The first target-solve segment saved 110 attempts. Worker tensor transfer
+then exhausted the local shared-memory limit. The serial continuation kept
+all 110 attempts and solved only unfinished states. It used the same solver
+and original time budget. No completed numerical failure was retried.
+All 182 observed objectives were attempted. Total target-stage time was
+648.41 seconds, including the interruption, below the 1200-second limit.
+
+The final pool has 98 training and 20 held-out targets. All 16 training
+draws and all four held-out draws contribute. It retains 122 rejected or
+missing rows: 58 collection gaps and 64 failed native solves. Training
+contains 49 targets from balanced starts and 49 from undeformed starts.
+Accepted physical velocity reaches 0.190 cells per step. All accepted
+physical-field hashes match. Float64 residuals pass the fixed native limits.
+Float32 reconstruction residuals range from 5.26e-6 to 1.53e-3; these are
+reported, and they are not exact equilibria.
+
+Sealed data: `trajectory_v4_replay_qualified/dataset.pt`.
+SHA256: `70b80c6addbebba8cbde8cb7cc2fcf9d532d5dbb224f62fba6a64f7d9c9e65c2`.
+Manifest SHA256:
+`1ba2edec663fba366008c13458db62b63c6e9f74997a4d1e9a66f95e7bbbd735`.
+The separate `result.md`, `data_summary.json`, and `schema_and_limits.md`
+record coverage and limits. The sealed data files will not change.
+
+Training started on GPU 0 at 02:39:47 UTC. Its whole wrapper has an
+1800-second cap, including audits and cleanup. The primary, all five data
+pools, and their split counts were checked before launch. Metadata confirms
+5018 trainable parameters and 128 frozen tensors. The fixed recipe is
+unchanged. Input hashes and accepted IDs are pinned in `v4_launch_inputs.json`
+(SHA256 `b71958d8f6130777b8e728467c4a598f84a2a791b1b6fb0d8c14069f1edf85ac`).
+No result is claimed from this launch record.
+
+## Training and independent result
+
+Training and private validation finished in 787.44 seconds. The optimizer
+loop took 683.38 seconds. All 8192 updates completed. All input hashes stayed
+fixed. All 128 frozen tensors stayed bitwise unchanged. The candidate SHA256 is
+`fd66517d5ec193d0adaf6adf26b93caa55d534fd03adf6d2d93bca72e0a3e21a`.
+
+V4 did not learn near-zero output across the private sets. Relative changes
+in mean first update were +0.55% single, +3.02% mixed, +1.31% incremental,
+and -3.68% coupled. Trajectory first-update error fell 6.23%. Its eight-query
+target error rose 20.96%, from 3.46e-5 to 4.19e-5 cells. All 3312 private
+queries were finite, with no reported commit rejection. Every equilibrium
+update clipped; its median clip scale was 0.0283. This does not prove that
+clipping caused the weak result. See `pilot_v4_training_review.md` under the
+generated campaign directory.
+
+The independent physical pair completed all four draws for both models.
+Each used 120 steps and eight queries per step. Initial tensor hashes match
+within every pair. The wrapper, source, and frozen-input audits pass.
+
+| Draw | Initial state | Primary COM path (mm) | V4 COM path (mm) | Primary ms/step | V4 ms/step |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 0 | Balanced | 6.921 | 6.657 | 116.68 | 117.34 |
+| 1 | Undeformed | 176.766 | 173.382 | 114.48 | 115.21 |
+| 2 | Balanced | 109.549 | 106.181 | 116.34 | 114.93 |
+| 3 | Undeformed | 191.268 | 188.058 | 116.06 | 113.61 |
+
+The two balanced cases improve only 3--4%. Neither stays near its initial
+state. Undeformed cases need to settle; their movement is not an exact-zero
+test. The report has no new pass threshold. Times include query, commit,
+advance, and first-call costs. They do not certify speed in the frozen scenes.
+Full rows are in `heldout_physical_v4_20261017/comparison.md` and `summary.json`.
+
+The frozen quick-rest and accuracy checks started after this independent
+evaluation. No final benchmark result is claimed in this section.
