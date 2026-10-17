@@ -111,9 +111,14 @@ class ActiveReplay:
             self.teacher.advance(self.batch, self.batch.active)
 
 
-def evaluate_equilibria(step, records, device) -> dict:
+def evaluate_equilibria(step, records, device, *, mixed: bool = False) -> dict:
     """Independent held-out query checks. This is not the frozen benchmark."""
     from .equilibrium_data import build_query
+
+    if mixed:
+        from .equilibrium_mixed_data import build_mixed_query
+
+        build_query = build_mixed_query
 
     was_training = step.net.training
     step.net.eval()
@@ -122,6 +127,7 @@ def evaluate_equilibria(step, records, device) -> dict:
         for index, record in enumerate(records):
             for kind, rms in (("equilibrium", 0.0), ("perturbed", 1e-4), ("predictor", 0.0)):
                 for history in (False, True):
+                    extra = {"active_body": index % len(record)} if mixed else {}
                     batch, target, certificate = build_query(
                         record,
                         step,
@@ -130,6 +136,7 @@ def evaluate_equilibria(step, records, device) -> dict:
                         query_kind=kind,
                         perturbation_rms=rms,
                         history=history,
+                        **extra,
                     )
                     start = batch.x.clone()
                     row = {
@@ -150,8 +157,16 @@ def evaluate_equilibria(step, records, device) -> dict:
                             row["first_update_rms_cells"] = float(
                                 (output.cand_after - batch.x).square().sum(-1).mean().sqrt()
                             )
+                            row["first_update_rms_cells_by_body"] = (
+                                _mean_by_body((output.cand_after - batch.x).square().sum(-1), batch.corner_obj, batch.O)
+                                .sqrt()
+                                .tolist()
+                            )
                         step.commit(batch, output)
                     row["error_after_8_rms_cells"] = float((batch.x - target).square().sum(-1).mean().sqrt())
+                    row["error_after_8_rms_cells_by_body"] = (
+                        _mean_by_body((batch.x - target).square().sum(-1), batch.corner_obj, batch.O).sqrt().tolist()
+                    )
                     row["input_error_rms_cells"] = float((start - target).square().sum(-1).mean().sqrt())
                     row["residual_after_8"] = float(physics.residual(batch.gX, batch).max())
                     row["finite"] = bool(torch.isfinite(batch.x).all() & torch.isfinite(batch.E).all())
@@ -163,6 +178,7 @@ def evaluate_equilibria(step, records, device) -> dict:
         "rows": rows,
         "equilibrium_mean_first_update_cells": sum(r["first_update_rms_cells"] for r in equilibrium) / len(equilibrium),
         "equilibrium_max_first_update_cells": max(r["first_update_rms_cells"] for r in equilibrium),
+        "equilibrium_max_body_first_update_cells": max(max(r["first_update_rms_cells_by_body"]) for r in equilibrium),
         "equilibrium_mean_error_after_8_cells": sum(r["error_after_8_rms_cells"] for r in equilibrium)
         / len(equilibrium),
         "all_finite": all(r["finite"] for r in rows),
@@ -180,6 +196,17 @@ def train_pilot(args) -> dict:
     data = torch.load(args.data, map_location="cpu", weights_only=False)
     if not data["train"] or not data["heldout"]:
         raise ValueError("separate training and held-out records are required")
+    mixed_data = None
+    if args.mixed_data is not None:
+        from .equilibrium_mixed_data import build_mixed_query
+
+        mixed_data = torch.load(args.mixed_data, map_location="cpu", weights_only=False)
+        if not mixed_data["train"] or not mixed_data["heldout"]:
+            raise ValueError("mixed data needs separate training and held-out records")
+        mixed_data = {
+            **mixed_data,
+            **{split: [group["records"] for group in mixed_data[split]] for split in ("train", "heldout")},
+        }
     torch.manual_seed(args.seed)
     rng = random.Random(args.seed)
     device = torch.device(args.device)
@@ -199,9 +226,16 @@ def train_pilot(args) -> dict:
             for split in ("train", "heldout")
         },
     )
+    if mixed_data is not None:
+        metadata["mixed_data_sha256"] = sha256(args.mixed_data)
+        metadata["mixed_manifest"] = mixed_data["manifest"]
     (args.out / "training.json").write_text(json.dumps(metadata, indent=2) + "\n")
     before = evaluate_equilibria(step, data["heldout"], device)
     (args.out / "heldout_before.json").write_text(json.dumps(before, indent=2) + "\n")
+    mixed_before = None
+    if mixed_data is not None:
+        mixed_before = evaluate_equilibria(step, mixed_data["heldout"], device, mixed=True)
+        (args.out / "mixed_heldout_before.json").write_text(json.dumps(mixed_before, indent=2) + "\n")
     net.train()
     train_started = time.perf_counter()
     counts = {"equilibrium": 0, "perturbed": 0, "predictor": 0, "active": 0}
@@ -213,11 +247,14 @@ def train_pilot(args) -> dict:
             optimizer.zero_grad(set_to_none=True)
             query_record = None
             if update % 2 == 0:
-                record = rng.choice(data["train"])
+                mixed = mixed_data is not None and bool(rng.randrange(2))
+                record = rng.choice(mixed_data["train"] if mixed else data["train"])
+                builder = build_mixed_query if mixed else build_query
+                extra = {"active_body": rng.randrange(len(record))} if mixed else {}
                 draw = rng.random()
                 kind = "equilibrium" if draw < 0.5 else "perturbed" if draw < 0.85 else "predictor"
                 rms = 10 ** rng.uniform(-6, -2) if kind == "perturbed" else 0.0
-                batch, target, certificate = build_query(
+                batch, target, certificate = builder(
                     record,
                     step,
                     device=device,
@@ -226,9 +263,11 @@ def train_pilot(args) -> dict:
                     perturbation_rms=rms,
                     seed=rng.randrange(2**32),
                     history=bool(rng.randrange(2)),
+                    **extra,
                 )
                 query_record = {key: value for key, value in certificate.items() if not isinstance(value, torch.Tensor)}
                 query_record["perturbation_rms_cells"] = rms
+                query_record["mixed"] = mixed
                 output = step.query(batch)
                 terms = supervised_loss(batch, output, target, floor=args.rest_floor)
                 loss = args.rest_weight * sum(terms.values())
@@ -282,6 +321,12 @@ def train_pilot(args) -> dict:
     after = evaluate_equilibria(step, data["heldout"], device)
     (args.out / "heldout_after.json").write_text(json.dumps(after, indent=2) + "\n")
     (args.out / "active_scenes.json").write_text(json.dumps(replay.scenes, indent=2) + "\n")
+    mixed_after = None
+    if mixed_data is not None:
+        mixed_after = evaluate_equilibria(step, mixed_data["heldout"], device, mixed=True)
+        (args.out / "mixed_heldout_after.json").write_text(json.dumps(mixed_after, indent=2) + "\n")
+        if sha256(args.mixed_data) != metadata["mixed_data_sha256"]:
+            raise RuntimeError("mixed input changed during training")
     if sha256(args.checkpoint) != PRIMARY_SHA256 or sha256(args.data) != metadata["data_sha256"]:
         raise RuntimeError("an input changed during training")
     summary = {
@@ -292,6 +337,8 @@ def train_pilot(args) -> dict:
         "primary_sha256": PRIMARY_SHA256,
         "before": {k: v for k, v in before.items() if k != "rows"},
         "after": {k: v for k, v in after.items() if k != "rows"},
+        "mixed_before": None if mixed_before is None else {k: v for k, v in mixed_before.items() if k != "rows"},
+        "mixed_after": None if mixed_after is None else {k: v for k, v in mixed_after.items() if k != "rows"},
     }
     (args.out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps(summary), flush=True)
@@ -302,6 +349,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--checkpoint", type=Path, required=True)
     parser.add_argument("--data", type=Path, required=True)
+    parser.add_argument("--mixed-data", type=Path)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--device", default="cuda:0")
     parser.add_argument("--updates", type=int, default=2048)

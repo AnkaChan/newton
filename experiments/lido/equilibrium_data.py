@@ -59,6 +59,7 @@ class EquilibriumSpec:
     rho: float = 1000.0
     eta: float = 50.0
     kappa: float = 30.0
+    beta: float = 0.0
     mu_f: float = 0.5
     yaw: float = 0.0
     h: float = 0.04
@@ -71,12 +72,12 @@ class EquilibriumSpec:
             raise ValueError("cell_counts must contain three positive integers")
         if math.prod(n + 1 for n in self.cell_counts) > 200:
             raise ValueError("the dense pilot solve supports at most 200 corners")
-        values = (self.E, self.nu, self.rho, self.eta, self.kappa, self.mu_f, self.yaw, self.h, self.dt)
+        values = (self.E, self.nu, self.rho, self.eta, self.kappa, self.beta, self.mu_f, self.yaw, self.h, self.dt)
         if not all(math.isfinite(value) for value in values):
             raise ValueError("material and geometry values must be finite")
         if min(self.E, self.rho, self.h, self.dt) <= 0 or not 0.0 <= self.nu < 0.5:
             raise ValueError("E, rho, h, dt must be positive and nu must be in [0, 0.5)")
-        if min(self.eta, self.kappa, self.mu_f) < 0 or (self.kind == "plane" and self.kappa == 0):
+        if min(self.eta, self.kappa, self.beta, self.mu_f) < 0 or (self.kind == "plane" and self.kappa == 0):
             raise ValueError("damping and friction must be nonnegative; a plane needs positive contact stiffness")
 
 
@@ -100,7 +101,7 @@ def _batch(spec: EquilibriumSpec, *, device="cpu", dtype=torch.float64) -> Batch
         h=spec.h,
         dt=spec.dt,
         kappa=spec.kappa if spec.kind == "plane" else 0.0,
-        beta=0.0,
+        beta=spec.beta,
         mu_f=spec.mu_f,
         cell_count=grid.C,
         sample_count=grid.S,

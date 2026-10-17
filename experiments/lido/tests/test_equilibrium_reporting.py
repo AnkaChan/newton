@@ -15,6 +15,32 @@ from experiments.lido.step import Step
 
 
 class TestEquilibriumReporting(unittest.TestCase):
+    def test_mixed_heldout_history_results_are_json_serializable(self):
+        previous_threads = torch.get_num_threads()
+        torch.set_num_threads(1)
+        self.addCleanup(torch.set_num_threads, previous_threads)
+        records = [
+            generate_equilibrium(EquilibriumSpec(seed=seed, kind="free", cell_counts=(1, 1, 1), h=0.04))
+            for seed in (614, 615)
+        ]
+        net = Net(
+            learned_translation=True,
+            translation_mode="lognorm",
+            global_norm_source="translation",
+            correction_direction="global_norm",
+        )
+        step = Step(net, translation="learned", translation_cells="all", noise_prob=0.0)
+        result = evaluate_equilibria(step, [records], "cpu", mixed=True)
+        restored = json.loads(json.dumps(result))
+        self.assertEqual(len(restored["rows"]), 6)
+        self.assertEqual(sum(row["history"] for row in restored["rows"]), 3)
+        for row in restored["rows"]:
+            self.assertEqual(row["certificate"]["body_count"], 2)
+            self.assertEqual(len(row["certificate"]["target_native_residual"]), 2)
+            self.assertEqual(len(row["first_update_rms_cells_by_body"]), 2)
+            self.assertEqual(len(row["error_after_8_rms_cells_by_body"]), 2)
+        self.assertTrue(net.training)
+
     def test_heldout_history_results_are_json_serializable(self):
         previous_threads = torch.get_num_threads()
         torch.set_num_threads(1)
