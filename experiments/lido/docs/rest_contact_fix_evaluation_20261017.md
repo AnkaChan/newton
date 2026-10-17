@@ -302,3 +302,86 @@ identities, fall counts, and query fault reasons. Full pilot traces are under
 input-audit, GPU-load, timing-observation, and allocation files record the
 checks and limitations. Neither fine-tuning pilot fixes the observed rest
 motion. Reference qualification and a clean speed comparison remain pending.
+
+## Complete primary-plus-fusion and pilot-v3 raw comparison
+
+Both runs completed all 12 scenes. Each scene used 600 physical steps and
+4,800 queries. Both runs passed zero raw settling checks. Pilot v3 increases
+COM travel in all six ground scenes. It does not fix rest motion.
+
+The primary checkpoint bytes stayed unchanged. Pilot v3 used SHA256
+`2783f99dbbf04ba85c50da9fb034dd0287788e09e5545970107a2cd437f2560c`.
+Both runs used the fusion identity fix and the same runtime source. The full
+runtime source SHA256 was
+`98e9d16265bb6ea6db550ab5a3fdc745760d61c020b3f0875e9825a466595aab`.
+The scorer SHA256 stayed
+`a6fae9097b401dfdaa25093414680bcce4696bbe238f60b8adea42d439c4a28a`.
+The source HEAD was `eb4404eb835559ccf77c2e2938e932267a01f17d`.
+All input checks and before/after identity checks passed. Neither run reported
+an integrity error. Formal status remains `inputs_not_ready`, with
+`benchmark_qualified: false`. Reference qualification is still pending.
+
+| Scene | Primary COM travel [mm] | Pilot-v3 COM travel [mm] | Primary support loss [ms] | Pilot-v3 support loss [ms] | Primary wall per step [ms] | Pilot-v3 wall per step [ms] |
+|---|---:|---:|---:|---:|---:|---:|
+| G01 | 1.205 | 1,953.599 | 1,000.0 | 160.0 | 143.54 | 145.65 |
+| G02 | 2.212 | 1,619.658 | 633.3 | 516.7 | 133.97 | 138.30 |
+| G03 | 10.426 | 985.337 | 0.0 | 173.3 | 135.40 | 140.50 |
+| G04 | 3.939 | 930.891 | 43.3 | 180.0 | 131.19 | 142.52 |
+| G05 | 3.171 | 1,632.616 | 0.0 | 500.0 | 204.38 | 132.84 |
+| G06 | 4.129 | 1,293.682 | 10.0 | 966.7 | 127.61 | 154.90 |
+| O01 | 8,421.408 | 10,637.512 | 1,000.0 | 1,000.0 | 114.45 | 110.83 |
+| O02 | 9,789.344 | 10,384.068 | 1,000.0 | 1,000.0 | 113.28 | 114.94 |
+| O03 | 6,470.345 | 10,696.641 | 1,000.0 | 1,000.0 | 268.66 | 111.83 |
+| O04 | 248,741.463 | 21,878.024 | 1,000.0 | 1,000.0 | 163.67 | 163.10 |
+| O05 | 280.202 | 4,367.736 | 700.0 | 1,000.0 | 151.14 | 146.10 |
+| O06 | 289,918.549 | 11,723.497 | 1,000.0 | 1,000.0 | 204.01 | 215.27 |
+
+COM travel is cumulative path length, not net displacement. Each table value
+is the largest value across the scorer's world and relative COM traces.
+Support loss is the largest value across expected interfaces. The frozen
+limits remain 0.125 mm and 10 ms over intervals 301 through 600, with anchor
+300. All 24 scene results are `quick_fail`.
+
+The primary records confirmed falls in all six object-contact scenes. Pilot
+v3 records them in O01, O02, O03, O04, and O06. Both runs record committed
+query inversions in O03, O04, and O06. Primary counts are 64, 4,342, and 3,656.
+Pilot-v3 counts are 296, 4,351, and 4,480. No failed scene, fault record, or
+trace was discarded. No scene was rerun.
+
+Mean measured scene wall cost is 157.607 ms per physical step for the primary
+and 143.066 ms for pilot v3. The invocation wall times are 377.686 and 291.875
+seconds. Scene wall cost includes queries, validity checks, scoring, trace
+capture, state advance, and scene overhead. It is not pure solver time.
+Outside GPU jobs appeared in 53 of 74 primary samples and 8 of 57 pilot
+samples. Five-second samples can miss shorter jobs. Both speed measurements
+are unqualified. These numbers do not establish a speed improvement.
+
+Before the primary run, an idle check stopped one allocation attempt before
+any scene or query ran. The next allocation ran the primary. Another idle
+check stopped the controller before the candidate invocation. The coordinator
+then approved measured shared load. Four external shells used the required
+claim script to hold all four campaign locks. The unchanged `--workers
+--devices` mode ran the candidate's four fixed shards. The shared 1,200-second
+clock started before the first claim. All four locks were released after the
+candidate run and post-run audits. No outside process was stopped.
+
+Earlier runs and this primary invocation did not have a prospective campaign
+reservation ledger. Existing logs do not establish every earlier claim
+interval. The budget record therefore charges all four GPUs continuously
+from 2026-10-16 23:50 UTC. This is a conservative upper bound, including idle
+time and outside jobs. It does not claim that an earlier reservation existed.
+The record sets a 20-GPU-hour cap and a hard stop at 2026-10-17 04:50 UTC unless
+actual allocation intervals are reconciled. It reserved four times 1,200
+GPU-seconds for pilot v3 before launch. The candidate allocation record was
+also written before the first claim. Its recorded wall upper bound is
+291.749 seconds. This local record is not a formal OSMO campaign ledger.
+
+The complete result is
+`generated/rest_contact_fix_20261016/primary_fusion_vs_pilot_v3_raw_quick_comparison.json`.
+It preserves all 12 rows per run, fault counts, runtime components, hashes,
+and load limits. The trace directories are
+`primary_fusion_paired_raw_quick_20261017/` and
+`pilot_v3_paired_raw_quick_20261017/` under the same generated root. Their
+sibling audit and timing files retain the checks and GPU samples. Allocation
+and budget records are `pilot_v3_paired_raw_quick_20261017_allocation.json`
+and `local_gpu_budget_upper_bound_20261017.json`.
