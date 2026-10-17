@@ -96,7 +96,67 @@ Mean measured quick-run cost was 152.795 ms/step for primary and
 161.016 ms/step for v2. Outside jobs shared the GPUs in both runs.
 These timings do not qualify a speed comparison. All input, checkpoint,
 scorer, and source checks passed. Formal status stays `inputs_not_ready`.
-The reference-free accuracy check is pending.
+The reference-free A check passed: A1 is 4.43832876% and A2 is 4.34876592%.
+Each pass contains 192 states and no failed state. The rollout check survived
+12 of 12 scenes. Full eligibility is false. Two scenes exceed the unchanged
+peak penetration limit. The maximum is 5.615 radii. Runtime is 171.375 ms per
+step, with shared GPU load. This does not change the failed rest result.
+
+## Fusion identity and pilot v3
+
+An exact zero proposal could still move voxel nodes by 9.54e-7 cells.
+Fusion and the target builder used different centroid arithmetic. The fix
+uses the same centroid calculation. Exact-zero tests now pass for boxes and
+voxels, on CPU and GPU, with both fusion paths. This fixes one numerical
+error. It does not make the learned proposals zero.
+
+With the unchanged primary weights and this fix, reference-free A1 is
+4.53504822% and A2 is 4.48110635%. All 12 rollouts survive and full eligibility
+passes. Runtime is 129.064 ms per step. No outside process appeared in
+168 five-second GPU samples. This sampling can miss shorter jobs. The old
+primary timing had shared load, so it does not support a paired speed claim.
+The literal 4.5% A1 gate still fails.
+
+Pilot v3 uses larger query chains and separate incremental and coupled
+targets. It completes 8192 updates and 16384 supervised queries. The network
+and learned output format stay unchanged. See
+[the v3 record](rest_contact_finetune_pilot_v3_20261017.md).
+
+| Check | Primary with fusion fix | Pilot v3 |
+| --- | ---: | ---: |
+| Reference-free A1 remaining force | 4.53504822% | 4.70665348% |
+| Reference-free A2 remaining force | 4.48110635% | 4.68183298% |
+| G01 raw quick maximum COM travel [mm] | 1.19854 | 1999.1311 |
+| G01 maximum support loss [ms] | 1000 | 356.667 |
+| G01 measured runtime [ms/step] | 138.882 | 216.474* |
+
+Each A pass has 192 states and zero failed or excluded states. Both v3 force
+gates fail. Only 11 of 12 rollouts survive. One fails at step 283 with
+445 inverted cells. Full eligibility is false. The peak penetration is
+6.203 radii. Runtime is 171.087 ms per step with shared load, versus
+129.064 ms for the same-source primary. This pair does not qualify speed.
+The full frozen raw quick pair is pending. Both G01 runs already
+fail the unchanged 0.125 mm travel and 10 ms support limits. Each completes
+600 steps and 4800 queries. V3 has no rejected, nonfinite, or inverted query
+in G01. It still slides by almost two metres during the scored second.
+Reject v3 as a fix.
+
+`*` V3 G01 had shared GPU load. The primary G01 samples were clean. These
+times do not qualify a speed comparison. Formal rest status remains
+`inputs_not_ready`; the reference qualification is still missing.
+
+The v3 lateral error starts immediately. A separate 12-step diagnostic shows
+that the translation target directly causes the first sideways push. Fusion
+follows that target within 0.024 micrometres. The diagnostic starts from the
+same tensors but is not bitwise equal to the full trace. Keep that limit.
+Shape updates can still affect contact and later translation inputs.
+
+The data audit found no native friction or damping scale mismatch. It found
+two clear gaps. Training bodies have at most 64 cells; G01 bodies have 216.
+The rest chains also keep the physical objective fixed. They do not train
+on later physical states caused by the student's own errors. Independent
+larger-box solves are feasible: three fixed draws passed fresh native
+float64 residual checks in 2.36 seconds. They do not certify static stability.
 
 ## Next data coverage check
 

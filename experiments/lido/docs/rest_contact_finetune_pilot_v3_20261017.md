@@ -1,6 +1,6 @@
 # NIO fine-tuning pilot v3
 
-Date: 2026-10-17. Status: preparation. No full v3 pilot has started.
+Date: 2026-10-17. Status: full v3 training complete on one local L40 GPU.
 The four-update incremental-only and eight-update all-data CPU checks passed.
 They are integration checks, not candidates.
 
@@ -74,6 +74,17 @@ The data hash is
 The one held-out group gives limited coverage. Existing held-out sets are
 development validation after repeated pilot use, not untouched final tests.
 
+A separate numerical check recomputed the fresh native residual Jacobian
+at all ten accepted targets. Central differences used 1e-6 and 5e-7 cells.
+The symmetric part had positive minimum eigenvalues, from 0.06544 to 7.07469.
+The largest relative change between step sizes was 1.574e-5 for that minimum.
+The full Jacobian was not exactly symmetric. This supports the local query
+targets. It does not certify stable physical rest or global convergence.
+The finite-difference steps exceed the 1e-12 slip-norm floor. These are
+finite-scale local estimates, not a proof of the derivative at zero slip.
+All physical fields, anchors, and dataset bytes stayed unchanged.
+The complete record is `coupled_native_jacobian_probe.json` under the run folder.
+
 ## Training fixed before the run
 
 Start from the unchanged primary checkpoint. Keep the same network and
@@ -140,6 +151,11 @@ The all-data CPU smoke completed eight updates and 16 supervised queries.
 All recorded proposals were finite. Full repository pre-commit found
 existing errors in unrelated notes and old documents. Its formatting edits
 stayed in an isolated validation clone. Scoped checks cover this change.
+Both changes are committed locally: `178d5a0c0` for fusion and `a92cf9eee`
+for data and training. The full run records source hashes before and after.
+Its first launch stopped before training because the wrapper had created
+the output folder. The corrected wrapper keeps its record in a separate
+folder. Preserve that failed launch. It changed no weights.
 
 ## Evaluation and risks
 
@@ -157,3 +173,66 @@ Finite training data cannot prove an exact zero update for every state.
 Long-horizon stability, coupled contacts, very stiff materials, and finite
 precision remain risks. Reject a candidate that becomes quiet by failing
 to correct nearby states. Do not relax a benchmark limit to accept it.
+
+## Completed training
+
+All 8192 updates completed. Training and validation took 923.88 seconds.
+The wrapper took 927.03 seconds, including input checks. It recorded outside
+GPU jobs. Training time is not inference speed. The final checkpoint SHA256 is
+`2783f99dbbf04ba85c50da9fb034dd0287788e09e5545970107a2cd437f2560c`.
+The primary, all four datasets, frozen inputs, and source hashes stayed unchanged.
+
+The supervised populations were 2048 incremental, 1014 coupled, 535 mixed,
+and 499 single-body updates. There were 1557 balanced-target, 1107 perturbed,
+and 1432 predictor updates. They used 16384 supervised queries in total.
+Active replay used 4096 updates and queries.
+
+| Validation population | Primary first balanced update, cells | v3 first balanced update, cells | Primary error after 8 balanced queries, cells | v3 error after 8 balanced queries, cells |
+| --- | ---: | ---: | ---: | ---: |
+| Single | 4.446e-4 | 8.050e-6 | 1.047e-2 | 5.355e-5 |
+| Mixed | 1.548e-4 | 3.241e-6 | 4.938e-4 | 7.607e-6 |
+| Incremental | 9.467e-4 | 1.480e-5 | 8.466e-3 | 6.070e-5 |
+| Coupled | 2.837e-4 | 2.407e-6 | 5.485e-3 | 6.262e-6 |
+
+All raw validation queries were finite. No query was rejected. These means
+do not prove a fixed point. The worst single-body error after eight balanced
+queries was 5.743e-4 cells. Incremental input noise grew on average from
+9.363e-5 to 1.207e-4 cells. The coupled predictor improved only from
+1.869e-3 to 1.780e-3 cells. That population has one held-out group.
+Keep these limits with the improvements.
+
+## First acceptance results
+
+Reject this candidate. Reference-free A1 is 4.70665348% and A2 is 4.68183298%.
+Both exceed 4.5%. Each pass includes all 192 states with zero failed or
+excluded states. The same-source primary gives 4.53504822% and 4.48110635%.
+Only 11 of 12 rollouts survive. One fails at step 283 with 445 inverted
+cells. Full eligibility is false; peak penetration is 6.203 radii.
+
+G01 completes all 600 steps and 4800 queries. Maximum COM travel is
+1999.1311 mm during the scored second. The limit is 0.125 mm. Maximum support
+loss is 356.667 ms against a 10 ms limit. No query is rejected, nonfinite,
+or inverted in that scene. The same-source primary reaches 1.19854 mm and
+1000 ms. It also fails. Formal status remains `inputs_not_ready` because
+reference qualification is missing. The full 12-scene raw pair is pending.
+
+Measured G01 runtime is 216.474 ms per step for v3 and 138.882 ms for primary.
+V3 shares its GPU with an outside process. The primary samples are clean.
+These measurements do not qualify a speed comparison. Primary reference-free
+rollouts take 129.064 ms per step. V3 takes 171.087 ms per step across
+3583 completed steps, with shared GPU load. This pair does not qualify speed.
+
+The failure starts in the first physical step. A separate 12-step prefix
+diagnostic shows a 24.10 micrometre local-x translation target at query 1,
+while the native lateral net force is below 1e-10 N. Query 2 moves against
+the restoring lateral force in all 48 observed body-query pairs. Fusion
+follows the target within 0.024 micrometres. This directly identifies a
+translation-head error. Shape can still affect later inputs. The prefix
+uses the same initial tensors but is not bitwise equal to the full trace.
+
+Input, checkpoint, scorer, and runtime source checks pass. The frozen inputs
+and primary weights are unchanged. Keep all failed results.
+
+Records: `finetune_pilot_v3/summary.json`, `detailed_validation_summary.json`,
+and the full per-query files. The wrapper audits are in
+`finetune_pilot_v3_record/`. All paths are under the campaign generated folder.

@@ -127,3 +127,94 @@ Records are in
 `generated/rest_contact_fix_20261016/accuracy/pilot_v1_20261017/`:
 `benchmark.json`, `measured_summary.json`, and `inputs_after.json`.
 No solver or benchmark Python file changed for this summary.
+
+## Pilot 2 on the fixed old source
+
+Pilot 2 passed both force-error gates. All 12 rollouts survived. It failed
+the existing rollout eligibility check in two scenes.
+
+| Measure | Fresh primary | Pilot 2 |
+| --- | ---: | ---: |
+| A1 force error after 8 queries | 4.5468468% | 4.4383288% |
+| A2 force error after 8 queries | 4.5057786% | 4.3487659% |
+| A states per pass | 192 | 192 |
+| Failed A states | 0 | 0 |
+| B rollouts survived | 12/12 | 12/12 |
+| B eligibility | false | false |
+| Peak penetration, all sampled candidates | 4.9588852 radii | 5.6151114 radii |
+| Peak penetration after committed queries | 2.9266753 radii | 3.7400906 radii |
+| Recorded B time per step | 142.0827 ms, shared load | 171.3747 ms, shared load |
+
+All 3600 steps completed. Scene 6 reached 5.6151114 radii, with a committed
+peak of 3.7400906 radii. Scene 10 reached 3.5780516 radii, with a committed
+peak of 1.5072818 radii. The fixed eligibility limit is below 3 radii for
+every scene. These results do not pass that limit or establish rest
+stability.
+
+This run used the fixed source copy at
+`/tmp/nio-rest-finetune-validation-20261017`. Its runtime source hash was
+`4b935c7a9e0625406191cd420acebfb745933336b9c089adb9fdb7e5aeb59d14`.
+That hash matches the primary and Pilot 2 raw rest runs. This copy does
+not include the later common-centroid fusion fix.
+
+Pilot 2 checkpoint SHA256 stayed
+`513828f0a679756607aad7460f6a95ac4c5ed8cbaaed2b53301b74861f38e8f3`.
+The before and after source, checkpoint, and state-file checks matched.
+Both frozen-input checks passed with the unchanged primary checkpoint.
+
+The run held the exclusive claim on physical GPU 3. External PID 1823503
+was sampled from 01:24:52 to 01:26:22 UTC. External PID 1830124 was sampled
+from 01:31:35 to 01:36:08 UTC. Ten-second process records are retained.
+Shorter jobs can fall between samples. The recorded time cannot support
+a speed acceptance or a clean speed comparison. The claim was released
+when the run finished.
+
+Records are in
+`generated/rest_contact_fix_20261016/accuracy/pilot_v2_old_source_20261017/`:
+`benchmark.json`, `measured_summary.json`, `identity_before.json`,
+`identity_after.json`, both `frozen_inputs_*.json` files, and
+`gpu_process_monitor.log`.
+
+## Pilot 3 with the centroid fix
+
+Pilot 3 failed both 4.5% force-error checks and the rollout survival gate.
+Its A and B tiers ran on separate GPUs. The merge checked the same
+checkpoint, source, state set, frozen inputs, and protocol in both parts.
+It also checked each part's before and after identities.
+
+| Measure | Primary with centroid fix | Pilot 3 |
+| --- | ---: | ---: |
+| A1 force error after 8 queries | 4.5350482% | 4.7066535% |
+| A2 force error after 8 queries | 4.4811064% | 4.6818330% |
+| A states per pass | 192 | 192 |
+| Failed A states | 0 | 0 |
+| B rollouts survived | 12/12 | 11/12 |
+| B eligibility | true | false |
+| Recorded B steps | 3600 | 3583 |
+| Peak penetration | 1.9027545 radii | 6.2028174 radii |
+| Recorded B time per step | 129.0635 ms | 171.0866 ms, shared load |
+
+Scene 6 failed the magnification guard at step 283. It had 445 inverted
+cells at failure. Its maximum committed penetration was 4.5320072 radii.
+Scenes 4 and 10 also exceeded the separate eligibility penetration limit.
+No failed scene was removed or replaced.
+
+Pilot 3 used checkpoint SHA256
+`2783f99dbbf04ba85c50da9fb034dd0287788e09e5545970107a2cd437f2560c`.
+Both tier wrappers recorded source SHA256
+`b544594fdfc2764f5719e385a66169b5e3469843f872287865041491a086afc6`.
+This is the wrapper's source inventory, which also includes benchmark
+helpers. It matches the primary-with-centroid-fix wrapper inventory.
+
+Tier A used physical GPU 2. Tier B used physical GPU 1. Both recorded
+external GPU jobs. The Pilot 3 time uses all recorded steps, including
+the shorter failed rollout. It cannot support speed acceptance. The
+primary run saw no external GPU process in its samples, but this does
+not make the shared-load candidate a clean speed comparison.
+
+Merged records are in
+`generated/rest_contact_fix_20261016/accuracy/pilot_v3_combined_20261017/`.
+`composition.json` retains both source runs and all identity checks.
+The original `pilot_v3_tier_a_20261017/` and `pilot_v3_B_20261017/` records
+remain unchanged. See `rest_contact_primary_fusion_accuracy_20261017.md`
+for the primary-with-centroid-fix measurement and its timing scope.

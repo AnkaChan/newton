@@ -24,7 +24,12 @@ checks passed. Logs are in `generated/rest_contact_fix_20261016/`:
 - `fusion_common_centroid_identity_after.log`
 - `fusion_common_centroid_tests.log`
 
-GPU identity, frozen rest, accuracy, and runtime checks remain pending.
+The deterministic GPU check also passed all eight cases on an L40.
+It covers mixed boxes and voxels, loop and batched fusion, and float32
+and float64. Every fused displacement is exactly zero. Every committed
+candidate is bitwise unchanged. Evidence is in
+`generated/rest_contact_fix_20261016/fusion_identity_gpu_probe.json` and
+its adjacent log. Frozen rest, accuracy, and runtime checks remain pending.
 The batched path replaces one position reduction with the two reductions
 in `physics.centroid`. The loop uses two batch reductions instead of one
 position reduction per group. The runtime cost is not yet measured.
