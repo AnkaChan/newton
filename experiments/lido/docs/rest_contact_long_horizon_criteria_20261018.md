@@ -110,6 +110,18 @@ optimizer updates, alongside the existing one-query and eight-query errors.
 Use the same planned schedule for compared recipes. Do not select a
 checkpoint from the frozen test score.
 
+Use those curves to judge convergence. Do not stop only because a fixed
+update count has elapsed. Define the minimum meaningful improvement and
+the number of checks without that improvement before a run starts. Base
+the improvement level on measured validation variation. Keep the best
+eligible validation checkpoint. Do not accept a checkpoint that fails
+accuracy. Revise the recipe if degradation persists through the planned
+checks. One poor check alone does not establish failure. A plateau above
+the required level means the method has stalled. It does not mean that
+the stability problem is fixed.
+Training loss alone is not a stopping rule. The approved compute limit
+still applies. This monitoring and stopping logic is not implemented yet.
+
 Extend the physical episodes used to collect student states. A staged
 increase from 4 to 32, 128, and 512 physical steps is a proposed curriculum,
 not an implemented change. Later student states need valid target solves
