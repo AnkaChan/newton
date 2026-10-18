@@ -217,3 +217,10 @@ Detailed records:
 The segmented-sum issue has a CPU reproducer. It has no runtime change in
 this campaign. It is a possible source of small-body diagnostic errors.
 It does not explain the homogeneous G01 drift by itself.
+
+Follow-up on 18 October: the
+[equilibrium data and error audit](rest_contact_equilibrium_error_audit_20261018.md)
+compares the same held-out targets before and after each pilot. Most trials
+reduce those errors, sometimes by more than 99%, despite failed physical
+rest. The short pilots have no intermediate held-out convergence curve.
+Their failures do not establish that longer fine-tuning cannot work.
