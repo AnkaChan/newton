@@ -96,7 +96,25 @@ def add_hex_body(
     key: str | None = None,
 ) -> int:
     """Add the corner particles of one hex block (world = pos + rot (h rest), pinned corners with mass 0) and
-    register it in `builder.lido_bodies`. Returns the body index. `material`: dict(E, nu, rho, eta)."""
+    register it in `builder.lido_bodies`. Returns the body index.
+
+    Parameters (SI):
+      builder      newton.ModelBuilder; the corners become its particles (`builder.add_particles`).
+      cell_counts  (nx, ny, nz) hex cells per axis of the block; (nx+1)(ny+1)(nz+1) corner particles.
+      h            edge length of one cubic cell in metres. It is the solver's length unit: the rest lattice is
+                   `h` times the integer corner coordinates (world = pos + rot (h rest)), the particle radius is
+                   0.5 h (the contact sample radius r), the corner mass is rho h^3 times the lumped weight, and
+                   the solver normalises every position as (q - pos) / h. The network never sees h itself.
+      pos          world position of the rest corner (0, 0, 0) [m]; the body's origin for the normalisation.
+      rot          quaternion (x, y, z, w) applied to the rest lattice before `pos` is added.
+      material     dict(E, nu, rho, eta): Young's modulus [Pa], Poisson's ratio, density [kg/m^3], damping
+                   coefficient [Pa s] of the VBD metric damping 0.5 eta/dt |F^T F - C_prev|^2 (normalised to
+                   eta / (mu dt) in `units.material_from_si`).
+      pins         which corners are kinematic (mass 0), one of `grid.BOX_PINS`: "none" (free body), one lattice
+                   face "xmin_face" ... "zmax_face", or both faces of one axis "x_faces", "y_faces", "z_faces".
+      contact      None = the body feels no contact; else dict(kappa, beta, mu_f): contact stiffness ratio
+                   kappa = ke / (E h) (ke in N/m), damping ratio beta = kd / (ke dt), friction coefficient mu_f.
+      key          optional label kept on the `HexBody` record."""
     if material is None or not {"E", "nu", "rho", "eta"} <= set(material):
         raise ValueError("material must be a dict with E, nu, rho, eta")
     grid = Grid.build(cell_counts, pins, "cpu")
