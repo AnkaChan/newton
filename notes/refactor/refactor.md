@@ -159,92 +159,46 @@ Decided (Anka, 2026-10-21): the proxy vertices are the Newton particles, the cor
 ### 1.6 Pseudo code
 
 ```
-ModelBuilderNIO.__init__(up_axis, gravity, ...)                                (new)
+class ModelBuilderNIO(newton.ModelBuilder)
+
+__init__()
   -> newton.ModelBuilder.__init__
-  -> ModelBuilderNIO._declare_nio_schema                                       (new)
-       -> newton.ModelBuilder.add_custom_frequency      # "nio:body", "nio:hex", "nio:edge", "nio:face", "nio:proxy", "nio:proxy_tri"
-       -> newton.ModelBuilder.add_custom_attribute      # every attribute of section 1.5, with dtype and default
-       -> newton.ModelBuilder.add_custom_attribute      # PARTICLE frequency: nio:particle_body, nio:particle_lattice, nio:particle_pinned
-  # builder defaults, as default_tet_density / default_tet_k_mu exist for soft meshes
-  -> set default_nio_density, default_nio_E, default_nio_nu, default_nio_eta, default_nio_friction
+  -> add_custom_frequency, add_custom_attribute      # declare the nio:* tables of 1.5, once
 
-ModelBuilderNIO.add_nio_body(hex_mesh, collision_mesh, pos, rot, vel, scale, density, youngs_modulus, poissons_ratio,
-                             damping, pins, contact_radius, contact_stiffness, contact_damping, friction, proxy_radius,
-                             proxy_stiffness, label, custom_attributes)                                             (new)
-  -> ModelBuilderNIO._resolve_material                                         (new)
-       # explicit argument > hex_mesh field > builder default; scalar broadcast to [C]; E, nu, eta per cell, rho per body
-  -> HexMesh.validate_lattice                                                  (new)
-       # cells are unit cubes of edge h on an axis-aligned lattice; corner order 000..111 z fastest; no duplicate cell
-  -> ModelBuilderNIO._resolve_pins                                             (new)
-       # str in grid.BOX_PINS (box only) -> corner mask; np.ndarray bool [P] -> mask; None -> no pins
-  # 1. corners: NIO's own table, not Newton particles (Anka, 2026-10-21)
-  -> ModelBuilderNIO._lumped_corner_mass                                       (new)
-       # rho h^3 x (cells sharing the corner) / 8, the rule of Grid.from_voxels
-  -> newton.ModelBuilder.add_custom_values_batch       # nio:corner rows: rest (pos + rot (scale x vertex)), lattice, mass, pinned, body
-       # the corner state nio:corner_q / nio:corner_qd is a STATE attribute; finalize seeds it with rest and vel
-  # 2. hex elements
-  -> ModelBuilderNIO._cell_graph                                               (new)
-       -> grid.cell_graph                                # edges within the context window from cell_lattice; sorted by dst; self edge
-       # the context window is a solver option today (config context_window); here the builder stores the widest window
-       # the solver may ask for ("ring2"), and the solver selects its window by rest distance at init (fork F3)
-  -> ModelBuilderNIO._exposed_faces                                            (new)
-       # a face is exposed when the neighbour voxel is absent (Grid.from_voxels, grid.py:297); corners from hex.FACE_CORNERS
-  -> grid.reference_corners
-       # the three corners of the frozen frame tie-break (grid.py:334, used by Grid.from_voxels at :307)
-  -> newton.ModelBuilder.add_custom_values_batch       # nio:hex rows: corners (global ids), body, lattice, exposed mask, E, nu, eta
-  -> newton.ModelBuilder.add_custom_values_batch       # nio:edge rows: src, dst (global cell ids), rest
-  -> newton.ModelBuilder.add_custom_values_batch       # nio:face rows: cell, side, corners (global particle ids)
-  # 3. collision proxy
-  -> ModelBuilderNIO._proxy_from_faces   if collision_mesh is None                          (new)
-       # no mesh given: one proxy vertex per exposed corner, a DUPLICATE of the corner (the corner stays in nio:corner),
-       # two triangles per exposed quad (BodyMeshes rule, contact.py:179-180); embedding weights = one-hot on that corner
-  -> ModelBuilderNIO._embed_proxy                                              (new)
-       # for every proxy vertex: containing cell by lattice floor of (vertex / h); trilinear weights in it;
-       # outside every cell: nearest cell by centre distance, weights clamped to the cell, rest_offset keeps the truth
-  -> ModelBuilderNIO._proxy_normals                                            (new)
-       # area-weighted vertex normals of the proxy triangles at rest, body frame
-  -> ModelBuilderNIO._proxy_radii_and_stiffness                                (new)
-       # proxy_radius / proxy_stiffness per vertex if given, else contact_radius (0.5 h default) and contact_stiffness per body
-  -> newton.ModelBuilder.add_particles                   # the proxy vertices ARE the Newton particles: position pos + rot (scale x v),
-                                                         # velocity vel, mass 0 (kinematic), radius = collision radius,
-                                                         # custom_attributes nio:particle_body
-  -> newton.ModelBuilder.add_triangles                   # proxy triangles, zero stiffness: collision geometry only
-       # Newton's collision pipeline and the tri-mesh detector see the proxy; the solver writes the proxy particles
-       # from the corners through the embedding every iteration (SolverNIO.step below)
-  -> newton.ModelBuilder.add_custom_values_batch       # nio:proxy rows: particle, cell, weights, rest_offset, normal_rest, radius, stiffness, body
-  -> newton.ModelBuilder.add_custom_values_batch       # nio:proxy_tri rows: tri
-  # 4. body row
-  -> newton.ModelBuilder.add_custom_values               # nio:body row: ranges, h, origin, rot, lattice_shape, material,
-                                                         # contact values, pin_kind, free, kron, ref_corners, label
-  -> return body index
+add_nio_body(hex_mesh, collision_mesh=None, pos, rot, vel, material, pins, contact) -> body index
+  -> _resolve_material                               # argument > hex_mesh field > builder default
+  -> _resolve_pins                                   # face name / bool mask / none -> corner mask
+  # corners: NIO table, not particles
+  -> _lumped_corner_mass                             # rho h^3 x (cells sharing the corner) / 8
+  -> add_custom_values_batch                         # nio:corner
+  # cells
+  -> grid.cell_graph                                 # context-window edges, CSR by dst
+  -> _exposed_faces                                  # face exposed = neighbour voxel absent
+  -> grid.reference_corners                          # three corners for the frozen frame
+  -> add_custom_values_batch                         # nio:hex, nio:edge, nio:face
+  # proxy = the Newton particles
+  -> _proxy_from_faces      (only if collision_mesh is None)   # duplicated exposed corners, 2 triangles per quad
+  -> _embed_proxy                                    # per proxy vertex: cell + trilinear weights
+  -> add_particles                                   # kinematic (mass 0), radius = contact radius
+  -> add_triangles                                   # collision geometry only, zero stiffness
+  -> add_custom_values_batch                         # nio:proxy, nio:proxy_tri
+  # body
+  -> add_custom_values                               # nio:body row: ranges, h, origin, material, contact, flags
 
-ModelBuilderNIO.finalize(device, requires_grad)                                 (new, thin)
-  -> newton.ModelBuilder.finalize
-       # custom frequencies become Warp arrays on the model; counts per frequency checked by Newton
-  -> ModelBuilderNIO._check_nio_tables                                         (new)
-       # every body's ranges are contiguous and cover the tables; proxy particles have inverse mass 0; proxies reference valid cells and corners
-  -> return model
+finalize(device)
+  -> newton.ModelBuilder.finalize                    # tables -> Warp arrays; corner_q / corner_qd seeded from rest, vel
+  -> _check_nio_tables                               # ranges contiguous, proxies reference valid cells and corners
 
-# what chapter 2's solver reads at init, so the tables above are complete for it
-SolverNIO.__init__(model, checkpoint, ...)                                      (new; replaces SolverLIDO)
-  -> model.nio_body_*                                  # ranges, h, origin, free, kron, ref_corners
-  -> model.nio_corner_rest, nio_corner_lattice, nio_corner_mass, nio_corner_pinned, nio_corner_body
-  -> model.nio_hex_corners, nio_hex_body, nio_hex_lattice, nio_hex_exposed
-  -> model.nio_edge_src, nio_edge_dst, nio_edge_rest   # -> CSR offsets by dst; window selection by |rest|
-  -> model.nio_face_*                                  # contact samples / face centres
-  -> model.nio_proxy_*, nio_proxy_tri                  # collision geometry and its embedding
-  -> hex.HexConstants.get(device)
-  -> fusion.Fusion.factor per body                     # Kron where nio_body_kron, else cuDSS / multigrid (fusion.py:561-600)
-  -> units.material_from_si per body                   # normalised Material from nio_body and nio_hex values
+class SolverNIO(newton.SolverBase)                   # chapter 2; shown only where it touches the tables
 
-SolverNIO.step(state_in, state_out, control, contacts, dt)                       (new; chapter 2 owns the inside)
-  -> read state_in.nio_corner_q, state_in.nio_corner_qd  # the corners' state; pinned corners: these ARE the prescribed values
-  -> prepare / K iterations / advance                      # chapter 2
-  -> write state_out.nio_corner_q, state_out.nio_corner_qd
-  -> SolverNIO._update_proxy                               (new; one Warp kernel)
-       # state_out.particle_q[proxy] = sum_k weights_k corner_q[cell corners_k]; particle_qd likewise from corner_qd
-       # so Newton's collision pipeline, the other solvers and the viewers see the deformed proxy
+step(state_in, state_out, control, contacts, dt)
+  -> read  state_in.nio_corner_q, nio_corner_qd      # pinned corners: these are the prescribed values
+  -> prepare, K iterations, advance                  # chapter 2
+  -> write state_out.nio_corner_q, nio_corner_qd
+  -> _update_proxy                                   # particle_q / qd [proxy] = weights . corner q / qd
 ```
+
+Names without a prefix are methods of the class above them; `grid.cell_graph` and `grid.reference_corners` exist today (`grid.py:88, 334`), everything else is new.
 
 ### 1.7 Forks
 
