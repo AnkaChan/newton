@@ -74,3 +74,11 @@ R6 (Anka, 2026-10-21): one entry point. The forward step (prepare, iterations, a
 | R5 | `NIOBuilder(newton.ModelBuilder)` with `add_hex_body` as a method and `finalize()` attaching the registry; drop the free functions | `newton_solver.py:87-137` | pending |
 | R6 | Forward step native in Newton as the single entry point for every input (box, voxel, tet, all pins, all contacts); retire the standalone drivers and the `SolverLIDO` wrapper | `newton_solver.py:316-367`; 24 driver files | pending |
 | R4-M | The five probes of `hard_bounds.md` section 8 (feature-clip saturation, trust-region hit rate, overflow share, contacts missed by the frozen list, token clips) | benchmark states | pending: run before deciding A5, B1, C1, C2 |
+
+## Decisions taken in review
+
+- 2026-10-21 (Anka, chat): (1) the proxy vertices go into the Newton particles, not the cell corners; (2) the cell corners
+  are a separate array (`nio:corner`, state as STATE custom attributes); (3) the solver updates the proxy from the
+  corners; (4) a given proxy mesh is used, without one the builder makes a proxy from the cell-mesh surface with
+  duplicated corners, for compatibility. Reason: Newton is used for its collision-detection framework, which is bound
+  to particles. Closes forks F1 and F2 of chapter 1.
