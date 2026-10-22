@@ -82,3 +82,14 @@ R6 (Anka, 2026-10-21): one entry point. The forward step (prepare, iterations, a
   corners; (4) a given proxy mesh is used, without one the builder makes a proxy from the cell-mesh surface with
   duplicated corners, for compatibility. Reason: Newton is used for its collision-detection framework, which is bound
   to particles. Closes forks F1 and F2 of chapter 1.
+- 2026-10-21 (Anka, PR #1 review round 1, seven comment threads; applied 2026-10-22): (5) the material arguments are
+  `k_mu`, `k_lambda`, `k_damp`, the names of `add_soft_mesh`, stored per cell as `TetMesh` stores them (closes F4);
+  E and nu are not arguments, `units.lame` already converts. (6) One radius, `particle_radius`: the Newton particle
+  radius of the proxy particles, no per-vertex override. (7) A given collision mesh is used as given; no
+  proxy-specific arguments (`proxy_radius`, `proxy_stiffness` removed). (8) The contact arguments are `contact_ke`,
+  `contact_kd`, `contact_mu`, the suffixes of `model.soft_contact_*` and `ShapeConfig`; `None` = the model's value.
+  (9) No `pins` argument: a pinned corner has mass 0 and `ParticleFlags.ACTIVE` cleared, the `add_cloth_grid`
+  convention, applied by `ModelBuilderNIO.pin_corners(body, mask)`; the corners are not particles (decision 2), so
+  the convention is mirrored on the `nio:corner` table (`mass`, `inv_mass`, `flags`). (10) `HexMesh` is written after
+  `TetMesh`: constructor, material fields, surface precomputation, loaders, hash. Open question 1 of section 1.8
+  is closed by (6) and (7).
