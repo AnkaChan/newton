@@ -1,0 +1,107 @@
+# NIO refactor: requirements and decision log
+
+Extracted from the task notes of 2026-10-21 (AI-Logs/Newton/tasks/nio-design-digest/notes.md). Every row of the
+decision log is pending until Anka marks it. Details and evidence: `inputs/hard_bounds.md` (section numbers in the
+IDs), `inputs/switch_inventory.md`, `inputs/design_digest.md`.
+
+## Requirements
+
+R1. The forward path (`Step.prepare` / `query` / `advance`) is the inference path and must be clean: no training-only
+    code in it. The candidate perturbation must come from the augmenter, not from `Step`. `prepare` takes an
+    initialization (the step's starting candidate) as an argument; the training loop builds it with the augmenter and
+    passes it in. What leaves `Step` today (bb613eab3): the `augmenter` / `noise_prob` / `noise_range` parameters
+    (`step.py:153-155, 192-194`), the two noise branches in `prepare` (`step.py:571-592`), `_perturb_batched`
+    (`step.py:600-620`) and the `perturb` flag of `prepare` (only `tests/test_step.py:219` passes it). Callers that
+    pass generators today: `runner.py:143, 397, 488, 610`, `validation.py:115, 236`. Callers that already run without
+    noise and would pass nothing: `rollout.py:235`, `newton_solver.py:343`, `equilibrium_finetune.py:490`.
+    The benchmark's "noisy pass" (`docs/benchmark_design_20261008.md:73`, x_0 = Y + stored noise) is a natural user of
+    the initialization argument.
+
+R2. Translation head: a separate input `c_inertia - c_cur` (details: friction_concerns.md section 4 item 10).
+
+R3 (Anka, 2026-10-21): the switch inventory (`switch_inventory.md`, page nio-switch-inventory-20261021) is an input of
+    the refactor, not a review item now. The keep / drop / merge pass over its rows happens inside the refactor, before
+    the switches are rebuilt as one schema with one default, one validation and one read site (section 12 item 6).
+
+R4 (Anka, 2026-10-21): no hard bound on a physical quantity that has no natural bound. The audit `hard_bounds.md`
+    lists every clamp, cap and cut-off (A output caps, B input clips, C detection cut-offs, D data and guard bounds);
+    each one is a row of the decision log (R4-A1 to R4-D6) and the five probes of its section 8 (R4-M) run before
+    the rows A5, B1, C1 and C2 are decided.
+
+R5 (Anka, 2026-10-21): `add_hex_body` belongs on the builder. Make a `NIOBuilder(newton.ModelBuilder)` with
+    `add_hex_body(...)` as a method that keeps the body registry on the builder, and override `finalize()` so the
+    registry lands on the model there; that removes the free function `add_hex_body` and `attach_bodies`
+    (`newton_solver.py:87-137`). Decision row added to the log: pending, to be done in the refactor.
+
+R6 (Anka, 2026-10-21): one entry point. The forward step (prepare, iterations, advance) is built into Newton's
+    infrastructure as THE single entry point, and that entry point adapts to every input: box, voxel and later tet
+    bodies, every pin kind, every contact kind, Newton's own state and contacts. Today NIO is built standalone and
+    pushed into Newton through the `SolverLIDO` wrapper (`newton_solver.py:316-367`); it must be built natively in
+    Newton instead. State at bb613eab3: 24 files drive `Step.prepare` / `Step.advance` themselves (runner, rollout,
+    validation, newton_solver, fem_accuracy, convergence_study, render_scenes, the bench and equilibrium scripts, ...),
+    each with its own batch set-up; the Newton path accepts only box grids with the box pin set (R5 note, R-boxonly).
+    Decision row added: pending, to be designed in the refactor together with R1 (clean forward path) and R5
+    (NIOBuilder).
+
+## Decision log
+
+| ID | Item | Where | Decision |
+|---|---|---|---|
+| R1 | Forward path clean: candidate perturbation out of `Step.prepare`, into the augmenter; `prepare(candidate=None)` | `step.py:571-592, 600-620` | pending |
+| R2 | Translation head input c_inertia − c_current as its own channel | `step.py:82-125`, `global_translation.py:77-78` | pending |
+| R3 | Switch inventory: keep / drop / merge per row, then one schema, one default, one validation, one read site | `switch_inventory.md` | pending |
+| R4-A1 | Per-cell step cap 0.05 and its ramp (capped forms) | `network.py:537`, `train.py:95-100` | pending (TODO 9 says delete) |
+| R4-A2 | Squash of the correction direction | `network.py:551` | pending |
+| R4-A3 | Learned translation cap 0.2 cell per iteration ("absolute") | `step.py:441-442` | pending |
+| R4-A4 | "scaled" range s in (0, 2) | `step.py:431` | pending |
+| R4-A5 | Newton trust region max(1 cell, 2 × inertial) ("implicit_contact", "scaled", C0) | `step.py:499-508, 287-293` | pending |
+| R4-A6 | Bounded proposal check, scales 1 to 1/8 | `proposal_check.py:39` | pending |
+| R4-A7 | Direction floors eps 1e-3 | `network.py:39, 43`, `step.py:54` | pending |
+| R4-B1 | Feature clip ±10 body-RMS units on gradient and history blocks | `features.py:84-86` | pending |
+| R4-B2 | Token mass-ratio clip ±7 | `contact.py:863` | pending |
+| R4-B3 | Token radius cap 10 r | `contact.py:873` | pending |
+| R4-C1 | One frozen pair list per step, margin r + |v| at X | `step.py:595`, `contact.py:271-284` | pending (collision refactor) |
+| R4-C2 | M_PAIR = 4 partners per sample; overflow never read | `contact.py:69, 535` | pending (collision refactor) |
+| R4-C3 | Lateral rule, offset below r | `contact.py:361-363` | pending (collision refactor) |
+| R4-C4 | One-sided disc, gap ≥ −r | `contact.py:278` | pending (collision refactor) |
+| R4-C5 | Normal opposition rule | `contact.py:276` | pending (collision refactor) |
+| R4-D1 | Training motion ≤ 0.6 cell per step, pins ≤ 0.05 | `scenes_v5.py`, `pinning.py:45` | pending |
+| R4-D2 | Penetration guard 3 r | `runner.py:620-636` | pending |
+| R4-D3 | Energy blow-up guard 1e6 × floor | `runner.py:627` | pending |
+| R4-D4 | kappa range (10, 1000) and stiffness floor | `scenes_v5.py:914`, `scenes.py:35-39` | pending |
+| R4-D5 | Material band (wave speed ≥ 15 m/s, bands 3 and 10) | `scenes_v5.py:802-823` | pending |
+| R4-D6 | Candidate noise RMS 0.01 to 0.10, probability 0.5 | `step.py:571-592` | pending (moves with R1) |
+| R5 | `NIOBuilder(newton.ModelBuilder)` with `add_hex_body` as a method and `finalize()` attaching the registry; drop the free functions | `newton_solver.py:87-137` | pending |
+| R6 | Forward step native in Newton as the single entry point for every input (box, voxel, tet, all pins, all contacts); retire the standalone drivers and the `SolverLIDO` wrapper | `newton_solver.py:316-367`; 24 driver files | pending |
+| R4-M | The five probes of `hard_bounds.md` section 8 (feature-clip saturation, trust-region hit rate, overflow share, contacts missed by the frozen list, token clips) | benchmark states | pending: run before deciding A5, B1, C1, C2 |
+
+## Decisions taken in review
+
+- 2026-10-21 (Anka, chat): (1) the proxy vertices go into the Newton particles, not the cell corners; (2) the cell corners
+  are a separate array (`nio:corner`, state as STATE custom attributes); (3) the solver updates the proxy from the
+  corners; (4) a given proxy mesh is used, without one the builder makes a proxy from the cell-mesh surface with
+  duplicated corners, for compatibility. Reason: Newton is used for its collision-detection framework, which is bound
+  to particles. Closes forks F1 and F2 of chapter 1.
+- 2026-10-21 (Anka, PR #1 review round 1, seven comment threads; applied 2026-10-22): (5) the material arguments are
+  `k_mu`, `k_lambda`, `k_damp`, the names of `add_soft_mesh`, stored per cell as `TetMesh` stores them (closes F4);
+  E and nu are not arguments, `units.lame` already converts. (6) One radius, `particle_radius`: the Newton particle
+  radius of the proxy particles, no per-vertex override. (7) A given collision mesh is used as given; no
+  proxy-specific arguments (`proxy_radius`, `proxy_stiffness` removed). (8) The contact arguments are `contact_ke`,
+  `contact_kd`, `contact_mu`, the suffixes of `model.soft_contact_*` and `ShapeConfig`; `None` = the model's value.
+  (9) No `pins` argument: a pinned corner has mass 0 and `ParticleFlags.ACTIVE` cleared, the `add_cloth_grid`
+  convention, applied by `ModelBuilderNIO.pin_corners(body, mask)`; the corners are not particles (decision 2), so
+  the convention is mirrored on the `nio:corner` table (`mass`, `inv_mass`, `flags`). (10) `HexMesh` is written after
+  `TetMesh`: constructor, material fields, surface precomputation, loaders, hash. Open question 1 of section 1.8
+  is closed by (6) and (7).
+- 2026-10-22 (Anka, chat, after round 1): contact stiffness, damping and friction stay global as in Newton
+  (`model.soft_contact_ke/kd/kf/mu`), not per body. `contact_ke`, `contact_kd`, `contact_mu` are removed from the
+  argument list and from `nio:body`; the solver reads the model values; today's per-object kappa becomes one value
+  per scene. Record of the exchange: Anka asked whether collision stiffness is global; Fable: global in Newton
+  (`model.py:1134-1140`, `kernels_contact.py:210, 594`), per object in today's NIO (`structs.py:55`,
+  `scenes.py:91-124`, `contact.py:874`); Anka: keep it consistent with Newton.
+- 2026-10-22 (Anka, PR #1 review round 2, answers to the open questions of 1.8): (12) a proxy vertex outside the hex
+  volume is rejected by the builder (no nearest-cell embedding, no offset column; F6's first option is now
+  "containing cell only"). (13) Pinning stays as is: a pinned corner is prescribed by the incoming state, no target
+  motion at add time. (14) The proxy exists for collision detection only; the solver owns a small helper
+  `update_collision_proxy()` and calls it before collision detection, not every iteration and not at step end.
+  Chapter 1 has no open question left.
