@@ -93,3 +93,9 @@ R6 (Anka, 2026-10-21): one entry point. The forward step (prepare, iterations, a
   the convention is mirrored on the `nio:corner` table (`mass`, `inv_mass`, `flags`). (10) `HexMesh` is written after
   `TetMesh`: constructor, material fields, surface precomputation, loaders, hash. Open question 1 of section 1.8
   is closed by (6) and (7).
+- 2026-10-22 (Anka, chat, after round 1): contact stiffness, damping and friction stay global as in Newton
+  (`model.soft_contact_ke/kd/kf/mu`), not per body. `contact_ke`, `contact_kd`, `contact_mu` are removed from the
+  argument list and from `nio:body`; the solver reads the model values; today's per-object kappa becomes one value
+  per scene. Record of the exchange: Anka asked whether collision stiffness is global; Fable: global in Newton
+  (`model.py:1134-1140`, `kernels_contact.py:210, 594`), per object in today's NIO (`structs.py:55`,
+  `scenes.py:91-124`, `contact.py:874`); Anka: keep it consistent with Newton.
