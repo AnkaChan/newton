@@ -3,7 +3,7 @@
 - Purpose: the design document of the NIO refactor. One chapter per component, written before the code. Each chapter gives the intent, the old and the new shape, the argument list, the data structures with dtype, shape and the meaning of every dimension, and the pseudo code. The pseudo code is what we iterate on.
 - Inputs: the design digest (`inputs/design_digest.md`), the switch inventory (`inputs/switch_inventory.md`), the hard-bounds audit (`inputs/hard_bounds.md`) and the requirements with the decision log R1 to R6 (`decisions.md`). Code references point at the clone `learned-instrinic-solver` at bb613eab3 and at Newton `newton/_src/sim/builder.py` of the same checkout.
 - Pseudo code convention: a call tree of function names. Names that exist today are written as they are (`newton.ModelBuilder.add_particles`, `grid.cell_graph`). Names that do not exist yet carry `(new)` the first time. Comments stand on their own lines. Forks are written as switches and get an ablation entry.
-- Status: chapter 1 drafted 2026-10-21. Nothing implemented.
+- Status: chapter 1 drafted 2026-10-21, agreed 2026-10-22 (PR #1, two review rounds), implemented in `experiments/nio/` (PR #2: `hex_mesh.py`, `builder.py`, `_legacy.py`, `tests/`); the tables are exposed as `model.nio.<table>_<field>` and the corner state as `state.nio.corner_q` / `corner_qd`.
 
 ## Chapter 1: `ModelBuilderNIO.add_nio_body`
 
@@ -23,7 +23,7 @@ Newton's `add_soft_mesh` (`builder.py:11020-11249`) is the model: the builder ow
 | Pins | one name from `grid.BOX_PINS`, applied as inverse mass 0 (`newton_solver.py:239-240`) | no argument, as `add_soft_mesh`; `pin_corners(body, mask)` sets mass 0 and clears `ParticleFlags.ACTIVE` on the corner rows, the convention of `add_cloth_grid` (`builder.py:10560-10571`) |
 | Collision geometry | the exposed hex faces, built inside the solver at every init (`BodyMeshes`, `contact.py:162-190`) | a collision proxy mesh given by the caller and used as given, or `mesh.surface_tri_indices` with duplicated corners when none is given; its vertices are the Newton particles, embedded in the cells at add time |
 | Precomputation | `Grid.build` inside the solver per distinct shape (`GridCache`) | in the builder (`HexMesh` and `add_nio_body`) once per body: lattice, exposed faces, cell graph, masses, frame corners, proxy embedding |
-| Model data | `model.lido_bodies`, a Python list of `HexBody` records | plain arrays on the model under the frequencies `nio:body`, `nio:hex`, `nio:edge`, `nio:face`, `nio:proxy` (section 1.5) |
+| Model data | `model.lido_bodies`, a Python list of `HexBody` records | plain arrays on the model under the frequencies `nio:body`, `nio:corner`, `nio:hex`, `nio:edge`, `nio:face`, `nio:proxy`, `nio:proxy_tri` (section 1.5), read as `model.nio.<table>_<field>` |
 
 ### 1.3 Argument list
 
@@ -77,6 +77,7 @@ HexMesh(vertices, hex_indices, *, k_mu=None, k_lambda=None, k_damp=None, density
 | `density` | float or None | the same (`:2048`) | |
 | `surface_quad_indices` | int32 [4 S], flat | none | exposed faces: faces owned by one cell, corners counter-clockwise around the outward normal; `compute_surface_quads` is the hex form of `compute_surface_triangles` (`:1952-1997`, boundary faces by counting face keys) |
 | `surface_tri_indices` | int32 [6 S], flat | `surface_tri_indices` (`:2024`) | two triangles per exposed quad: the default collision proxy, reused by the builder as `add_soft_mesh` reuses the tet one (`builder.py:11218-11221`) |
+| `exposed_faces`, `surface_quad_cells`, `surface_quad_sides` | bool [C, 6], int32 [S], int32 [S] | none | which faces of every cell are exposed; the cell and the side (0..5) of every exposed face: the rows of `nio:face` (implementation, `experiments/nio/hex_mesh.py`) |
 | `h` | float | none | edge length of the cubic cell [m], the solver's length unit, measured from the vertices |
 | `corner_lattice` | int32 [P, 3] | none | integer lattice coordinates of every corner; `vertices = origin + h x corner_lattice` |
 | `cell_lattice` | int32 [C, 3] | none | lattice coordinates of every cell (its 000 corner) |
@@ -111,8 +112,8 @@ Frequency `nio:body`, one row per body (B rows):
 | `lattice_shape` | vec3i | (nx, ny, nz) of the bounding lattice |
 | `density`, `k_mu`, `k_lambda`, `k_damp` | float32 | body values; the per-cell arrays live in `nio:hex` |
 | `free` | bool | no corner with mass 0 (a free body: the centroid completion applies); derived at `finalize` |
-| `kron` | bool | box lattice, and the corners with mass 0 are none or exactly one lattice face: the Kron fast-diagonalisation solve applies (`fusion.py:559`); derived at `finalize` |
-| `ref_corners` | vec3i | three corner ids that fix the frozen frame R_ref (`grid.reference_corners`) |
+| `kron` | bool | box lattice, and the pinned corners form a pattern of `grid.BOX_PINS` (`grid.py:27-29`: none, one lattice face, both faces of one axis): the Kron fast-diagonalisation solve applies (`fusion.py:557-559`); derived at `finalize` |
+| `ref_corners` | vec3i | three corner ids (global, into `nio:corner`) that fix the frozen frame R_ref: `grid.reference_corners` from the pinned corners (`grid.py:334`); a free box keeps the `Grid.build` rule (0, 0, 0), (nx, ny, 0), (0, ny, 0) (`grid.py:211-213`); derived at `finalize`, after `pin_corners` (implementation note: the pins are not known at add time) |
 | `label` | str | optional name |
 
 Frequency `nio:corner`, one row per hex corner (P rows over all bodies; the corners are not Newton particles, Anka 2026-10-21, but they carry a particle's mass and flags):
@@ -189,8 +190,7 @@ add_nio_body(*, pos, rot, scale, vel, mesh, collision_mesh=None, density, k_mu, 
   -> _lumped_corner_mass                             # rho h^3 x (cells sharing the corner) / 8
   -> add_custom_values_batch                         # nio:corner: rest, lattice, mass, inv_mass, flags = ACTIVE, body
   # cells
-  -> grid.cell_graph                                 # context-window edges, CSR by dst
-  -> grid.reference_corners                          # three corners for the frozen frame
+  -> grid.cell_graph                                 # context-window edges, CSR by dst; window = builder.nio_context_window (F3)
   -> add_custom_values_batch                         # nio:hex (k_mu, k_lambda, k_damp per cell), nio:edge, nio:face (from mesh.surface_quad_indices)
   # proxy = the Newton particles
   -> _proxy_from_surface    (only if collision_mesh is None)   # mesh.surface_tri_indices, corners duplicated per face
@@ -206,7 +206,7 @@ pin_corners(body, mask)                              # the add_cloth_grid conven
 
 finalize(device)
   -> newton.ModelBuilder.finalize                    # tables -> Warp arrays; corner_q / corner_qd seeded from rest, vel
-  -> _body_flags                                     # free = no corner with mass 0; kron = box lattice and pins on one lattice face or none
+  -> _body_flags                                     # free = no pinned corner; kron = box lattice and a grid.BOX_PINS pattern; ref_corners = grid.reference_corners (needs the pins, so here)
   -> _check_nio_tables                               # ranges contiguous, proxies reference valid cells and corners
 
 class SolverNIO(newton.SolverBase)                   # chapter 2; shown only where it touches the tables
@@ -226,7 +226,7 @@ Names without a prefix are methods of the class above them; `grid.cell_graph` an
 |---|---|---|---|
 | F1 proxy visibility | closed | decided by Anka on 2026-10-21: the proxy vertices are the Newton particles (kinematic, plus `add_triangles`); the hex corners are not particles; the solver updates the proxy from the corners | none |
 | F2 default proxy | closed | decided 2026-10-21: a given mesh is used as given; without one the builder generates the proxy from the cell-mesh surface with duplicated corners, for compatibility | none |
-| F3 context window | builder stores the widest window, the solver selects | or the builder stores one window given at add time | implementation choice; the benchmark result (depth helps, ring2 does not) favours storing "ring1" and "ring2" both and letting the solver pick |
+| F3 context window | builder stores the widest window, the solver selects | or the builder stores one window given at add time | implementation choice; the benchmark result (depth helps, ring2 does not) favours storing "ring1" and "ring2" both and letting the solver pick. Implemented for now as one window per builder, `ModelBuilderNIO.nio_context_window` (default "ring1"), not an `add_nio_body` argument |
 | F4 material granularity | closed | review round 1 (`HexMesh` after `TetMesh`): stored per cell as `TetMesh` stores `k_mu`, `k_lambda`, `k_damp` per element; a scalar argument is broadcast | a graded body in training stays an arm; it is no longer a storage question |
 | F5 mass lumping | cells sharing the corner / 8 (`Grid.from_voxels`) or exact volume shares | identical on a cubic lattice; differs only for a future non-cubic element | none |
 | F6 proxy embedding | trilinear in the containing cell; a vertex outside every cell is rejected (Anka, 2026-10-22) | or projection onto the nearest exposed face with barycentric weights (the embedding `contact_kernel.py` uses for partner faces today) | chapter 3 decides what the proxy must follow: the volume (trilinear) or the surface (face weights) |

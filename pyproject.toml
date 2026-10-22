@@ -225,6 +225,7 @@ ignore = [
 "asv/**/*" = ["TID253"]
 # experiments/lido: research package outside newton/_src; optional heavy dependencies are imported lazily
 "experiments/lido/**/*" = ["TID253", "PLC0415"]
+"experiments/nio/**/*" = ["TID253", "PLC0415"]
 
 [tool.ruff.lint.flake8-tidy-imports]
 banned-module-level-imports = [
