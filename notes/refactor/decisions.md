@@ -99,3 +99,9 @@ R6 (Anka, 2026-10-21): one entry point. The forward step (prepare, iterations, a
   per scene. Record of the exchange: Anka asked whether collision stiffness is global; Fable: global in Newton
   (`model.py:1134-1140`, `kernels_contact.py:210, 594`), per object in today's NIO (`structs.py:55`,
   `scenes.py:91-124`, `contact.py:874`); Anka: keep it consistent with Newton.
+- 2026-10-22 (Anka, PR #1 review round 2, answers to the open questions of 1.8): (12) a proxy vertex outside the hex
+  volume is rejected by the builder (no nearest-cell embedding, no offset column; F6's first option is now
+  "containing cell only"). (13) Pinning stays as is: a pinned corner is prescribed by the incoming state, no target
+  motion at add time. (14) The proxy exists for collision detection only; the solver owns a small helper
+  `update_collision_proxy()` and calls it before collision detection, not every iteration and not at step end.
+  Chapter 1 has no open question left.

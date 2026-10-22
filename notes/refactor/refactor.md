@@ -127,7 +127,7 @@ Frequency `nio:corner`, one row per hex corner (P rows over all bodies; the corn
 | `body` | int32 | body index |
 | `q`, `qd` (STATE) | vec3, vec3 | the corner positions and velocities, custom attributes with `assignment = Model.AttributeAssignment.STATE` (`model.py:161`): they travel in `state_in` / `state_out` like `particle_q` / `particle_qd`; `finalize` seeds them with pos + rot(rest) and `vel` |
 
-Pinning reuses the particle convention instead of a `pins` argument (review round 1). `add_soft_mesh` has no pin argument; the grid helpers expose `fix_left` and friends and implement them as mass 0 (`add_soft_grid`, `builder.py:10932-10942`) or as mass 0 plus `ACTIVE` cleared (`add_cloth_grid`, `builder.py:10560-10571`); the solvers test the flag and the inverse mass (`particle_vbd_kernels.py:1424`, `xpbd/kernels.py:73`). `ModelBuilderNIO.pin_corners(body, mask)` applies that convention to the corner rows: mass and inverse mass 0, `ACTIVE` cleared. The caller builds the mask from `mesh.corner_lattice` (a lattice face is one comparison); the six names of `grid.BOX_PINS` become a helper in the test scenes, not builder API. A pinned corner's position and velocity are prescribed by the incoming state, as today (`newton_solver.py:239-240` tests the same thing through `particle_inv_mass`).
+Pinning reuses the particle convention instead of a `pins` argument (review round 1). `add_soft_mesh` has no pin argument; the grid helpers expose `fix_left` and friends and implement them as mass 0 (`add_soft_grid`, `builder.py:10932-10942`) or as mass 0 plus `ACTIVE` cleared (`add_cloth_grid`, `builder.py:10560-10571`); the solvers test the flag and the inverse mass (`particle_vbd_kernels.py:1424`, `xpbd/kernels.py:73`). `ModelBuilderNIO.pin_corners(body, mask)` applies that convention to the corner rows: mass and inverse mass 0, `ACTIVE` cleared. The caller builds the mask from `mesh.corner_lattice` (a lattice face is one comparison); the six names of `grid.BOX_PINS` become a helper in the test scenes, not builder API. A pinned corner's position and velocity are prescribed by the incoming state, as today (`newton_solver.py:239-240` tests the same thing through `particle_inv_mass`); no target motion at add time (Anka, 2026-10-22: pinning stays as is).
 
 Frequency `nio:hex`, one row per cell (C rows over all bodies):
 
@@ -162,8 +162,7 @@ Frequency `nio:proxy`, one row per collision proxy vertex (Vc rows), and `nio:pr
 |---|---|---|
 | `particle` | int32 | the Newton particle id of this proxy vertex (`model.particle_q` row) |
 | `cell` | int32 | the hex cell the vertex is embedded in |
-| `weights` | float32 [8] | trilinear weights of the vertex in that cell at rest; position = sum_k weights_k x corner_k |
-| `rest_offset` | vec3 | rest position minus the cell centre, cells; for vertices outside every cell the nearest cell is used and the offset says how far |
+| `weights` | float32 [8] | trilinear weights of the vertex in that cell at rest; position = sum_k weights_k x corner_k; a vertex outside every cell is rejected by the builder (Anka, 2026-10-22), so no offset column is needed |
 | `normal_rest` | vec3 | area-weighted vertex normal at rest, body frame |
 | `body` | int32 | body index |
 | `tri` (on `nio:proxy_tri`) | int32 [3] | proxy vertex ids |
@@ -195,7 +194,7 @@ add_nio_body(*, pos, rot, scale, vel, mesh, collision_mesh=None, density, k_mu, 
   -> add_custom_values_batch                         # nio:hex (k_mu, k_lambda, k_damp per cell), nio:edge, nio:face (from mesh.surface_quad_indices)
   # proxy = the Newton particles
   -> _proxy_from_surface    (only if collision_mesh is None)   # mesh.surface_tri_indices, corners duplicated per face
-  -> _embed_proxy                                    # per proxy vertex: cell + trilinear weights
+  -> _embed_proxy                                    # per proxy vertex: containing cell + trilinear weights; outside every cell = ValueError
   -> add_particles                                   # mass 0, radius = particle_radius, flags = ACTIVE
   -> add_triangles                                   # collision geometry only, zero stiffness
   -> add_custom_values_batch                         # nio:proxy, nio:proxy_tri
@@ -214,9 +213,9 @@ class SolverNIO(newton.SolverBase)                   # chapter 2; shown only whe
 
 step(state_in, state_out, control, contacts, dt)
   -> read  state_in.nio_corner_q, nio_corner_qd      # corners with inv_mass 0: these are the prescribed values
+  -> update_collision_proxy                          # particle_q / qd [proxy] = weights . corner q / qd; before detection only (Anka, 2026-10-22)
   -> prepare, K iterations, advance                  # chapter 2
   -> write state_out.nio_corner_q, nio_corner_qd
-  -> _update_proxy                                   # particle_q / qd [proxy] = weights . corner q / qd
 ```
 
 Names without a prefix are methods of the class above them; `grid.cell_graph` and `grid.reference_corners` exist today (`grid.py:88, 334`), everything else is new.
@@ -230,12 +229,8 @@ Names without a prefix are methods of the class above them; `grid.cell_graph` an
 | F3 context window | builder stores the widest window, the solver selects | or the builder stores one window given at add time | implementation choice; the benchmark result (depth helps, ring2 does not) favours storing "ring1" and "ring2" both and letting the solver pick |
 | F4 material granularity | closed | review round 1 (`HexMesh` after `TetMesh`): stored per cell as `TetMesh` stores `k_mu`, `k_lambda`, `k_damp` per element; a scalar argument is broadcast | a graded body in training stays an arm; it is no longer a storage question |
 | F5 mass lumping | cells sharing the corner / 8 (`Grid.from_voxels`) or exact volume shares | identical on a cubic lattice; differs only for a future non-cubic element | none |
-| F6 proxy embedding | trilinear in the containing cell, nearest cell outside | or projection onto the nearest exposed face with barycentric weights (the embedding `contact_kernel.py` uses for partner faces today) | chapter 3 decides what the proxy must follow: the volume (trilinear) or the surface (face weights) |
+| F6 proxy embedding | trilinear in the containing cell; a vertex outside every cell is rejected (Anka, 2026-10-22) | or projection onto the nearest exposed face with barycentric weights (the embedding `contact_kernel.py` uses for partner faces today) | chapter 3 decides what the proxy must follow: the volume (trilinear) or the surface (face weights) |
 
 ### 1.8 Open questions for Anka
 
-1. May a proxy vertex lie outside the hex volume (an offset skin)? If yes, F6 "nearest cell with rest_offset" is the embedding; if no, the builder rejects it.
-2. Should a pinned corner also take a target motion at add time (a kinematic trajectory), or does that stay with the state as today (the incoming `nio:corner_q` of a corner with inverse mass 0 is the prescribed position)?
-3. The proxy particles are updated from the corners every iteration or only at the step end? Every iteration costs one small kernel per iteration and lets chapter 3 re-detect inside a step; step end is what today's frozen pair list does.
-
-Closed in review round 1 (2026-10-21 and 2026-10-22): per-vertex radius and stiffness (one `particle_radius`; contact values global on the model, as in Newton) and per-cell material (F4).
+None open. Closed in review round 1 (2026-10-21 and 2026-10-22): per-vertex radius and stiffness (one `particle_radius`; contact values global on the model, as in Newton); per-cell material (F4); a proxy vertex outside the hex volume is rejected by the builder; a pinned corner stays prescribed by the incoming state, no target motion at add time; the proxy exists for collision detection only and `SolverNIO.update_collision_proxy()` refreshes it before detection, the solver's job.
