@@ -43,9 +43,6 @@ ModelBuilderNIO.add_nio_body(
     k_lambda: float | np.ndarray | None = None,    # second Lame parameter [Pa], scalar or per cell [C]
     k_damp:   float | np.ndarray | None = None,    # viscous damping [Pa s], scalar or per cell [C]
     particle_radius: float | None = None,          # radius of every proxy particle [m]; None = 0.5 h, today's r
-    contact_ke: float | None = None,               # contact stiffness of the body [N/m]; None = model.soft_contact_ke
-    contact_kd: float | None = None,               # contact damping [N s/m]; None = model.soft_contact_kd
-    contact_mu: float | None = None,               # friction coefficient; None = model.soft_contact_mu
     label: str | None = None,
     custom_attributes: dict | None = None,         # per entity, as add_soft_mesh forwards them
 ) -> int                                           # body index in the nio:body table
@@ -57,7 +54,7 @@ Material in Lame form. The solver already works in (mu, lambda): `units.lame` co
 
 One radius. `particle_radius` is the Newton particle radius of every proxy particle (`add_particles`, `builder.py:9806`); there is no second radius and no per-vertex override. `None` is 0.5 h, today's sample radius r (`newton_solver.py:130`), because the builder knows h; `add_soft_mesh` passes `None` through to `add_particle`, which falls back to `default_particle_radius` (`builder.py:9789`); the lattice does not need that.
 
-Contact values. Newton keeps them on the model as `soft_contact_ke`, `soft_contact_kd`, `soft_contact_kf`, `soft_contact_mu` (`model.py:1134-1140`) and on shapes as `ke`, `kd`, `kf`, `mu` (`ShapeConfig`, `builder.py:785-806`); the body arguments carry the same suffixes. `None` means the model's value, read by the solver at step time; a number is a per-body override, kept because today's regime samples the contact stiffness per body (switch inventory, section 9). Whether chapter 3 uses them as a stiffness, as the ratio kappa, or as a network input is chapter 3's decision.
+Contact values are not arguments (Anka, 2026-10-22: keep them as Newton has them). Newton keeps the particle-side contact stiffness, damping, friction gain and friction coefficient on the model, global, as `soft_contact_ke`, `soft_contact_kd`, `soft_contact_kf`, `soft_contact_mu` (`model.py:1134-1140`; set after `finalize`, for example `example_cloth_hanging.py:115`), and mixes them with the shape's own material in the contact kernel (`ke = 0.5 (particle_ke + shape_material_ke[shape])`, `semi_implicit/kernels_contact.py:210`). The NIO solver reads the same model values at step time; a per-shape value comes from the shape, as everywhere in Newton. Today's per-object kappa (`structs.py:55`, drawn per object in `scenes.py:104-124`, read by the token at `contact.py:874`) therefore becomes one value per scene; with a global ke the ratio kappa = ke / (E h) still differs between bodies through E and h, and chapter 3 decides whether the token reads kappa or ke.
 
 No proxy-specific arguments. A given `collision_mesh` is used as given: its vertices are the proxy particles, its triangles the collision triangles, `particle_radius` their radius. Nothing is snapped to the lattice, merged with the hex surface or overridden per vertex (review round 1).
 
@@ -113,7 +110,6 @@ Frequency `nio:body`, one row per body (B rows):
 | `rot` | quat | the body frame rotation applied at add time |
 | `lattice_shape` | vec3i | (nx, ny, nz) of the bounding lattice |
 | `density`, `k_mu`, `k_lambda`, `k_damp` | float32 | body values; the per-cell arrays live in `nio:hex` |
-| `contact_ke`, `contact_kd`, `contact_mu` | float32 | per-body contact values; -1 = not given, the solver reads `model.soft_contact_ke`, `soft_contact_kd`, `soft_contact_mu` (`model.py:1134-1140`) |
 | `free` | bool | no corner with mass 0 (a free body: the centroid completion applies); derived at `finalize` |
 | `kron` | bool | box lattice, and the corners with mass 0 are none or exactly one lattice face: the Kron fast-diagonalisation solve applies (`fusion.py:559`); derived at `finalize` |
 | `ref_corners` | vec3i | three corner ids that fix the frozen frame R_ref (`grid.reference_corners`) |
@@ -172,7 +168,7 @@ Frequency `nio:proxy`, one row per collision proxy vertex (Vc rows), and `nio:pr
 | `body` | int32 | body index |
 | `tri` (on `nio:proxy_tri`) | int32 [3] | proxy vertex ids |
 
-No per-vertex radius or stiffness (review round 1): the radius is the particle's `model.particle_radius`, the contact values are the body's.
+No per-vertex radius or stiffness (review round 1): the radius is the particle's `model.particle_radius`, the contact values are the model's `soft_contact_*` (global, as in Newton).
 
 Newton particles are the proxy vertices only, added with `add_particles(pos, vel, mass = 0, radius = particle_radius, flags = ParticleFlags.ACTIVE)` (`builder.py:9806`; `ACTIVE` is the default flag of `add_particle`, `builder.py:9766`). Inverse mass 0 keeps the other solvers from moving them (VBD skips a particle with inverse mass 0, `particle_vbd_kernels.py:1424`); `ACTIVE` keeps them in the collision pipeline (`create_soft_contacts` skips inactive particles, `geometry/kernels.py:1139`; `collide.py:982-987`). `ParticleFlags.PROXY` (`flags.py:16`) marks coupled-solver proxies, but it is view-local and experimental (`model_view.py:614-633`), so it is not used. One particle-frequency attribute, `nio:particle_body` int32, says which body a proxy particle belongs to (-1 for particles that are not NIO).
 
@@ -188,7 +184,7 @@ __init__()
   -> add_custom_frequency, add_custom_attribute      # declare the nio:* tables of 1.5, once
 
 add_nio_body(*, pos, rot, scale, vel, mesh, collision_mesh=None, density, k_mu, k_lambda, k_damp,
-             particle_radius, contact_ke, contact_kd, contact_mu, label, custom_attributes) -> body index
+             particle_radius, label, custom_attributes) -> body index
   -> _resolve_material                               # argument > mesh attribute > default_tet_*, the add_soft_mesh rule
   # corners: NIO table, not particles
   -> _lumped_corner_mass                             # rho h^3 x (cells sharing the corner) / 8
@@ -204,7 +200,7 @@ add_nio_body(*, pos, rot, scale, vel, mesh, collision_mesh=None, density, k_mu, 
   -> add_triangles                                   # collision geometry only, zero stiffness
   -> add_custom_values_batch                         # nio:proxy, nio:proxy_tri
   # body
-  -> add_custom_values                               # nio:body row: ranges, h, origin, material, contact_ke/kd/mu, ref_corners
+  -> add_custom_values                               # nio:body row: ranges, h, origin, material, ref_corners
 
 pin_corners(body, mask)                              # the add_cloth_grid convention (builder.py:10560-10571)
   -> nio:corner mass, inv_mass = 0; flags &= ~ParticleFlags.ACTIVE    # mask built by the caller from mesh.corner_lattice
@@ -242,4 +238,4 @@ Names without a prefix are methods of the class above them; `grid.cell_graph` an
 2. Should a pinned corner also take a target motion at add time (a kinematic trajectory), or does that stay with the state as today (the incoming `nio:corner_q` of a corner with inverse mass 0 is the prescribed position)?
 3. The proxy particles are updated from the corners every iteration or only at the step end? Every iteration costs one small kernel per iteration and lets chapter 3 re-detect inside a step; step end is what today's frozen pair list does.
 
-Closed in review round 1 (2026-10-21): per-vertex radius and stiffness (one `particle_radius`, contact values per body) and per-cell material (F4).
+Closed in review round 1 (2026-10-21 and 2026-10-22): per-vertex radius and stiffness (one `particle_radius`; contact values global on the model, as in Newton) and per-cell material (F4).
