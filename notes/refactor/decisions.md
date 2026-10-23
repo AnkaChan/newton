@@ -225,3 +225,8 @@ v8-compatible optimizer ignores the flag). Anka: "可以可以".
 - (36) No body granularity in the solver ("newton 的一切都是 flatten 的"): the validity guard is per corner row,
   `_evaluate_energy` returns per-cell and per-corner energies, and the caller reduces per body if it wants to.
 
+Closing of the chapter 2 review (Anka, 2026-10-23, chat: "大概就这样了, 你写吧"): the guard zeroes the whole corner
+row (`isfinite(d).all(dim=1)`); the two open questions are decided by Fable's judgment, to be overruled in PR #4 if
+wrong: (37) no counter of zeroed rows in the solver; (38) gravity per body through `nio:body_world`
+(`references = "world"`, filled from `ModelBuilder.current_world`), a chapter 1 amendment implemented in PR #4.
+
