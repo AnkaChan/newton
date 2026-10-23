@@ -258,3 +258,16 @@ physical objective, Warp kernels with a torch autograd bridge), `_legacy.py` (no
 - The test optimizers (`test_zero`, `test_descent`, `test_nan`, `test_learned`) live in the tests only; no optimizer
   implementation ships, as the chapter says.
 
+Review round 1 of PR #4 (Astra review 5635492573, 2026-10-23; four findings, all applied, one regression test each):
+- Under autograd the optimizer receives snapshots of `corner_q` and `corner_forces` taken at the start of the
+  iteration (`_solve_corner_iteration`), so a learned optimizer whose graph saved the positions survives the
+  in-place update of the iterate; under no_grad the live views, as before (section 2.4 amended).
+- The energy autograd Function saves what its forward used (the cell table, the per-cell gradients, the inertia
+  term `m (x - y) / dt^2`, the pinned mask) instead of reading the objective's current dt and the reusable inertia
+  buffer at backward time; a deferred backward now matches an immediate one.
+- `reset` uses the canonical mask returned by `SolverBase._normalize_reset_world_mask` (a deprecated local-only
+  mask no longer resets global bodies) and passes it to `optimizer.reset`.
+- Stream contract: outside a capture, `step` fences both handoffs with the caller's torch stream (Warp's stream
+  waits for the work queued before `step`; the caller's stream waits for `step`); inside a capture the caller
+  synchronises before recording, as for every Newton solver. `aligned_streams` also waits on exit.
+

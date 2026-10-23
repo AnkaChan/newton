@@ -293,7 +293,7 @@ class NIOOptimizer(torch.nn.Module)
 
 Only `iterate` is abstract; the other hooks default to no-ops, so a stateless optimizer implements one method and ignores `clear_history`. `initialize` marks the new step and lets the optimizer build its own step constants; `clear_history` is the per-iteration signal about its memory: `step` passes True for the first iteration of a step and False after (Anka, 2026-10-23, chat: the history of the previous step belongs to another objective), the Trainer passes what it wants (True after it perturbed the candidate). Today's code never clears the history inside a scene (`runner.py:652-654` clears it only at a scene change), so an optimizer that reproduces the trained v8 behaviour ignores the flag. What an optimizer may depend on at construction is the solver (hence the model and the buffers of 2.5); what it may depend on per iteration is exactly `NIOStateData`. It must be capturable (static shapes, no host synchronisation), because `step` is (R7).
 
-`NIOStateData` is new (name: Anka, review round 1): the solver's physical view of one step, built once per step by `_initialize_corners`, every field a torch view of solver or `State` memory, so it needs no rebuild per iteration.
+`NIOStateData` is new (name: Anka, review round 1): the solver's physical view of one step, built once per step by `_initialize_corners`, every field a torch view of solver or `State` memory. Under autograd (a Trainer) `corner_q` and `corner_forces` are snapshots of the iteration's start instead of the live views, so a graph that saved them survives the in-place update of the iterate (review round 1 of PR #4).
 
 | Member | dtype, shape | `SolverVBD` counterpart | Meaning |
 |---|---|---|---|

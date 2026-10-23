@@ -4,6 +4,7 @@
 """SolverNIO and the NIOOptimizer protocol (design chapter 2) with test optimizers; no learned optimizer here."""
 
 import unittest
+import warnings
 
 import numpy as np
 import torch
@@ -84,6 +85,21 @@ class LearnedScaleOptimizer(DescentOptimizer):
 
     def iterate(self, data, clear_history):
         return self.scale * super().iterate(data, clear_history)
+
+
+@NIOOptimizer.register("test_position")
+class PositionOptimizer(NIOOptimizer):
+    """d = scale x (corner_q - inertia) on the free rows: depends on the positions, as a learned optimizer does."""
+
+    def __init__(self, solver, **options):
+        super().__init__(solver, **options)
+        free = ~wp.to_torch(solver.pinned)
+        self.free = free[:, None]
+        self.scale = torch.nn.Parameter(torch.tensor(-0.5, device=free.device))
+
+    def iterate(self, data, clear_history):
+        # scale * corner_q saves corner_q itself for backward, the case a learned optimizer presents
+        return (self.scale * data.corner_q - self.scale.detach() * data.inertia).masked_fill(~self.free, 0.0)
 
 
 def build(dev, *, pins=True, pos=(0.0, 0.0, 0.0), builder=None):
@@ -244,6 +260,67 @@ class TestSolverNIO(unittest.TestCase):
         self.assertIsNotNone(grad)
         self.assertTrue(torch.isfinite(grad).all() and float(grad) != 0.0)
         np.testing.assert_allclose(np_of(s1.nio.corner_q), (x0 + d.detach()).cpu().numpy(), atol=1e-7)
+
+    def test_optimizer_may_depend_on_the_positions_under_autograd(self):
+        """Review round 1 of PR #4 (Astra): the Trainer sequence of 2.6 with an optimizer that saves corner_q for
+        backward must survive the solver's in-place update of the iterate."""
+        model, _mesh = build(device())
+        solver = SolverNIO(model, optimizer="test_position", iterations=1)
+        s0, s1 = model.state(), model.state()
+        solver._pre_initialization_detection(s0, DT)
+        solver._initialize_corners(s0, s1, None, DT)
+        live = wp.to_torch(s1.nio.corner_q)
+        torch.manual_seed(0)
+        with torch.no_grad():
+            live.add_(0.01 * torch.randn_like(live) * solver.optimizer.free)  # a start away from the inertia
+        x0 = live.clone()
+        d = solver._solve_corner_iteration(s0, s1, None, DT, clear_history=True)
+        cell, corner = solver._evaluate_energy(x0 + d)
+        (cell.sum() + corner.sum()).backward()
+        grad = solver.optimizer.scale.grad
+        self.assertIsNotNone(grad)
+        self.assertTrue(torch.isfinite(grad).all() and float(grad) != 0.0)
+        np.testing.assert_allclose(np_of(s1.nio.corner_q), (x0 + d.detach()).cpu().numpy(), atol=1e-7)
+
+    def test_reset_with_a_legacy_local_mask_leaves_global_bodies_alone(self):
+        """Review round 1 of PR #4 (Astra): a deprecated mask of shape [world_count] selects local worlds only."""
+        b = ModelBuilderNIO()
+        b.begin_world()
+        build(None, builder=b)
+        b.end_world()
+        build(None, builder=b, pos=(1.0, 0.0, 0.0))  # a global body, world -1
+        model = b.finalize(device=device())
+        np.testing.assert_array_equal(np_of(model.nio.body_world), [0, -1])
+        solver = SolverNIO(model, optimizer="test_zero")
+        s = model.state()
+        s.nio.corner_q.fill_(wp.vec3(7.0, 7.0, 7.0))
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            solver.reset(s, world_mask=wp.array([True], dtype=wp.bool, device=device()))
+        q, body = np_of(s.nio.corner_q), np_of(model.nio.corner_body)
+        np.testing.assert_array_equal(q[body == 0], np_of(model.nio.corner_q)[body == 0])
+        np.testing.assert_array_equal(q[body == 1], 7.0)
+
+    @unittest.skipUnless(wp.get_cuda_device_count() > 0, "needs a CUDA device")
+    def test_step_waits_for_pending_work_on_the_callers_stream(self):
+        """Review round 1 of PR #4 (Astra): work queued on the caller's torch stream before step must be visible."""
+        model, mesh = build(device())
+        solver = SolverNIO(model, optimizer="test_zero", iterations=1)
+        s0, out = model.state(), model.state()
+        solver.step(s0, out, None, None, DT)  # warm up
+        q0 = wp.to_torch(s0.nio.corner_q)
+        side = torch.cuda.Stream(device=wp.device_to_torch(wp.get_device(device())))
+        with torch.cuda.stream(side):
+            torch.cuda._sleep(400_000_000)  # a long kernel ahead of the write on this stream
+            q0.fill_(3.0)
+            solver.step(s0, out, None, None, DT)
+        torch.cuda.synchronize()
+        q1, qd0 = np_of(out.nio.corner_q), np_of(s0.nio.corner_qd)
+        g = model.gravity.numpy()[-1]
+        pinned = mesh.corner_lattice[:, 2] == 0
+        expected = 3.0 + (qd0 + g * DT) * DT
+        np.testing.assert_allclose(q1[~pinned], expected[~pinned], atol=1e-6)
+        np.testing.assert_array_equal(q1[pinned], 3.0)
 
     def test_registry_and_options(self):
         model, _mesh = build(device())

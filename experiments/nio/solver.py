@@ -205,13 +205,24 @@ class SolverNIO(SolverBase):
 
     @contextlib.contextmanager
     def _torch_on_warp_stream(self):
-        """``step``: torch runs on Warp's current stream, which is the captured stream under ``wp.ScopedCapture``."""
+        """``step``: torch runs on Warp's current stream, which is the captured stream under ``wp.ScopedCapture``.
+        Outside a capture the handoff with the caller's torch stream is fenced both ways: Warp's stream waits for the
+        work the caller queued before ``step`` (a Trainer phase, a state write), and the caller's stream waits for
+        ``step`` afterwards. Inside a capture the caller synchronised before recording, as for every Newton solver."""
         if not self.device.is_cuda:
             yield
             return
-        torch_stream = wp.stream_to_torch(wp.get_stream(self.device))
-        with torch.cuda.stream(torch_stream):
-            yield
+        warp_stream = wp.get_stream(self.device)
+        caller = wp.stream_from_torch(torch.cuda.current_stream(wp.device_to_torch(self.device)))
+        fence = not warp_stream.is_capturing and caller.cuda_stream != warp_stream.cuda_stream
+        if fence:
+            warp_stream.wait_event(caller.record_event())
+        try:
+            with torch.cuda.stream(wp.stream_to_torch(warp_stream)):
+                yield
+        finally:
+            if fence:
+                caller.wait_event(warp_stream.record_event())
 
     # ------------------------------------------------------------------------------------------------- Newton
     def step(self, state_in, state_out, control, contacts, dt: float) -> None:
@@ -235,6 +246,7 @@ class SolverNIO(SolverBase):
         super().reset(state, world_mask, flags)
         model = self.model
         flags_value = int(StateFlags.ALL if flags is None else flags)
+        world_mask = self._normalize_reset_world_mask(world_mask)  # canonical [world_count + 1], global slot last
         mask = wp.zeros(0, dtype=wp.bool, device=self.device) if world_mask is None else world_mask
         with self._warp_on_torch_stream():
             wp.launch(
@@ -331,13 +343,15 @@ class SolverNIO(SolverBase):
                 device=self.device,
             )
             self.objective.set_step(self.corner_q_prev, dt)
+        self._corner_q_view = wp.to_torch(state_out.nio.corner_q)
+        self._corner_forces_view = wp.to_torch(self.corner_forces)
         self._data = NIOStateData(
             dt=float(dt),
             corner_q_prev=wp.to_torch(self.corner_q_prev),
             corner_qd_prev=wp.to_torch(self.corner_qd_prev),
             inertia=wp.to_torch(self.inertia),
-            corner_q=wp.to_torch(state_out.nio.corner_q),
-            corner_forces=wp.to_torch(self.corner_forces),
+            corner_q=self._corner_q_view,
+            corner_forces=self._corner_forces_view,
             contacts=contacts,
         )
         self.optimizer.initialize(self._data)
@@ -360,12 +374,20 @@ class SolverNIO(SolverBase):
         data = self._data
         if data is None:
             raise RuntimeError("_initialize_corners must run before _solve_corner_iteration")
-        self._evaluate_forces(data.corner_q)
+        self._evaluate_forces(self._corner_q_view)
+        if torch.is_grad_enabled():
+            # a graph may save the optimizer's inputs for backward: hand it snapshots of this iteration's start, so
+            # the in-place update of the iterate below (and the next force pass) cannot change them
+            data.corner_q = self._corner_q_view.clone()
+            data.corner_forces = self._corner_forces_view.clone()
+        else:
+            data.corner_q = self._corner_q_view
+            data.corner_forces = self._corner_forces_view
         d = self.optimizer.iterate(data, clear_history)
         finite = torch.isfinite(d).all(dim=1) & self._free_torch
         d = torch.where(finite[:, None], d, torch.zeros_like(d))
         with self._warp_on_torch_stream():
-            data.corner_q.add_(d.detach())
+            self._corner_q_view.add_(d.detach())
         self.optimizer.commit(d.detach())
         return d
 

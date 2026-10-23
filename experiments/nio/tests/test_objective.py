@@ -144,6 +144,23 @@ class TestObjectiveAgainstLegacyPhysics(unittest.TestCase):
             grad.cpu().numpy(), -forces.cpu().numpy(), rtol=1e-5, atol=1e-6 * float(forces.abs().max())
         )
 
+    def test_backward_uses_the_values_of_its_forward(self):
+        """Review round 1 of PR #4 (Astra): a later set_step or a rewritten inertia buffer must not change the
+        gradient of an energy evaluated earlier."""
+        scene = Scene(seed=5)
+        objective = Objective(scene.model)
+        inertia = scene.inertia.clone()
+        with aligned_streams(scene.model.device):
+            objective.set_step(scene.q_prev, DT)
+            x = scene.x.clone().requires_grad_(True)
+            cell_energy, corner_energy = objective.energy(x, inertia)
+            loss = cell_energy.sum() + corner_energy.sum()
+            (reference,) = torch.autograd.grad(loss, x, retain_graph=True)
+            objective.set_step(scene.q_prev, 2 * DT)
+            inertia.add_(1.0)
+            (delayed,) = torch.autograd.grad(loss, x)
+        np.testing.assert_allclose(delayed.cpu().numpy(), reference.cpu().numpy(), rtol=1e-6, atol=1e-9)
+
     def test_energy_is_a_sum_of_si_terms(self):
         """Doubling dt quarters the inertia term and halves the damping term; the elastic term does not move."""
         scene = Scene(seed=4)

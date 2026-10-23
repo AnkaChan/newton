@@ -172,7 +172,7 @@ def aligned_streams(device):
         yield
         return
     stream = wp.stream_from_torch(torch.cuda.current_stream(wp.device_to_torch(wp.get_device(device))))
-    with wp.ScopedStream(stream):
+    with wp.ScopedStream(stream, sync_enter=True, sync_exit=True):
         yield
 
 
@@ -191,19 +191,20 @@ class _Energy(torch.autograd.Function):
         objective._launch_corners(
             _as_warp(x, wp.vec3, device), _as_warp(inertia, wp.vec3, device), 0, corner_energy, None
         )
-        ctx.save_for_backward(x, inertia.detach(), grad_cells)
-        ctx.objective = objective
+        # keep what this forward used: the solver rewrites its inertia buffer and dt at the next step, and the
+        # objective's views may be rebuilt by notify_model_changed, while a Trainer may call backward later
+        inertia_delta = (x.detach() - inertia.detach()) * (objective.mass_torch * objective.inv_dt2)[:, None]
+        inertia_delta = inertia_delta.masked_fill(objective.pinned_torch[:, None], 0.0)
+        ctx.save_for_backward(objective.cells_torch, grad_cells, inertia_delta, objective.pinned_torch)
         return cell_energy, corner_energy
 
     @staticmethod
     def backward(ctx, grad_cell, grad_corner):
-        x, inertia, grad_cells = ctx.saved_tensors
-        objective = ctx.objective
-        grad_x = torch.zeros_like(x)
-        grad_x.index_add_(0, objective.cells_torch.reshape(-1), (grad_cell[:, None, None] * grad_cells).reshape(-1, 3))
-        k = objective.mass_torch * objective.inv_dt2
-        grad_x = grad_x + (grad_corner * k)[:, None] * (x - inertia)
-        grad_x = grad_x.masked_fill(objective.pinned_torch[:, None], 0.0)
+        cells, grad_cells, inertia_delta, pinned = ctx.saved_tensors
+        grad_x = torch.zeros_like(inertia_delta)
+        grad_x.index_add_(0, cells.reshape(-1), (grad_cell[:, None, None] * grad_cells).reshape(-1, 3))
+        grad_x = grad_x + grad_corner[:, None] * inertia_delta
+        grad_x = grad_x.masked_fill(pinned[:, None], 0.0)
         return grad_x, None, None
 
 
