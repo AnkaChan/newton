@@ -205,3 +205,15 @@ optimizer class only, no optimizer implementation; detection and DAT are placeho
 - (31) The pseudo code writes the control flow out (for, if, else) with indentation; the convention line of the
   header and the skill template are updated.
 
+## Chat round after PR #3 round 1 (Anka and Fable, 2026-10-23)
+
+Anka: for inference only, do we need the forces at the new position? after a truncation the forces of the previous
+iteration are stale anyway; `prepare_iteration` is really about whether to clear the history gradient, not about
+computing the forces (those must always be computed). Fable: agreed on all three; proposal: forces at the start of
+every iteration (K passes per step, VBD order), the validity guard checks the displacement only, `_prepare_iteration`
+removed, `optimizer.iterate(data, clear_history)` with True for the first iteration of a step (the previous step's
+history belongs to another objective; today the history is never cleared inside a scene, `runner.py:652-654`, so a
+v8-compatible optimizer ignores the flag). Anka: "可以可以".
+- (32) Forces at the start of every iteration; no pass after the displacement.
+- (33) `_prepare_iteration` removed; `optimizer.iterate(data, clear_history: bool)`; `step` passes True for k = 0.
+
