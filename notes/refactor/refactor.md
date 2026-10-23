@@ -3,7 +3,7 @@
 - Purpose: the design document of the NIO refactor. One chapter per component, written before the code. Each chapter gives the intent, the old and the new shape, the argument list, the data structures with dtype, shape and the meaning of every dimension, and the pseudo code. The pseudo code is what we iterate on.
 - Inputs: the design digest (`inputs/design_digest.md`), the switch inventory (`inputs/switch_inventory.md`), the hard-bounds audit (`inputs/hard_bounds.md`) and the requirements with the decision log R1 to R6 (`decisions.md`). Code references point at the clone `learned-instrinic-solver` at bb613eab3 and at Newton `newton/_src/sim/builder.py` of the same checkout.
 - Pseudo code convention: a call tree of function names. Names that exist today are written as they are (`newton.ModelBuilder.add_particles`, `grid.cell_graph`). Names that do not exist yet carry `(new)` the first time. Comments stand on their own lines. Forks are written as switches and get an ablation entry. From chapter 2 on, the control flow (for, if, else) is written out with indentation, one statement per line, so the logic of a step is visible (Anka, PR #3 review round 1, 2026-10-23).
-- Status: chapter 1 drafted 2026-10-21, agreed 2026-10-22 (PR #1, two review rounds), implemented in `experiments/nio/` (PR #2: `hex_mesh.py`, `builder.py`, `_legacy.py`, `tests/`); the tables are exposed as `model.nio.<table>_<field>` and the corner state as `state.nio.corner_q` / `corner_qd`. Chapter 2 drafted 2026-10-23 from the design discussion of the same day (Anka, chat), agreed 2026-10-23 (PR #3, two review rounds plus chat); implementation in progress (PR #4).
+- Status: chapter 1 drafted 2026-10-21, agreed 2026-10-22 (PR #1, two review rounds), implemented in `experiments/nio/` (PR #2: `hex_mesh.py`, `builder.py`, `_legacy.py`, `tests/`); the tables are exposed as `model.nio.<table>_<field>` and the corner state as `state.nio.corner_q` / `corner_qd`. Chapter 2 drafted 2026-10-23 from the design discussion of the same day (Anka, chat), agreed 2026-10-23 (PR #3, two review rounds plus chat), implemented in `experiments/nio/` (PR #4: `solver.py`, `optimizer.py`, `objective.py`, tests); no optimizer implementation yet.
 
 ## Chapter 1: `ModelBuilderNIO.add_nio_body`
 
@@ -110,6 +110,7 @@ Frequency `nio:body`, one row per body (B rows):
 | `origin` | vec3 | world position of lattice corner (0, 0, 0) at rest: pos + rot (scale x `mesh.origin`); equal to `pos` for a mesh whose vertices start at (0, 0, 0) (review round 1 of PR #2) |
 | `rot` | quat | the body frame rotation applied at add time |
 | `lattice_shape` | vec3i | (nx, ny, nz) of the bounding lattice |
+| `world` | int32 | the builder's world context at add time (`ModelBuilder.current_world`, -1 = global), `references = "world"`; chapter 2 reads `model.gravity[world]` through it (amendment of 2026-10-23) |
 | `density`, `k_mu`, `k_lambda`, `k_damp` | float32 | body values; the per-cell arrays live in `nio:hex` |
 | `free` | bool | no corner with mass 0 (a free body: the centroid completion applies); derived at `finalize` |
 | `kron` | bool | box lattice, and the pinned corners form a pattern of `grid.BOX_PINS` (`grid.py:27-29`: none, one lattice face, both faces of one axis): the Kron fast-diagonalisation solve applies (`fusion.py:557-559`); derived at `finalize` |

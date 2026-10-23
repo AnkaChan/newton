@@ -15,6 +15,7 @@ import torch
 
 from experiments.lido import grid as _grid
 from experiments.lido import hex as _hex
+from experiments.lido import physics as _physics
 
 # unit-cube conventions of `experiments.lido.hex` (local corner k = 4 i + 2 j + l, z fastest; faces -x +x -y +y -z +z;
 # the four corners of a face counter-clockwise around the outward normal)
@@ -24,6 +25,11 @@ FACE_CORNERS: np.ndarray = _hex.FACE_CORNERS.numpy().astype(np.int64)  # [6, 4]
 
 # cell-graph context windows of `experiments.lido.grid` ("face", "ring1", "ring2")
 NEIGHBOURHOODS = _grid.NEIGHBOURHOODS
+
+# shape-function gradients of the unit cell at its 8 Gauss points (`hex.GQ`, [8, 8, 3]: Gauss point, corner, axis;
+# F = sum_k x_k (GQ[q, k] / h)^T) and the inversion stiffening of the elastic law (`physics.effective_lambda`)
+GQ: np.ndarray = _hex.GQ.numpy().astype(np.float64)  # [8, 8, 3]
+INVERSION_LAMBDA_FACTOR: float = float(_physics.INVERSION_LAMBDA_FACTOR)
 
 
 def cell_graph(cell_lattice: np.ndarray, lattice_shape, neighbourhood: str) -> tuple[np.ndarray, np.ndarray]:

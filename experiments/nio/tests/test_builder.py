@@ -632,3 +632,18 @@ class TestReviewRound1(unittest.TestCase):
                 ModelBuilderNIO._check_nio_tables(model)
             getattr(n, name).assign(good)
         ModelBuilderNIO._check_nio_tables(model)  # restored tables pass
+
+
+class TestBodyWorld(unittest.TestCase):
+    """Chapter 2 amendment: nio:body_world records the builder's world context of the body (gravity per world)."""
+
+    def test_body_world_follows_the_world_context(self):
+        mesh = HexMesh.create_box((1, 1, 1), H)
+        b = ModelBuilderNIO()
+        _add(b, mesh)  # outside any world: global, -1
+        b.begin_world(gravity=(0.0, 0.0, -1.0))
+        _add(b, mesh, pos=(1, 0, 0))
+        b.end_world()
+        model = b.finalize(device="cpu")
+        np.testing.assert_array_equal(np_of(model.nio.body_world), [-1, 0])
+        self.assertEqual(model.gravity.numpy().shape[0], 2)

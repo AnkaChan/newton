@@ -230,3 +230,31 @@ row (`isfinite(d).all(dim=1)`); the two open questions are decided by Fable's ju
 wrong: (37) no counter of zeroed rows in the solver; (38) gravity per body through `nio:body_world`
 (`references = "world"`, filled from `ModelBuilder.current_world`), a chapter 1 amendment implemented in PR #4.
 
+## Implementation of chapter 2 (PR #4, `experiments/nio/`)
+
+Files: `solver.py` (`SolverNIO`), `optimizer.py` (`NIOOptimizer`, `NIOStateData`), `objective.py` (`Objective`: the SI
+physical objective, Warp kernels with a torch autograd bridge), `_legacy.py` (now also `GQ` and
+`INVERSION_LAMBDA_FACTOR`), `builder.py` (`nio:body_world`), `tests/test_objective.py`, `tests/test_solver.py`,
+`tests/test_builder.py::TestBodyWorld`. Notes and deviations, each applied to the chapter text where it mattered:
+- The SI objective reproduces today's normalised physics exactly (oracle `experiments.lido.physics` on the torch
+  path, float64, pinned box, random state, an inverted Gauss point): per-cell elastic plus damping energy, per-corner
+  inertia energy and the forces agree to 2e-4 relative; the autograd bridge returns minus the fused forces.
+- `Objective.set_step(corner_q_prev, dt)` fixes dt and the damping anchor C_prev once per step; `forces` is the fused
+  pass (one zero fill, two launches, atomics), `energy` the autograd Function returning (cell [C], corner [N]).
+- Streams: inside `step`, torch runs on Warp's current stream (the one a caller captures); outside `step` (a Trainer or
+  a test calling the phases), Warp runs on torch's current stream (`objective.aligned_streams`). R7 verified: a test
+  captures `step` with `wp.ScopedCapture` for a Warp-only optimizer and for a torch optimizer (after one eager
+  warm-up step) and the replay equals the eager result.
+- `step` copies `particle_q`, `particle_qd`, `body_q`, `body_qd` from `state_in` to `state_out` when they are
+  different objects (the pass-through of entities the solver does not integrate); the proxy particles are refreshed
+  from the corners of `state_in` before detection only (chapter 1, decision 14), by the public helper
+  `update_collision_proxy(state)`.
+- `reset(state, world_mask, flags)` restores `state.nio.corner_q` / `corner_qd` from the model seeds for the selected
+  worlds, honouring `StateFlags.PARTICLE_Q` / `PARTICLE_QD` (there are no corner-specific flags), then calls
+  `optimizer.reset(world_mask)`.
+- `NIOOptimizer.__init__(solver, **options)` stores `self.solver` and rejects options the subclass did not consume;
+  `register(name)` refuses a second class under one name; `create` lists the registered names in its error.
+- `_solve_corner_iteration` also forces the pinned rows of the displacement to 0 (the optimizer's contract, enforced).
+- The test optimizers (`test_zero`, `test_descent`, `test_nan`, `test_learned`) live in the tests only; no optimizer
+  implementation ships, as the chapter says.
+
