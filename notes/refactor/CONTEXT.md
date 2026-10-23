@@ -32,6 +32,10 @@ one iteration and keeps its own internal state. It may hold any parametrisation 
 none) and the solver does not know which.
 _Avoid_: network (for the whole module), step, model (the Newton model is the model)
 
+**State data**:
+`NIOStateData`, the solver's physical view of one step handed to the optimizer: dt, step-start positions and velocities, inertial prediction, the iterate, the forces at the iterate, the contacts.
+_Avoid_: context, batch, step data
+
 **Physical objective**:
 The incremental potential of one physical step (inertia, elasticity, damping, contact), the scalar every
 iteration lowers; the solver evaluates it and its gradient.

@@ -191,3 +191,17 @@ optimizer class only, no optimizer implementation; detection and DAT are placeho
   `optimizer.reset`.
 - (26) Constructor: `SolverNIO(model, optimizer, *, iterations=8)`; no `deterministic` option ("dont care about
   determinism", F9 closed).
+
+## Decisions taken in review (PR #3 round 1, Anka, 2026-10-23, five threads; applied the same day)
+
+- (27) The optimizer is created by the solver from a registered name (`optimizer: str`, `optimizer_options: dict`),
+  because its construction may be complex and solver dependent; `NIOOptimizer.__init__(solver, **options)`.
+- (28) `StepData` is named `NIOStateData`.
+- (29) No `accepted` flag: a body whose iteration is not finite gets displacement 0; `optimizer.commit` receives
+  the applied displacement. The `rejected` counter goes with it (question 1 of 2.8 asks whether to bring it back).
+- (30) No energy in the solving loop: `_evaluate_forces` runs per iteration, `_evaluate_energy` only on demand
+  (Trainer loss, diagnostics); `NIOStateData` carries forces only; `IterationResult` is removed and
+  `_solve_corner_iteration` returns the applied displacement.
+- (31) The pseudo code writes the control flow out (for, if, else) with indentation; the convention line of the
+  header and the skill template are updated.
+

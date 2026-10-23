@@ -2,7 +2,7 @@
 
 - Purpose: the design document of the NIO refactor. One chapter per component, written before the code. Each chapter gives the intent, the old and the new shape, the argument list, the data structures with dtype, shape and the meaning of every dimension, and the pseudo code. The pseudo code is what we iterate on.
 - Inputs: the design digest (`inputs/design_digest.md`), the switch inventory (`inputs/switch_inventory.md`), the hard-bounds audit (`inputs/hard_bounds.md`) and the requirements with the decision log R1 to R6 (`decisions.md`). Code references point at the clone `learned-instrinic-solver` at bb613eab3 and at Newton `newton/_src/sim/builder.py` of the same checkout.
-- Pseudo code convention: a call tree of function names. Names that exist today are written as they are (`newton.ModelBuilder.add_particles`, `grid.cell_graph`). Names that do not exist yet carry `(new)` the first time. Comments stand on their own lines. Forks are written as switches and get an ablation entry.
+- Pseudo code convention: a call tree of function names. Names that exist today are written as they are (`newton.ModelBuilder.add_particles`, `grid.cell_graph`). Names that do not exist yet carry `(new)` the first time. Comments stand on their own lines. Forks are written as switches and get an ablation entry. From chapter 2 on, the control flow (for, if, else) is written out with indentation, one statement per line, so the logic of a step is visible (Anka, PR #3 review round 1, 2026-10-23).
 - Status: chapter 1 drafted 2026-10-21, agreed 2026-10-22 (PR #1, two review rounds), implemented in `experiments/nio/` (PR #2: `hex_mesh.py`, `builder.py`, `_legacy.py`, `tests/`); the tables are exposed as `model.nio.<table>_<field>` and the corner state as `state.nio.corner_q` / `corner_qd`. Chapter 2 drafted 2026-10-23 from the design discussion of the same day (Anka, chat); nothing of chapter 2 implemented.
 
 ## Chapter 1: `ModelBuilderNIO.add_nio_body`
@@ -242,52 +242,56 @@ Newton's `SolverVBD` is the model (`solver_vbd.py:2361-2438`): `step(state_in, s
 | | Today (`experiments/lido`, clone at bb613eab3) | New |
 |---|---|---|
 | Entry | `SolverLIDO.step` wraps `Step.prepare`, K x (`Step.query`, `Step.commit`), `Step.advance` (`newton_solver.py:334-384`); 24 driver files call `Step` directly (R6) | `SolverNIO.step`, the only public method; the Trainer and the scripts call the internal phases of 2.6 in the package (R6, R1) |
-| Iteration | `Step.query` (`step.py:239-359`): modes, frames, projected gradient, features, network, mode increment, centroid target, fusion, energy of the candidate, all in one method | `_solve_corner_iteration`: `optimizer.iterate(data)` returns the displacement; the solver applies it, truncates (placeholder), evaluates energy and forces, accepts per body, calls `optimizer.commit` |
+| Iteration | `Step.query` (`step.py:239-359`): modes, frames, projected gradient, features, network, mode increment, centroid target, fusion, energy of the candidate, all in one method | `_solve_corner_iteration`: `optimizer.iterate(data)` returns the displacement; the solver truncates it (placeholder), applies it, evaluates the forces at the new iterate, zeroes the displacement of a body whose iteration is not finite, and hands the applied displacement to `optimizer.commit` |
 | Word | "query" | "iteration" (hard rule, Anka 2026-10-23); `iterations` is the constructor argument, as `SolverVBD` (`solver_vbd.py:311`) |
 | Units | cells, dt = 1, energies in mu_norm h^3 (`structs.py:36-60`), conversion at the Newton boundary (`newton_solver.py:354-355, 379-380`) | SI everywhere the optimizer can see: m, m/s, J, N, s; any internal scaling is private to the objective kernels |
 | Physical state | the batch tensors `X`, `V`, `X_prev`, `x`, `E`, `gX` (`batch.py:61-110`), kept between steps and re-initialised when `state_in` differs from the last write (`newton_solver.py:356, 386-390`) | `state.nio.corner_q` / `corner_qd` (chapter 1); the iterate is `state_out.nio.corner_q`; the solver keeps step buffers only (`corner_q_prev`, `inertia`, `energy`, `corner_forces`), nothing between steps |
 | Optimizer state | the history `hist_grad`, `hist_update`, `hist_valid` on the batch (`batch.py:100-102`), updated by `Step.commit` (`step.py:545-547`), cleared by the runner at a scene change (`runner.py:652-654`) | inside the `NIOOptimizer`; `initialize` marks a new step and keeps it, `commit` updates it, `reset` clears it |
-| Training | `train.py:344-374` calls `Step.query`, the loss, `Step.commit`; the candidate noise lives in `Step.prepare` (`step.py:601-620`, R1) | the Trainer calls `_initialize_corners`, writes `state_out.nio.corner_q`, calls `_prepare_iteration(True)`, then `_solve_corner_iteration` with autograd on; no training code in the solver |
-| Acceptance | `Step.commit` keeps the previous candidate of a body whose energy after the iteration is not finite (`step.py:540-548`) | the same rule, per body, in `_solve_corner_iteration` |
+| Training | `train.py:344-374` calls `Step.query`, the loss, `Step.commit`; the candidate noise lives in `Step.prepare` (`step.py:601-620`, R1); the energy of every iteration is computed for the loss (`step.py:330`) | the Trainer calls `_initialize_corners`, writes `state_out.nio.corner_q`, calls `_prepare_iteration(True)`, then `_solve_corner_iteration` with autograd on and `_evaluate_energy` for its loss; the solver computes no energy on its own and carries no training code |
+| Acceptance | `Step.commit` keeps the previous candidate of a body whose energy after the iteration is not finite (`step.py:540-548`) | a body whose displacement or forces are not finite gets displacement 0 in `_solve_corner_iteration`; no `accepted` flag, no energy (Anka, review round 1) |
+| Optimizer creation | every driver loads the network and builds `Step` itself (`rollout.load_network`, `rollout.py:112-150`; `newton_solver.py:217-222`) | `SolverNIO.__init__` creates the optimizer by its registered name from `optimizer_options` (Anka, review round 1) |
 | External force | none | `state_in.particle_f` on the proxy particles, carried to the corners by the transpose of the embedding weights (Anka, 2026-10-23) |
 | CUDA graph | the solver records one iteration with `torch.cuda.CUDAGraph` and replays it (`capture.py:86-130`, `newton_solver.py:365-371`) | the caller captures `step` with `wp.ScopedCapture`, as for every Newton solver; the solver owns no capture (R7) |
 | Contacts | `contact.detect` in `prepare` (`step.py:595`), its own detection and energy | placeholders named after `SolverVBD`: `_pre_initialization_detection`, `_penetration_free_truncation`; chapter 3 fills them |
 
 ### 2.3 Argument list
 
-Names and order follow `SolverBase.__init__` and `SolverVBD.__init__` (`solver.py:239-246`, `solver_vbd.py:306-311`).
+Names and order follow `SolverBase.__init__` and `SolverVBD.__init__` (`solver.py:239-246`, `solver_vbd.py:306-311`). The optimizer is named, not passed (Anka, PR #3 review round 1, 2026-10-23: its construction may be complex and solver dependent, so the solver chooses and creates it).
 
 ```
 SolverNIO(newton.SolverBase)
 SolverNIO.__init__(
-    model:     newton.Model,               # finalised by ModelBuilderNIO; the nio:* tables of 1.5
-    optimizer: NIOOptimizer,               # bound to the same model (checked)
+    model: newton.Model,                       # finalised by ModelBuilderNIO; the nio:* tables of 1.5
     *,
-    iterations: int = 8,                   # iterations per physical step, the SolverVBD name
+    optimizer: str,                            # registered name of an NIOOptimizer subclass (NIOOptimizer.register); the solver creates it
+    optimizer_options: dict | None = None,     # keyword arguments of that subclass's constructor (checkpoint, network options, ...)
+    iterations: int = 8,                       # iterations per physical step, the SolverVBD name
 )
 SolverNIO.step(state_in, state_out, control, contacts, dt)      # the SolverBase signature (solver.py:571-586); the only public method
 ```
 
-Not arguments (Anka, 2026-10-23): a checkpoint, a config, a network option, `translation`, `compile_network` (the optimizer's constructor takes them); `static_points`, `ground` (chapter 3, through `contacts` and the shapes of the model); `capture` (R7: the caller captures); `deterministic` ("dont care about determinism"); `device` (the model's device, as every Newton solver).
+Not arguments (Anka, 2026-10-23): a checkpoint, a config, a network option, `translation`, `compile_network` (they travel inside `optimizer_options` and never appear in the solver's signature); `static_points`, `ground` (chapter 3, through `contacts` and the shapes of the model); `capture` (R7: the caller captures); `deterministic` ("dont care about determinism"); `device` (the model's device, as every Newton solver).
 
 `control` is unused in this chapter. `contacts` is stored for the step and handed to the optimizer unchanged; nothing reads it until chapter 3.
 
 ### 2.4 Input types
 
-`NIOOptimizer` is new. Its host counterpart is the iteration kernel of `SolverVBD` (`_solve_particle_iteration`, `solver_vbd.py:3564`), replaced by a Python object because the iteration is learned. It is an `nn.Module` so that its parameters train, save and load as every torch module does.
+`NIOOptimizer` is new. Its host counterpart is the iteration kernel of `SolverVBD` (`_solve_particle_iteration`, `solver_vbd.py:3564`), replaced by a Python object because the iteration is learned. It is an `nn.Module` so that its parameters train, save and load as every torch module does. Subclasses register under a name; the solver creates the named one (Anka, review round 1).
 
 ```
 class NIOOptimizer(torch.nn.Module)
-    __init__(self, model)                       # reads the invariants it needs from model.nio and the model (Anka: "给他个 model 让它自己取")
-    initialize(self, data: StepData)            # a new physical step starts; its own step constants; the history is kept
-    iterate(self, data: StepData) -> Tensor     # abstract: the displacement of one iteration [N, 3], metres, 0 on pinned rows
-    commit(self, accepted: Tensor)              # [B] bool: which bodies took the last iteration; update own history for those only
-    reset(self, world_mask)                     # clear own state for the selected worlds; called by SolverNIO.reset
+    registry: dict[str, type]                          # name -> subclass, filled by the class decorator NIOOptimizer.register(name)
+    create(name, solver, **options) -> NIOOptimizer    # class method: registry[name](solver, **options); SolverNIO.__init__ calls it
+    __init__(self, solver, **options)                  # reads solver.model (the nio:* tables), the solver's buffers and its own options; builds its caches
+    initialize(self, data: NIOStateData)               # a new physical step starts; its own step constants; the history is kept
+    iterate(self, data: NIOStateData) -> Tensor        # abstract: the displacement of one iteration [N, 3], metres, 0 on pinned rows
+    commit(self, displacement: Tensor)                 # the displacement the solver applied: truncated by DAT, 0 for a body whose iteration was not finite
+    reset(self, world_mask)                            # clear own state for the selected worlds; called by SolverNIO.reset
 ```
 
-Only `iterate` is abstract; the other three default to no-ops, so a stateless optimizer implements one method. What an optimizer may depend on is exactly `model` plus `StepData`; it must be capturable (static shapes, no host synchronisation), because `step` is (R7).
+Only `iterate` is abstract; the other hooks default to no-ops, so a stateless optimizer implements one method. What an optimizer may depend on at construction is the solver (hence the model and the buffers of 2.5); what it may depend on per iteration is exactly `NIOStateData`. It must be capturable (static shapes, no host synchronisation), because `step` is (R7).
 
-`StepData` is new: the solver's physical view of one step, built once per step by `_initialize_corners`, every field a torch view of solver or `State` memory, so it needs no rebuild per iteration.
+`NIOStateData` is new (name: Anka, review round 1): the solver's physical view of one step, built once per step by `_initialize_corners`, every field a torch view of solver or `State` memory, so it needs no rebuild per iteration.
 
 | Member | dtype, shape | `SolverVBD` counterpart | Meaning |
 |---|---|---|---|
@@ -296,20 +300,12 @@ Only `iterate` is abstract; the other three default to no-ops, so a stateless op
 | `corner_qd_prev` | float32 [N, 3] | `state_in.particle_qd` | corner velocities at step start [m/s] |
 | `inertia` | float32 [N, 3] | `inertia` (`:945`) | inertial prediction y = q + (qd + (g + f / m) dt) dt; pinned rows y = q [m] |
 | `corner_q` | float32 [N, 3] | `state_out.particle_q` | the iterate: a view of `state_out.nio.corner_q`, changed in place by every iteration [m] |
-| `energy` | float32 [B] | none (VBD never forms the energy) | physical objective at `corner_q`, one value per body [J] |
 | `corner_forces` | float32 [N, 3] | `particle_forces` (`:1007`) | f = -grad of the physical objective at `corner_q` [N]; 0 on pinned rows |
 | `contacts` | `newton.Contacts` or None | `contacts` of `step` | placeholder, chapter 3 |
 
-The sign is Newton's: forces, not gradients. Today's `gX` is +grad (`physics.py:150-170`); the optimizer family that consumes it flips the sign itself.
+No energy in the data (Anka, review round 1: the energy value is computation that the solving process does not use; today it feeds only the loss and `Step`'s own bookkeeping, `step.py:328-345, 543`, never the network). `_evaluate_energy` computes it on demand (2.5). The sign is Newton's: forces, not gradients. Today's `gX` is +grad (`physics.py:150-170`); the optimizer family that consumes it flips the sign itself.
 
-`IterationResult` is new: what `_solve_corner_iteration` returns, for the Trainer and for diagnostics.
-
-| Member | dtype, shape | Meaning |
-|---|---|---|
-| `energy_before` | float32 [B] | physical objective at the iteration's input iterate |
-| `energy_after` | float32 [B] | at the new iterate; carries the autograd graph through the displacement when grad is enabled |
-| `accepted` | bool [B] | bodies whose `energy_after` is finite and whose iterate was kept |
-| `displacement` | float32 [N, 3] | what the optimizer returned, after truncation, detached |
+`_solve_corner_iteration` returns the applied displacement [N, 3], with the autograd graph when grad is enabled; there is no result record (review round 1 removed `IterationResult`: `accepted` is replaced by a zero displacement, the energies by `_evaluate_energy`).
 
 ### 2.5 Data structures on the solver
 
@@ -320,14 +316,14 @@ Buffers of `_init_corner_system`, allocated once per solver on the model's devic
 | `corner_q_prev`, `corner_qd_prev` | vec3 [N], vec3 [N] | copies of `state_in.nio.corner_q`, `corner_qd` at `_initialize_corners` |
 | `inertia` | vec3 [N] | the inertial prediction of this step (`forward_step` rule, `particle_vbd_kernels.py:1408-1437`, with g = `model.gravity[world]` and f from `particle_f`) |
 | `corner_f` | vec3 [N] | the external force gathered from `state_in.particle_f` through `nio:proxy_weights`: f_corner_k += w_k f_particle for the eight corners of the proxy vertex's cell |
-| `energy` | float32 [B] | physical objective at the current iterate, per body |
-| `corner_forces` | vec3 [N] | -grad at the current iterate; pinned rows 0 |
-| `rejected` | int32 [B] | iterations rejected by the acceptance rule since construction (today `batch.rejected`, `batch.py:103`); a diagnostic |
+| `corner_forces` | vec3 [N] | -grad of the physical objective at the current iterate; pinned rows 0 |
 | `pinned` | bool [N] | `model.nio.corner_inv_mass == 0` (chapter 1: mass 0 and `ACTIVE` cleared), the kinematic test of `forward_step` (`:1424`) |
+
+No energy buffer and no `rejected` counter (review round 1: both were computation the solving process does not use; see 2.8 for the counter).
 
 State attributes read and written, all from chapter 1 (`Model.AttributeAssignment.STATE`, `model.py:161`): `state_in.nio.corner_q`, `corner_qd` (read), `state_out.nio.corner_q` (the iterate, written in place during the step), `state_out.nio.corner_qd` (written by `_finalize_corners`), `state_in.particle_f` (read, `state.py:125`). Pinned rows of `state_out` take the values of `state_in` (chapter 1, decision 13). Between steps the solver keeps nothing physical: a user who writes `state.nio.corner_q` between two steps is obeyed without any "did it change" test (today's `_matches_written`, `newton_solver.py:386-390`, goes).
 
-Physical objective, SI, evaluated by `_evaluate_energy` in one Warp pass with a torch autograd bridge (today `ElasticDamping(torch.autograd.Function)`, `energy_kernel.py:224-270`; the torch path of `physics.py:101-135` is the test reference). Per body, with the lumped corner masses m_i of `nio:corner_mass` and the per-cell material of `nio:hex`:
+Physical objective, SI, one Warp kernel with two entry points: `_evaluate_forces(positions)` fills `corner_forces` (every iteration), `_evaluate_energy(positions) -> [B]` returns the per-body value on demand only (the Trainer's loss, diagnostics; `step` never calls it), through the torch autograd bridge of today's `ElasticDamping(torch.autograd.Function)` (`energy_kernel.py:224-270`) so that a loss differentiates through the displacement; the torch path of `physics.py:101-135` stays the test reference. Per body, with the lumped corner masses m_i of `nio:corner_mass` and the per-cell material of `nio:hex`:
 
 | Term | Form | Today (normalised) |
 |---|---|---|
@@ -336,56 +332,70 @@ Physical objective, SI, evaluated by `_evaluate_energy` in one Warp pass with a 
 | damping | sum_c (eta_c h^3 / 2 dt) sum_q w_q \|C(F_cq) - C(F_cq at corner_q_prev)\|^2, C = F^T F, NIO's metric damping (chapter 1, 1.3) | `physics.elastic_damping` (`:109-111`); the anchor C_prev is a step constant (`step.py:566`) |
 | contact | 0 | `contact.contact_energy` (`contact.py:712`); chapter 3 |
 
-`energy` [B] is the per-body sum; `corner_forces` is minus its gradient with pinned rows zeroed, as `energy_and_grad` does today (`physics.py:150-170`). The Gauss weights, the shape-function gradients divided by h, and the mapping from `nio:hex_corners` to the eight local corners come from `HexConstants` and the chapter 1 corner order.
+`corner_forces` is minus the gradient of the sum with pinned rows zeroed, as `energy_and_grad` does today (`physics.py:150-170`). The Gauss weights, the shape-function gradients divided by h, and the mapping from `nio:hex_corners` to the eight local corners come from `HexConstants` and the chapter 1 corner order.
 
 Gravity per body: `model.gravity[world]` needs the body's world. Chapter 1 amendment: `nio:body` gets a column `world` int32 with `references = "world"` (`builder.py:1179`), filled from `ModelBuilder.current_world` (`:1934`) in `add_nio_body`.
 
-Acceptance rule (Anka, 2026-10-23: keep it, in Warp): after the energy pass of the new iterate, a body whose `energy` is not finite keeps its previous `corner_q`, `energy` and `corner_forces`, and `rejected[body] += 1`; every other body keeps the new values. It is a NaN guard, not a line search; the energy-decrease check of `proposal_check.check_proposal` (`proposal_check.py:156`) is decision R4-A6 and is not in this chapter.
+Validity guard (Anka, review round 1: no `accepted` flag, the displacement is simply 0): after the force pass at the candidate, a body whose displacement or whose forces are not finite keeps its iterate and its previous forces, and its rows of the applied displacement are 0. One `torch.where`, no host synchronisation. The stable Neo-Hookean energy is a polynomial in F and finite at J = 0 (`physics.py:67-84`), so the guard catches overflow and NaN only; the energy-decrease check of `proposal_check.check_proposal` (`proposal_check.py:156`) is decision R4-A6 and is not in this chapter.
 
 ### 2.6 Pseudo code
+
+Real names as they will exist; control flow written out (review round 1); `->` marks a call.
 
 ```
 class SolverNIO(newton.SolverBase)
 
-__init__(model, optimizer, *, iterations=8)
+__init__(model, *, optimizer, optimizer_options=None, iterations=8)
   -> newton.SolverBase.__init__
-  -> _init_corner_system                        # buffers of 2.5; torch views of model.nio tables; objective constants (HexConstants)
+  -> _init_corner_system                                # buffers of 2.5; torch views of the model.nio tables; objective constants
+  self.optimizer = -> NIOOptimizer.create(optimizer, self, **optimizer_options)   # by name, from the registry
 
-step(state_in, state_out, control, contacts, dt)   # the only public method; capturable by the caller (R7)
-  -> _pre_initialization_detection              # update_collision_proxy (chapter 1); detection = placeholder (chapter 3)
-  -> _initialize_corners                        # corner_q_prev, corner_qd_prev <- state_in; corner_f <- particle_f via proxy weights;
-                                                # inertia (forward_step rule); state_out.nio.corner_q <- inertia; data = StepData
-    -> optimizer.initialize                     # new step; the optimizer keeps its history
-  -> _prepare_iteration(evaluate=True)          # first iteration only: energy, corner_forces at the iterate
-  -> _solve_corner_iteration                    # per iteration, K times
-  -> _prepare_iteration(evaluate=False)         # every later iteration: the previous iteration already evaluated; nothing to do
-  -> _finalize_corners                          # corner_qd = (corner_q - corner_q_prev) / dt; pinned rows <- state_in
+step(state_in, state_out, control, contacts, dt)             # the only public method; capturable by the caller (R7)
+  -> _pre_initialization_detection(state_in, dt)             # update_collision_proxy; detection = placeholder (chapter 3)
+  -> _initialize_corners(state_in, state_out, contacts, dt)
+  for k in range(iterations):
+    -> _prepare_iteration(evaluate = (k == 0))               # forces at the iterate before the first iteration only
+    -> _solve_corner_iteration(state_in, state_out, contacts, dt)
+  -> _finalize_corners(state_out, dt)
 
-_prepare_iteration(evaluate)                    # explicit, no implicit "not yet computed" rule (Anka, 2026-10-23)
-  -> _evaluate_energy  (only if evaluate)
+_initialize_corners(state_in, state_out, contacts, dt)
+  corner_q_prev, corner_qd_prev = state_in.nio.corner_q, state_in.nio.corner_qd
+  corner_f = proxy_weights^T . state_in.particle_f           # external force on the corners
+  inertia = corner_q_prev + (corner_qd_prev + (g + corner_f / m) dt) dt;   pinned rows: inertia = corner_q_prev
+  state_out.nio.corner_q = inertia                           # the iterate
+  data = NIOStateData(dt, corner_q_prev, corner_qd_prev, inertia, corner_q, corner_forces, contacts)
+  -> optimizer.initialize(data)
 
-_solve_corner_iteration(state_in, state_out, contacts, dt) -> IterationResult
-  -> optimizer.iterate                          # d [N, 3] from StepData
-  -> _penetration_free_truncation               # placeholder: d unchanged (chapter 3, DAT)
-  # candidate = corner_q + d on free rows; the graph is kept when grad is enabled
-  -> _evaluate_energy                           # energy, corner_forces at the candidate
-  -> _accept                                    # per body: finite energy -> corner_q <- candidate (detached); else keep, rejected += 1
-    -> optimizer.commit                         # accepted [B]
+_prepare_iteration(evaluate)
+  if evaluate:
+    corner_forces = -> _evaluate_forces(corner_q)
 
-_evaluate_energy()
-  -> objective.energy_and_forces                # one Warp pass: inertia + elastic + damping (+ contact = 0); autograd bridge
+_solve_corner_iteration(state_in, state_out, contacts, dt) -> displacement
+  d = -> optimizer.iterate(data)                             # [N, 3], 0 on pinned rows
+  -> _penetration_free_truncation(d)                         # placeholder: d unchanged (chapter 3, DAT)
+  candidate = corner_q + d                                   # the graph is kept when grad is enabled
+  forces = -> _evaluate_forces(candidate)
+  for each body b:                                           # one torch.where, no host synchronisation
+    if d[b] and forces[b] are finite:
+      corner_q[b] = candidate[b] (detached);  corner_forces[b] = forces[b]
+    else:
+      d[b] = 0                                               # the body stays; its forces stay
+  -> optimizer.commit(d)
+  return d
+
+_evaluate_forces(positions)   -> objective.forces            # one Warp pass: inertia + elastic + damping (+ contact = 0)
+_evaluate_energy(positions)   -> objective.energy  [B]       # on demand only: Trainer loss, diagnostics; autograd bridge; step never calls it
 
 _finalize_corners(state_out, dt)
-  -> update_velocity rule                       # particle_vbd_kernels.py:1529, on the corners
+  state_out.nio.corner_qd = (corner_q - corner_q_prev) / dt;   pinned rows of q and qd = state_in
 
-reset(state, world_mask, flags)                 # the SolverBase signature (solver.py:538)
-  -> optimizer.reset
-notify_model_changed(flags)                     # refresh the gravity and material views
+reset(state, world_mask, flags)   -> newton.SolverBase.reset; -> optimizer.reset(world_mask)
+notify_model_changed(flags)       # refresh the gravity and material views
 ```
 
 Names without a prefix are methods of `SolverNIO`; `update_collision_proxy` is chapter 1; `newton.SolverBase.__init__`, `reset`, `notify_model_changed` exist today (`solver.py:239, 538, 588`), the VBD names they mirror are cited in 2.1; everything else is new.
 
-The Trainer, for the record of what the design must allow (not part of this chapter): `_initialize_corners`; write `state_out.nio.corner_q` (the perturbed start); `_prepare_iteration(True)`; K times `_solve_corner_iteration` with autograd on, loss from `energy_before` / `energy_after`, backward, optimizer step; `_finalize_corners`.
+The Trainer, for the record of what the design must allow (not part of this chapter): `_initialize_corners`; write `state_out.nio.corner_q` (the perturbed start); `_prepare_iteration(True)`; per iteration `x0 = corner_q.clone()`, `E0 = _evaluate_energy(x0)` without grad, `d = _solve_corner_iteration(...)` with grad, `E1 = _evaluate_energy(x0 + d)` with grad, loss from E0 and E1, backward, optimizer step; `_finalize_corners`.
 
 ### 2.7 Forks
 
@@ -395,9 +405,11 @@ The Trainer, for the record of what the design must allow (not part of this chap
 | F8 objective kernel scaling | internal | the Warp pass evaluates in SI, or scales per body for float32 and converts the result; invisible at the interface (Anka: "solver 内部是自己的事情") | none; decided by a precision probe at implementation |
 | F9 gradient assembly | closed | Anka, 2026-10-23: no `deterministic` option; atomic scatter | none |
 | F10 energy pass location | closed | Anka, 2026-10-23: `_prepare_iteration(evaluate)` decides explicitly; `step` passes True once, False after; the Trainer decides for itself | none |
+| F11 acceptance signal | closed | Anka, 2026-10-23 (PR #3 round 1): no `accepted` flag and no energy in the loop; a body whose iteration is not finite gets displacement 0, `optimizer.commit` receives the applied displacement | none |
 
 ### 2.8 Open questions for Anka
 
-1. `IterationResult`: are `energy_before`, `energy_after`, `accepted`, `displacement` enough for the Trainer, or does it need `corner_forces` before and after as well (2.4)?
-2. `rejected` [B]: keep it as a solver buffer (a diagnostic the runner reads today, `runner.py:620-636`) or drop it and let the Trainer count from `accepted` (2.5)?
-3. The chapter 1 amendment `nio:body_world` (2.5): agreed, or should the solver take the world of the body's first proxy particle (`model.particle_world`) as `SolverLIDO._gravity_per_body` does (`newton_solver.py:255-262`)?
+1. With `accepted` gone, is a per-body counter of zeroed iterations still wanted as a solver diagnostic (today `batch.rejected`, read by the runner's guard, `runner.py:620-636`), or stays dropped (2.5)?
+2. The chapter 1 amendment `nio:body_world` (2.5): agreed, or should the solver take the world of the body's first proxy particle (`model.particle_world`) as `SolverLIDO._gravity_per_body` does (`newton_solver.py:255-262`)?
+
+Closed in review round 1 (2026-10-23): the result record (`IterationResult`) is gone, `_solve_corner_iteration` returns the applied displacement and the Trainer computes its energies with `_evaluate_energy`; `StepData` is `NIOStateData`; the optimizer is created by name inside the solver; the pseudo code shows the control flow.
