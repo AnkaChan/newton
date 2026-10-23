@@ -43,6 +43,11 @@ R6 (Anka, 2026-10-21): one entry point. The forward step (prepare, iterations, a
     Decision row added: pending, to be designed in the refactor together with R1 (clean forward path) and R5
     (NIOBuilder).
 
+R7 (Anka, 2026-10-23): `SolverNIO.step` is graph-capturable by the caller (`wp.ScopedCapture`, as every Newton solver); a
+    design that cannot be captured is a design error. The optimizer's capturability (static shapes, no host
+    synchronisation) is the optimizer's own responsibility; the solver owns no capture of its own (today's
+    `CapturedQuery`, `capture.py:86`, goes).
+
 ## Decision log
 
 | ID | Item | Where | Decision |
@@ -73,6 +78,7 @@ R6 (Anka, 2026-10-21): one entry point. The forward step (prepare, iterations, a
 | R4-D6 | Candidate noise RMS 0.01 to 0.10, probability 0.5 | `step.py:571-592` | pending (moves with R1) |
 | R5 | `NIOBuilder(newton.ModelBuilder)` with `add_hex_body` as a method and `finalize()` attaching the registry; drop the free functions | `newton_solver.py:87-137` | pending |
 | R6 | Forward step native in Newton as the single entry point for every input (box, voxel, tet, all pins, all contacts); retire the standalone drivers and the `SolverLIDO` wrapper | `newton_solver.py:316-367`; 24 driver files | pending |
+| R7 | `step` capturable by the caller; optimizer capturability is the optimizer's job; no solver-owned capture | `capture.py:86-130`, `newton_solver.py:365-371` | decided 2026-10-23 (chapter 2, F7 closed) |
 | R4-M | The five probes of `hard_bounds.md` section 8 (feature-clip saturation, trust-region hit rate, overflow share, contacts missed by the frozen list, token clips) | benchmark states | pending: run before deciding A5, B1, C1, C2 |
 
 ## Decisions taken in review
@@ -151,3 +157,37 @@ Review round 1 of PR #2 (Codex review 5633391656, 2026-10-23; nine findings, all
   and `particle_body`, and that every reference lies inside its own body's range; a user custom attribute may not
   name a `nio:*` table column.
 
+## Chapter 2 design discussion (2026-10-23, Anka and Fable, chat; recorded in chapter 2)
+
+Anka's brief: decouple the solver framework from the neural optimizer; an `nn.Module` that overrides a base
+`NIOOptimizer` so that different network designs share one infrastructure; the optimizer takes the state of the
+step and gives the displacement of one iteration; never "query", uniformly "iteration"; the solver takes `SolverVBD`
+as its reference (both are iterative implicit-Euler solvers); the optimizer keeps its own state; the solver owns the
+physical state, collision detection (DAT later) and the Newton interface; this stage is the solver and the base
+optimizer class only, no optimizer implementation; detection and DAT are placeholders.
+
+- (15) The optimizer returns the full corner displacement; fusion, frames, modes and the cell graph are properties of
+  one optimizer family, not solver services ("要尽可能抽象, 谁说就一定要是 local-global, local frame").
+- (16) The optimizer receives the model at construction and reads the invariants itself; `iterate` receives only
+  the physical variables of the step (`StepData`).
+- (17) SI at the interface; the solver's internal scaling is its own business.
+- (18) The physical objective (energy and forces, Warp with the autograd bridge) and the per-body acceptance rule
+  stay in the solver. The rule is today's NaN guard of `Step.commit` (`step.py:540-548`), explained and kept.
+- (19) Training: no training code in the solver. The Trainer calls the internal phases, expresses augmentation by
+  writing the iterate `state_out.nio.corner_q` after `_initialize_corners`, and decides `_prepare_iteration(True/False)`
+  itself. No `candidate` or augmenter argument anywhere in the solver.
+- (20) No implicit behaviour: `_prepare_iteration(evaluate)` says explicitly whether to evaluate; `step` passes True
+  for the first iteration and False after.
+- (21) Public API is `step` only; the phases are internal (underscore), as `SolverVBD`; names follow `SolverVBD`:
+  `_init_corner_system`, `_pre_initialization_detection`, `_initialize_corners`, `_solve_corner_iteration`,
+  `_penetration_free_truncation`, `_finalize_corners`; buffers `corner_q_prev`, `inertia`, `energy`, `corner_forces`.
+- (22) The optimizer protocol: `initialize` (new step, history kept), `iterate` (abstract), `commit(accepted)`,
+  `reset(world_mask)`; `StepData` as the single input object; the solver applies the displacement (DAT truncates
+  it first).
+- (23) `step` capturable by the caller: requirement R7, fork F7 closed.
+- (24) External forces come from `state_in.particle_f` on the proxy particles, carried to the corners by the
+  transpose of the embedding weights; no `corner_f` state attribute.
+- (25) The solver keeps no physical state between steps; `reset` follows the `SolverVBD` signature and calls
+  `optimizer.reset`.
+- (26) Constructor: `SolverNIO(model, optimizer, *, iterations=8)`; no `deterministic` option ("dont care about
+  determinism", F9 closed).
