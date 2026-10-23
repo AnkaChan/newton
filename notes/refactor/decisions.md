@@ -217,3 +217,11 @@ v8-compatible optimizer ignores the flag). Anka: "可以可以".
 - (32) Forces at the start of every iteration; no pass after the displacement.
 - (33) `_prepare_iteration` removed; `optimizer.iterate(data, clear_history: bool)`; `step` passes True for k = 0.
 
+## Decisions taken in review (PR #3 round 2, Anka, 2026-10-23, three threads; applied the same day)
+
+- (34) `_evaluate_forces` carries a comment on when it is called (once per iteration, at the start, at the current
+  iterate) and when it is not (after the displacement, in initialize, in finalize, by `_evaluate_energy`).
+- (35) No truncation in chapter 2: `_penetration_free_truncation` removed; how to truncate (DAT) is undecided.
+- (36) No body granularity in the solver ("newton 的一切都是 flatten 的"): the validity guard is per corner row,
+  `_evaluate_energy` returns per-cell and per-corner energies, and the caller reduces per body if it wants to.
+
