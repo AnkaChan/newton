@@ -127,3 +127,27 @@ Deviations from the agreed chapter, each applied to the chapter text in the same
   `add_soft_mesh` rule); its frequency is inferred from the length (1 body, P corners, C cells, S faces).
 - Tests (`experiments/nio/tests/`) use today's `Grid.build`, `Grid.from_voxels` and `add_hex_body` as the oracle:
   corner, cell, edge and face tables, masses, pins, reference corners and the default proxy are compared row by row.
+
+Review round 1 of PR #2 (Codex review 5633391656, 2026-10-23; nine findings, all applied, one test per finding in
+`experiments/nio/tests/test_builder.py::TestReviewRound1`):
+- `pos` keeps the `add_soft_mesh` placement (`builder.py:11185`: vertex -> pos + rot (scale x vertex)); the chapter's
+  wording "world position of lattice corner (0, 0, 0)" was wrong for a mesh whose vertices do not start at (0, 0, 0).
+  `nio:body_origin` now stores pos + rot (scale x `mesh.origin`), the world position of lattice corner (0, 0, 0), so
+  the table keeps its meaning (judgment call, Fable; Anka asked what "mesh" meant and did not object).
+- Embedding tolerance 1e-4 cells (was 1e-6): float32 vertices of an accepted `HexMesh` sit up to 1e-5 cells off
+  their face; the lattice check of `HexMesh` uses the same 1e-4.
+- `references` declared on every index column (`hex_corners`, `face_corners`, `proxy_tri_vertices`,
+  `body_ref_corners` were missing), so `add_builder` and `replicate` offset the copied rows (`builder.py:4803-4820`).
+- `grid.reference_corners` receives the pinned ids in lattice order (it assumes lattice-numbered corners); a
+  renumbered mesh now gives the same frame as `Grid.build`.
+- The particle ranges of the bodies no longer need to be contiguous across bodies (an ordinary particle may sit
+  between two NIO bodies); the NIO tables still tile body by body.
+- `custom_attributes` accepts `(array, frequency)` tuples, as `HexMesh.custom_attributes` does.
+- Everything that can reject a body (proxy embedding, custom attribute checks) runs before the first row is
+  written; a rejected `add_nio_body` leaves no rows.
+- `free` and `kron` derive the pins from `inv_mass == 0` (the chapter's mass-based definition), not from the
+  `ACTIVE` flag alone; a body of density 0 is kinematic, not free.
+- `_check_nio_tables` checks lower bounds, `face_cell`, `proxy_tri_vertices`, `body_ref_corners`, the body columns
+  and `particle_body`, and that every reference lies inside its own body's range; a user custom attribute may not
+  name a `nio:*` table column.
+

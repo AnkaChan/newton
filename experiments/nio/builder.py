@@ -30,7 +30,8 @@ TABLES = ("body", "corner", "hex", "edge", "face", "proxy", "proxy_tri")
 VEC8I = wp.types.vector(8, wp.int32)
 VEC8F = wp.types.vector(8, wp.float32)
 _ACTIVE = int(ParticleFlags.ACTIVE)
-_EMBED_TOL = 1e-6  # cells: a proxy vertex this far outside a cell face still belongs to that cell
+_EMBED_TOL = 1e-4  # cells: a proxy vertex this far outside a cell face still belongs to that cell (float32 vertices
+# of an accepted HexMesh sit up to ~1e-5 cells off their face; the lattice check of HexMesh uses the same 1e-4)
 
 _STATE = Model.AttributeAssignment.STATE
 _MODEL = Model.AttributeAssignment.MODEL
@@ -62,7 +63,7 @@ _ATTRIBUTES: dict[str, list[tuple]] = {
         ("k_damp", wp.float32, 0.0, _MODEL, None),
         ("free", wp.bool, True, _MODEL, None),
         ("kron", wp.bool, False, _MODEL, None),
-        ("ref_corners", wp.vec3i, None, _MODEL, None),
+        ("ref_corners", wp.vec3i, None, _MODEL, "nio:corner"),
         ("label", str, "", _MODEL, None),
     ],
     "corner": [
@@ -76,7 +77,7 @@ _ATTRIBUTES: dict[str, list[tuple]] = {
         ("qd", wp.vec3, None, _STATE, None),
     ],
     "hex": [
-        ("corners", VEC8I, None, _MODEL, None),
+        ("corners", VEC8I, None, _MODEL, "nio:corner"),
         ("body", wp.int32, 0, _MODEL, "nio:body"),
         ("lattice", wp.vec3i, None, _MODEL, None),
         ("exposed", wp.int32, 0, _MODEL, None),
@@ -92,7 +93,7 @@ _ATTRIBUTES: dict[str, list[tuple]] = {
     "face": [
         ("cell", wp.int32, 0, _MODEL, "nio:hex"),
         ("side", wp.int32, 0, _MODEL, None),
-        ("corners", wp.vec4i, None, _MODEL, None),
+        ("corners", wp.vec4i, None, _MODEL, "nio:corner"),
     ],
     "proxy": [
         ("particle", wp.int32, 0, _MODEL, "particle"),
@@ -102,7 +103,7 @@ _ATTRIBUTES: dict[str, list[tuple]] = {
         ("body", wp.int32, 0, _MODEL, "nio:body"),
     ],
     "proxy_tri": [
-        ("vertices", wp.vec3i, None, _MODEL, None),
+        ("vertices", wp.vec3i, None, _MODEL, "nio:proxy"),
     ],
 }
 
@@ -205,7 +206,9 @@ class ModelBuilderNIO(newton.ModelBuilder):
         """Add one NIO hex body and return its index in the ``nio:body`` table.
 
         Args:
-            pos: World position of lattice corner (0, 0, 0) [m], the body's origin.
+            pos: World position of the mesh frame origin [m]: every vertex lands at ``pos + rot (scale x vertex)``,
+                as ``add_soft_mesh`` places vertices. Lattice corner (0, 0, 0) is at ``pos + rot (scale x mesh.origin)``,
+                the ``body_origin`` of the table.
             rot: Body frame rotation, quaternion (x, y, z, w).
             scale: Uniform scale on the mesh and collision_mesh vertices; the cell size h scales with them.
             vel: Initial velocity of every corner and proxy vertex [m/s].
@@ -246,6 +249,18 @@ class ModelBuilderNIO(newton.ModelBuilder):
         particle_start = self.particle_count
         corner_count, hex_count = mesh.vertex_count, mesh.hex_count
         cells = mesh.hex_indices.reshape(hex_count, 8).astype(np.int64)
+        face_count = len(mesh.surface_quad_cells)
+
+        # everything that can be rejected runs before the first row is written, so a rejected call leaves no rows
+        if collision_mesh is None:
+            proxy_rest_local, proxy_tris, proxy_cells, weights = self._proxy_from_surface(mesh)
+        else:
+            proxy_rest_local = np.asarray(collision_mesh.vertices, dtype=np.float64).reshape(-1, 3)
+            proxy_tris = np.asarray(collision_mesh.indices, dtype=np.int64).reshape(-1, 3)
+            proxy_cells, weights = self._embed_proxy(mesh, proxy_rest_local)
+        attribute_entries = self._resolve_custom_attributes(
+            mesh, custom_attributes, corner_count, hex_count, face_count
+        )
 
         # corners: NIO table, not particles
         rest = mesh.vertices.astype(np.float64) * scale
@@ -302,7 +317,6 @@ class ModelBuilderNIO(newton.ModelBuilder):
 
         # exposed faces
         quads = mesh.surface_quad_indices.reshape(-1, 4).astype(np.int64)
-        face_count = len(quads)
         face_cells = (mesh.surface_quad_cells.astype(np.int64) + start["hex"]).tolist()
         face_sides = mesh.surface_quad_sides.tolist()
         global_quads = (quads + start["corner"]).tolist()
@@ -318,12 +332,6 @@ class ModelBuilderNIO(newton.ModelBuilder):
         )
 
         # collision proxy = the Newton particles
-        if collision_mesh is None:
-            proxy_rest_local, proxy_tris, proxy_cells, weights = self._proxy_from_surface(mesh)
-        else:
-            proxy_rest_local = np.asarray(collision_mesh.vertices, dtype=np.float64).reshape(-1, 3)
-            proxy_tris = np.asarray(collision_mesh.indices, dtype=np.int64).reshape(-1, 3)
-            proxy_cells, weights = self._embed_proxy(mesh, proxy_rest_local)
         proxy_rest = proxy_rest_local * scale
         proxy_count, tri_count = len(proxy_rest), len(proxy_tris)
         normals = _vertex_normals(proxy_rest, proxy_tris)
@@ -386,7 +394,7 @@ class ModelBuilderNIO(newton.ModelBuilder):
                 "nio:body_proxy_tri_start": start["proxy_tri"],
                 "nio:body_proxy_tri_count": tri_count,
                 "nio:body_h": float(h),
-                "nio:body_origin": tuple(pos.tolist()),
+                "nio:body_origin": tuple((pos + rotation @ (scale * mesh.origin.astype(np.float64))).tolist()),
                 "nio:body_rot": rot,
                 "nio:body_lattice_shape": tuple(int(v) for v in mesh.lattice_shape),
                 "nio:body_density": float(density),
@@ -400,7 +408,7 @@ class ModelBuilderNIO(newton.ModelBuilder):
             }
         )
 
-        self._forward_custom_attributes(mesh, custom_attributes, start, body, corner_count, hex_count, face_count)
+        self._write_custom_attributes(attribute_entries, start, body, corner_count, hex_count, face_count)
         return body
 
     def _resolve_material(self, mesh: HexMesh, density, k_mu, k_lambda, k_damp):
@@ -469,19 +477,26 @@ class ModelBuilderNIO(newton.ModelBuilder):
         weights = np.prod(np.where(CORNER_OFFSETS[None, :, :] == 1, xi[:, None, :], 1.0 - xi[:, None, :]), axis=2)
         return cells, weights
 
-    def _forward_custom_attributes(self, mesh, custom_attributes, start, body, corner_count, hex_count, face_count):
-        """Assign the mesh's custom attributes and the ``custom_attributes`` argument to this body's rows."""
+    def _resolve_custom_attributes(self, mesh, custom_attributes, corner_count, hex_count, face_count):
+        """Check the mesh's custom attributes and the ``custom_attributes`` argument before any row is written.
+
+        A value is an array whose frequency is inferred from its length (1 body, P corners, C cells, S faces, as
+        ``HexMesh`` does), or an ``(array, frequency)`` tuple when the length alone is ambiguous. Every key must be
+        registered on the builder with that frequency; the ``nio:*`` table columns cannot be given from outside.
+        Returns ``[(key, array, frequency)]``.
+        """
         entries: dict[str, tuple[np.ndarray, str]] = dict(mesh.custom_attributes)
         for key, value in (custom_attributes or {}).items():
-            arr = np.asarray(value)
-            entries[key] = (arr, HexMesh._infer_frequency(arr, corner_count, hex_count, face_count, key))
-        rows = {
-            FREQ_BODY: (body, 1),
-            FREQ_CORNER: (start["corner"], corner_count),
-            FREQ_HEX: (start["hex"], hex_count),
-            FREQ_FACE: (start["face"], face_count),
-        }
+            if isinstance(value, tuple) and len(value) == 2 and isinstance(value[1], str):
+                entries[key] = (np.asarray(value[0]), value[1])
+            else:
+                arr = np.asarray(value)
+                entries[key] = (arr, HexMesh._infer_frequency(arr, corner_count, hex_count, face_count, key))
+        rows = {FREQ_BODY: 1, FREQ_CORNER: corner_count, FREQ_HEX: hex_count, FREQ_FACE: face_count}
+        resolved = []
         for key, (arr, freq) in entries.items():
+            if key.startswith(f"{NAMESPACE}:"):
+                raise ValueError(f"Custom attribute '{key}' is a NIO table column; it cannot be given from outside.")
             attr = self.custom_attributes.get(key)
             if attr is None:
                 raise AttributeError(
@@ -493,8 +508,27 @@ class ModelBuilderNIO(newton.ModelBuilder):
                 )
             if freq not in rows:
                 raise ValueError(f"Custom attribute '{key}': frequency {freq} cannot be filled per body.")
+            values = np.asarray(arr)
+            count = rows[freq]
+            if count > 1 and (values.ndim == 0 or values.shape[0] != count):
+                raise ValueError(
+                    f"Custom attribute '{key}' needs {count} rows for frequency {freq}, got {values.shape}."
+                )
+            resolved.append((key, values, freq))
+        return resolved
+
+    def _write_custom_attributes(self, entries, start, body, corner_count, hex_count, face_count):
+        """Assign the resolved entries of ``_resolve_custom_attributes`` to this body's rows."""
+        rows = {
+            FREQ_BODY: (body, 1),
+            FREQ_CORNER: (start["corner"], corner_count),
+            FREQ_HEX: (start["hex"], hex_count),
+            FREQ_FACE: (start["face"], face_count),
+        }
+        for key, arr, freq in entries:
+            attr = self.custom_attributes[key]
             first, count = rows[freq]
-            values = np.asarray(arr).reshape(count, -1) if count > 1 else np.asarray(arr).reshape(1, -1)
+            values = arr.reshape(count, -1) if count > 1 else arr.reshape(1, -1)
             if attr.values is None:
                 attr.values = []
             while len(attr.values) < first + count:
@@ -535,11 +569,11 @@ class ModelBuilderNIO(newton.ModelBuilder):
         return model
 
     def _body_flags(self) -> None:
-        """free (no pinned corner), kron (box lattice with a Kron pin pattern) and ref_corners per body."""
+        """free (no corner of inverse mass 0), kron (box lattice with a Kron pin pattern) and ref_corners per body."""
         body_count = self._nio_count("body")
         if body_count == 0:
             return
-        corner_flags = np.asarray(self._nio_values("corner_flags"), dtype=np.int64)
+        corner_inv_mass = np.asarray(self._nio_values("corner_inv_mass"), dtype=np.float64)
         corner_lattice = np.asarray(self._nio_values("corner_lattice"), dtype=np.int64)
         hex_corners = np.asarray(self._nio_values("hex_corners"), dtype=np.int64)
         free_values, kron_values, ref_values = (
@@ -551,7 +585,10 @@ class ModelBuilderNIO(newton.ModelBuilder):
             shape = tuple(int(v) for v in self._nio_values("body_lattice_shape")[b])
             lattice = corner_lattice[c0 : c0 + cn]
             cells = hex_corners[h0 : h0 + hn] - c0
-            pinned = np.nonzero((corner_flags[c0 : c0 + cn] & _ACTIVE) == 0)[0]
+            # pinned = inverse mass 0 (chapter 1: mass 0 is the kinematic test; pin_corners also clears ACTIVE), in
+            # lattice order, which grid.reference_corners assumes of its pinned ids
+            pinned = np.nonzero(corner_inv_mass[c0 : c0 + cn] == 0.0)[0]
+            pinned = pinned[np.lexsort((lattice[pinned, 2], lattice[pinned, 1], lattice[pinned, 0]))]
             box = hn == int(np.prod(shape))
             free = pinned.size == 0
             kron = box and self._is_box_pin_pattern(lattice, pinned, shape)
@@ -584,7 +621,9 @@ class ModelBuilderNIO(newton.ModelBuilder):
 
     @staticmethod
     def _check_nio_tables(model) -> None:
-        """Ranges tile the tables body by body; proxies, faces and edges reference rows that exist."""
+        """The NIO ranges tile their tables body by body, the particle ranges lie inside the particle table, and
+        every index column points into its own body's rows (hex corners, face cell and corners, edge ends, proxy
+        cell and particle, proxy triangle vertices, reference corners, body columns, ``particle_body``)."""
         nio = getattr(model, NAMESPACE, None)
         counts = getattr(model, "custom_frequency_counts", {})
         if nio is None or counts.get(f"{NAMESPACE}:body", 0) == 0:
@@ -592,27 +631,55 @@ class ModelBuilderNIO(newton.ModelBuilder):
 
         def arr(name):
             value = getattr(nio, name)
-            return value.numpy() if hasattr(value, "numpy") else np.asarray(value)
+            return np.asarray(value.numpy() if hasattr(value, "numpy") else value)
 
+        body_count = int(counts[f"{NAMESPACE}:body"])
+        starts, lens = {}, {}
         for table in ("corner", "hex", "edge", "face", "proxy", "proxy_tri", "particle"):
-            starts, lens = arr(f"body_{table}_start").astype(np.int64), arr(f"body_{table}_count").astype(np.int64)
-            total = model.particle_count if table == "particle" else counts.get(f"{NAMESPACE}:{table}", 0)
-            if not (
-                np.all(starts[1:] == starts[:-1] + lens[:-1])
-                and (starts[0] == 0 if table != "particle" else starts[0] >= 0)
+            s0, n0 = arr(f"body_{table}_start").astype(np.int64), arr(f"body_{table}_count").astype(np.int64)
+            total = model.particle_count if table == "particle" else int(counts.get(f"{NAMESPACE}:{table}", 0))
+            if np.any(s0 < 0) or np.any(n0 < 0) or np.any(s0 + n0 > total):
+                raise ValueError(f"nio:{table} range of a body exceeds the table ({total} rows)")
+            if table != "particle" and not (
+                s0[0] == 0 and np.all(s0[1:] == s0[:-1] + n0[:-1]) and s0[-1] + n0[-1] == total
             ):
-                raise ValueError(f"nio:{table} ranges are not contiguous")
-            if int(starts[-1] + lens[-1]) > total:
-                raise ValueError(f"nio:{table} range exceeds the table ({int(starts[-1] + lens[-1])} > {total})")
-        corner_total, hex_total = counts[f"{NAMESPACE}:corner"], counts[f"{NAMESPACE}:hex"]
-        if hex_total and arr("hex_corners").max() >= corner_total:
-            raise ValueError("nio:hex references a corner that does not exist")
-        if counts.get(f"{NAMESPACE}:face", 0) and arr("face_corners").max() >= corner_total:
-            raise ValueError("nio:face references a corner that does not exist")
-        if counts.get(f"{NAMESPACE}:edge", 0) and max(arr("edge_src").max(), arr("edge_dst").max()) >= hex_total:
-            raise ValueError("nio:edge references a cell that does not exist")
-        if counts.get(f"{NAMESPACE}:proxy", 0):
-            if arr("proxy_cell").max() >= hex_total or arr("proxy_particle").max() >= model.particle_count:
-                raise ValueError("nio:proxy references a cell or particle that does not exist")
-            if not np.allclose(arr("proxy_weights").sum(axis=1), 1.0, atol=1e-5):
-                raise ValueError("nio:proxy weights do not sum to one")
+                raise ValueError(f"nio:{table} ranges do not tile the table body by body")
+            starts[table], lens[table] = s0, n0
+        owner = {table: np.repeat(np.arange(body_count), lens[table]) for table in lens if table != "particle"}
+        owner["body"] = np.arange(body_count)
+
+        def check(column, rows_table, target_table):
+            """Every entry of `column` (one row per row of rows_table) lies in the owning body's range of target_table."""
+            values = arr(column).astype(np.int64)
+            if values.size == 0:
+                return
+            values = values.reshape(len(owner[rows_table]), -1)
+            b = owner[rows_table][:, None]
+            lo = starts[target_table][b]
+            if np.any(values < lo) or np.any(values >= lo + lens[target_table][b]):
+                raise ValueError(f"nio:{column} references a row outside its body")
+
+        def check_body_column(column, rows_table):
+            values = arr(column).astype(np.int64)
+            if values.size and not np.array_equal(values, owner[rows_table]):
+                raise ValueError(f"nio:{column} does not match the body ranges")
+
+        check("hex_corners", "hex", "corner")
+        check("face_cell", "face", "hex")
+        check("face_corners", "face", "corner")
+        check("edge_src", "edge", "hex")
+        check("edge_dst", "edge", "hex")
+        check("proxy_cell", "proxy", "hex")
+        check("proxy_particle", "proxy", "particle")
+        check("proxy_tri_vertices", "proxy_tri", "proxy")
+        check("body_ref_corners", "body", "corner")
+        check_body_column("corner_body", "corner")
+        check_body_column("hex_body", "hex")
+        check_body_column("proxy_body", "proxy")
+        particle_body = arr("particle_body").astype(np.int64)
+        for b in range(body_count):
+            rows = slice(int(starts["particle"][b]), int(starts["particle"][b] + lens["particle"][b]))
+            if not np.all(particle_body[rows] == b):
+                raise ValueError("nio:particle_body does not match the body ranges")
+        if counts.get(f"{NAMESPACE}:proxy", 0) and not np.allclose(arr("proxy_weights").sum(axis=1), 1.0, atol=1e-5):
+            raise ValueError("nio:proxy weights do not sum to one")

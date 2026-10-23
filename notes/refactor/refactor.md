@@ -32,7 +32,7 @@ Names, order and the keyword-only form follow `add_soft_mesh` (`builder.py:11020
 ```
 ModelBuilderNIO.add_nio_body(
     *,                                             # keyword only, as add_soft_mesh
-    pos:   Vec3,                                   # world position of lattice corner (0, 0, 0) [m]
+    pos:   Vec3,                                   # world position of the mesh frame origin [m]; vertex -> pos + rot (scale x vertex), as add_soft_mesh (builder.py:11185)
     rot:   Quat,                                   # body frame rotation (x, y, z, w)
     scale: float,                                  # uniform scale on the mesh and collision_mesh vertices; h scales with them
     vel:   Vec3,                                   # initial velocity of every corner [m/s]
@@ -107,7 +107,7 @@ Frequency `nio:body`, one row per body (B rows):
 | `face_start`, `face_count` | int32 | its rows in `nio:face` |
 | `proxy_start`, `proxy_count`, `proxy_tri_start`, `proxy_tri_count` | int32 | its rows in `nio:proxy` and `nio:proxy_tri` |
 | `h` | float32 | cell size [m] |
-| `origin` | vec3 | world position of lattice corner (0, 0, 0) at rest (`pos`) |
+| `origin` | vec3 | world position of lattice corner (0, 0, 0) at rest: pos + rot (scale x `mesh.origin`); equal to `pos` for a mesh whose vertices start at (0, 0, 0) (review round 1 of PR #2) |
 | `rot` | quat | the body frame rotation applied at add time |
 | `lattice_shape` | vec3i | (nx, ny, nz) of the bounding lattice |
 | `density`, `k_mu`, `k_lambda`, `k_damp` | float32 | body values; the per-cell arrays live in `nio:hex` |

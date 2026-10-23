@@ -448,3 +448,187 @@ class TestCustomAttributesForwarded(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def _add(b, mesh, **kw):
+    """add_nio_body with the test material; keyword arguments override."""
+    args = {
+        "pos": (0, 0, 0),
+        "rot": (0, 0, 0, 1),
+        "scale": 1.0,
+        "vel": (0, 0, 0),
+        "mesh": mesh,
+        "density": RHO,
+        "k_mu": K_MU,
+        "k_lambda": K_LAMBDA,
+        "k_damp": K_DAMP,
+    }
+    args.update(kw)
+    return b.add_nio_body(**args)
+
+
+class TestReviewRound1(unittest.TestCase):
+    """The nine findings of the Codex review of PR #2 (2026-10-23), one scenario each."""
+
+    def test_shifted_mesh_is_placed_as_add_soft_mesh_and_origin_is_lattice_zero(self):
+        box = HexMesh.create_box((2, 2, 2), H)
+        shift = np.array([1.0, 2.0, 3.0], dtype=np.float32)
+        mesh = HexMesh(box.vertices + shift, box.hex_indices)
+        b = ModelBuilderNIO()
+        _add(b, mesh, pos=POS, rot=ROT, scale=2.0)
+        model = b.finalize(device="cpu")
+        n = model.nio
+        # vertices as add_soft_mesh places them: pos + R (scale x vertex)
+        np.testing.assert_allclose(np_of(n.corner_q), np.asarray(POS) + rotate(ROT, 2.0 * mesh.vertices), atol=1e-5)
+        # body_origin = world position of lattice corner (0, 0, 0) = pos + R (scale x mesh.origin)
+        expected = np.asarray(POS) + rotate(ROT, 2.0 * shift[None, :])[0]
+        np.testing.assert_allclose(np_of(n.body_origin)[0], expected, atol=1e-5)
+        zero = np.nonzero((np_of(n.corner_lattice) == 0).all(axis=1))[0][0]
+        np.testing.assert_allclose(np_of(n.corner_q)[zero], expected, atol=1e-5)
+
+    def test_embedding_accepts_float32_vertices_on_the_far_face(self):
+        mesh = HexMesh.create_box((18, 1, 1), 0.01)
+        proxy = newton.Mesh(mesh.vertices, mesh.surface_tri_indices, compute_inertia=False)
+        b = ModelBuilderNIO()
+        _add(b, mesh, collision_mesh=proxy)
+        model = b.finalize(device="cpu")
+        n = model.nio
+        weights, cells = np_of(n.proxy_weights), np_of(n.proxy_cell)
+        np.testing.assert_allclose(weights.sum(1), 1.0, atol=1e-6)
+        rebuilt = (weights[:, :, None] * np_of(n.corner_rest)[np_of(n.hex_corners)[cells]]).sum(1)
+        np.testing.assert_allclose(rebuilt, mesh.vertices, atol=1e-6)
+
+    def test_add_builder_offsets_every_index_column(self):
+        mesh = HexMesh.create_box((2, 2, 2), 0.125)
+        src = ModelBuilderNIO()
+        _add(src, mesh)
+        dst = ModelBuilderNIO()
+        dst.add_builder(src)
+        dst.add_builder(src)
+        model = dst.finalize(device="cpu")
+        n = model.nio
+        P, C = mesh.vertex_count, mesh.hex_count
+        S = len(mesh.surface_quad_cells)
+        E = int(np_of(n.body_edge_count)[0])
+        V, T = 4 * S, 2 * S
+        for name, rows, offset in (
+            ("hex_corners", C, P),
+            ("face_corners", S, P),
+            ("face_cell", S, C),
+            ("edge_src", E, C),
+            ("edge_dst", E, C),
+            ("proxy_cell", V, C),
+            ("proxy_particle", V, V),
+            ("proxy_tri_vertices", T, V),
+            ("body_ref_corners", 1, P),
+        ):
+            col = np_of(getattr(n, name))
+            np.testing.assert_array_equal(col[rows:], col[:rows] + offset, err_msg=name)
+        for name, rows in (("corner_body", P), ("hex_body", C), ("proxy_body", V), ("particle_body", V)):
+            col = np_of(getattr(n, name))
+            np.testing.assert_array_equal(col[:rows], 0, err_msg=name)
+            np.testing.assert_array_equal(col[rows:], 1, err_msg=name)
+
+    def test_reference_corners_do_not_depend_on_corner_numbering(self):
+        box = HexMesh.create_box((2, 2, 2), H)
+        P = box.vertex_count
+        new_id = np.arange(P)[::-1]  # old corner i becomes corner P - 1 - i
+        mesh = HexMesh(box.vertices[::-1].copy(), new_id[box.hex_indices].astype(np.int32))
+        b = ModelBuilderNIO()
+        body = _add(b, mesh)
+        b.pin_corners(body, mesh.corner_lattice[:, 2] == 0)
+        model = b.finalize(device="cpu")
+        grid = Grid.build((2, 2, 2), "zmin_face")
+        expected = grid.rest[grid.ref_corners].numpy()
+        got = np_of(model.nio.corner_lattice)[np_of(model.nio.body_ref_corners)[0]]
+        np.testing.assert_array_equal(got, expected)
+
+    def test_ordinary_particles_between_bodies_are_allowed(self):
+        mesh = HexMesh.create_box((2, 2, 2), H)
+        b = ModelBuilderNIO()
+        _add(b, mesh)
+        b.add_particle((9.0, 9.0, 9.0), (0.0, 0.0, 0.0), 1.0)
+        _add(b, mesh, pos=(1, 0, 0))
+        model = b.finalize(device="cpu")
+        n = model.nio
+        V = int(np_of(n.body_particle_count)[0])
+        self.assertEqual(int(np_of(n.body_particle_start)[1]), V + 1)
+        pb = np_of(n.particle_body)
+        self.assertEqual(int(pb[V]), -1)
+        np.testing.assert_array_equal(pb[V + 1 :], 1)
+
+    def test_argument_attribute_accepts_an_explicit_frequency(self):
+        tag = newton.ModelBuilder.CustomAttribute(
+            name="tag", dtype=wp.int32, frequency="nio:hex", namespace="user", default=0
+        )
+        mesh = HexMesh.create_box((1, 1, 1), H)  # one body, one cell: the length alone is ambiguous
+        b = ModelBuilderNIO()
+        b.add_custom_attribute(tag)
+        with self.assertRaises(ValueError):
+            _add(b, mesh, custom_attributes={"user:tag": np.array([7])})
+        self.assertEqual(b._nio_count("corner"), 0)  # the rejected call left nothing behind
+        _add(b, mesh, custom_attributes={"user:tag": (np.array([7]), "nio:hex")})
+        model = b.finalize(device="cpu")
+        np.testing.assert_array_equal(np_of(model.user.tag), [7])
+
+    def test_rejected_proxy_leaves_no_rows(self):
+        mesh = HexMesh.create_box((2, 2, 2), 0.125)
+        bad = newton.Mesh(
+            np.array([[1.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.1, 0.0]], dtype=np.float32),
+            np.array([0, 1, 2], dtype=np.int32),
+            compute_inertia=False,
+        )
+        b = ModelBuilderNIO()
+        with self.assertRaises(ValueError):
+            _add(b, mesh, collision_mesh=bad)
+        for table in ("body", "corner", "hex", "edge", "face", "proxy", "proxy_tri"):
+            self.assertEqual(b._nio_count(table), 0, table)
+        self.assertEqual(b.particle_count, 0)
+        _add(b, mesh)
+        model = b.finalize(device="cpu")
+        self.assertEqual(int(np_of(model.nio.body_corner_start)[0]), 0)
+        self.assertEqual(model.custom_frequency_counts["nio:corner"], 27)
+
+    def test_zero_density_body_is_not_free(self):
+        mesh = HexMesh.create_box((2, 2, 2), H)
+        b = ModelBuilderNIO()
+        _add(b, mesh, density=0.0)
+        model = b.finalize(device="cpu")
+        np.testing.assert_array_equal(np_of(model.nio.corner_inv_mass), 0.0)
+        self.assertFalse(bool(np_of(model.nio.body_free)[0]))
+        self.assertFalse(bool(np_of(model.nio.body_kron)[0]))
+
+    def test_finalize_rejects_invalid_references(self):
+        mesh = HexMesh.create_box((2, 2, 2), H)
+        b = ModelBuilderNIO()
+        with self.assertRaises(ValueError):  # a user attribute may not overwrite a nio table column
+            _add(b, mesh, custom_attributes={"nio:hex_corners": np.full((mesh.hex_count, 8), -1)})
+        b = ModelBuilderNIO()
+        _add(b, mesh)
+        _add(b, mesh, pos=(1, 0, 0))
+        model = b.finalize(device="cpu")
+        n = model.nio
+        P, C = mesh.vertex_count, mesh.hex_count
+
+        def corrupted(name, edit):
+            arr = np_of(getattr(n, name)).copy()
+            edit(arr)
+            return arr
+
+        cases = {
+            "hex_corners below zero": ("hex_corners", lambda a: a.__setitem__((0, 0), -1)),
+            "hex_corners of body 1 inside body 0": ("hex_corners", lambda a: a.__setitem__(C, a[0])),
+            "face_cell out of range": ("face_cell", lambda a: a.__setitem__(0, 99999)),
+            "face_cell of body 0 in body 1": ("face_cell", lambda a: a.__setitem__(0, C)),
+            "proxy_tri_vertices out of range": ("proxy_tri_vertices", lambda a: a.__setitem__((0, 0), 99999)),
+            "proxy_cell of body 1 in body 0": ("proxy_cell", lambda a: a.__setitem__(len(a) - 1, 0)),
+            "edge_dst of body 0 in body 1": ("edge_dst", lambda a: a.__setitem__(0, C)),
+            "corner_body wrong": ("corner_body", lambda a: a.__setitem__(P, 0)),
+        }
+        for label, (name, edit) in cases.items():
+            good = np_of(getattr(n, name)).copy()
+            getattr(n, name).assign(corrupted(name, edit))
+            with self.assertRaises(ValueError, msg=label):
+                ModelBuilderNIO._check_nio_tables(model)
+            getattr(n, name).assign(good)
+        ModelBuilderNIO._check_nio_tables(model)  # restored tables pass
