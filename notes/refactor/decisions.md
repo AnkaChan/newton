@@ -271,3 +271,24 @@ Review round 1 of PR #4 (Astra review 5635492573, 2026-10-23; four findings, all
   waits for the work queued before `step`; the caller's stream waits for `step`); inside a capture the caller
   synchronises before recording, as for every Newton solver. `aligned_streams` also waits on exit.
 
+Chat round 2 of PR #4 (Anka and Fable, 2026-10-26, differentiability):
+- (39) `step` is inference only: it runs under `torch.no_grad()` (`experiments/nio/solver.py:230`) and never builds a
+  graph. It returns None and `state_out` is Warp memory, so a graph would have nothing to attach to. The training
+  gradient dL/dtheta is the Trainer's, built from the phases (2.6): `_solve_corner_iteration` returns the
+  displacement with its graph, `_evaluate_energy` is differentiable in the positions, and the optimizer's saved
+  inputs are snapshots. (Anka, 2026-10-26, chat: "step 就作为纯推理".)
+- For the record, how the training gradient is supported today (explained in chat before the decision). The first
+  derivative of the physical objective is analytic in the Warp kernels (`cell_kernel`, `corner_kernel`); `wp.Tape` is
+  not used. The torch bridge is the `_Energy` autograd Function with a hand-written vector-Jacobian product. The
+  solver's only operation on the optimizer's output inside the graph is the validity guard (`torch.where`); the
+  state write and `commit` take the detached displacement. So the gradient of one iteration's loss reaches the
+  parameters through that iteration's displacement only, not through the previous iterations, the force input or
+  the history; that is the legacy convention (`physics.py:169` detaches the gradient input, `step.py:542` writes
+  the candidate back detached).
+- Tests of the training gradient today: `test_energy_autograd_through_the_optimizer_parameter` and
+  `test_optimizer_may_depend_on_the_positions_under_autograd` check that the parameter gradient exists, is finite
+  and non-zero; the dE/dx factor is checked numerically against the fused forces and the legacy oracle
+  (`test_energy_autograd_matches_the_forces`). Not checked: the value of dL/dtheta against finite differences.
+- Open, not decided: whether the iterate becomes a torch tensor chain across the iterations (no in-place update,
+  graph kept, for unrolled training) with the pure-inference loop as a placeholder (Anka's direction in chat before
+  the explanation, not confirmed after it), and the finite-difference check of dL/dtheta.

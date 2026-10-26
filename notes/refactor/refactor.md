@@ -352,7 +352,8 @@ __init__(model, *, optimizer, optimizer_options=None, iterations=8)
   -> _init_corner_system                                # buffers of 2.5; torch views of the model.nio tables; objective constants
   self.optimizer = -> NIOOptimizer.create(optimizer, self, **optimizer_options)   # by name, from the registry
 
-step(state_in, state_out, control, contacts, dt)             # the only public method; capturable by the caller (R7)
+step(state_in, state_out, control, contacts, dt)             # the only public method; capturable by the caller (R7); inference only: runs under
+                                                             # torch.no_grad, a Trainer builds its graph from the phases (Anka, 2026-10-26, chat)
   -> _pre_initialization_detection(state_in, dt)             # update_collision_proxy; detection = placeholder (chapter 3)
   -> _initialize_corners(state_in, state_out, contacts, dt)
   for k in range(iterations):
@@ -408,3 +409,5 @@ The Trainer, for the record of what the design must allow (not part of this chap
 None open. Anka closed the review on 2026-10-23 ("大概就这样了, 你写吧"); the two questions left were decided by Fable's judgment and can be overruled in the implementation PR: (1) no counter of zeroed displacement rows in the solver (the Trainer counts from the returned displacement if it wants to); (2) gravity per body through the chapter 1 amendment `nio:body_world` (a column of `nio:body`, `references = "world"`), not through the proxy particles' `particle_world`.
 
 Closed in review round 2 (2026-10-23): no truncation in this chapter; the validity guard and the energies are flat (per row, per cell), no per-body loop. Closed in review round 1 (2026-10-23): the result record (`IterationResult`) is gone, `_solve_corner_iteration` returns the applied displacement and the Trainer computes its energies with `_evaluate_energy`; `StepData` is `NIOStateData`; the optimizer is created by name inside the solver; the pseudo code shows the control flow.
+
+Closed in chat (2026-10-26): `step` is inference only (`torch.no_grad`); the training gradient dL/dtheta is the Trainer's, built from the phases of 2.6 (`decisions.md`, decision 39).
