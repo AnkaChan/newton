@@ -3,7 +3,7 @@
 - Purpose: the design document of the NIO refactor. One chapter per component, written before the code. Each chapter gives the intent, the old and the new shape, the argument list, the data structures with dtype, shape and the meaning of every dimension, and the pseudo code. The pseudo code is what we iterate on.
 - Inputs: the design digest (`inputs/design_digest.md`), the switch inventory (`inputs/switch_inventory.md`), the hard-bounds audit (`inputs/hard_bounds.md`) and the requirements with the decision log R1 to R6 (`decisions.md`). Code references point at the clone `learned-instrinic-solver` at bb613eab3 and at Newton `newton/_src/sim/builder.py` of the same checkout. Chapter 3 also cites the legacy training code of that clone (`experiments/lido/train.py`, `runner.py`, `jobs.py`, `step.py`, `augment.py`, `validation.py`, `units.py`, `report.py`, `config.py`) and `experiments/nio/` at the PR #4 head (0566b80e9). Chapter 4 also cites the legacy scene generator of that clone (`experiments/lido/scenes_v5.py`, `pinning.py`, `shapes.py`, `scenes.py`, `grid.py`) and Newton's multi-world builder API (`newton/_src/sim/builder.py`, `sim/collide.py`, `geometry/types.py`).
 - Pseudo code convention: a call tree of function names. Names that exist today are written as they are (`newton.ModelBuilder.add_particles`, `grid.cell_graph`). Names that do not exist yet carry `(new)` the first time. Comments stand on their own lines. Forks are written as switches and get an ablation entry. From chapter 2 on, the control flow (for, if, else) is written out with indentation, one statement per line, so the logic of a step is visible (Anka, PR #3 review round 1, 2026-10-23).
-- Status: chapter 1 drafted 2026-10-21, agreed 2026-10-22 (PR #1, two review rounds), implemented in `experiments/nio/` (PR #2: `hex_mesh.py`, `builder.py`, `_legacy.py`, `tests/`); the tables are exposed as `model.nio.<table>_<field>` and the corner state as `state.nio.corner_q` / `corner_qd`. Chapter 2 drafted 2026-10-23 from the design discussion of the same day (Anka, chat), agreed 2026-10-23 (PR #3, two review rounds plus chat), implemented in `experiments/nio/` (PR #4: `solver.py`, `optimizer.py`, `objective.py`, tests); no optimizer implementation yet. Chapter 3 (the Trainer) drafted 2026-11-02 from the design chat of 2026-10-26 to 2026-11-02 (grill, Anka and Fable); PR #7. Chapter 4 (the scene source `SceneSourceV5`) drafted 2026-11-02 (Anka, chat: "now create the scene generator's design"); PR #8. Contacts are chapter 5. Nothing of chapters 3 and 4 implemented.
+- Status: chapter 1 drafted 2026-10-21, agreed 2026-10-22 (PR #1, two review rounds), implemented in `experiments/nio/` (PR #2: `hex_mesh.py`, `builder.py`, `_legacy.py`, `tests/`); the tables are exposed as `model.nio.<table>_<field>` and the corner state as `state.nio.corner_q` / `corner_qd`. Chapter 2 drafted 2026-10-23 from the design discussion of the same day (Anka, chat), agreed 2026-10-23 (PR #3, two review rounds plus chat), implemented in `experiments/nio/` (PR #4: `solver.py`, `optimizer.py`, `objective.py`, tests); no optimizer implementation yet. Chapter 3 (the Trainer) drafted 2026-11-02 from the design chat of 2026-10-26 to 2026-11-02 (grill, Anka and Fable); PR #7. Chapter 4 (the scene source `SceneSourceV5`) drafted 2026-11-02 (Anka, chat: "now create the scene generator's design"); PR #8; its forks and open questions were closed in chat the same day. Contacts are chapter 5. Nothing of chapters 3 and 4 implemented.
 
 ## Chapter 1: `ModelBuilderNIO.add_nio_body`
 
@@ -490,7 +490,7 @@ Not arguments: the optimizer name and its options (inside `config`, handed to `S
 | `pre_roll_max_steps`, `pre_roll_iterations` | int 150, int 8 | `pre_roll_max_steps`, `pre_roll_queries` (`config.py:255-256`) | pre-roll at the last growth stage (`runner.py:335`); 0 = off |
 | `learning_rate`, `lr_final`, `lr_schedule`, `schedule_start_epoch`, `schedule_epochs`, `lr_warmup_updates`, `weight_decay` | float 1e-4, float 2.5e-5, "constant" or "cosine", int, int, int 0, float 1e-6 | `config.py:108-125` | the learning-rate row of 3.2 |
 | `gradient_clip_norm` | float 1.0 | the same (`config.py:126`) | global-norm clip before the AdamW step |
-| `validation_iterations` | int 8 | `validation_full_iterations` (`config.py:301`) | K_full = min(K_max, validation_iterations), H_full = H_max of the stage (`train.py:399`); the number of validation batches is the scene source's (amended 2026-11-02, chapter 4, question 3 of 4.8) |
+| `validation_iterations` | int 8 | `validation_full_iterations` (`config.py:301`) | K_full = min(K_max, validation_iterations), H_full = H_max of the stage (`train.py:399`); the number of validation batches is the scene source's (amended 2026-11-02, chapter 4; closed in chat the same day, decision 59) |
 | `checkpoint_interval`, `checkpoint_minutes`, `log_every` | int, float 0, int | the same (`config.py:308-311`) | as today |
 
 Gone from `TrainConfig`: the five loss switches (`loss_form`, `loss_scale`, `loss_floor_scale`, `loss_body_weight`, `bounded_increase`: no measured difference, `switch_inventory.md:173`), the step-cap fields, `selection_source`, the cheap-validation fields, the cooldown fields (expressed by `schedule_start_epoch` and `schedule_epochs`), `reset_penetration_r` (penetration is not a failure), the spare and refill scene fields (a failed world is reset, not replaced).
@@ -712,11 +712,12 @@ Names without a prefix are methods of `NIOTrainer`. `SolverNIO` and its phases e
 
 ### 3.8 Open questions for Anka
 
-1. `SceneSource.validation()`: one fixed set for the whole run (today: fixed seeds, `config.py:293`) or redrawn per epoch? Recommendation: fixed. Unblocks the `SceneSource` block of 3.4. Chapter 4 designs a fixed set (question 3 of 4.8).
-2. The perturbation's use flag: per body (today, `step.py:608`) or per world? Recommendation: per body, the field is per body anyway. Unblocks the `Perturbation` paragraph of 3.4.
-3. Resume: replay the epoch from `latest.pt` (today, `train.py:340`) or save the queue position too? Recommendation: replay. Unblocks the checkpoint paragraph of 3.5.
-4. Validation survivors: the training guard with the same `blowup_energy_factor`? Recommendation: yes. Unblocks `_validate` in 3.6.
-5. Run record: today's `RunReport` with the step-cap fields removed, or a new minimal JSON? Recommendation: reuse. Unblocks the `report` row of 3.5.
+1. The perturbation's use flag: per body (today, `step.py:608`) or per world? Recommendation: per body, the field is per body anyway. Unblocks the `Perturbation` paragraph of 3.4.
+2. Resume: replay the epoch from `latest.pt` (today, `train.py:340`) or save the queue position too? Recommendation: replay. Unblocks the checkpoint paragraph of 3.5.
+3. Validation survivors: the training guard with the same `blowup_energy_factor`? Recommendation: yes. Unblocks `_validate` in 3.6.
+4. Run record: today's `RunReport` with the step-cap fields removed, or a new minimal JSON? Recommendation: reuse. Unblocks the `report` row of 3.5.
+
+Closed in chat (2026-11-02): the validation set is one fixed held-out set for the run, owned by the scene source (chapter 4, decision 59).
 
 ## Chapter 4: `SceneSourceV5`
 
@@ -733,7 +734,7 @@ Newton builds a model of many worlds by scoping: `begin_world()` opens a world a
 | Entry point | `SceneRunner.load` -> `_load_scene`: `sample_scene` then `scene_batch` (`runner.py:447-461, 463-478`) | `SceneSourceV5.train(job, epoch)` and `validation()`; nothing else is public |
 | Scenes per model | one scene per batch, one world frame (`scenes_v5.py:4-7`, `runner.py:234`) | W = `worlds_per_batch` scenes, one Newton world each (`begin_world` / `end_world`), the same frame with origin zero |
 | Scene seed | `epoch_scene_seed(epoch, job.seed)` (`runner.py:476-478`, `scenes_v5.py:160, 185`) | the same, with index job.seed W + w for world w |
-| Sampler | `sample_scene` (`scenes_v5.py:873`) | the same function, borrowed through `_legacy.py` (4.8, question 1) |
+| Sampler | `sample_scene` (`scenes_v5.py:873`) | the same function, borrowed through `_legacy.py` (decision 59) |
 | Units | cells and steps, one energy unit `mu_ref` per scene (`scenes_v5.py:1206-1216`, `units.py:114-118`) | SI, as chapter 2 requires; no unit of energy |
 | Body geometry | `GridCache.get(cell_counts, pins)` and `get_voxel(shape, occupancy, pins)`, pins part of the grid (`grid.py:410-445`) | `HexMesh.create_box` and `create_from_voxels` (`experiments/nio/hex_mesh.py:331-368`), cached by geometry; pins are not part of the mesh |
 | Pins | the grid's pinned corner set from `pinning.pin_mask` (`grid.py:424-426`) | `pin_corners(body, mask)` with the same mask read at `mesh.corner_lattice` (`experiments/nio/builder.py:543-565`) |
@@ -983,8 +984,4 @@ Names without a prefix are methods of `SceneSourceV5`. `scenes_v5.sample_scene`,
 
 ### 4.8 Open questions for Anka
 
-1. Borrow `scenes_v5.sample_scene` and its helpers through `_legacy.py`, bit for bit today's scenes, or copy them into `experiments/nio/`? Recommendation: borrow; the `_legacy.py` list stays the measure of the debt (`experiments/nio/_legacy.py:4-9`). Unblocks the sampler row of 4.2.
-2. `worlds_per_batch` = 1 by default, with `scene_cells` per world? Recommendation: yes; W = 1 is today's memory footprint, and W scales it. Unblocks the `worlds_per_batch` row of 4.4.
-3. The scene source owns the validation set: `validation_batches` held-out batches with fixed seeds and the final mix, and the Trainer's `validation_batches` goes (3.4 amended)? Recommendation: yes; this also answers question 1 of 3.8 with "fixed". Unblocks `validation()` in 4.6.
-
-Closed in chat (2026-11-02): F18, the contact constants follow Newton's two placements, per shape and per model (Anka: "do whatever accords with newton's infra"); F19, the moving manipulations are in the main design through `prescribe`, with the schedule in the source and nothing on the model or in the solver (Anka: "那些manipulation也很重要吧", "manipulation should never be a part of the solver").
+None open. Closed in chat (2026-11-02): F18, the contact constants follow Newton's two placements, per shape and per model (Anka: "do whatever accords with newton's infra"); F19, the moving manipulations are in the main design through `prescribe`, with the schedule in the source and nothing on the model or in the solver (Anka: "那些manipulation也很重要吧", "manipulation should never be a part of the solver"); the three questions of the draft go as recommended (Anka: "the three problem we go as u say"): the sampler is borrowed through `_legacy.py`, bit for bit today's scenes; `worlds_per_batch` = 1 by default with `scene_cells` per world; the scene source owns the validation set, `validation_batches` held-out batches with fixed seeds and the final mix, and `validation_batches` leaves `NIOTrainConfig`, which answers question 1 of 3.8 with "fixed" (decision 59).

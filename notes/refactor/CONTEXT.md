@@ -141,7 +141,8 @@ The Trainer's epoch-end check on the scene source's validation batches: `SolverN
 deployment path) for the stage's (K_full, H_full); the selection metric is the mean final force residual of the
 surviving worlds, eligible only when every world survives, as today (`report.py:375, 396-412`). Full horizon only;
 the fixed-state "cheap" validation of today goes (Anka, 2026-11-02, chat). The step cap of today's network is not
-the Trainer's: no callback from validation to the optimizer (Anka, 2026-11-02, chat).
+the Trainer's: no callback from validation to the optimizer (Anka, 2026-11-02, chat). The set is fixed for the run,
+and the scene source owns it, count and seeds (Anka, 2026-11-02, chat).
 _Avoid_: test, evaluation (for the metric), benchmark (that is the offline campaign)
 
 **Rank**:

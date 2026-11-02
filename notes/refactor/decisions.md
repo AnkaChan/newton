@@ -348,14 +348,14 @@ world, resume semantics, the validation survivors' guard, the run record).
   iteration masks or a re-seed of the same geometry, since `iterations` is fixed at construction and the model lives
   for H steps. Fork F17 closed in 3.7.
 - (54) Chapter 4 is the scene source (Anka, 2026-11-02: "now create the scene generator's design"): `SceneSourceV5`
-  keeps today's sampler `scenes_v5.sample_scene` (borrowed through `_legacy.py`, pending question 1 of 4.8) and
+  keeps today's sampler `scenes_v5.sample_scene` (borrowed through `_legacy.py`, confirmed in (59)) and
   replaces the realisation with the chapter 1 builder: one Newton world per scene, `add_nio_body` per body from a
   cached `HexMesh`, `pin_corners` from `pinning.pin_mask`, the static faces as one static mesh shape per world, one
   global ground plane, the fields written into the seeds after `finalize`, the contact constants as the model's
   `soft_contact_*` (F18), manipulations held and hanging only (F19). Contacts move to chapter 5.
 - (55) The protocol of 3.4 gains `epoch`: `train(job, epoch)`, because the scene seed and the curriculum mix are per
   epoch; the validation set is the source's (count and seeds), so `validation_batches` leaves `NIOTrainConfig`
-  (pending question 3 of 4.8). 3.3, 3.4, 3.5 and 3.6 amended in place.
+  (confirmed in (59)). 3.3, 3.4, 3.5 and 3.6 amended in place.
 - (56) Contact constants follow Newton's infrastructure (Anka, 2026-11-02: "do whatever accords with newton's infra"):
   per shape, the world's ke, kd, mu as the `ShapeConfig` of its ground plane (now one per world) and static faces;
   per model, the particle-side `soft_contact_ke`, `kd`, `mu` as the means over the worlds. No `nio:world` table.
@@ -371,5 +371,10 @@ world, resume semantics, the validation survivors' guard, the run record).
   be a part of the solver"): a `Schedule` of flat tensors per model, kept by the source in a `WeakKeyDictionary`;
   no `nio:manipulation` or `nio:prescribed` frequency on the model; `prescribe` looks the schedule up by the model.
 
-Open after the draft: the three questions of 4.8 (borrow or copy the sampler, W = 1 with the cell budget per world,
-the source owns the validation set).
+- (59) The three questions of 4.8 go as recommended (Anka, 2026-11-02: "the three problem we go as u say"): the
+  sampler is borrowed through `_legacy.py`, bit for bit today's scenes; `worlds_per_batch` = 1 by default with
+  `scene_cells` per world; the scene source owns the validation set (fixed held-out seeds, the final mix) and
+  `validation_batches` leaves `NIOTrainConfig`, which answers question 1 of 3.8 with "fixed".
+
+Open after the chat: nothing of chapter 4; questions 1 to 4 of 3.8 (perturbation flag per body or per world, resume
+semantics, the validation survivors' guard, the run record).
