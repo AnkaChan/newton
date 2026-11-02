@@ -87,7 +87,7 @@ _Avoid_: reset (for the test), failure check, blow-up detector
 **Batch**:
 One Newton model with W worlds, one scene per world, and its two states. The Trainer runs a batch for H physical
 steps of K iterations each; (K, H) is one pair per batch, because K is the Trainer's loop count and H the model's
-lifetime (Anka, 2026-10-31, chat). After H steps the whole batch is replaced by the next one from the scene source;
+lifetime (Anka, 2026-10-31, chat; confirmed 2026-11-02, "fine, keep it this way"). After H steps the whole batch is replaced by the next one from the scene source;
 a failed world inside the batch is reset, never replaced, because the worlds share the model.
 _Avoid_: scene (for the whole model), episode, job (for the model)
 
@@ -97,9 +97,25 @@ powers of two at most K_max with K H at most the budget cap (`jobs.py:22-26, 55-
 _Avoid_: schedule, task, curriculum (for one draw)
 
 **Scene source**:
-The caller's iterator that yields the next batch: a finalised model built with `ModelBuilderNIO` and its initial
-state. Scene generation is outside the Trainer (Anka, 2026-10-26, chat).
+The caller's object that yields the next batch: a finalised model built with `ModelBuilderNIO`, its seeds set, and
+dt. `train(job, epoch)` gives the batch of a job, `validation()` the fixed held-out batches. Scene generation is
+outside the Trainer (Anka, 2026-10-26, chat); `SceneSourceV5` (chapter 4) is the legacy-equivalent source.
 _Avoid_: generator (a torch.Generator is a generator), dataset, loader
+
+**Scene**:
+The content of one world: the bodies with their shape, material, pose, velocity, pins and field seed, the static
+faces, and the contact constants; today's `SceneV5` record, in SI. One scene per world, W scenes per batch.
+_Avoid_: batch (for one scene), world (for the content)
+
+**World**:
+A Newton world: the slot that holds one scene. The entities of one world pair with each other and with the global
+entities (the ground plane) only.
+_Avoid_: scene (for the slot), environment, rank
+
+**Static faces**:
+The fixed contact quads of a scene: walls, ramps and slabs, the four walls of the well, and the quads placed near
+pinned bodies; one static mesh shape per world, particles only.
+_Avoid_: obstacles, colliders (alone)
 
 **Pre-roll**:
 Inference-only physical steps a new batch runs before its training window, n ~ U{0..pre_roll_max_steps}, at the

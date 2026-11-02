@@ -1,9 +1,9 @@
 # NIO refactor
 
 - Purpose: the design document of the NIO refactor. One chapter per component, written before the code. Each chapter gives the intent, the old and the new shape, the argument list, the data structures with dtype, shape and the meaning of every dimension, and the pseudo code. The pseudo code is what we iterate on.
-- Inputs: the design digest (`inputs/design_digest.md`), the switch inventory (`inputs/switch_inventory.md`), the hard-bounds audit (`inputs/hard_bounds.md`) and the requirements with the decision log R1 to R6 (`decisions.md`). Code references point at the clone `learned-instrinic-solver` at bb613eab3 and at Newton `newton/_src/sim/builder.py` of the same checkout. Chapter 3 also cites the legacy training code of that clone (`experiments/lido/train.py`, `runner.py`, `jobs.py`, `step.py`, `augment.py`, `validation.py`, `units.py`, `report.py`, `config.py`) and `experiments/nio/` at the PR #4 head (0566b80e9).
+- Inputs: the design digest (`inputs/design_digest.md`), the switch inventory (`inputs/switch_inventory.md`), the hard-bounds audit (`inputs/hard_bounds.md`) and the requirements with the decision log R1 to R6 (`decisions.md`). Code references point at the clone `learned-instrinic-solver` at bb613eab3 and at Newton `newton/_src/sim/builder.py` of the same checkout. Chapter 3 also cites the legacy training code of that clone (`experiments/lido/train.py`, `runner.py`, `jobs.py`, `step.py`, `augment.py`, `validation.py`, `units.py`, `report.py`, `config.py`) and `experiments/nio/` at the PR #4 head (0566b80e9). Chapter 4 also cites the legacy scene generator of that clone (`experiments/lido/scenes_v5.py`, `pinning.py`, `shapes.py`, `scenes.py`, `grid.py`) and Newton's multi-world builder API (`newton/_src/sim/builder.py`, `sim/collide.py`, `geometry/types.py`).
 - Pseudo code convention: a call tree of function names. Names that exist today are written as they are (`newton.ModelBuilder.add_particles`, `grid.cell_graph`). Names that do not exist yet carry `(new)` the first time. Comments stand on their own lines. Forks are written as switches and get an ablation entry. From chapter 2 on, the control flow (for, if, else) is written out with indentation, one statement per line, so the logic of a step is visible (Anka, PR #3 review round 1, 2026-10-23).
-- Status: chapter 1 drafted 2026-10-21, agreed 2026-10-22 (PR #1, two review rounds), implemented in `experiments/nio/` (PR #2: `hex_mesh.py`, `builder.py`, `_legacy.py`, `tests/`); the tables are exposed as `model.nio.<table>_<field>` and the corner state as `state.nio.corner_q` / `corner_qd`. Chapter 2 drafted 2026-10-23 from the design discussion of the same day (Anka, chat), agreed 2026-10-23 (PR #3, two review rounds plus chat), implemented in `experiments/nio/` (PR #4: `solver.py`, `optimizer.py`, `objective.py`, tests); no optimizer implementation yet. Chapter 3 (the Trainer) drafted 2026-11-02 from the design chat of 2026-10-26 to 2026-11-02 (grill, Anka and Fable); PR #5. Nothing of chapter 3 implemented.
+- Status: chapter 1 drafted 2026-10-21, agreed 2026-10-22 (PR #1, two review rounds), implemented in `experiments/nio/` (PR #2: `hex_mesh.py`, `builder.py`, `_legacy.py`, `tests/`); the tables are exposed as `model.nio.<table>_<field>` and the corner state as `state.nio.corner_q` / `corner_qd`. Chapter 2 drafted 2026-10-23 from the design discussion of the same day (Anka, chat), agreed 2026-10-23 (PR #3, two review rounds plus chat), implemented in `experiments/nio/` (PR #4: `solver.py`, `optimizer.py`, `objective.py`, tests); no optimizer implementation yet. Chapter 3 (the Trainer) drafted 2026-11-02 from the design chat of 2026-10-26 to 2026-11-02 (grill, Anka and Fable); PR #7. Chapter 4 (the scene source `SceneSourceV5`) drafted 2026-11-02 (Anka, chat: "now create the scene generator's design"); PR #8. Contacts are chapter 5. Nothing of chapters 3 and 4 implemented.
 
 ## Chapter 1: `ModelBuilderNIO.add_nio_body`
 
@@ -455,7 +455,7 @@ Today's trainer is `train.train` (`train.py:168-176`) with `SceneRunner` (`runne
 ```
 NIOTrainer(
     *,                                               # keyword only, as the keyword part of train() (train.py:175-176)
-    scenes: SceneSource,                             # 3.4: train(job) -> (model, dt), validation() -> [(model, dt)]
+    scenes: SceneSource,                             # 3.4: train(job, epoch) -> (model, dt), validation() -> [(model, dt)]; chapter 4 gives SceneSourceV5
     config: NIOTrainConfig,                          # 3.4
     run_dir: str | Path,                             # checkpoints/ and report.json, as today (train.py:183)
     rank: int = 0,                                   # this process
@@ -490,7 +490,7 @@ Not arguments: the optimizer name and its options (inside `config`, handed to `S
 | `pre_roll_max_steps`, `pre_roll_iterations` | int 150, int 8 | `pre_roll_max_steps`, `pre_roll_queries` (`config.py:255-256`) | pre-roll at the last growth stage (`runner.py:335`); 0 = off |
 | `learning_rate`, `lr_final`, `lr_schedule`, `schedule_start_epoch`, `schedule_epochs`, `lr_warmup_updates`, `weight_decay` | float 1e-4, float 2.5e-5, "constant" or "cosine", int, int, int 0, float 1e-6 | `config.py:108-125` | the learning-rate row of 3.2 |
 | `gradient_clip_norm` | float 1.0 | the same (`config.py:126`) | global-norm clip before the AdamW step |
-| `validation_batches`, `validation_iterations` | int 8, int 8 | `validation_scene_count`, `validation_full_iterations` (`config.py:293-301`) | K_full = min(K_max, validation_iterations), H_full = H_max of the stage (`train.py:399`) |
+| `validation_iterations` | int 8 | `validation_full_iterations` (`config.py:301`) | K_full = min(K_max, validation_iterations), H_full = H_max of the stage (`train.py:399`); the number of validation batches is the scene source's (amended 2026-11-02, chapter 4, question 5 of 4.8) |
 | `checkpoint_interval`, `checkpoint_minutes`, `log_every` | int, float 0, int | the same (`config.py:308-311`) | as today |
 
 Gone from `TrainConfig`: the five loss switches (`loss_form`, `loss_scale`, `loss_floor_scale`, `loss_body_weight`, `bounded_increase`: no measured difference, `switch_inventory.md:173`), the step-cap fields, `selection_source`, the cheap-validation fields, the cooldown fields (expressed by `schedule_start_epoch` and `schedule_epochs`), `reset_penetration_r` (penetration is not a failure), the spare and refill scene fields (a failed world is reset, not replaced).
@@ -501,12 +501,13 @@ Gone from `TrainConfig`: the five loss switches (`loss_form`, `loss_scale`, `los
 
 ```
 class SceneSource(Protocol)
-    train(self, job: Job) -> tuple[newton.Model, float]        # the batch of this job: a finalised model of W worlds built with ModelBuilderNIO, its
-                                                               # corner_q / corner_qd seeded (chapter 1), and dt [s]; deterministic in job.seed
-    validation(self) -> list[tuple[newton.Model, float]]       # the validation batches, config.validation_batches of them
+    train(self, job: Job, epoch: int) -> tuple[newton.Model, float]   # the batch of this job: a finalised model of W worlds built with ModelBuilderNIO, its
+                                                               # corner_q / corner_qd seeded (chapter 1), and dt [s]; deterministic in (job.seed, epoch)
+                                                               # (epoch added 2026-11-02, chapter 4: the scene seed and the curriculum mix are per epoch)
+    validation(self) -> list[tuple[newton.Model, float]]       # the validation batches; the scene source decides how many (amended 2026-11-02, chapter 4)
 ```
 
-The Trainer takes `model.state()` twice for the two states (`sim/model.py:1665`). Prescribed motion of pinned corners is not in this chapter: a pinned corner follows the incoming state (chapter 1), and nothing writes it between steps yet.
+The Trainer takes `model.state()` twice for the two states (`sim/model.py:1665`). Prescribed motion of pinned corners is not in this chapter: a pinned corner follows the incoming state (chapter 1), and nothing writes it between steps yet (fork F19 of chapter 4 names the hook that would).
 
 `Perturbation` is new, the port of today's candidate noise onto the chapter 1 tables. `apply(model, corner_q, generator)` draws per body a use flag with `perturbation_probability` and an RMS U(lo, hi) x h (`step.py:608-612`), builds the multiscale trilinear fields of all bodies from one generator (`Augmenter.candidate_noise_all`, `augment.py:181`; the octaves of `augment.py:46-107`), zeroes the pinned rows (`augment.py:144`), removes the mass-weighted mean on free bodies so the start candidate keeps the inertial centroid (`step.py:614-618`, one `index_add` by `corner_body`), and adds the result to `corner_q` in place. It reads `nio:corner_lattice`, `corner_mass`, `corner_body`, `body_lattice_shape`, `body_h`, `body_free`.
 
@@ -519,7 +520,7 @@ The batch, one per rank at a time (today's `runner.batch`, `runner.job`, `runner
 | Attribute | dtype, shape | Meaning |
 |---|---|---|
 | `job` | Job | (seed, K, H) of the batch |
-| `model` | newton.Model | from `scenes.train(job)`; W = `model.world_count` (`sim/model.py:588`) |
+| `model` | newton.Model | from `scenes.train(job, epoch)` (chapter 4); W = `model.world_count` (`sim/model.py:588`) |
 | `solver` | SolverNIO | built for `model` with `iterations = job.K` and the shared optimizer instance; released with the batch |
 | `state_in`, `state_out` | newton.State | `model.state()` twice; swapped at every step end |
 | `dt` | float | from the scene source [s] |
@@ -604,7 +605,7 @@ The batch:
 ```
 _load_batch()
   job = queue.popleft()  (return if the queue is empty)
-  model, dt = -> scenes.train(job)
+  model, dt = -> scenes.train(job, epoch)                   # chapter 4: SceneSourceV5
   solver = -> SolverNIO(model, optimizer = self.optimizer or config.optimizer, optimizer_options = config.optimizer_options, iterations = job.K)
   if self.optimizer is None:                              # first batch of the run
     self.optimizer = solver.optimizer                     # created by name inside that solver (2.3)
@@ -696,11 +697,228 @@ Names without a prefix are methods of `NIOTrainer`. `SolverNIO` and its phases e
 | F14 failed world | `failed_world` | "reset" (default): `SolverNIO.reset(state_in, failed)` at the step end, the world trains on from the model's seeds; "inactive": the world stays out of the loss until the batch ends, no reset | none unless the failure counts of the first campaign are high |
 | F15 multi-GPU | closed | Anka, 2026-11-02: part of the main design, one all-reduce after backward, no DDP wrapper ("it's okay to not use DDP"); a single process is rank_count = 1 | none |
 | F16 increase weight | `energy_increase_weight` | 1.0 (default) or 3.0, the only loss arm that beat the base in the inventory | the pen3 arm (`switch_inventory.md:111`) |
+| F17 job granularity | `closed` | one (K, H) per batch (Anka, 2026-11-02, chat: "fine, keep it this way"); per-world K or H would need per-world iteration masks or a re-seed of the same geometry, since the solver's `iterations` is fixed at construction and the model lives for H steps (decisions 46, 47) | none |
 
 ### 3.8 Open questions for Anka
 
-1. `SceneSource.validation()`: one fixed set for the whole run (today: fixed seeds, `config.py:293`) or redrawn per epoch? Recommendation: fixed. Unblocks the `SceneSource` block of 3.4.
+1. `SceneSource.validation()`: one fixed set for the whole run (today: fixed seeds, `config.py:293`) or redrawn per epoch? Recommendation: fixed. Unblocks the `SceneSource` block of 3.4. Chapter 4 designs a fixed set (question 5 of 4.8).
 2. The perturbation's use flag: per body (today, `step.py:608`) or per world? Recommendation: per body, the field is per body anyway. Unblocks the `Perturbation` paragraph of 3.4.
 3. Resume: replay the epoch from `latest.pt` (today, `train.py:340`) or save the queue position too? Recommendation: replay. Unblocks the checkpoint paragraph of 3.5.
 4. Validation survivors: the training guard with the same `blowup_energy_factor`? Recommendation: yes. Unblocks `_validate` in 3.6.
 5. Run record: today's `RunReport` with the step-cap fields removed, or a new minimal JSON? Recommendation: reuse. Unblocks the `report` row of 3.5.
+
+## Chapter 4: `SceneSourceV5`
+
+### 4.1 Intent
+
+Newton builds a model of many worlds by scoping: `begin_world()` opens a world and every entity added until `end_world()` belongs to it, bodies, shapes and particles alike (`builder.py:4553-4575`); the shared ground plane is added afterwards in the global scope, world -1 (the `end_world` example, `builder.py:4630-4635`); `add_world(builder, xform)` is the shortcut for copies of one scene (`builder.py:4643-4660`). A world pairs its own entities with the global ones and with nothing else (`collide.py:626-627`). A shape carries its contact material in a `ShapeConfig` (`ke`, `kd`, `kf`, `mu`, `has_particle_collision`, `builder.py:785-833`); the particle-side contact values are global on the model (`sim/model.py:1134-1142`); gravity is one vector per world (`sim/model.py:1150`). The sampler exists already: `scenes_v5.sample_scene` is a pure function of (master seed, scene seed, validation flag), the config and the mix (`scenes_v5.py:873-881`) and returns a `SceneV5` in SI: the bodies with their box or voxel shape, material, pose, velocity, pins, manipulation and field seed (`scenes_v5.py:220-254, 1079-1093`), the static faces, the contact constants (`scenes_v5.py:1097-1111`). Today `realise` converts the scene to normalised units and `scene_batch` to a `Batch` (`scenes_v5.py:1177-1261`, `runner.py:179-196`).
+
+`SceneSourceV5` keeps the sampler and replaces the realisation (Anka, 2026-11-02, chat: "now create the scene generator's design", after the offer of a legacy-equivalent source). Per batch it samples one `SceneV5` per world, with fresh seeds every epoch and the curriculum mix of the epoch. It opens a world per scene, adds every body with `add_nio_body` from a cached `HexMesh`, pins the corners with `pin_corners`, adds the scene's static faces as one static mesh shape, and closes the world. It adds one global ground plane and finalises. It writes the initial deformation and velocity fields into the corner seeds, sets the model's contact constants, and returns the model with dt. `validation()` builds the same way from the held-out stream with fixed seeds and the final mix.
+
+### 4.2 Old and new
+
+| | Today (file:line) | New |
+|---|---|---|
+| Entry point | `SceneRunner.load` -> `_load_scene`: `sample_scene` then `scene_batch` (`runner.py:447-461, 463-478`) | `SceneSourceV5.train(job, epoch)` and `validation()`; nothing else is public |
+| Scenes per model | one scene per batch, one world frame (`scenes_v5.py:4-7`, `runner.py:234`) | W = `worlds_per_batch` scenes, one Newton world each (`begin_world` / `end_world`), the same frame with origin zero |
+| Scene seed | `epoch_scene_seed(epoch, job.seed)` (`runner.py:476-478`, `scenes_v5.py:160, 185`) | the same, with index job.seed W + w for world w |
+| Sampler | `sample_scene` (`scenes_v5.py:873`) | the same function, borrowed through `_legacy.py` (4.8, question 1) |
+| Units | cells and steps, one energy unit `mu_ref` per scene (`scenes_v5.py:1206-1216`, `units.py:114-118`) | SI, as chapter 2 requires; no unit of energy |
+| Body geometry | `GridCache.get(cell_counts, pins)` and `get_voxel(shape, occupancy, pins)`, pins part of the grid (`grid.py:410-445`) | `HexMesh.create_box` and `create_from_voxels` (`experiments/nio/hex_mesh.py:331-368`), cached by geometry; pins are not part of the mesh |
+| Pins | the grid's pinned corner set from `pinning.pin_mask` (`grid.py:424-426`) | `pin_corners(body, mask)` with the same mask read at `mesh.corner_lattice` (`experiments/nio/builder.py:543-565`) |
+| Material | `material_from_si(E, nu, rho, eta, ...)` -> `Material` (`units.py:24-60`) | `add_nio_body(density = rho, k_mu, k_lambda = lame(E, nu), k_damp = eta)` (`units.py:18-21`) |
+| Pose and velocity | `rigid_pose`: R (rest - centre) + position / h in cells (`scenes_v5.py:680-686, 1211-1216`) | `add_nio_body(pos = position - R centre, rot = quaternion, vel)` in metres: the same world positions |
+| Initial deformation | `Augmenter.initial_states` on the grid (`augment.py:114-137`) | the same octaves on `mesh.corner_lattice` (`fields.py`, new, shared with the chapter 3 `Perturbation`), written to the seeds after `finalize` |
+| Ground plane | `ContactScene.plane_n`, `plane_d`, `plane_present` per body (`scenes_v5.py:1245-1247`) | one global `add_ground_plane()` at y = 0 (`builder.py:7694-7723`) |
+| Static faces | `ContactScene.faces [F, 4, 3]` in cells (`scenes_v5.py:1252`) | one static `add_shape_mesh(-1, newton.Mesh)` per world, two triangles per quad (`builder.py:8081-8110`) |
+| Contact constants | kappa, beta, mu_f per scene, kappa floored by the load rule (`scenes_v5.py:914-916, 1097-1111`) | `model.soft_contact_ke`, `kd`, `mu` (`sim/model.py:1134-1140`), one set per model (F18) |
+| Manipulations | `apply_pinning` -> `Batch.prescribed` at every step (`scenes_v5.py:1288-1293`, `pinning.py:284-312`) | held and hanging only; the moving kinds are F19 |
+| Validation scenes | `held_out_scene(master_seed, index, cfg)` one at a time (`validation.py:336-338`) | `validation()`: `validation_batches` batches of W held-out scenes, fixed seeds |
+| Records | `scene_summary` appended by the runner (`runner.py:492-498`) | `SceneSourceV5.scenes`, the `SceneV5` list of the last batch; `scene_summary` unchanged (`scenes_v5.py:1135`) |
+| Energy floor | `material_from_si(physical_floor = True)` (`units.py:61-68`) | the Trainer's `_world_floor` (chapter 3); not the source's |
+
+### 4.3 Argument list
+
+```
+SceneSourceV5(
+    *,                                               # keyword only, as NIOTrainer (3.3)
+    config: NIOSceneConfig,                          # 4.4: the fields sample_scene reads, same names and defaults, plus worlds_per_batch and validation_batches
+    seed: int,                                       # master seed of the scene streams; the caller passes NIOTrainConfig.seed (one seed for the run today, config.py:305)
+    device: torch.device | str,                      # finalize(device) and the field generators (augment.py:40-41)
+)
+SceneSourceV5.train(job: Job, epoch: int) -> tuple[newton.Model, float]     # the protocol of 3.4, amended: epoch added
+SceneSourceV5.validation() -> list[tuple[newton.Model, float]]
+```
+
+Deviation from the protocol of 3.4: `train` takes `epoch`. The scene seed is a function of the epoch (`epoch_scene_seed`, fresh scenes every epoch, `scenes_v5.py:160, 185-192`) and so is the curriculum mix (`scene_mix(cfg, epoch)`, `scenes_v5.py:172-183`); the Trainer knows the epoch and passes it. 3.4 and 3.6 are amended (2026-11-02). `train` is then a pure function of (seed, epoch, job.seed, config), `validation` of (seed, config); the device changes nothing but where the arrays live.
+
+Not arguments: W and the validation count (in `config`); the growth table and (K, H) (the Trainer's job, 3.5); the candidate perturbation (the Trainer's `Perturbation`, 3.4); the contact friction epsilon and the energy floor (chapter 5 and chapter 3); a spacing between worlds (the worlds share the frame and never pair with each other).
+
+### 4.4 Input types
+
+`NIOSceneConfig` is the part of today's `TrainConfig` that `sample_scene` reads, with today's names and defaults, so the sampler runs on it unchanged:
+
+| Member | dtype, shape | `TrainConfig` counterpart | Meaning |
+|---|---|---|---|
+| `cell_size`, `time_step` | float 0.025, float 1/300 | the same (`config.py:24-25`) | h [m] of every body, dt [s] of the batch (`scenes_v5.py:902`) |
+| `gravity` | (float, float, float) (0, -9.81, 0) | the same (`config.py:26`) | the builder's gravity vector [m/s^2]; y is up (`scenes_v5.py:4-7`) |
+| `scene_cells`, `body_sides`, `drift_speed_range`, `placement_height`, `placement_gap_cells` | int 64000, (3, 12), (0.1, 0.5) m/s, 1.0 m, (1, 3) cells | the same (`config.py:171-175`) | bodies per scene until the cell budget, their sides, the drift speed, the placement column |
+| `pinned_body_fraction`, `resting_body_fraction`, `static_scene_fraction`, `static_face_count_range`, `static_face_size_cells` | 0.25, 0.3, 0.0, (0, 8), (2, 10) | the same (`config.py:176-183`) | the pinned, resting and static draws; the static quads per scene |
+| `scene_curriculum`, `scene_curriculum_epochs` | bool True, (4, 20) | the same (`config.py:190-191`) | the mix ramp over epochs (`scene_mix`, `scenes_v5.py:172-183`) |
+| `scene_wave_speed_min`, `scene_wave_speed_band`, `scene_density_band`, `pinned_contact_face_fraction` | 15.0 m/s, 3.0, 10.0, 0.5 | the same (`config.py:197-203`) | the material band of a scene (`scenes_v5.py:801-826`); the quads near pinned bodies |
+| `body_shapes`, `shape_library_size`, `shape_library_seed`, `shape_cell_range`, `shape_kind_weights` | "box", 2048, 2026, (27, 1728), {blob: 1} | the same (`config.py:246-254`) | the voxel shape library (`shapes.py:353-414`); "box" = cuboids |
+| `world_well`, `well_margin_cells`, `well_height_m` | True, 2.0, 1.5 | the same (`config.py:269-271`) | the four walls around the footprint, part of `static_faces` |
+| `beam_fraction`, `beam_sides`, `beam_pin` | 0.0, ((4, 10), (4, 10), (20, 40)), "end" | the same (`config.py:281-283`) | the pinned beams |
+| `pin_mode_weights`, `manipulation_weights` | (1, 0, 0, 0, 0) each | the same (`config.py:290-291`) | over `pinning.PIN_MODES` and `MANIPULATIONS` (`pinning.py:41, 43`); the moving kinds need F19 |
+| `youngs_modulus_range`, `poissons_ratio_range`, `density_range`, `damping_range` | (1e3, 1e6) Pa, (0.25, 0.49), (100, 1e4) kg/m^3, (10, 1000) | the same (`config.py:145-148`) | E, nu, rho, eta per body (`draw_material`, `scenes_v5.py:829-842`) |
+| `strength_range`, `velocity_dt_range`, `perturbation_scale_range` | (0.02, 0.1), (0.0, 0.1), (0.0, 1.0) | the same (`config.py:149-151`) | the initial deformation and velocity fields (4.5) |
+| `contact_kappa_range`, `contact_static_penetration_max`, `contact_beta_range`, `contact_mu_range` | (10, 1000), 0.5, (0, 1), (0, 1) | the same (`config.py:162-165`) | kappa = ke / (E h), the load floor's d_max in sample radii, beta = kd / (ke dt), the friction coefficient |
+| `contact_friction_epsilon`, `energy_floor_scale` | 0.01, 1.0 | the same (`config.py:128, 168`) | carried only because `sample_scene` copies them into the record (`scenes_v5.py:1109-1110`); the solver's epsilon is chapter 5, the floor is the Trainer's |
+| `worlds_per_batch` | int 1 | none: one scene per batch today (`runner.py:234`) | W; the cell budget `scene_cells` is per world, so the batch holds W x 64000 cells by default |
+| `validation_batches` | int 2 | `validation_full_scene_count` (`config.py:294`) | held-out batches of W scenes, indices 0 .. `validation_batches` W - 1 of the validation stream |
+
+The fields `sample_scene` reads with a `getattr` default keep that default. `scene_count` and `validation_scene_count` are gone: the number of jobs is the Trainer's `batches_per_epoch` (3.4), the cheap validation is gone (decision 49).
+
+`BodySpec` and `SceneV5` are today's records (`scenes_v5.py:220-254, 257-272`), reused as they are; what the source reads from them:
+
+| Member | dtype, shape | Where it lands | Meaning |
+|---|---|---|---|
+| `cell_counts`, `shape`, `voxels` | (int, int, int), int or None, int or None | `mesh` of `add_nio_body` | `HexMesh.create_box(cell_counts, h)` or `create_from_voxels(library[shape], h)` (`experiments/nio/hex_mesh.py:331-368`), from the cache |
+| `material` | dict E [Pa], nu, rho [kg/m^3], eta [Pa s] | `k_mu`, `k_lambda`, `density`, `k_damp` | (mu, lambda) = `units.lame(E, nu)` (`units.py:18-21`); eta is NIO's metric damping (1.3) |
+| `position`, `quaternion` | [3] m, [4] (x, y, z, w) | `pos`, `rot` | pos = position - R (h cell_counts / 2): `add_nio_body` puts lattice corner (0, 0, 0) at `pos` (`experiments/nio/builder.py:273-274`), today's centre rule (`scenes_v5.py:1212-1215`) |
+| `velocity` | [3] m/s | `vel` | 0 for a pinned body (`scenes_v5.py:1214`) |
+| `pins`, `pin_spec` | str, dict or None | `pin_corners(body, mask)` | mask = `pinning.pin_mask(spec, cell_counts, occupancy)` at `mesh.corner_lattice` (`pinning.py:201-224`); a face name becomes `pinning.face_spec(pins)` (`pinning.py:123-125`) |
+| `manipulation` | dict or None | nothing | held and hanging change no row; translate, rotate, separate are F19 |
+| `strength`, `velocity_dt`, `perturbation_scale`, `seed` | float, float, float, int | the seeds `nio:corner_q`, `corner_qd` | the field RMS and the generator seed (4.5) |
+| `resting`, `beam` | bool, bool | nothing | records only (`scene_summary`, `scenes_v5.py:1135-1177`) |
+| `SceneV5.h`, `dt`, `gravity` | float, float, [3] | `cell_size`, `time_step`, the builder's gravity | equal to the config by construction (`scenes_v5.py:902-903`) |
+| `SceneV5.static_faces` | list [F][4][3] m | one `add_shape_mesh` per world | corners in order around each quad (`scenes_v5.py:515-519`) |
+| `SceneV5.contact` | dict kappa, beta, mu_f, ... | `soft_contact_ke`, `kd`, `mu` of the model | the first world's values (F18) |
+| `SceneV5.plane_height`, `drift`, `placement`, `shape_library` | float 0, [3], dict, dict | nothing | the plane is y = 0 (`scenes_v5.py:1063`); the rest are records |
+
+### 4.5 Data structures on the source and on the model
+
+Members of `SceneSourceV5`:
+
+| Attribute | dtype, shape | Meaning |
+|---|---|---|
+| `config`, `seed`, `device` | `NIOSceneConfig`, int, torch.device | the constructor arguments |
+| `library` | `shapes.ShapeLibrary` or None | the run's voxel shapes, built once per process (`shapes.py:409-414`); None for boxes |
+| `meshes` | dict, key -> `HexMesh` | the geometry cache: key `cell_counts` for a box, `("voxel", shape id)` for a library shape; a `HexMesh` is immutable geometry (`experiments/nio/hex_mesh.py:483-491`), so bodies share one object as they share a `Grid` today (`grid.py:410-445`) |
+| `scenes` | list of `SceneV5` [W] | the records of the last batch built, for the run record (`scene_summary` per world) |
+
+What `_build` puts on the model (W worlds, B_w bodies in world w, F_w static quads):
+
+| Entity | dtype, shape | Meaning |
+|---|---|---|
+| `nio:body` rows | B = sum_w B_w rows, `world` = w | the chapter 1 tables, filled by `add_nio_body` inside `begin_world` / `end_world` (`builder.py:1934` fills `world`) |
+| proxy particles | `particle_world` = w | the Newton particles of chapter 1; `particle_q`, `particle_qd` seeded from the deformed corners (below) |
+| static mesh shape, one per world with F_w > 0 | body -1, world w; `newton.Mesh(vertices [4 F_w, 3] m, indices [6 F_w])` | the scene's static quads, walls and pinned contact faces, two triangles (c0, c1, c2), (c0, c2, c3) per quad: counter-clockwise seen from the normal (c2 - c0) x (c3 - c1) (`scenes_v5.py:515-519`), the winding Newton's mesh contact expects (`types.py:141-144`); `ShapeConfig(has_shape_collision = False)`: particles only (`builder.py:831-833`) |
+| ground plane | one shape, world -1 | `add_ground_plane(cfg = ShapeConfig(has_shape_collision = False))`, the plane y = 0 (`builder.py:7694-7723`); the same number for every world, as today's `plane_d` (`scenes_v5.py:1246`) |
+| `model.gravity` | vec3 [W] | the config's vector in every world (`sim/model.py:1150`) |
+| `model.soft_contact_ke`, `soft_contact_kd`, `soft_contact_mu` | float [N/m], float [N s/m], float | the batch's contact constants (below) |
+| `model.nio.corner_q`, `corner_qd` | vec3 [N], vec3 [N] | the seeds: rest pose plus the fields (below); `SolverNIO.reset` restores them (`experiments/nio/solver.py:243-266`) |
+
+The seeds. `add_nio_body` seeds every corner with pos + R rest and `vel` (`experiments/nio/builder.py:273-281`). `_seed_states` adds the fields of today's `Augmenter.initial_states` (`augment.py:114-137`), in metres: one torch generator per body seeded by `BodySpec.seed` (`scenes_v5.py:1205`); a displacement field d with RMS perturbation_scale x strength x `DISPLACEMENT_SCALE` x h (`augment.py:30, 122-125`) and a velocity field v with RMS perturbation_scale x velocity_dt x h / dt (`augment.py:126-128`), both the sum over the octaves of wavelength 2, 4, 8, ... cells up to the longest side of trilinearly interpolated unit lattice noise, rescaled to the RMS (`augment.py:46-52, 75-103`); pinned rows d = 0 and v = 0 (`augment.py:132-133`); then corner_q += R d, corner_qd += R v (today's `(X_b - centre) R^T + p`, `V_b R^T + v`, `scenes_v5.py:1215-1216`). A resting body has perturbation_scale 0 and a static scene strength 0 (`scenes_v5.py:1079-1093`), so they get no field, as today. The proxy particles are then recomputed from the corners by the trilinear weights of `nio:proxy` (the rule of `update_collision_proxy_kernel`, `experiments/nio/solver.py:31-51`), so the model is consistent before the first step. The octave code is `fields.py` (new), the same module the chapter 3 `Perturbation` uses at step time; here it runs at build time, per body, in Python, as `add_nio_body` does.
+
+The contact constants (F18, "model"). Today each scene draws kappa, beta and mu_f (`scenes_v5.py:914-916`) and floors kappa by the load rule over its bodies (`scenes_v5.py:1097-1104`); the chapter 1 decision keeps the contact values global on the model (1.3, Anka 2026-10-22). So one set per model: kappa, beta, mu_f of the first world's scene; E_ref the geometric mean of E over the bodies of every world (the rule of `reference_modulus`, `units.py:114-118`); `soft_contact_ke` = max(kappa E_ref h, max over bodies of `contact_stiffness_floor`) in N/m (`units.py:56`, `scenes.py:35-40`, n_face as `scenes_v5.py:1099`); `soft_contact_kd` = beta ke dt (`units.py:57`); `soft_contact_mu` = mu_f. With W = 1 the draws are today's; the one difference is one ke per model where today's ke = kappa E h was per body (`units.py:56`). How the solver turns these into forces, and what the optimizer's contact token reads, is chapter 5.
+
+Pins. The mask of a pinned body is `pinning.pin_mask(spec, cell_counts, occupancy)`, a bool lattice [nx + 1, ny + 1, nz + 1] (`pinning.py:201-224`), read at `mesh.corner_lattice` into a bool per corner of the body and handed to `pin_corners` (`experiments/nio/builder.py:543-565`); a voxel body passes its occupancy, so an absent corner moves to the nearest present one, as today (`pinning.py:203-205`). `finalize` then derives `free`, `kron` and `ref_corners` from the pins (`experiments/nio/builder.py:573-609`). A hanging body differs from a held one only by its pose, which `sample_scene` has already set (`scenes_v5.py:1033-1036`).
+
+### 4.6 Pseudo code
+
+The source:
+
+```
+class SceneSourceV5                                         # new; the SceneSource protocol of 3.4
+
+__init__(*, config, seed, device)
+  library = -> shapes.shape_library(size, seed, cell_range, kind_weights)  (only if config.body_shapes == "voxel")   # shapes.py:409
+  meshes = {}                                               # HexMesh cache: cell_counts -> mesh, ("voxel", shape id) -> mesh
+  scenes = []                                               # the SceneV5 records of the last batch
+
+train(job, epoch) -> (model, dt)
+  W = config.worlds_per_batch
+  mix = -> scenes_v5.scene_mix(config, epoch)               # the curriculum mix of the epoch, scenes_v5.py:172
+  scenes = []
+  for w in range(W):
+    scene_seed = -> scenes_v5.epoch_scene_seed(epoch, job.seed * W + w)       # fresh scenes every epoch, scenes_v5.py:185
+    scenes.append(-> scenes_v5.sample_scene(seed, scene_seed, config, validation = False, mix = mix))   # scenes_v5.py:873
+  return -> _build(scenes)
+
+validation() -> list of (model, dt)
+  W = config.worlds_per_batch
+  batches = []
+  for b in range(config.validation_batches):
+    scenes = []
+    for w in range(W):
+      scenes.append(-> scenes_v5.held_out_scene(seed, b * W + w, config))     # the held-out stream, fixed seeds, the final mix, scenes_v5.py:1129
+    batches.append(-> _build(scenes))
+  return batches
+```
+
+The batch:
+
+```
+_build(scenes) -> (model, dt)
+  builder = -> ModelBuilderNIO(up_axis = Axis.Y, gravity = config.gravity)    # y up, the ground at y = 0, as today (scenes_v5.py:4-7; builder.py:1482-1486)
+  for scene in scenes:                                      # one Newton world per scene
+    -> builder.begin_world()                                # builder.py:4553
+    for body in scene.bodies:
+      mesh = -> _mesh(body)                                 # cache hit, else HexMesh.create_box / create_from_voxels (experiments/nio/hex_mesh.py:362, 331)
+      pos = body.position - R(body.quaternion) (h cell_counts / 2)              # lattice corner (0, 0, 0); the centre rule of scenes_v5.py:1212-1215
+      vel = 0 if body.pinned else body.velocity             # scenes_v5.py:1214
+      k_mu, k_lambda = -> units.lame(E, nu)                 # units.py:18
+      index = -> builder.add_nio_body(pos, rot = body.quaternion, scale = 1, vel, mesh, density = rho, k_mu, k_lambda, k_damp = eta)
+      if body.pinned:
+        mask = -> _pin_mask(body, mesh)                     # pinning.pin_mask at mesh.corner_lattice (pinning.py:201)
+        -> builder.pin_corners(index, mask)                 # builder.py:543
+    if scene.static_faces:
+      -> builder.add_shape_mesh(-1, mesh = -> _face_mesh(scene.static_faces), cfg = ShapeConfig(has_shape_collision = False))   # builder.py:8081
+    -> builder.end_world()                                  # builder.py:4619
+  -> builder.add_ground_plane(cfg = ShapeConfig(has_shape_collision = False))  # one plane for every world, world -1 (builder.py:7694)
+  model = -> builder.finalize(device)                       # builder.py:566
+  -> _seed_states(model, scenes)
+  -> _contact_constants(model, scenes)                      # F18
+  self.scenes = scenes
+  return model, config.time_step
+```
+
+The seeds and the contact constants:
+
+```
+_seed_states(model, scenes)                                 # today's Augmenter.initial_states (augment.py:114), in metres
+  q = model.nio.corner_q;  qd = model.nio.corner_qd         # [N, 3]: pos + R rest and vel from add_nio_body (experiments/nio/builder.py:273-281)
+  for each body b of the batch, in nio:body order:          # build time, Python, as add_nio_body
+    generator = torch.Generator(device).manual_seed(body.seed)                 # scenes_v5.py:1205
+    d = -> fields.multiscale_field(lattice, shape, generator, rms = perturbation_scale strength DISPLACEMENT_SCALE h)   # m; augment.py:30, 122
+    v = -> fields.multiscale_field(lattice, shape, generator, rms = perturbation_scale velocity_dt h / dt)              # m/s; augment.py:126
+    d[pinned rows] = 0;  v[pinned rows] = 0                 # augment.py:132-133
+    q[rows of b] += R d;  qd[rows of b] += R v              # scenes_v5.py:1215-1216
+  model.particle_q, model.particle_qd = trilinear(q, qd) by nio:proxy_cell, nio:proxy_weights     # the rule of update_collision_proxy_kernel (experiments/nio/solver.py:31-51)
+
+_contact_constants(model, scenes)                           # F18 = "model": one set per model
+  kappa, beta, mu_f = scenes[0].contact                     # the first world's scene-stream draws (scenes_v5.py:914-916)
+  E_ref = geometric mean of E over the bodies of every world                     # the reference_modulus rule (units.py:114)
+  ke_floor = max over bodies of -> contact_stiffness_floor(rho, |g|, h, cells, n_face, config.contact_static_penetration_max)   # scenes.py:35; scenes_v5.py:1099-1100
+  model.soft_contact_ke = max(kappa E_ref h, ke_floor)      # units.py:56; sim/model.py:1134
+  model.soft_contact_kd = beta model.soft_contact_ke dt     # units.py:57
+  model.soft_contact_mu = mu_f                              # sim/model.py:1140
+```
+
+Names without a prefix are methods of `SceneSourceV5`. `scenes_v5.sample_scene`, `held_out_scene`, `scene_mix`, `epoch_scene_seed`, `pinning.pin_mask`, `pinning.face_spec`, `shapes.shape_library`, `contact_stiffness_floor` and `units.lame` exist in the legacy code (`scenes_v5.py:873, 1129, 172, 185`, `pinning.py:201, 123`, `shapes.py:409`, `scenes.py:35`, `units.py:18`) and are borrowed through `_legacy.py` (`experiments/nio/_legacy.py:4-9`); `ModelBuilderNIO.add_nio_body`, `pin_corners`, `finalize`, `HexMesh.create_box` and `create_from_voxels` exist (`experiments/nio/builder.py:190, 543, 566`, `experiments/nio/hex_mesh.py:362, 331`); Newton's `begin_world`, `end_world`, `add_shape_mesh`, `add_ground_plane` and `ShapeConfig` exist (`builder.py:4553, 4619, 8081, 7694, 785`); everything else is new.
+
+### 4.7 Forks
+
+| Fork | Switch | Options | Ablation entry |
+|---|---|---|---|
+| F18 contact constants | `contact_constants` | "model" (default): the first world's kappa, beta, mu_f for the whole batch, as `soft_contact_ke`, `kd`, `mu`, the load floor over every body of the batch; "world": one set per world in a `nio:world` table that chapter 5 reads, the model values unused | none until chapter 5 fixes what the contact token reads; then one arm per option on the contact benchmarks |
+| F19 manipulations | `manipulations` | "static" (default): held and hanging only, a weight on translate, rotate or separate is rejected; "driven": the moving kinds through a hook `prescribe(state, step)` on the source that the Trainer calls at every physical step (an amendment of 3.6), the ramps of `pinning.prescribed_pinned` (`pinning.py:284-312`) | the beam and manipulation tests of `fem_accuracy`, after the first campaign of the new code |
+
+### 4.8 Open questions for Anka
+
+1. Borrow `scenes_v5.sample_scene` and its helpers through `_legacy.py`, bit for bit today's scenes, or copy them into `experiments/nio/`? Recommendation: borrow; the `_legacy.py` list stays the measure of the debt (`experiments/nio/_legacy.py:4-9`). Unblocks the sampler row of 4.2.
+2. One set of contact constants per model (F18 "model")? Recommendation: yes, until chapter 5 says what the token reads. Unblocks `_contact_constants` in 4.6.
+3. Manipulations static only (F19 "static")? Recommendation: yes; "driven" needs the `prescribe` hook in chapter 3. Unblocks the `manipulation` row of 4.4.
+4. `worlds_per_batch` = 1 by default, with `scene_cells` per world? Recommendation: yes; W = 1 is today's memory footprint, and W scales it. Unblocks the `worlds_per_batch` row of 4.4.
+5. The scene source owns the validation set: `validation_batches` held-out batches with fixed seeds and the final mix, and the Trainer's `validation_batches` goes (3.4 amended)? Recommendation: yes; this also answers question 1 of 3.8 with "fixed". Unblocks `validation()` in 4.6.

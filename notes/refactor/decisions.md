@@ -341,3 +341,21 @@ Chat round 2 of PR #4 (Anka and Fable, 2026-10-26, differentiability):
 
 Open after the grill: the five questions of 3.8 (validation set fixed or redrawn, perturbation flag per body or per
 world, resume semantics, the validation survivors' guard, the run record).
+
+## Design of chapter 4, the scene source (chat, Anka and Fable, 2026-11-02)
+
+- (53) One (K, H) per batch stays (Anka, 2026-11-02: "fine, keep it this way"); per-world K or H would need per-world
+  iteration masks or a re-seed of the same geometry, since `iterations` is fixed at construction and the model lives
+  for H steps. Fork F17 closed in 3.7.
+- (54) Chapter 4 is the scene source (Anka, 2026-11-02: "now create the scene generator's design"): `SceneSourceV5`
+  keeps today's sampler `scenes_v5.sample_scene` (borrowed through `_legacy.py`, pending question 1 of 4.8) and
+  replaces the realisation with the chapter 1 builder: one Newton world per scene, `add_nio_body` per body from a
+  cached `HexMesh`, `pin_corners` from `pinning.pin_mask`, the static faces as one static mesh shape per world, one
+  global ground plane, the fields written into the seeds after `finalize`, the contact constants as the model's
+  `soft_contact_*` (F18), manipulations held and hanging only (F19). Contacts move to chapter 5.
+- (55) The protocol of 3.4 gains `epoch`: `train(job, epoch)`, because the scene seed and the curriculum mix are per
+  epoch; the validation set is the source's (count and seeds), so `validation_batches` leaves `NIOTrainConfig`
+  (pending question 5 of 4.8). 3.3, 3.4, 3.5 and 3.6 amended in place.
+
+Open after the draft: the five questions of 4.8 (borrow or copy the sampler, F18, F19, W = 1 with the cell budget per
+world, the source owns the validation set).
