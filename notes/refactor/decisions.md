@@ -292,3 +292,52 @@ Chat round 2 of PR #4 (Anka and Fable, 2026-10-26, differentiability):
 - Open, not decided: whether the iterate becomes a torch tensor chain across the iterations (no in-place update,
   graph kept, for unrolled training) with the pure-inference loop as a placeholder (Anka's direction in chat before
   the explanation, not confirmed after it), and the finite-difference check of dL/dtheta.
+
+## Design of chapter 3, the Trainer (chat grill, Anka and Fable, 2026-10-26 to 2026-11-02)
+
+- (40) Scope: `NIOTrainer` = one update and one physical step through the phases of 2.6, with the loop skeleton
+  (loss, perturbation, guard, torch optimizer, checkpoints, (K, H) advance, validation, ranks). Scene generation is
+  not part of it (Anka, 2026-10-26: "场景生成就算了").
+- (41) Training unit: one iteration = one update; the candidate, the forces and the optimizer's history enter the
+  next iteration detached, as today. Unrolling a physical step into one update is fork F12 and needs the
+  out-of-place iterate left open on 2026-10-26 (Anka, 2026-10-26: option "a").
+- (42) Loss granularity: not per body ("物体间有碰撞的时候是整个系统有一个能量, 而 body 之间是没办法分开的", 2026-10-27);
+  per world by default, one scale for the whole system as fork F13 ("行吧按 world 分开也行", 2026-10-27). Both are one
+  reduction of the flat energies; the cost question of the same day: one `index_add` per energy evaluation.
+- (43) Candidate noise is the Trainer's `Perturbation`, ported with today's parameters (probability 0.5, RMS
+  U(0.01, 0.10) h, mass-weighted mean removed on free bodies); it writes `state_out.nio.corner_q` after
+  `_initialize_corners`, and the first iteration gets `clear_history=True` (Anka, 2026-10-31: "可以").
+- (44) E_before of iteration k is E_after of iteration k-1, detached: one energy evaluation per iteration, plus one
+  at the step start after the perturbation (Anka, 2026-10-31).
+- (45) Guard per world, energy only: finite and at most `blowup_energy_factor` x floor_w; penetration is not a failure
+  (Anka, 2026-10-31: "穿透不要记作失败"). A failed world leaves the loss, freezes on the start of the failed iteration
+  for the rest of the step (no forward on a diverged state: 0 x NaN in backward would reach the shared parameters),
+  and goes back to the model's seeds at the step end with `SolverNIO.reset(state_in, world_mask)`; it is not
+  replaced. Keeping it inactive until the batch ends is fork F14.
+- (46) One (K, H) per batch, drawn as today from the growth table with the budget cap; a physical step =
+  perturbation, K iterations, `_finalize_corners`, state swap; after H steps the whole batch is replaced by the next
+  model from the scene source; the pre-roll stays as an option at the last growth stage (Anka, 2026-10-31: "ok").
+- (47) A solver never changes its model; a new batch gets a new `SolverNIO` ("solver 不应该支持换 model, 需要换就重建一个",
+  2026-11-02). The `NIOOptimizer` instance outlives the model: `SolverNIO(optimizer=<instance>)` is accepted and the
+  solver calls the new hook `bind(solver)`, which rebuilds the model-sized caches and never creates parameters.
+  Chapter 2 amended in 2.3, 2.4 and 2.6.
+- (48) AdamW, gradient clipping at 1.0, the `isfinite(gn)` gate, the checkpoint files and their contents stay as
+  today; the learning rate is one function `lr(epoch, update)` (constant, or cosine from `schedule_start_epoch` over
+  `schedule_epochs` to `lr_final`, times the warm-up), which also expresses today's cooldown copies (Anka,
+  2026-11-02: "looks good"). Terms after two naming questions: "gradient clipping", "the `isfinite(gn)` gate".
+- (49) Validation: full horizon only, through `SolverNIO.step`; the selection metric and the eligibility rule as
+  today; the cheap fixed-state validation goes. The step cap is not the Trainer's: no callback from validation to
+  the optimizer (Anka, 2026-11-02: "ok").
+- (50) The loss form is fixed to today's default branch; the five loss switches (`loss_form`, `loss_scale`,
+  `loss_floor_scale`, `loss_body_weight`, `bounded_increase`) go, per the switch inventory of 2026-10-21;
+  `energy_increase_weight` (F16) and the scale unit (F13) remain (Anka, 2026-11-02: "ok").
+- (51) Multi-GPU is part of the main design, "the most [important] training feature" (Anka, 2026-11-02); no DDP
+  wrapper ("it's okay to not use DDP"): one all-reduce of the gradients after backward, the parameters broadcast
+  once, a common U, idle ranks contribute zero gradients without a forward, rank 0 validates and saves. Fork F15
+  closed.
+- (52) Vocabulary: "rank" and "rank count", never "world size" (a Newton world is a scene slot); "batch" = one model
+  of W worlds; "job" = its (K, H); "scene source" = the caller's iterator; "pre-roll"; the Trainer's "guard" against
+  the solver's "validity guard". Recorded in `CONTEXT.md`.
+
+Open after the grill: the five questions of 3.8 (validation set fixed or redrawn, perturbation flag per body or per
+world, resume semantics, the validation survivors' guard, the run record).

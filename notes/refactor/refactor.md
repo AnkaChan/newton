@@ -1,9 +1,9 @@
 # NIO refactor
 
 - Purpose: the design document of the NIO refactor. One chapter per component, written before the code. Each chapter gives the intent, the old and the new shape, the argument list, the data structures with dtype, shape and the meaning of every dimension, and the pseudo code. The pseudo code is what we iterate on.
-- Inputs: the design digest (`inputs/design_digest.md`), the switch inventory (`inputs/switch_inventory.md`), the hard-bounds audit (`inputs/hard_bounds.md`) and the requirements with the decision log R1 to R6 (`decisions.md`). Code references point at the clone `learned-instrinic-solver` at bb613eab3 and at Newton `newton/_src/sim/builder.py` of the same checkout.
+- Inputs: the design digest (`inputs/design_digest.md`), the switch inventory (`inputs/switch_inventory.md`), the hard-bounds audit (`inputs/hard_bounds.md`) and the requirements with the decision log R1 to R6 (`decisions.md`). Code references point at the clone `learned-instrinic-solver` at bb613eab3 and at Newton `newton/_src/sim/builder.py` of the same checkout. Chapter 3 also cites the legacy training code of that clone (`experiments/lido/train.py`, `runner.py`, `jobs.py`, `step.py`, `augment.py`, `validation.py`, `units.py`, `report.py`, `config.py`) and `experiments/nio/` at the PR #4 head (0566b80e9).
 - Pseudo code convention: a call tree of function names. Names that exist today are written as they are (`newton.ModelBuilder.add_particles`, `grid.cell_graph`). Names that do not exist yet carry `(new)` the first time. Comments stand on their own lines. Forks are written as switches and get an ablation entry. From chapter 2 on, the control flow (for, if, else) is written out with indentation, one statement per line, so the logic of a step is visible (Anka, PR #3 review round 1, 2026-10-23).
-- Status: chapter 1 drafted 2026-10-21, agreed 2026-10-22 (PR #1, two review rounds), implemented in `experiments/nio/` (PR #2: `hex_mesh.py`, `builder.py`, `_legacy.py`, `tests/`); the tables are exposed as `model.nio.<table>_<field>` and the corner state as `state.nio.corner_q` / `corner_qd`. Chapter 2 drafted 2026-10-23 from the design discussion of the same day (Anka, chat), agreed 2026-10-23 (PR #3, two review rounds plus chat), implemented in `experiments/nio/` (PR #4: `solver.py`, `optimizer.py`, `objective.py`, tests); no optimizer implementation yet.
+- Status: chapter 1 drafted 2026-10-21, agreed 2026-10-22 (PR #1, two review rounds), implemented in `experiments/nio/` (PR #2: `hex_mesh.py`, `builder.py`, `_legacy.py`, `tests/`); the tables are exposed as `model.nio.<table>_<field>` and the corner state as `state.nio.corner_q` / `corner_qd`. Chapter 2 drafted 2026-10-23 from the design discussion of the same day (Anka, chat), agreed 2026-10-23 (PR #3, two review rounds plus chat), implemented in `experiments/nio/` (PR #4: `solver.py`, `optimizer.py`, `objective.py`, tests); no optimizer implementation yet. Chapter 3 (the Trainer) drafted 2026-11-02 from the design chat of 2026-10-26 to 2026-11-02 (grill, Anka and Fable); PR #5. Nothing of chapter 3 implemented.
 
 ## Chapter 1: `ModelBuilderNIO.add_nio_body`
 
@@ -264,12 +264,15 @@ SolverNIO(newton.SolverBase)
 SolverNIO.__init__(
     model: newton.Model,                       # finalised by ModelBuilderNIO; the nio:* tables of 1.5
     *,
-    optimizer: str,                            # registered name of an NIOOptimizer subclass (NIOOptimizer.register); the solver creates it
+    optimizer: str | NIOOptimizer,             # registered name of an NIOOptimizer subclass (NIOOptimizer.register): the solver creates it;
+                                               # or an existing instance: the solver binds it (amended 2026-11-02, chapter 3)
     optimizer_options: dict | None = None,     # keyword arguments of that subclass's constructor (checkpoint, network options, ...)
     iterations: int = 8,                       # iterations per physical step, the SolverVBD name
 )
 SolverNIO.step(state_in, state_out, control, contacts, dt)      # the SolverBase signature (solver.py:571-586); the only public method
 ```
+
+Amended 2026-11-02 for chapter 3 (Anka, chat: "solver 不应该支持换 model, 需要换就重建一个"): a solver never changes its model; a Trainer builds one solver per batch of scenes and hands every solver after the first the same `NIOOptimizer` instance, so the parameters and the AdamW state outlive the model. The solver then calls `optimizer.bind(self)` instead of creating it (2.4).
 
 Not arguments (Anka, 2026-10-23): a checkpoint, a config, a network option, `translation`, `compile_network` (they travel inside `optimizer_options` and never appear in the solver's signature); `static_points`, `ground` (chapter 3, through `contacts` and the shapes of the model); `capture` (R7: the caller captures); `deterministic` ("dont care about determinism"); `device` (the model's device, as every Newton solver).
 
@@ -289,6 +292,8 @@ class NIOOptimizer(torch.nn.Module)
                                                        # clear_history = the stored history (gradients, updates) belongs to another candidate or objective: drop it first
     commit(self, displacement: Tensor)                 # the displacement the solver applied: 0 in the rows that were not finite
     reset(self, world_mask)                            # clear own state for the selected worlds; called by SolverNIO.reset
+    bind(self, solver)                                 # rebuild the caches that depend on the model (history, graph, CSR tables); never creates parameters;
+                                                       # __init__ ends with it; SolverNIO.__init__ calls it for a given instance (amended 2026-11-02, chapter 3)
 ```
 
 Only `iterate` is abstract; the other hooks default to no-ops, so a stateless optimizer implements one method and ignores `clear_history`. `initialize` marks the new step and lets the optimizer build its own step constants; `clear_history` is the per-iteration signal about its memory: `step` passes True for the first iteration of a step and False after (Anka, 2026-10-23, chat: the history of the previous step belongs to another objective), the Trainer passes what it wants (True after it perturbed the candidate). Today's code never clears the history inside a scene (`runner.py:652-654` clears it only at a scene change), so an optimizer that reproduces the trained v8 behaviour ignores the flag. What an optimizer may depend on at construction is the solver (hence the model and the buffers of 2.5); what it may depend on per iteration is exactly `NIOStateData`. It must be capturable (static shapes, no host synchronisation), because `step` is (R7).
@@ -350,7 +355,8 @@ class SolverNIO(newton.SolverBase)
 __init__(model, *, optimizer, optimizer_options=None, iterations=8)
   -> newton.SolverBase.__init__
   -> _init_corner_system                                # buffers of 2.5; torch views of the model.nio tables; objective constants
-  self.optimizer = -> NIOOptimizer.create(optimizer, self, **optimizer_options)   # by name, from the registry
+  self.optimizer = -> NIOOptimizer.create(optimizer, self, **optimizer_options)  (only if optimizer is a name)   # from the registry
+  -> optimizer.bind(self)  (only if optimizer is an instance)   # a Trainer's shared optimizer (amended 2026-11-02, chapter 3)
 
 step(state_in, state_out, control, contacts, dt)             # the only public method; capturable by the caller (R7); inference only: runs under
                                                              # torch.no_grad, a Trainer builds its graph from the phases (Anka, 2026-10-26, chat)
@@ -411,3 +417,290 @@ None open. Anka closed the review on 2026-10-23 ("大概就这样了, 你写吧"
 Closed in review round 2 (2026-10-23): no truncation in this chapter; the validity guard and the energies are flat (per row, per cell), no per-body loop. Closed in review round 1 (2026-10-23): the result record (`IterationResult`) is gone, `_solve_corner_iteration` returns the applied displacement and the Trainer computes its energies with `_evaluate_energy`; `StepData` is `NIOStateData`; the optimizer is created by name inside the solver; the pseudo code shows the control flow.
 
 Closed in chat (2026-10-26): `step` is inference only (`torch.no_grad`); the training gradient dL/dtheta is the Trainer's, built from the phases of 2.6 (`decisions.md`, decision 39).
+
+Closed in chat (2026-11-02, chapter 3): a solver never changes its model; the `NIOOptimizer` instance outlives the model through `bind` (2.3 and 2.4, amended; `decisions.md`, decision 47).
+
+## Chapter 3: `NIOTrainer`
+
+### 3.1 Intent
+
+Today's trainer is `train.train` (`train.py:168-176`) with `SceneRunner` (`runner.py:235-259`). Per epoch it draws one `Job(seed, K, H)` per scene from the growth table and assigns the jobs to the ranks by LPT with a common update count U (`jobs.py:34-60, 62-74`). Per update it runs one iteration on the rank's scene, builds the loss `local_objective` from the energy before and after the iteration (`validation.py:48-80`), averages it over the finite active bodies (`train.py:355-359`), runs backward, clips the gradient and steps AdamW when the norm is finite (`train.py:360-364`), then commits: k += 1, the guard (`runner.py:620-636`), `advance` after K iterations (`step.py:648-668`), the next scene after H steps (`runner.py:678-706`). At the epoch end rank 0 validates, selects the best checkpoint and saves (`train.py:396-437, 507-510`). The network is a torch module independent of the scene; the scene is data.
+
+`NIOTrainer` does the same with Newton objects. Its scene is a batch: one Newton model of W worlds from the scene source, with one `SolverNIO` built for it and released with it (Anka, 2026-11-02, chat: "solver 不应该支持换 model, 需要换就重建一个"). Its update is one iteration of one physical step, driven through the phases of 2.6, because `step` is inference only (decision 39). Its loss is the per-world physical objective: the flat cell and corner energies summed by world, one scale per world (Anka, 2026-10-27, chat). Its guard is per world and energy only; a failed world is reset at the end of the step, not replaced (Anka, 2026-10-31, chat). Its ranks average their gradients with one all-reduce after backward, without a DDP wrapper (Anka, 2026-11-02, chat). The `NIOOptimizer` instance is the only object that outlives a batch: the first solver of the run creates it, every later solver binds it (2.3, amended). The solver carries no training code (R1); scene generation is not the Trainer's (Anka, 2026-10-26, chat).
+
+### 3.2 Old and new
+
+| | Today (file:line) | New |
+|---|---|---|
+| Entry point | `train(cfg, run_dir, resume, rank, world, ...)` (`train.py:168-176`), a function with module state (`STEP_CAP_STATE`, `train.py:103`) | `NIOTrainer(...).train()`; every counter on the instance |
+| Training unit | one update = one query of the scene; the candidate, the gradient input and the history enter the next query detached (`physics.py:169`, `step.py:542`) | one update = one iteration, the same detachment (Anka, 2026-10-26, chat: option (a)); unrolling a step is F12 |
+| Scene container | `Batch` of O bodies, one scene per rank (`runner.py:235-240`) | a Newton model of W worlds, one scene per world, and its two states (3.5) |
+| Solver and network | `Step` (`step.py`) holds `net`; the `Batch` is data passed in | `SolverNIO` built per batch with `iterations = job.K`; the `NIOOptimizer` instance passed to it and bound (2.3, amended) |
+| Loss granularity | per body, "mean" or "cells" weights (`train.py:355-359`) | per world, equal weights; F13: one scale for the whole system |
+| Loss form | five switches (`validation.py:40-45`) | today's default branch, fixed (Anka, 2026-11-02, chat); `energy_increase_weight` stays a number (F16) |
+| Candidate noise | `Step._perturb_batched` inside the solver's `prepare` (`step.py:600-618`) | `Perturbation`, a Trainer component that writes `state_out.nio.corner_q` after `_initialize_corners` (3.4) |
+| E_before | recomputed by `prepare` at the step start and after every commit (`step.py:596-597`) | the previous iteration's E_after, detached; one energy evaluation per iteration (Anka, 2026-10-31, chat) |
+| Guard | per scene: energy finite and at most factor x floor, penetration depth (`runner.py:620-636`); fails the scene | per world, energy only, penetration is not a failure (Anka, 2026-10-31, chat); the world leaves the loss, freezes, is reset at the step end |
+| Failed scene | replaced by the next or a spare scene (`runner.py:685-693, 524-545`) | reset to the model's seeds with `SolverNIO.reset(state_in, world_mask)` (`experiments/nio/solver.py:243-246`); F14 |
+| Horizon advance | `Step.advance`: X_prev <- X, X <- x, V = (X - X_prev) / dt, pins prescribed (`step.py:648-668`) | `_finalize_corners`, then the state swap of every Newton example (`example_basic_pendulum.py:134`) |
+| (K, H) | per scene from the growth table and the budget cap (`jobs.py:22-26, 55-60`) | per batch, the same draw (Anka, 2026-10-31, chat) |
+| Multi-GPU | DDP wrapper, `unwrap(net)`; an idle rank forwards with a zero loss (`runner.py:638-655`) | one all-reduce of the gradients per update after backward; an idle rank skips the forward and contributes zeros (Anka, 2026-11-02, chat: "it's okay to not use DDP") |
+| Validation | cheap and full horizon, `selection_source` (`train.py:396-413`) | full horizon only, through `SolverNIO.step` |
+| Step cap | ramped while the validation metric does not worsen (`train.py:95-100, 424-430`) | none; no callback from the Trainer to the optimizer |
+| Learning rate | constant or cosine by epoch, warm-up by update, cooldown copies (`train.py:47-92`, `config.py:108-121`) | one function `lr(epoch, update)`: constant, or cosine from `schedule_start_epoch` over `schedule_epochs` down to `lr_final`, times the warm-up factor |
+| Checkpoints, run record | `save_checkpoint` (`train.py:113-130`), `RunReport` (`report.py:458`) | the same files and JSON shape, without the step-cap fields |
+
+### 3.3 Argument list
+
+```
+NIOTrainer(
+    *,                                               # keyword only, as the keyword part of train() (train.py:175-176)
+    scenes: SceneSource,                             # 3.4: train(job) -> (model, dt), validation() -> [(model, dt)]
+    config: NIOTrainConfig,                          # 3.4
+    run_dir: str | Path,                             # checkpoints/ and report.json, as today (train.py:183)
+    rank: int = 0,                                   # this process
+    rank_count: int = 1,                             # processes training together; 1 = single process
+    device: torch.device | None = None,              # None = cuda:rank (train.py:179-182)
+    resume: str | None = None,                       # checkpoint path: parameters, AdamW, epoch, updates_done, best (train.py:239-241)
+    init_from: str | None = None,                    # checkpoint path: parameters only (train.py:550)
+)
+NIOTrainer.train() -> None                           # the only public method: epochs start_epoch .. config.max_epochs
+```
+
+The order follows `train()`; `cfg` becomes `config`, `world` becomes `rank_count` (a Newton world is a scene slot, so "world size" is not used), `max_updates` goes (a debugging knob; `batches_per_epoch` bounds an epoch). The process group of `torch.distributed` is initialised by the launcher, as today (`train.py:168-176` receives `rank` and `world`).
+
+Not arguments: the optimizer name and its options (inside `config`, handed to `SolverNIO` as in 2.3); scene generation (the scene source); `dt` (the scene source gives it with the model); `iterations` (= `job.K`); DDP flags; the step cap; the validation scene count (`config`).
+
+### 3.4 Input types
+
+`NIOTrainConfig` is new; its counterpart is today's `TrainConfig` (`config.py`). Every member keeps today's name and default where one exists.
+
+| Member | dtype, default | `TrainConfig` counterpart | Meaning |
+|---|---|---|---|
+| `optimizer`, `optimizer_options` | str, dict | the `Net.from_config` fields (`train.py:187`) | the `SolverNIO` arguments of 2.3 |
+| `seed` | int | `seed` | master seed of the job draws and the perturbation streams |
+| `max_epochs`, `batches_per_epoch` | int 400, int | `max_epochs` (`config.py:105`), `scene_count` | epochs of the run; jobs per epoch over all ranks |
+| `growth_stages`, `growth_stage_epochs`, `iteration_counts`, `budget_cap` | tuple of (K_max, H_max), int 2, tuple, int 2048 | the same (`config.py:99-101, 106`) | the (K, H) draw of `jobs.py:22-26, 55-60` |
+| `perturbation_probability`, `perturbation_rms` | float 0.5, (float, float) (0.01, 0.10) | `candidate_noise_prob`, `candidate_noise_range` (`config.py:152-155`) | per body: the field is applied with this probability, with RMS U(lo, hi) in units of the body's h |
+| `energy_increase_weight` | float 1.0 | the same (`config.py:127`) | weight of the increase term (F16) |
+| `loss_scale_unit` | "world" or "system", "world" | none | F13 |
+| `energy_floor_scale` | float 1.0 | the same (`config.py:128`) | multiplier of the floor (`units.py:61-63`); one floor serves the loss and the guard |
+| `blowup_energy_factor` | float 1e6 | the same (`config.py:137`) | guard: E_w > factor x floor_w fails the world |
+| `failed_world` | "reset" or "inactive", "reset" | `continue_failed_jobs` (`runner.py:262-273`), loosely | F14 |
+| `pre_roll_max_steps`, `pre_roll_iterations` | int 150, int 8 | `pre_roll_max_steps`, `pre_roll_queries` (`config.py:255-256`) | pre-roll at the last growth stage (`runner.py:335`); 0 = off |
+| `learning_rate`, `lr_final`, `lr_schedule`, `schedule_start_epoch`, `schedule_epochs`, `lr_warmup_updates`, `weight_decay` | float 1e-4, float 2.5e-5, "constant" or "cosine", int, int, int 0, float 1e-6 | `config.py:108-125` | the learning-rate row of 3.2 |
+| `gradient_clip_norm` | float 1.0 | the same (`config.py:126`) | global-norm clip before the AdamW step |
+| `validation_batches`, `validation_iterations` | int 8, int 8 | `validation_scene_count`, `validation_full_iterations` (`config.py:293-301`) | K_full = min(K_max, validation_iterations), H_full = H_max of the stage (`train.py:399`) |
+| `checkpoint_interval`, `checkpoint_minutes`, `log_every` | int, float 0, int | the same (`config.py:308-311`) | as today |
+
+Gone from `TrainConfig`: the five loss switches (`loss_form`, `loss_scale`, `loss_floor_scale`, `loss_body_weight`, `bounded_increase`: no measured difference, `switch_inventory.md:173`), the step-cap fields, `selection_source`, the cheap-validation fields, the cooldown fields (expressed by `schedule_start_epoch` and `schedule_epochs`), `reset_penetration_r` (penetration is not a failure), the spare and refill scene fields (a failed world is reset, not replaced).
+
+`Job` is today's frozen dataclass `(seed, K, H)` (`structs.py:20-24`), reused as it is; so are `sample_epoch_jobs` and `assign` (`jobs.py:34, 62`), with `rank_count` for `world_size`.
+
+`SceneSource` is new, a protocol the caller implements; the Trainer owns nothing of it:
+
+```
+class SceneSource(Protocol)
+    train(self, job: Job) -> tuple[newton.Model, float]        # the batch of this job: a finalised model of W worlds built with ModelBuilderNIO, its
+                                                               # corner_q / corner_qd seeded (chapter 1), and dt [s]; deterministic in job.seed
+    validation(self) -> list[tuple[newton.Model, float]]       # the validation batches, config.validation_batches of them
+```
+
+The Trainer takes `model.state()` twice for the two states (`sim/model.py:1665`). Prescribed motion of pinned corners is not in this chapter: a pinned corner follows the incoming state (chapter 1), and nothing writes it between steps yet.
+
+`Perturbation` is new, the port of today's candidate noise onto the chapter 1 tables. `apply(model, corner_q, generator)` draws per body a use flag with `perturbation_probability` and an RMS U(lo, hi) x h (`step.py:608-612`), builds the multiscale trilinear fields of all bodies from one generator (`Augmenter.candidate_noise_all`, `augment.py:181`; the octaves of `augment.py:46-107`), zeroes the pinned rows (`augment.py:144`), removes the mass-weighted mean on free bodies so the start candidate keeps the inertial centroid (`step.py:614-618`, one `index_add` by `corner_body`), and adds the result to `corner_q` in place. It reads `nio:corner_lattice`, `corner_mass`, `corner_body`, `body_lattice_shape`, `body_h`, `body_free`.
+
+`NIOOptimizer` gains one hook (2.4, amended 2026-11-02): `bind(solver)` rebuilds the caches that depend on the model (history buffers, graphs, CSR tables) and never creates parameters; `__init__` ends with it, and `SolverNIO.__init__` calls it when it receives an instance.
+
+### 3.5 Data structures on the Trainer
+
+The batch, one per rank at a time (today's `runner.batch`, `runner.job`, `runner.k`, `runner.h`, `runner.py:289-294`):
+
+| Attribute | dtype, shape | Meaning |
+|---|---|---|
+| `job` | Job | (seed, K, H) of the batch |
+| `model` | newton.Model | from `scenes.train(job)`; W = `model.world_count` (`sim/model.py:588`) |
+| `solver` | SolverNIO | built for `model` with `iterations = job.K` and the shared optimizer instance; released with the batch |
+| `state_in`, `state_out` | newton.State | `model.state()` twice; swapped at every step end |
+| `dt` | float | from the scene source [s] |
+| `hex_world`, `corner_world` | int32 [C], int32 [N] | `body_world[hex_body]`, `body_world[corner_body]` (chapter 1 tables): the segment maps of the per-world sums |
+| `floor` | float32 [W] | sum over the bodies of the world of today's per-body floor (`units.py:61-68`) times `energy_floor_scale`; from the `nio:body` columns (cell count, h, density, k_mu, k_lambda, k_damp, proxy count), dt, gravity and the model's contact stiffness; once per batch |
+| `energy` | float32 [W] | E_before of the next iteration: the energy after the perturbation at the step start, then the previous iteration's E_after, detached |
+| `x0` | float32 [N, 3] | the iterate at the start of the current iteration; the loss evaluates `x0 + d`; failed worlds freeze on it |
+| `active` | bool [W] | worlds in this step's loss; cleared by the guard; all True again after the step-end reset (F14 "inactive": cleared until the batch ends) |
+| `failed` | bool [W] | worlds the guard failed in this step; the `world_mask` of the step-end reset (padded with the global slot, `solvers/solver.py:555-561`) |
+| `k`, `h` | int | iterations done in this step; steps done in this batch; host integers as today |
+| `generator` | torch.Generator | the perturbation stream, seeded by (config.seed, job.seed, epoch) as today (`runner.py:395, 478`) |
+
+The Trainer itself:
+
+| Attribute | dtype, shape | Meaning |
+|---|---|---|
+| `rank`, `rank_count`, `device` | int, int, torch.device | the arguments |
+| `config`, `scenes`, `run_dir` | | the arguments |
+| `optimizer` | NIOOptimizer or None | created by the first solver of the run, bound to every later one; parameters broadcast from rank 0 once |
+| `torch_optimizer` | torch.optim.AdamW | over `optimizer.parameters()`, created with the optimizer (`train.py:191`) |
+| `perturbation` | Perturbation | 3.4 |
+| `epoch`, `updates_done`, `U` | int | the epoch; updates of the run; updates per rank in this epoch (`jobs.py:73`) |
+| `queue` | deque of Job | this rank's jobs of the epoch (`jobs.py:62-74`) |
+| `batch` | Batch or None | None = idle: the queue is empty |
+| `best` | dict or None | the selection record (`report.py:396-412`) |
+| `report` | RunReport | rank 0 only (`train.py:274`); `log_update` and `log_epoch` as today (`report.py:506, 533`), plus a `skipped` column for updates the gate dropped |
+
+The checkpoint keeps today's keys (`train.py:116-130`) without `step_cap`, `step_cap_state` and `feature_schema_version`: `optimizer_state` (the `NIOOptimizer` `state_dict`), `torch_optimizer_state`, `epoch`, `updates_done`, `best_selection`, `config`, `git_sha`. Files: `latest.pt` every epoch and every `checkpoint_minutes` inside an epoch, `epoch_NNNN.pt` every `checkpoint_interval`, `best_validation.pt` (`train.py:341, 432-437, 507-510`).
+
+Per-world sums: `_world_energy(cell_energy [C], corner_energy [N]) -> [W]` is one `index_add` by `hex_world` plus one by `corner_world`; the same two maps serve the loss, the guard and the validation metric. No per-body loop anywhere; the per-body energies exist only for diagnostics. The cost is one reduction per energy evaluation (Anka's question of 2026-10-27; today's loss is 0.3 ms against a backward of 80 ms, `design_digest.md:561`).
+
+### 3.6 Pseudo code
+
+The loop:
+
+```
+class NIOTrainer
+
+__init__(*, scenes, config, run_dir, rank, rank_count, device, resume, init_from)
+  self.optimizer = None                                   # created with the first solver (block B), bound to every later one
+  -> _load_checkpoint  (only if resume or init_from)      # parameters when the optimizer exists; with resume also AdamW, epoch, updates_done, best
+
+train()
+  for epoch in range(start_epoch, config.max_epochs + 1):
+    -> _start_epoch(epoch)                                # jobs = sample_epoch_jobs; queue = assign(jobs, rank_count)[rank]; U; lr(epoch, updates_done) into the AdamW groups
+    for u in range(U):
+      -> _update()
+    -> torch.distributed.barrier  (only if rank_count > 1)
+    if rank == 0:
+      -> _validate(epoch)                                 # block D
+      -> _save_checkpoint                                 # latest.pt; epoch_NNNN.pt every checkpoint_interval
+      -> report.log_epoch
+
+_update()
+  if batch is None:
+    -> _load_batch()                                      # block B; stays None when the queue is empty: the rank is idle for the rest of the epoch
+  if batch is None:
+    loss = None                                           # idle rank: no forward, zero gradients into the all-reduce (today's _idle, runner.py:638-655)
+  else:
+    if batch.k == 0:
+      -> _begin_physical_step()                           # block C
+    loss = -> _iteration()                                # block C: one update's loss with its graph
+    -> loss.backward
+  -> _all_reduce_gradients  (only if rank_count > 1)      # one coalesced all_reduce, divided by rank_count; no DDP wrapper
+  gn = -> torch.nn.utils.clip_grad_norm_                  # config.gradient_clip_norm (train.py:361)
+  if isfinite(gn):
+    -> torch_optimizer.step                               # train.py:362-363; the same decision on every rank
+  -> torch_optimizer.zero_grad
+  if batch is not None:
+    -> _guard()                                           # block C
+    batch.k += 1
+    if batch.k == batch.job.K:
+      -> _end_physical_step()                             # block C
+    if batch.h == batch.job.H:
+      batch = None                                        # model, solver and states released; the next _update loads the next job
+  updates_done += 1
+  -> report.log_update  (only on rank 0, every log_every updates)
+```
+
+The batch:
+
+```
+_load_batch()
+  job = queue.popleft()  (return if the queue is empty)
+  model, dt = -> scenes.train(job)
+  solver = -> SolverNIO(model, optimizer = self.optimizer or config.optimizer, optimizer_options = config.optimizer_options, iterations = job.K)
+  if self.optimizer is None:                              # first batch of the run
+    self.optimizer = solver.optimizer                     # created by name inside that solver (2.3)
+    -> torch.distributed.broadcast  (only if rank_count > 1)   # the parameters of rank 0 to every rank, once
+    torch_optimizer = -> torch.optim.AdamW                # config.learning_rate, config.weight_decay (train.py:191)
+    -> _load_checkpoint  (only if resume)                 # the AdamW state, now that its parameters exist
+  state_in, state_out = -> model.state, -> model.state
+  hex_world, corner_world = -> _world_maps(model)
+  floor = -> _world_floor(model, dt)                      # [W], units.py:61-68 per body, summed by world
+  generator = seeded by (config.seed, job.seed, epoch)
+  -> _pre_roll  (only if the epoch's growth stage is the last and config.pre_roll_max_steps > 0)
+  k = 0;  h = 0;  active = all True;  failed = all False
+
+_pre_roll()                                               # under torch.no_grad; inference only, as today (runner.py:574-600)
+  n ~ U{0..config.pre_roll_max_steps} from generator
+  for step in range(n):
+    -> solver._pre_initialization_detection(state_in, dt)
+    -> solver._initialize_corners(state_in, state_out, contacts = None, dt)
+    for i in range(config.pre_roll_iterations):
+      -> solver._solve_corner_iteration(state_in, state_out, None, dt, clear_history = (i == 0))
+    -> solver._finalize_corners(state_out, dt)
+    state_in, state_out = state_out, state_in
+    energy = -> _world_energy(solver._evaluate_energy(state_in.nio.corner_q))
+    failed = not (isfinite(energy) & energy <= config.blowup_energy_factor x floor)
+    -> solver.reset(state_in, world_mask = failed)         # a mask without a True entry resets nothing
+```
+
+The physical step and the update's loss:
+
+```
+_begin_physical_step()
+  -> solver._pre_initialization_detection(state_in, dt)
+  -> solver._initialize_corners(state_in, state_out, contacts = None, dt)      # contacts: chapter 4
+  -> perturbation.apply(model, state_out.nio.corner_q, generator)             # 3.4; per body with probability p
+  energy = -> _world_energy(solver._evaluate_energy(corner_q))  under no_grad  # E_before of iteration 0 [W]
+
+_iteration() -> loss
+  x0 = copy of state_out.nio.corner_q                                           # the start of this iteration
+  d = -> solver._solve_corner_iteration(state_in, state_out, None, dt, clear_history = (k == 0))   # with grad; corner_q becomes x0 + d
+  E_after = -> _world_energy(solver._evaluate_energy(x0 + d))                  # [W], with grad
+  scale = max(|energy|, floor)  detached                                        # [W]; F13 "system": one value from the batch sums
+  loss_w = asinh(E_after / scale) + energy_increase_weight x asinh(relu((E_after - energy) / scale))   # validation.py:73-80, default branch
+  valid = active & isfinite(E_after)
+  loss = mean of loss_w over valid                                              # torch.where into the sum, not a product (0 x NaN is NaN)
+  return loss
+
+_guard()
+  failed_now = active & not (isfinite(E_after) & E_after <= config.blowup_energy_factor x floor)   # runner.py:627, per world
+  active = active & not failed_now;  failed = failed | failed_now
+  corner_q rows of failed worlds = x0 rows                                      # frozen for the rest of the step: no forward on a diverged state
+  energy = where(active, E_after detached, energy)                              # E_before of the next iteration
+
+_end_physical_step()
+  -> solver._finalize_corners(state_out, dt)
+  state_in, state_out = state_out, state_in                                     # example_basic_pendulum.py:134
+  -> solver.reset(state_in, world_mask = failed)  (F14 "reset")                 # the model's seeds; the optimizer's history of those worlds cleared; no host sync
+  active = all True  (F14 "inactive": active = not failed);  failed = all False
+  k = 0;  h += 1
+```
+
+Validation:
+
+```
+_validate(epoch)                                          # rank 0, under torch.no_grad, optimizer.eval() then train() (train.py:397, 412)
+  K_full = min(K_max of the stage, config.validation_iterations);  H_full = H_max of the stage     # train.py:399
+  for model, dt in scenes.validation():
+    solver = -> SolverNIO(model, optimizer = self.optimizer, iterations = K_full)
+    state_in, state_out = -> model.state, -> model.state;  survived = all True
+    for step in range(H_full):
+      -> solver.step(state_in, state_out, None, None, dt)                        # inference, the deployment path
+      state_in, state_out = state_out, state_in
+      energy = -> _world_energy(solver._evaluate_energy(state_in.nio.corner_q))
+      survived = survived & isfinite(energy) & energy <= config.blowup_energy_factor x floor
+    forces = -> solver._evaluate_forces(state_in.nio.corner_q)                   # at the final positions
+    residual per world = mean |forces| over the free corners  [N]                # today's selection quantity (train.py:366-369, report.py:375)
+  metric = mean of the residuals over the surviving worlds of all batches;  eligible = every world survived
+  if -> selection_better(candidate, best)  (report.py:396-412):
+    best = candidate;  -> _save_checkpoint best_validation.pt                   # train.py:432-437
+```
+
+Names without a prefix are methods of `NIOTrainer`. `SolverNIO` and its phases exist (`experiments/nio/solver.py:228-405`); `Job`, `sample_epoch_jobs`, `assign`, `selection_better` and `RunReport` exist in the legacy code (`structs.py:20`, `jobs.py:34, 62`, `report.py:396, 458`) and are ported unchanged; everything else is new.
+
+### 3.7 Forks
+
+| Fork | Switch | Options | Ablation entry |
+|---|---|---|---|
+| F12 training unit | `unroll` | "iteration" (default): one update per iteration, the candidate and the history enter the next iteration detached (Anka, 2026-10-26, chat); "step": the K iterations of a physical step in one graph, which needs the out-of-place iterate left open in chapter 2 (`decisions.md`, open items of 2026-10-26) | later, after the first campaign of the new code |
+| F13 loss scale unit | `loss_scale_unit` | "world" (default): scale [W] from the world's E_before and floor; "system": one scale [1] from the batch sums; both are one reduction of the flat energies (Anka, 2026-10-27, chat) | the loss ablation protocol, two arms (`switch_inventory.md:107-112`) |
+| F14 failed world | `failed_world` | "reset" (default): `SolverNIO.reset(state_in, failed)` at the step end, the world trains on from the model's seeds; "inactive": the world stays out of the loss until the batch ends, no reset | none unless the failure counts of the first campaign are high |
+| F15 multi-GPU | closed | Anka, 2026-11-02: part of the main design, one all-reduce after backward, no DDP wrapper ("it's okay to not use DDP"); a single process is rank_count = 1 | none |
+| F16 increase weight | `energy_increase_weight` | 1.0 (default) or 3.0, the only loss arm that beat the base in the inventory | the pen3 arm (`switch_inventory.md:111`) |
+
+### 3.8 Open questions for Anka
+
+1. `SceneSource.validation()`: one fixed set for the whole run (today: fixed seeds, `config.py:293`) or redrawn per epoch? Recommendation: fixed. Unblocks the `SceneSource` block of 3.4.
+2. The perturbation's use flag: per body (today, `step.py:608`) or per world? Recommendation: per body, the field is per body anyway. Unblocks the `Perturbation` paragraph of 3.4.
+3. Resume: replay the epoch from `latest.pt` (today, `train.py:340`) or save the queue position too? Recommendation: replay. Unblocks the checkpoint paragraph of 3.5.
+4. Validation survivors: the training guard with the same `blowup_energy_factor`? Recommendation: yes. Unblocks `_validate` in 3.6.
+5. Run record: today's `RunReport` with the step-cap fields removed, or a new minimal JSON? Recommendation: reuse. Unblocks the `report` row of 3.5.
