@@ -355,7 +355,11 @@ world, resume semantics, the validation survivors' guard, the run record).
   `soft_contact_*` (F18), manipulations held and hanging only (F19). Contacts move to chapter 5.
 - (55) The protocol of 3.4 gains `epoch`: `train(job, epoch)`, because the scene seed and the curriculum mix are per
   epoch; the validation set is the source's (count and seeds), so `validation_batches` leaves `NIOTrainConfig`
-  (pending question 5 of 4.8). 3.3, 3.4, 3.5 and 3.6 amended in place.
+  (pending question 4 of 4.8). 3.3, 3.4, 3.5 and 3.6 amended in place.
+- (56) Contact constants follow Newton's infrastructure (Anka, 2026-11-02: "do whatever accords with newton's infra"):
+  per shape, the world's ke, kd, mu as the `ShapeConfig` of its ground plane (now one per world) and static faces;
+  per model, the particle-side `soft_contact_ke`, `kd`, `mu` as the means over the worlds. No `nio:world` table.
+  How the NIO solver combines the two is chapter 5, as every Newton solver does in its own kernel. F18 closed.
 
-Open after the draft: the five questions of 4.8 (borrow or copy the sampler, F18, F19, W = 1 with the cell budget per
+Open after the draft: the four questions of 4.8 (borrow or copy the sampler, F19, W = 1 with the cell budget per
 world, the source owns the validation set).

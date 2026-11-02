@@ -117,6 +117,18 @@ The fixed contact quads of a scene: walls, ramps and slabs, the four walls of th
 pinned bodies; one static mesh shape per world, particles only.
 _Avoid_: obstacles, colliders (alone)
 
+**Contact constants**:
+A scene's kappa (ke / (E h)), beta (kd / (ke dt)) and mu_f (the friction coefficient), drawn per scene. They live
+where Newton keeps contact material: as the shape material of the world's ground plane and static faces, and, as
+the means over the worlds, as the model's particle-side `soft_contact_*` (Anka, 2026-11-02, chat).
+_Avoid_: contact parameters (for the solver's own options), kappa alone (for all three)
+
+**Prescribed motion**:
+Positions and velocities written into the pinned corners of a body before a physical step, from a schedule (today's
+translate, rotate and separate manipulations). A held pin has none: it keeps the incoming state. Not in chapters 3
+and 4 (fork F19 names the hook).
+_Avoid_: animation, kinematic target
+
 **Pre-roll**:
 Inference-only physical steps a new batch runs before its training window, n ~ U{0..pre_roll_max_steps}, at the
 last growth stage only, as today (`runner.py:251-259`); the same guard applies. An option of the Trainer.
