@@ -361,12 +361,15 @@ world, resume semantics, the validation survivors' guard, the run record).
   per model, the particle-side `soft_contact_ke`, `kd`, `mu` as the means over the worlds. No `nio:world` table.
   How the NIO solver combines the two is chapter 5, as every Newton solver does in its own kernel. F18 closed.
 - (57) The moving manipulations (translate, rotate, separate) are in the main design (Anka, 2026-11-02: "那些
-  manipulation也很重要吧"; v8 and the production configs draw them). The source writes two tables on the model
-  (`nio:manipulation` per manipulated body, `nio:prescribed` per pinned corner of it) and the protocol gains
+  manipulation也很重要吧"; v8 and the production configs draw them). The source keeps a schedule per batch
+  (first drafted as two tables on the model; moved into the source by (58)) and the protocol gains
   `prescribe(model, state, steps, dt)`, one flat expression that writes the pinned rows of `state_in` before every
   physical step; the Trainer keeps the clock `steps [W]` (pre-roll included, a reset world restarts at 0) and calls
   it in the pre-roll, the training step and the validation. The pins sit at their end-of-step positions during the
   solve (today they moved at `advance`, one step later). F19 closed; 3.3 to 3.6 amended in place.
+- (58) The schedule is the source's, never the solver's or the model's (Anka, 2026-11-02: "manipulation should never
+  be a part of the solver"): a `Schedule` of flat tensors per model, kept by the source in a `WeakKeyDictionary`;
+  no `nio:manipulation` or `nio:prescribed` frequency on the model; `prescribe` looks the schedule up by the model.
 
 Open after the draft: the three questions of 4.8 (borrow or copy the sampler, W = 1 with the cell budget per world,
 the source owns the validation set).

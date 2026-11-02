@@ -126,8 +126,9 @@ _Avoid_: contact parameters (for the solver's own options), kappa alone (for all
 **Prescribed motion**:
 Positions and velocities written into the pinned corners of a body before a physical step, from a schedule (the
 translate, rotate and separate manipulations). A held pin has none: it keeps the incoming state. The scene source
-writes them through `prescribe(model, state, steps, dt)` from the tables on the model; the clock counts physical
-steps per world since its start or its last reset (Anka, 2026-11-02, chat: the manipulations matter).
+writes them through `prescribe(model, state, steps, dt)` from the schedule it keeps per model; the solver and the
+model carry nothing of it (Anka, 2026-11-02, chat: "manipulation should never be a part of the solver"). The clock
+counts physical steps per world since its start or its last reset.
 _Avoid_: animation, kinematic target
 
 **Pre-roll**:
