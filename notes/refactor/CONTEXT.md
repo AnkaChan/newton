@@ -124,9 +124,10 @@ the means over the worlds, as the model's particle-side `soft_contact_*` (Anka, 
 _Avoid_: contact parameters (for the solver's own options), kappa alone (for all three)
 
 **Prescribed motion**:
-Positions and velocities written into the pinned corners of a body before a physical step, from a schedule (today's
-translate, rotate and separate manipulations). A held pin has none: it keeps the incoming state. Not in chapters 3
-and 4 (fork F19 names the hook).
+Positions and velocities written into the pinned corners of a body before a physical step, from a schedule (the
+translate, rotate and separate manipulations). A held pin has none: it keeps the incoming state. The scene source
+writes them through `prescribe(model, state, steps, dt)` from the tables on the model; the clock counts physical
+steps per world since its start or its last reset (Anka, 2026-11-02, chat: the manipulations matter).
 _Avoid_: animation, kinematic target
 
 **Pre-roll**:
