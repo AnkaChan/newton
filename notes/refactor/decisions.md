@@ -392,3 +392,47 @@ world, resume semantics, the validation survivors' guard, the run record).
 
 Open after the chat: nothing of chapters 3 and 4. Both wait for Anka's GitHub review or merge (PR #7, PR #8); the
 implementation of chapters 3 and 4 and the design of chapter 5 (contacts) have not started.
+
+## Implementation of chapters 3 and 4 (PR #9, `experiments/nio/`, 2026-11-03)
+
+Anka, 2026-11-03: "now go ahead implement trainer and data generator; dont forget to run thorough tests". Written
+test first; 95 NIO tests green on the L40s (`python -m unittest experiments.nio.tests.<module>` with the legacy
+venv, from the worktree root), ruff clean. New modules and what they implement:
+
+- `fields.py`: the multiscale lattice fields (4.5, and the `Perturbation` of 3.4) on the chapter 1 tables; equal
+  to today's `Augmenter` draws for the same generator state (tests against `_raw`, `initial_states` and
+  `candidate_noise_all`); the batched tables are built with gathers over the flat rows, no loop over bodies.
+- `jobs.py`: `growth_stage`, `sample_epoch_jobs`, `assign` with `batches_per_epoch` (tests: equal to the legacy
+  draws and LPT for a legacy config); `Job` borrowed.
+- `scenes.py`: `NIOSceneConfig`, the `SceneSource` protocol, `Schedule`, `SceneSourceV5` (4.3 to 4.6). Tests: one
+  world per scene; the seeds and the pins equal to today's `realise` (positions to 2e-5 m, velocities to 2e-4 m/s)
+  and the proxy particles on the deformed corners; the shape and model contact constants; determinism in (seed,
+  job, epoch); fixed validation batches from the held-out stream; `prescribe` equal to today's `prescribed_pinned`
+  for translate, rotate and separate; held pins without a schedule; voxel bodies; the weak schedule table.
+- `trainer.py`: `NIOTrainConfig`, `learning_rate`, `world_maps`, `world_energy`, `world_floor`, `Perturbation`,
+  `Batch`, `NIOTrainer` (3.3 to 3.6); `report.py`: today's `RunReport` with the chapter 3 changes (decision 63).
+  Tests: the schedule values; the per-world sums; the floor equal to today's `material_from_si` floor; the
+  perturbation (RMS, pinned rows zero, centroid of a free body kept, streams); one update trains the parameter and
+  the counters; the guard freezes a blown world, keeps the loss finite, resets it at the step end and restarts its
+  clock; a two-epoch run with the checkpoints and the four record files; resume and init_from; the in-epoch
+  checkpoint replay; validation and selection; two ranks (NCCL on two L40s, gloo on CPU otherwise) ending with
+  identical parameters and the common U, one rank idle at the end.
+- `optimizer.py`, `solver.py`: `NIOOptimizer.bind(solver)` and `SolverNIO(optimizer=<instance>)` (decision 47);
+  `_legacy.py` lists the borrowed sampler symbols.
+
+Deviations from the chapters, to be confirmed in review:
+
+- (I1) `bind` is called by `SolverNIO.__init__` for the optimizer it creates and for a given instance; the chapter
+  said "`__init__` ends with it", which Python's construction order cannot honour for a subclass's caches. A
+  subclass with model-sized caches builds them in `bind`.
+- (I2) `world_floor` takes the body's exposed-face count (`nio:face` rows) as today's `sample_count`
+  (`units.py:62`); the 3.5 table said "proxy count".
+- (I3) The Trainer requires `batches_per_epoch >= rank_count`: every rank must build one batch to create the
+  optimizer before the first all-reduce (LPT gives each rank one of the first `rank_count` jobs).
+- (I4) The validation solver binds the shared optimizer; afterwards the Trainer rebinds it to the live training
+  batch, if any (the loop has none at the epoch end).
+- (I5) A failed world's displacement is zeroed before the energy evaluation of the later iterations of the step,
+  so no forward runs on a diverged state; the iteration in which a world fails evaluates once at the blown
+  candidate, and the `isfinite(gn)` gate covers a 0 x inf there, as today.
+- (I6) A resume in the same run directory restores the `report.json` history (`train.py:275-281`).
+- (I7) `Schedule` stores the rotation as a [3, 3] matrix (4.5 wrote `rot`, a quaternion).
