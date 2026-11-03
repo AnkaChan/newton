@@ -11,11 +11,33 @@ stays untouched; what this package still borrows from it is listed in ``_legacy.
 Chapter 2: :class:`SolverNIO` (the Newton solver: physical state, the SI physical objective of ``objective.py``, the
 detection placeholder, the step loop) and the :class:`NIOOptimizer` protocol (``optimizer.py``) with its input
 :class:`NIOStateData`; no optimizer implementation yet.
+
+Chapter 3: :class:`NIOTrainer` with :class:`NIOTrainConfig` and :class:`Perturbation` (``trainer.py``): one update
+per iteration on batches of W worlds, the per-world loss and guard, AdamW with the gated step, the all-reduce across
+ranks, full-horizon validation and the run record (``report.py``); the (K, H) draws in ``jobs.py``.
+
+Chapter 4: :class:`SceneSourceV5` with :class:`NIOSceneConfig` and the :class:`SceneSource` protocol
+(``scenes.py``): today's v5 sampler on the chapter 1 builder, one Newton world per scene, the initial fields of
+``fields.py`` written into the seeds, the prescribed motion of the manipulated bodies through ``prescribe``.
 """
 
 from .builder import ModelBuilderNIO
 from .hex_mesh import HexMesh
 from .optimizer import NIOOptimizer, NIOStateData
+from .scenes import NIOSceneConfig, SceneSource, SceneSourceV5
 from .solver import SolverNIO
+from .trainer import NIOTrainConfig, NIOTrainer, Perturbation
 
-__all__ = ["HexMesh", "ModelBuilderNIO", "NIOOptimizer", "NIOStateData", "SolverNIO"]
+__all__ = [
+    "HexMesh",
+    "ModelBuilderNIO",
+    "NIOOptimizer",
+    "NIOSceneConfig",
+    "NIOStateData",
+    "NIOTrainConfig",
+    "NIOTrainer",
+    "Perturbation",
+    "SceneSource",
+    "SceneSourceV5",
+    "SolverNIO",
+]
