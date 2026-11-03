@@ -390,5 +390,60 @@ class TestSolverNIO(unittest.TestCase):
                 np.testing.assert_allclose(np_of(captured.nio.corner_qd), np_of(eager.nio.corner_qd), atol=1e-4)
 
 
+@NIOOptimizer.register("test_bound")
+class BoundOptimizer(LearnedScaleOptimizer):
+    """Caches a model-sized buffer and rebuilds it in ``bind``, as a learned optimizer does (chapter 2, amended)."""
+
+    def __init__(self, solver, **options):
+        self.binds = 0
+        super().__init__(solver, **options)
+
+    def bind(self, solver):
+        super().bind(solver)
+        self.binds += 1
+        mass = wp.to_torch(solver.model.nio.corner_mass)
+        self.inv_mass = torch.where(mass > 0, 1.0 / mass, torch.zeros_like(mass))[:, None]
+
+
+class TestOptimizerBinding(unittest.TestCase):
+    """Decision 47: a solver never changes its model; the optimizer instance outlives it through ``bind``."""
+
+    def test_a_given_instance_is_bound_not_recreated(self):
+        model_a, _ = build(device())
+        solver_a = SolverNIO(model_a, optimizer="test_bound", iterations=2)
+        opt = solver_a.optimizer
+        self.assertEqual(opt.binds, 1)  # the solver binds the optimizer it creates
+        self.assertIs(opt.solver, solver_a)
+        pointers = [p.data_ptr() for p in opt.parameters()]
+        b = ModelBuilderNIO()
+        b.add_nio_body(
+            pos=(0.0, 0.0, 0.0),
+            rot=(0.0, 0.0, 0.0, 1.0),
+            scale=1.0,
+            vel=(0.0, 0.0, 0.0),
+            mesh=HexMesh.create_box((3, 3, 3), H),
+            density=RHO,
+            k_mu=K_MU,
+            k_lambda=K_LAMBDA,
+            k_damp=K_DAMP,
+        )
+        model_b = b.finalize(device=device())
+        solver_b = SolverNIO(model_b, optimizer=opt, iterations=2)
+        self.assertIs(solver_b.optimizer, opt)
+        self.assertIs(opt.solver, solver_b)
+        self.assertEqual(opt.binds, 2)
+        self.assertEqual(opt.inv_mass.shape[0], int(model_b.custom_frequency_counts["nio:corner"]))
+        self.assertEqual([p.data_ptr() for p in opt.parameters()], pointers)  # no new parameters
+        s0, s1 = model_b.state(), model_b.state()
+        solver_b.step(s0, s1, None, None, DT)
+        self.assertTrue(np.isfinite(np_of(s1.nio.corner_q)).all())
+
+    def test_options_belong_to_a_named_optimizer_only(self):
+        model, _ = build(device())
+        opt = SolverNIO(model, optimizer="test_bound").optimizer
+        with self.assertRaises(ValueError):
+            SolverNIO(model, optimizer=opt, optimizer_options={"alpha": 0.1})
+
+
 if __name__ == "__main__":
     unittest.main()

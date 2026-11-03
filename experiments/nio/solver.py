@@ -152,19 +152,30 @@ class SolverNIO(SolverBase):
     Args:
         model: A model finalised by :class:`ModelBuilderNIO` (the ``nio:*`` tables of chapter 1).
         optimizer: Registered name of the :class:`NIOOptimizer` subclass that produces the displacement of one
-            iteration; the solver creates it.
-        optimizer_options: Keyword arguments of that subclass's constructor (checkpoint, network options, ...).
+            iteration (the solver creates it), or an existing instance, which the solver binds to itself: a
+            Trainer hands every solver after the first the same instance, so the parameters outlive the model
+            (decision 47; a solver never changes its model).
+        optimizer_options: Keyword arguments of that subclass's constructor (checkpoint, network options, ...);
+            only with a name.
         iterations: Iterations per physical step.
     """
 
-    def __init__(self, model, *, optimizer: str, optimizer_options: dict | None = None, iterations: int = 8):
+    def __init__(
+        self, model, *, optimizer: str | NIOOptimizer, optimizer_options: dict | None = None, iterations: int = 8
+    ):
         super().__init__(model)
         if int(model.custom_frequency_counts.get("nio:body", 0)) == 0:
             raise ValueError("model has no NIO bodies: build it with ModelBuilderNIO.add_nio_body")
         self.iterations = int(iterations)
         self._in_step = False
         self._init_corner_system(model)
-        self.optimizer = NIOOptimizer.create(optimizer, self, **(optimizer_options or {}))
+        if isinstance(optimizer, NIOOptimizer):
+            if optimizer_options:
+                raise ValueError("optimizer_options apply to a named optimizer; a given instance keeps its own")
+            self.optimizer = optimizer
+        else:
+            self.optimizer = NIOOptimizer.create(optimizer, self, **(optimizer_options or {}))
+        self.optimizer.bind(self)
 
     # ------------------------------------------------------------------------------------------- construction
     def _init_corner_system(self, model) -> None:

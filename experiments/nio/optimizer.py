@@ -83,3 +83,10 @@ class NIOOptimizer(torch.nn.Module):
 
     def reset(self, world_mask) -> None:
         """Clear the own state for the selected worlds (``SolverNIO.reset``)."""
+
+    def bind(self, solver) -> None:
+        """Attach to ``solver`` and rebuild the caches that depend on its model (history buffers, graphs, CSR
+        tables); never create parameters. ``SolverNIO.__init__`` calls it for the optimizer it creates and for an
+        instance it receives, so one instance outlives the models of a training run (chapter 2, amended for
+        chapter 3, decision 47). The base keeps only the solver; a subclass with model-sized caches overrides it."""
+        self.solver = solver
