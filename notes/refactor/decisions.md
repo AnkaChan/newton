@@ -498,6 +498,18 @@ answers. Contacts become chapter 6 (chapter 5 was their number until this day).
   contacts = chapter 6; the design PR is stacked on PR #9.
 - Chapter 1 amendment (2026-11-03): `ModelBuilderNIO.finalize` records `nio_context_window` on the model, so the
   optimizer can check the edges against its checkpoint's window.
+- Open questions of 5.9, closed in chat (Anka, 2026-11-03, one message: "1, default 1 2, both 3, ok"):
+- (74) `num_layers` defaults to 1, the legacy default (`config.py:36`), which 66 of the 100 saved configs take
+  (34 set 2 or 3). The kept arms keep their depth in their own config and in their converted checkpoints; the
+  default is the fresh network's depth, not a verdict on the ablation. The draft's recommendation (2) is
+  withdrawn.
+- (75) Both fusion solvers run under the caller's CUDA-graph capture of `step` (R7): the Kron chain and the
+  cuDSS block-diagonal solve. Today's capture falls back to eager on any failure (`newton_solver.py:363-366`),
+  so a captured cuDSS solve is not demonstrated anywhere yet. The implementation test captures `step` on each
+  path; a failure there is a finding to report in the implementation PR, not a silent fallback.
+- (76) The two probes of 5.7 (A7 direction floors, B1 feature clip) run on the `bench/` states with the first
+  converted checkpoint, before chapter 6 starts. Their results go into the status rows of 5.7 and into this
+  log. Anka supplies the legacy checkpoint; none is on the VM.
 ## Review round 1 of PR #9 (Astra, gpt-6-astra at reasoning effort ultra, 2026-11-04; review 5761452406)
 
 Anka: "have a astra agent review your trainer & data generator give it ultra effort". Ten inline comments, five P1
