@@ -32,6 +32,22 @@ one iteration and keeps its own internal state. It may hold any parametrisation 
 none) and the solver does not know which.
 _Avoid_: network (for the whole module), step, model (the Newton model is the model)
 
+**Volumetric NIO**:
+Today's hex-cell NIO as an optimizer, `VolumetricNIO` (chapter 5): the cell-graph transformer with FiLM
+conditioning, the 21 mode targets per cell, the frozen cell frames, the least-squares fusion to a corner
+displacement and the learned translation head of the free bodies. "Network" means the module tree (the parameters)
+only; the frames, the features, the fusion and the history are the optimizer's own pipeline around it. Ported from
+`experiments/lido` with the parameter names unchanged, the old behaviour kept unless it is a bug (Anka, 2026-11-03,
+chat). Future cloth or rod optimizers get their own names.
+_Avoid_: the network (for the whole optimizer), v8, LIDO (for the ported class)
+
+**History**:
+The volumetric optimizer's memory of the previous iteration: the projected gradient and the achieved mode update
+per cell, and a valid flag per body, read by the network as six of its node blocks. Written at every `commit`;
+invalid at the start of every physical step and after the perturbation (`clear_history`), cleared per world by
+`reset`. The old code carried it across physical steps; Anka called that a bug (2026-11-03, chat).
+_Avoid_: momentum, memory (alone), state (that is the solver's)
+
 **State data**:
 `NIOStateData`, the solver's physical view of one step handed to the optimizer: dt, step-start positions and velocities, inertial prediction, the iterate, the forces at the iterate, the contacts.
 _Avoid_: context, batch, step data
@@ -169,3 +185,5 @@ _Avoid_: loss, energy (when the training loss is meant)
 - "query" was the LIDO name for an iteration; retired (Anka, 2026-10-23: "never use query, uniformly use iteration").
 - "local-global", "local frame", "fusion" are properties of one optimizer family, not of the solver (Anka, 2026-10-23:
   "要尽可能抽象，谁说就一定要是 local-global").
+- "keep the old behavior" (Anka, 2026-11-03) is the porting rule of chapter 5 and has one exception, a bug: the
+  history carried across physical steps, the attention backward lane race, the plain mean in the fusion gradient.

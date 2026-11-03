@@ -437,6 +437,67 @@ Deviations from the chapters, to be confirmed in review:
 - (I6) A resume in the same run directory restores the `report.json` history (`train.py:275-281`).
 - (I7) `Schedule` stores the rotation as a [3, 3] matrix (4.5 wrote `rot`, a quaternion).
 
+## Design of chapter 5, the volumetric optimizer (chat grill, Anka and Fable, 2026-11-03)
+
+Anka, 2026-11-03: "Let's incorporate the existing volumetric NIO into new framework as a child class of
+NIOOptimizer. It would be nice if we can inherit the old checkpoints, but not absolutely necessary if that's hard or
+require refactorization." Eight questions, one at a time, each with a recommendation; chapter 5 written from the
+answers. Contacts become chapter 6 (chapter 5 was their number until this day).
+
+- (64) Port, do not borrow (Anka: "b"). `network.py`, `csr_attention.py` (with the backward lane race F1 fixed),
+  the two feature chains of `features.py`, `frames.py` and the hex mode constants are copied into
+  `experiments/nio/` with the parameter names of `Net` unchanged, so a saved `network_state` loads by its keys;
+  the fusion, the centroid completion, the history and the feature wrapper are rewritten flat on the model
+  tables. Inheriting a checkpoint is a key mapping plus an exact reproduction of the inputs; the proof is the
+  equivalence test against `Step.query` with contacts off and `translation="learned"`.
+- (65) The switches follow R3 (Anka, 2026-11-03: "like I said I want those switches to be more structured";
+  2026-10-21: "这些option switch应该更成体系一点"). One schema `VolumetricConfig`, one default per field, one
+  validation, read once; a legacy config goes through an explicit migration table that refuses a dropped value
+  with its reason. Kept: the sizes, `num_layers`, `context_window`, `gradient_input` (local | fusion),
+  `correction_direction` (cell_norm | global_norm), `global_norm_source` (pooled | translation), the two start
+  lengths, the translation sizes. Fixed: a02-lite, contact "add", mean-max pooling, the learned head always on,
+  lognorm, all cells. Dropped: squash, unit and the step cap (TODO 9), absolute and scaled with their caps,
+  contact cells (TODO 2), picard, PairEdge, query-slot pooling and norm source, the Step-level inference
+  experiments. Consequence: the capless arms of 2026-10-14 and later convert; v8 and older do not (Anka: "ok").
+- (66) Hard gates (Anka: "we have to be very careful with hard gate, what hard gates are there"): every clamp,
+  cap, cut-off and binary gate on the path is listed in 5.7 with its R4 row. A1 to A4 and A6 go with their forms;
+  A7 (direction eps 1e-3) and B1 (feature clip +-10) stay unchanged in the kept forms, and the two probes (the
+  share of cells and bodies with |raw| below eps, the saturated share per clipped block) are the first measurement
+  after the implementation (Anka: "ok"). G1 (gradient clip 1.0) stays per decision 48 and is listed.
+- (67) Reference modulus per world (Anka: "a"): mu_norm of a body is the geometric mean of `k_mu` over its
+  world's bodies, today's scene rule (`units.py:114-117`), computed in `bind`; positions in cells per body (h),
+  velocities qd dt / h, gravity g dt^2 / h, the gradient -forces / (mu_norm h^2); the contact constants kappa,
+  beta, mu_f of a body come from its world's shapes (chapter 4), 0 in a world without shapes.
+- (68) The learned translation head runs as the old code runs it (Anka: "just keep old network unchanged"): on
+  all cells, lognorm, with the contact terms of its kinematic inputs at zero in this chapter (contact force,
+  active stiffness, token counts); c_t = c_x + t and the fusion completes the centroid to it. The alternative
+  (the inertial centroid with the head idle until chapter 6) is recorded as F23 closed. No new input channel
+  now: R2 waits for chapter 6.
+- (69) History: the old code carries `hist_grad`, `hist_update`, `hist_valid` across physical steps (written at
+  every commit, `step.py:545-547`; cleared only at batch build, a body reload or a scene reset, `batch.py:175-176`,
+  `runner.py:127-129, 652-654`; `prepare` and `advance` do not touch them). Anka: "that is a wrong behavior! keep
+  the old behavior unless it's a bug!": the carry is a bug. `VolumetricNIO` honours `clear_history`: the history
+  is invalid at every step start and after the perturbation, `reset` clears it per world, and there is no switch
+  for the old carry (F22 closed). 2.4 amended in place. The inherited checkpoints see `hist_valid` = 0 at the
+  first iteration of every step, a state they met in training only at a scene's first step and after resets; a
+  fine-tune adapts them.
+- (70) Porting rule for the chapter (Anka, the same message): keep the old behaviour unless it is a bug. Bugs
+  so far: the history carry (69), the `csr_attention` backward lane race (F1 of the correctness review, dq wrong
+  when D / 4 does not divide 32), the plain mean instead of the mass-weighted mean in `project_gradient` for free
+  bodies (F2; the fusion gradient form only).
+- (71) Fusion solvers (Anka: "a"): the Kron chain when every body is `kron`, the cuDSS block-diagonal factor of
+  all bodies otherwise, one solve per model built in `bind`; dense on CPU as the test reference. The multigrid
+  (and its fixed eight V-cycles) and the per-body loop are not ported.
+- (72) Legacy checkpoints enter through one conversion tool (Anka: "b"): `python -m experiments.nio.legacy_checkpoint
+  old.pt new.pt` applies the migration table and the fills of `rollout.load_network` once and writes the
+  chapter 3 format (parameters only, epoch 0, no AdamW state). The runtime knows one format; a legacy run cannot
+  resume, only `init_from`.
+- (73) Names (Anka: "ok"): class `VolumetricNIO(NIOOptimizer)`, registered name "volumetric", config
+  `VolumetricConfig`; modules `experiments/nio/volumetric.py`, `network.py`, `csr_attention.py`, `features.py`,
+  `frames.py`, `fusion.py`, `legacy_checkpoint.py`; glossary entry "Volumetric NIO"; chapter 5 = this optimizer,
+  contacts = chapter 6; the design PR is stacked on PR #9.
+- Chapter 1 amendment (2026-11-03): `ModelBuilderNIO.finalize` records `nio_context_window` on the model, so the
+  optimizer can check the edges against its checkpoint's window.
 ## Review round 1 of PR #9 (Astra, gpt-6-astra at reasoning effort ultra, 2026-11-04; review 5761452406)
 
 Anka: "have a astra agent review your trainer & data generator give it ultra effort". Ten inline comments, five P1
