@@ -13,9 +13,36 @@ from __future__ import annotations
 import numpy as np
 import torch
 
+from experiments.lido import augment as _augment
 from experiments.lido import grid as _grid
 from experiments.lido import hex as _hex
 from experiments.lido import physics as _physics
+from experiments.lido import pinning as _pinning
+from experiments.lido import scenes as _scenes
+from experiments.lido import scenes_v5 as _scenes_v5
+from experiments.lido import shapes as _shapes
+from experiments.lido import structs as _structs
+from experiments.lido import units as _units
+
+Job = _structs.Job  # the frozen (seed, K, H) of one batch (structs.py:20-24), chapter 3
+DISPLACEMENT_SCALE = _augment.DISPLACEMENT_SCALE  # cells per unit of perturbation_scale x strength (augment.py:30)
+
+# the v5 scene sampler, borrowed unchanged so the scenes are bit for bit the campaign's (chapter 4, decision 59)
+sample_scene = _scenes_v5.sample_scene  # (master_seed, scene_seed, cfg, validation, mix) -> SceneV5, SI
+held_out_scene = _scenes_v5.held_out_scene  # the validation stream, fixed seeds, the final mix
+scene_mix = _scenes_v5.scene_mix  # the curriculum mix of an epoch
+epoch_scene_seed = _scenes_v5.epoch_scene_seed  # fresh scene seeds every epoch
+scene_summary = _scenes_v5.scene_summary  # the run record's view of a scene
+rotation_matrix = _scenes_v5.rotation_matrix  # [3, 3] of a unit quaternion (x, y, z, w)
+SceneV5 = _scenes_v5.SceneV5
+BodySpec = _scenes_v5.BodySpec
+pin_mask = _pinning.pin_mask  # the pinned corner lattice and groups of a pin spec
+face_spec = _pinning.face_spec  # the spec of a whole lattice face
+MANIPULATIONS = _pinning.MANIPULATIONS
+shape_library = _shapes.shape_library  # the voxel shapes of a run, built once per process
+face_counts = _shapes.face_counts  # exposed voxel faces per direction (the load floor's n_face)
+contact_stiffness_floor = _scenes.contact_stiffness_floor  # ke >= m g / (n_face d_max), N/m
+lame = _units.lame  # (mu, lambda) of (E, nu)
 
 # unit-cube conventions of `experiments.lido.hex` (local corner k = 4 i + 2 j + l, z fastest; faces -x +x -y +y -z +z;
 # the four corners of a face counter-clockwise around the outward normal)
