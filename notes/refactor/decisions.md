@@ -376,5 +376,19 @@ world, resume semantics, the validation survivors' guard, the run record).
   `scene_cells` per world; the scene source owns the validation set (fixed held-out seeds, the final mix) and
   `validation_batches` leaves `NIOTrainConfig`, which answers question 1 of 3.8 with "fixed".
 
-Open after the chat: nothing of chapter 4; questions 1 to 4 of 3.8 (perturbation flag per body or per world, resume
-semantics, the validation survivors' guard, the run record).
+## The four questions left in 3.8 (chat, Anka and Fable, 2026-11-03, one at a time)
+
+- (60) The perturbation's use flag stays per body, as today (`step.py:608`): a world mixes perturbed and inertial
+  starts, as every campaign's data did; per world would change the distribution for nothing (Anka, 2026-11-03: "可以").
+- (61) Resume replays the epoch from `latest.pt`, as today (`train.py:238, 338-342`): the checkpoint keeps no queue
+  position, so no cross-rank bookkeeping; the replayed jobs repeat their scenes and perturbation streams (Anka,
+  2026-11-03: "ok").
+- (62) A validation world survives under the training guard: finite energy at most `blowup_energy_factor` x floor
+  after every step; one failure definition for training and validation. Today's finiteness test and penetration
+  bound (`validation.py:345-362`) go with decision 45 (Anka, 2026-11-03: "好").
+- (63) The run record is today's `RunReport` (`report.py:458-464`): the same four files and JSON shape, built with
+  `NIOTrainConfig` and `rank_count`, without the step-cap and tick fields, plus a `skipped` column (Anka, 2026-11-03:
+  "ok").
+
+Open after the chat: nothing of chapters 3 and 4. Both wait for Anka's GitHub review or merge (PR #7, PR #8); the
+implementation of chapters 3 and 4 and the design of chapter 5 (contacts) have not started.
