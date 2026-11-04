@@ -14,6 +14,7 @@ import numpy as np
 import torch
 
 from experiments.lido import augment as _augment
+from experiments.lido import config as _config
 from experiments.lido import grid as _grid
 from experiments.lido import hex as _hex
 from experiments.lido import physics as _physics
@@ -80,3 +81,13 @@ def reference_corners(corner_lattice: np.ndarray, pinned: np.ndarray, cells: np.
         torch.as_tensor(np.asarray(cells), dtype=torch.int64),
     )
     return out.numpy().astype(np.int32)
+
+
+# the legacy training configuration (chapter 5, the checkpoint conversion): its defaults fill the keys a saved
+# config lacks (`rollout.py:136`), and the keys of removed options that saved configs may still carry
+LEGACY_DROPPED_KEYS = _config.LEGACY_DROPPED_KEYS
+
+
+def legacy_config_defaults() -> dict:
+    """Every field of the legacy ``TrainConfig`` at its default (`config.py:20-330`)."""
+    return _config.TrainConfig().to_dict()

@@ -647,3 +647,44 @@ class TestBodyWorld(unittest.TestCase):
         model = b.finalize(device="cpu")
         np.testing.assert_array_equal(np_of(model.nio.body_world), [-1, 0])
         self.assertEqual(model.gravity.numpy().shape[0], 2)
+
+
+class TestChapter5Amendments(unittest.TestCase):
+    """Chapter 1 amendments of the chapter 5 design round: the model carries the context window of its cell graph,
+    and a body whose hex set is not connected is rejected (one fusion system per body needs a connected body)."""
+
+    def test_finalize_records_the_context_window_on_the_model(self):
+        for window in ("ring1", "face"):
+            b = ModelBuilderNIO()
+            b.nio_context_window = window
+            b.add_nio_body(
+                pos=(0.0, 0.0, 0.0),
+                rot=(0.0, 0.0, 0.0, 1.0),
+                scale=1.0,
+                vel=(0.0, 0.0, 0.0),
+                mesh=HexMesh.create_box((2, 2, 2), 0.05),
+            )
+            model = b.finalize(device="cpu")
+            self.assertEqual(model.nio_context_window, window)
+
+    def test_add_nio_body_rejects_a_disconnected_hex_set(self):
+        occupancy = np.zeros((3, 1, 1), dtype=bool)
+        occupancy[0, 0, 0] = True
+        occupancy[2, 0, 0] = True  # two blocks that share no corner
+        mesh = HexMesh.create_from_voxels(occupancy, 0.05)
+        b = ModelBuilderNIO()
+        with self.assertRaises(ValueError):
+            b.add_nio_body(pos=(0.0, 0.0, 0.0), rot=(0.0, 0.0, 0.0, 1.0), scale=1.0, vel=(0.0, 0.0, 0.0), mesh=mesh)
+        self.assertEqual(b._nio_count("body"), 0)  # a rejected call leaves no rows
+        # cells that share one corner only are connected through it
+        occupancy = np.zeros((2, 2, 1), dtype=bool)
+        occupancy[0, 0, 0] = True
+        occupancy[1, 1, 0] = True
+        b.add_nio_body(
+            pos=(0.0, 0.0, 0.0),
+            rot=(0.0, 0.0, 0.0, 1.0),
+            scale=1.0,
+            vel=(0.0, 0.0, 0.0),
+            mesh=HexMesh.create_from_voxels(occupancy, 0.05),
+        )
+        self.assertEqual(b._nio_count("body"), 1)

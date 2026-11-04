@@ -447,3 +447,29 @@ class TestOptimizerBinding(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@NIOOptimizer.register("test_bind_counter")
+class BindCounter(ZeroOptimizer):
+    """Counts the bind calls: notify_model_changed must rebind (chapter 2, amended for chapter 5, decision 81)."""
+
+    def __init__(self, solver, **options):
+        self.binds = 0
+        super().__init__(solver, **options)
+
+    def bind(self, solver):
+        super().bind(solver)
+        self.binds += 1
+
+
+class TestNotifyModelChanged(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        wp.init()
+
+    def test_notify_model_changed_rebinds_the_optimizer(self):
+        model, _mesh = build(device())
+        solver = SolverNIO(model, optimizer="test_bind_counter")
+        self.assertEqual(solver.optimizer.binds, 1)
+        solver.notify_model_changed(0)
+        self.assertEqual(solver.optimizer.binds, 2)

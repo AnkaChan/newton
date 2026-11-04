@@ -19,6 +19,11 @@ ranks, full-horizon validation and the run record (``report.py``); the (K, H) dr
 Chapter 4: :class:`SceneSourceV5` with :class:`NIOSceneConfig` and the :class:`SceneSource` protocol
 (``scenes.py``): today's v5 sampler on the chapter 1 builder, one Newton world per scene, the initial fields of
 ``fields.py`` written into the seeds, the prescribed motion of the manipulated bodies through ``prescribe``.
+
+Chapter 5: :class:`VolumetricNIO` with :class:`VolumetricConfig` (``volumetric.py``): today's learned iteration as an
+optimizer, the network ported under its parameter names (``network.py``, ``csr_attention.py``, ``features.py``,
+``frames.py``, ``global_translation.py``, ``hex.py``), the fusion on the chapter 1 tables (``fusion.py``) and the
+conversion of a legacy checkpoint (``legacy_checkpoint.py``).
 """
 
 from .builder import ModelBuilderNIO
@@ -27,6 +32,7 @@ from .optimizer import NIOOptimizer, NIOStateData
 from .scenes import NIOSceneConfig, SceneSource, SceneSourceV5
 from .solver import SolverNIO
 from .trainer import NIOTrainConfig, NIOTrainer, Perturbation
+from .volumetric import VolumetricConfig, VolumetricNIO
 
 __all__ = [
     "HexMesh",
@@ -40,4 +46,6 @@ __all__ = [
     "SceneSource",
     "SceneSourceV5",
     "SolverNIO",
+    "VolumetricConfig",
+    "VolumetricNIO",
 ]

@@ -38,6 +38,25 @@ _LOCAL_TO_VTK = np.argsort(_VTK_TO_LOCAL)
 _LATTICE_TOL = 1e-4
 
 
+def connected_hex_set(cells: np.ndarray, corner_count: int) -> bool:
+    """Whether the cells [C,8] form one connected set through shared corners (label propagation over the
+    corner-incidence graph). The fusion solves one system per body with one fixed node (or none), so a body must be
+    connected (design chapter 1, amended for chapter 5; the builder rejects a disconnected hex set)."""
+    cells = np.asarray(cells, dtype=np.int64).reshape(-1, 8)
+    if cells.shape[0] <= 1:
+        return True
+    labels = np.arange(int(corner_count), dtype=np.int64)
+    while True:
+        cell_min = labels[cells].min(axis=1)  # [C]
+        new = labels.copy()
+        np.minimum.at(new, cells.reshape(-1), np.repeat(cell_min, 8))
+        if np.array_equal(new, labels):
+            break
+        labels = new
+    used = np.unique(cells.reshape(-1))
+    return bool(np.unique(labels[used]).size == 1)
+
+
 class HexMesh:
     """A body of cubic hexahedral cells on a lattice, the input of :meth:`ModelBuilderNIO.add_nio_body`.
 

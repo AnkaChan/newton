@@ -23,7 +23,7 @@ from newton import ParticleFlags
 from newton._src.sim.model import Model
 
 from ._legacy import CORNER_OFFSETS, NEIGHBOURHOODS, cell_graph, reference_corners
-from .hex_mesh import FREQ_BODY, FREQ_CORNER, FREQ_FACE, FREQ_HEX, HexMesh
+from .hex_mesh import FREQ_BODY, FREQ_CORNER, FREQ_FACE, FREQ_HEX, HexMesh, connected_hex_set
 
 NAMESPACE = "nio"
 TABLES = ("body", "corner", "hex", "edge", "face", "proxy", "proxy_tri")
@@ -229,7 +229,8 @@ class ModelBuilderNIO(newton.ModelBuilder):
 
         Raises:
             TypeError: When ``mesh`` is not a :class:`HexMesh`.
-            ValueError: When a collision proxy vertex lies outside every cell, or a custom attribute does not fit.
+            ValueError: When the hex set is not connected through shared corners, when a collision proxy vertex lies
+                outside every cell, or when a custom attribute does not fit.
         """
         if not isinstance(mesh, HexMesh):
             raise TypeError(f"mesh must be a HexMesh, got {type(mesh).__name__}")
@@ -253,6 +254,11 @@ class ModelBuilderNIO(newton.ModelBuilder):
         face_count = len(mesh.surface_quad_cells)
 
         # everything that can be rejected runs before the first row is written, so a rejected call leaves no rows
+        if not connected_hex_set(cells, corner_count):
+            raise ValueError(
+                "the hex set of the body is not connected (two cell groups share no corner); the fusion solves one "
+                "system per body, so split it into one body per connected group"
+            )
         if collision_mesh is None:
             proxy_rest_local, proxy_tris, proxy_cells, weights = self._proxy_from_surface(mesh)
         else:
@@ -564,10 +570,13 @@ class ModelBuilderNIO(newton.ModelBuilder):
 
     # ----------------------------------------------------------------------------------------------- finalize
     def finalize(self, device=None, **kwargs):
-        """Derive the per-body flags from the pins, build the model, check the NIO tables."""
+        """Derive the per-body flags from the pins, build the model, check the NIO tables, and record the cell
+        graph's context window on the model (``model.nio_context_window``; an optimizer checks it against its
+        own, design chapter 5)."""
         self._body_flags()
         model = super().finalize(device, **kwargs)
         self._check_nio_tables(model)
+        model.nio_context_window = self.nio_context_window
         return model
 
     def _body_flags(self) -> None:

@@ -278,7 +278,10 @@ class SolverNIO(SolverBase):
         self.optimizer.reset(world_mask)
 
     def notify_model_changed(self, flags) -> None:
+        """Rebuild the views of the model tables and rebind the optimizer: its caches (reference moduli, force
+        scale, conditioning, fusion) read the tables too (chapter 2, amended for chapter 5, decision 81)."""
         self._refresh_model_views(self.model)
+        self.optimizer.bind(self)
 
     # ------------------------------------------------------------------------------------------------- phases
     def _copy_through(self, state_in, state_out) -> None:

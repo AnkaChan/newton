@@ -627,3 +627,50 @@ contradicts 5.5; the translation leaves were unnamed and are now listed.
   `translation` "learned", lognorm, all cells, contacts off, the same correction and gradient forms, explicit
   solver selection, controlled history), a trained checkpoint's first iteration with `hist_valid` 0, the A7 and B1
   rates, the CUDA-graph capture of the cuDSS solve through nvmath, the F1 numerics on the GPU.
+
+## Implementation of chapter 5 (PR #11, 2026-11-04)
+
+Ported into `experiments/nio/`: `hex.py` and `frames.py` (copies), `csr_attention.py` (the backward lane race of F1
+fixed: the rows kernel reads dw from one buffer and lane 0 writes ds to another; the custom op is `nio::csr_attention`),
+`features.py` (the node and edge chains; index_add sums), `network.py` (the module tree built on the optimizer under
+the legacy names, `build` and `forward`; the A02-lite form fixed: one linear edge encoder, the refinement MLP with
+hidden 96, contact "add", mean-and-max pooling; `adapt_state_dict`), `global_translation.py` (the "lognorm" head
+without compaction; `translation_segments` builds the per-world masks once), `fusion.py` (`KronChain`, `BlockSparse`
+through nvmath cuDSS, `Dense`; `fuse` with the centroid completion, `project_gradient` with the adjoint removal),
+`volumetric.py` (`VolumetricConfig`, `VolumetricNIO`), `legacy_checkpoint.py` (`convert` and the command line),
+`_streams.py`. Chapter 1: `add_nio_body` rejects a disconnected hex set (`hex_mesh.connected_hex_set`) and
+`finalize` records `model.nio_context_window`. Chapter 2: `notify_model_changed` rebinds the optimizer. 48 new tests
+(152 in the package), `ruff` clean. Deviations from the chapter and facts found while porting:
+
+- (83) The `sender` block: the chapter (5.5 per-iteration table, 5.6 `iterate`) had `edge_features` return the pair
+  `(edge_attr, sender)` "read by the A02 edge network". The A02 network never read it: `Step` builds it only for the
+  "pair" edge module (`step.py:224`, `features.py:122`), which is not ported. `features.edge_features` returns
+  `edge_attr` alone and `_forward` takes no sender; the two lines of the chapter are corrected.
+- (84) Warp stream wrappers: `wp.stream_from_torch` returns a `warp.Stream` that unregisters its CUDA stream from
+  Warp when it is garbage collected (`warp/_src/context.py:5312-5320`). Inside `SolverNIO.step` torch runs on Warp's
+  own stream, so the legacy launch pattern (a transient wrapper of torch's current stream per launch, `frames.py:111`,
+  `csr_attention.py:290-294`) unregistered Warp's stream and the next `wp.capture_begin` failed with "unknown stream".
+  `_streams.warp_stream` returns Warp's own `Stream` object when the handles match and keeps any other wrapper for the
+  life of the process. An implementation detail, no design change; the legacy code is unaffected because its capture
+  (`capture.py`) is a torch graph on torch streams.
+- (85) Completion weights in float32: the chapter 1 tables store the physical mass density h^3 n / 8 in float32 per
+  corner, so the weights w_i = m_i / M carry a rounding of 1e-7 relative that the legacy exact n / 8 times one rho per
+  body did not; the rigid shift of a free body differs by that much (a probe on a voxel body: 1.3e-8 cells at a
+  displacement of 5 cells). No design change; the fusion unit test feeds float64 masses to compare at 1e-9.
+- Verified by the tests, not decisions: the iteration equals the legacy `Step.query` within 1e-5 cells on the pinned
+  box (cell_norm with the local and the fusion gradient input, global_norm pooled) and the free box (cell_norm local,
+  global_norm with the translation source), over two iterations, so the history path is covered; the network tree
+  loads a legacy `Net.state_dict` strictly and computes the same outputs (float64 to 1e-12); the one-world head equals
+  the legacy head and two worlds equal two single-world runs (decision 78); `project_gradient` equals autograd through
+  `fuse` to 1e-10 (Kron and dense; cuDSS to 1e-4 in float32) and does not depend on the solver's particular solution
+  (decision 77); the completion hits the target to 1e-12; the complete `step` is captured on both fusion paths and the
+  cuDSS solve replays under `wp.ScopedCapture` (decision 75 verified); a fresh optimizer keeps the inertial candidate;
+  `clear_history`, `reset` per world and `commit` behave as 5.6; `checkpoint` fixes the config and a differing `config`
+  is refused; the context window is checked at bind; a synthetic kept-arm file (`L2combo_cell_norm_s73.json` at the test
+  sizes) converts, loads through `checkpoint` and reproduces the legacy query to 1e-6; the legacy fills, the dropped
+  choices (twelve refusals) and the token padding; the F1 test has teeth (the legacy kernel at head width 24 gave a query
+  gradient 0.57 off the reference and not repeatable; the ported one matches to 1e-4 and repeats to 1e-5).
+- Open: the conversion smoke test on a real legacy checkpoint (none on this VM: Anka supplies one); the A7 and B1
+  probes of decision 76 need the 192 bench states, which are not built on this VM; the chapter 2 items (F12 unrolling,
+  the finite-difference check of dL/dtheta, the `_Energy` `pinned_torch` lifetime gap) are unchanged.
+
