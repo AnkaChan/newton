@@ -97,5 +97,21 @@ class TestFields(unittest.TestCase):
         self.assertTrue(bool((raw[body == 0] != 0).any()))
 
 
+class TestZeroField(unittest.TestCase):
+    def test_a_field_without_octaves_rescales_to_zero_not_nan(self):
+        # Astra, PR #9 (4462115726): rms / 1e-300 overflows float32; a zero field stays zero
+        dev = torch.device(device())
+        zero = torch.zeros(8, 3, device=dev)
+        out = fields.rescale(zero, 0.1)
+        self.assertTrue(bool(torch.isfinite(out).all()))
+        torch.testing.assert_close(out, zero)
+        body = torch.tensor([0] * 8 + [1] * 8, device=dev)
+        other = torch.randn(8, 3, generator=torch.Generator(device=dev).manual_seed(1), device=dev)
+        out = fields.rescale_per_body(torch.cat([zero, other]), body, torch.tensor([0.1, 0.2], device=dev), 2)
+        self.assertTrue(bool(torch.isfinite(out).all()))
+        torch.testing.assert_close(out[:8], zero)
+        self.assertAlmostEqual(float(out[8:].double().pow(2).sum(-1).mean().sqrt()), 0.2, places=5)
+
+
 if __name__ == "__main__":
     unittest.main()

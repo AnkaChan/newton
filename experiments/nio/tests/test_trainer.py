@@ -47,8 +47,9 @@ class BoxSource:
     """A toy scene source: W worlds of one box each (the bottom face pinned unless ``free``), a kick velocity,
     deterministic in (job.seed, epoch). ``validation()`` gives one batch; nothing is manipulated."""
 
-    def __init__(self, device, worlds=2, free=False):
+    def __init__(self, device, worlds=2, free=False, pin_all=False, cells=CELLS):
         self.device, self.worlds, self.free = device, int(worlds), bool(free)
+        self.pin_all, self.cells = bool(pin_all), tuple(cells)
         self.builds = 0
 
     def _model(self, seed):
@@ -56,7 +57,7 @@ class BoxSource:
         b = ModelBuilderNIO(up_axis=newton.Axis.Y, gravity=(0.0, -9.81, 0.0))
         for w in range(self.worlds):
             b.begin_world()
-            mesh = HexMesh.create_box(CELLS, H)
+            mesh = HexMesh.create_box(self.cells, H)
             body = b.add_nio_body(
                 pos=(0.3 * w, 0.0, 0.0),
                 rot=(0.0, 0.0, 0.0, 1.0),
@@ -68,7 +69,9 @@ class BoxSource:
                 k_lambda=K_LAMBDA,
                 k_damp=K_DAMP,
             )
-            if not self.free:
+            if self.pin_all:
+                b.pin_corners(body, mesh.corner_lattice[:, 1] >= 0)
+            elif not self.free:
                 b.pin_corners(body, mesh.corner_lattice[:, 1] == 0)
             b.add_ground_plane(label=f"ground_w{w}")
             b.end_world()
@@ -101,10 +104,13 @@ class RelaxOptimizer(NIOOptimizer):
     def bind(self, solver):
         super().bind(solver)
         self.free = (~wp.to_torch(solver.pinned))[:, None]
+        self.any_free = bool(self.free.any())  # an all-pinned model: a constant zero displacement without a graph
         if self.alpha.device != self.free.device:
             self.alpha.data = self.alpha.data.to(self.free.device)
 
     def iterate(self, data, clear_history):
+        if not self.any_free:
+            return torch.zeros_like(data.corner_q)
         return (self.alpha * (data.inertia - data.corner_q)).masked_fill(~self.free, 0.0)
 
 
@@ -130,6 +136,66 @@ class BlowOptimizer(RelaxOptimizer):
             blow = (self.world == self.blow_world)[:, None] & self.free
             d = torch.where(blow, torch.full_like(d, 1.0e3), d)
         return d
+
+
+@NIOOptimizer.register("test_blow_history")
+class HistoryOptimizer(BlowOptimizer):
+    """The blow optimizer with a history: ``commit`` keeps the applied displacement, ``reset`` clears it per world."""
+
+    def bind(self, solver):
+        super().bind(solver)
+        self.history = torch.zeros(self.world.shape[0], 3, device=self.world.device)
+
+    def commit(self, displacement):
+        self.history = displacement.detach().clone()
+
+    def reset(self, world_mask):
+        if world_mask is None or int(world_mask.shape[0]) == 0:
+            self.history = torch.zeros_like(self.history)
+            return
+        rows = wp.to_torch(world_mask).bool()[:-1][self.world]
+        self.history = self.history.masked_fill(rows[:, None], 0.0)
+
+
+@NIOOptimizer.register("test_relax_frozen")
+class FrozenOptimizer(RelaxOptimizer):
+    """The relax step plus a frozen parameter (``requires_grad`` False) that no update may touch."""
+
+    def __init__(self, solver, **options):
+        super().__init__(solver, **options)
+        self.frozen = torch.nn.Parameter(torch.tensor(2.0), requires_grad=False)
+
+    def bind(self, solver):
+        super().bind(solver)
+        if self.frozen.device != self.free.device:
+            self.frozen.data = self.frozen.data.to(self.free.device)
+
+
+@NIOOptimizer.register("test_relax_buffer")
+class BufferOptimizer(RelaxOptimizer):
+    """The relax step with the free mask also registered as a non-persistent buffer: a cache of ``bind`` that
+    belongs to the rank's own model and to no state dict."""
+
+    def __init__(self, solver, **options):
+        super().__init__(solver, **options)
+        self.register_buffer("free_mask", None, persistent=False)
+
+    def bind(self, solver):
+        super().bind(solver)
+        self.free_mask = self.free.clone()
+
+
+@NIOOptimizer.register("test_relax_modes")
+class ModeOptimizer(RelaxOptimizer):
+    """The relax step that records ``self.training`` at every iteration."""
+
+    def __init__(self, solver, **options):
+        super().__init__(solver, **options)
+        self.modes = []
+
+    def iterate(self, data, clear_history):
+        self.modes.append(bool(self.training))
+        return super().iterate(data, clear_history)
 
 
 def tiny_config(**over) -> NIOTrainConfig:
@@ -264,6 +330,35 @@ class TestFunctions(unittest.TestCase):
             np.testing.assert_allclose(shift.cpu().numpy(), 0.0, atol=1e-6)
             self.assertGreater(float(d[rows].abs().max()), 0.0)
 
+    def test_perturbation_of_a_one_cell_body_is_finite(self):
+        # Astra, PR #9 (4462115726): a (1, 1, 1) body has no octave; its field is zero, never NaN
+        model, _dt = BoxSource(device(), worlds=2, cells=(1, 1, 1))._model(6)
+        q0 = wp.to_torch(model.nio.corner_q).clone()
+        for probability in (0.0, 1.0):
+            q = q0.clone()
+            Perturbation(tiny_config(perturbation_probability=probability)).apply(
+                model, q, torch.Generator(device=q.device).manual_seed(3)
+            )
+            self.assertTrue(bool(torch.isfinite(q).all()))
+            torch.testing.assert_close(q, q0)
+
+    def test_validation_summary_and_best_record_have_the_legacy_shape(self):
+        # Astra, PR #9 (4462115750): the run record keeps today's keys (decision 63) plus the skipped column
+        from experiments.lido import report as legacy
+
+        def sample(seed, survived, residual, energy):
+            record = {"residual_n": residual, "energy_joule": energy, "penetration_r": None, "inverted_cells": None}
+            return {"seed": seed, "survived": survived, "physical_records": [record]}
+
+        samples = [sample(0, True, 1.0, 2.0), sample(1, False, 5.0, float("nan")), sample(2, True, 3.0, 4.0)]
+        mine = rep.summarize_validation(samples, 2, 3, 1.5)
+        theirs = legacy.summarize_full_horizon(samples, 2, 3, 1.5)
+        self.assertEqual(set(mine), set(theirs))
+        for key in sorted(theirs):
+            self.assertEqual(mine[key], theirs[key], key)
+        self.assertEqual(rep.best_record(mine, 4, 17), legacy._best_record(theirs, 4, "full_horizon", 17))
+        self.assertEqual(rep.EPOCH_COLUMNS, (*legacy.EPOCH_COLUMNS, "skipped"))
+
 
 class TestTrainerLoop(unittest.TestCase):
     def setUp(self):
@@ -285,7 +380,7 @@ class TestTrainerLoop(unittest.TestCase):
         self.assertIsNotNone(batch)
         self.assertEqual(trainer.updates_done, 1)
         self.assertEqual((batch.k, batch.h), (1, 0))
-        alpha = float(trainer.optimizer.alpha)
+        alpha = float(trainer.optimizer.alpha.detach())
         self.assertNotAlmostEqual(alpha, 0.3)
         self.assertTrue(math.isfinite(trainer.last_loss))
         self.assertTrue(bool(batch.active.all()))
@@ -324,9 +419,93 @@ class TestTrainerLoop(unittest.TestCase):
         torch.testing.assert_close(q[world == 1], seeds[world == 1])  # back on the model's seeds
         self.assertEqual(trainer.resets, 1)
 
+    def test_a_failed_world_drops_its_optimizer_history_at_once(self):
+        # Astra, PR #9 (4462115733): the rejected displacement must not stay in the history of a frozen world
+        source = BoxSource(device(), worlds=2)
+        config = tiny_config(
+            optimizer="test_blow_history",
+            optimizer_options={"blow_world": 1},
+            blowup_energy_factor=1.0e3,
+            perturbation_probability=1.0,  # the relax step of the healthy world is nonzero only off the inertia
+        )
+        trainer = trainer_for(source, config, self.run_dir)
+        trainer._start_epoch(1)
+        trainer._update()
+        batch = trainer.batch
+        self.assertEqual(batch.failed.tolist(), [False, True])
+        world = wp.to_torch(batch.solver.corner_world).long()
+        history = trainer.optimizer.history
+        self.assertEqual(float(history[world == 1].abs().max()), 0.0)
+        self.assertGreater(float(history[world == 0].abs().max()), 0.0)
+
+    def test_an_all_pinned_batch_completes_the_update_without_a_graph(self):
+        # Astra, PR #9 (4462115701): a displacement that uses no parameter gives a zero gradient, not a crash
+        source = BoxSource(device(), worlds=2, pin_all=True)
+        trainer = trainer_for(source, tiny_config(), self.run_dir)
+        trainer._start_epoch(1)
+        trainer._update()
+        self.assertEqual((trainer.updates_done, trainer.skipped), (1, 0))
+        self.assertTrue(math.isfinite(trainer.last_loss))
+        self.assertAlmostEqual(float(trainer.optimizer.alpha.detach()), 0.3, places=6)
+
+    def test_warm_up_rate_changes_at_every_update(self):
+        # Astra, PR #9 (4462115713): the warm-up factor is per update, as train.py:301-305
+        source = BoxSource(device(), worlds=2)
+        config = tiny_config(learning_rate=0.05, lr_warmup_updates=3, growth_stages=((2, 2),))
+        trainer = trainer_for(source, config, self.run_dir)
+        trainer._start_epoch(1)
+        rates, groups = [], []
+        for _ in range(4):
+            trainer._update()
+            rates.append(trainer.lr)
+            groups.append(trainer.torch_optimizer.param_groups[0]["lr"])
+        np.testing.assert_allclose(rates, [0.005, 0.02, 0.035, 0.05], rtol=1e-6)
+        np.testing.assert_allclose(groups, [0.005, 0.02, 0.035, 0.05], rtol=1e-6)
+
+    def test_frozen_parameters_survive_the_update(self):
+        # Astra, PR #9 (4462115719): a parameter without requires_grad gets no synthesised gradient, no decay
+        source = BoxSource(device(), worlds=2)
+        config = tiny_config(optimizer="test_relax_frozen", weight_decay=0.2)
+        trainer = trainer_for(source, config, self.run_dir)
+        trainer._start_epoch(1)
+        trainer._update()
+        self.assertEqual(float(trainer.optimizer.frozen), 2.0)
+        self.assertNotAlmostEqual(float(trainer.optimizer.alpha.detach()), 0.3)
+
+    def test_pre_roll_runs_in_evaluation_mode_and_restores_training(self):
+        # Astra, PR #9 (4462115738): the pre-roll is inference, in eval mode as runner.py:583-586
+        source = BoxSource(device(), worlds=2)
+        config = tiny_config(optimizer="test_relax_modes", pre_roll_max_steps=4, pre_roll_iterations=2)
+        trainer = trainer_for(source, config, self.run_dir)
+        trainer._start_epoch(1)
+        trainer._load_batch()  # the pre-roll of the last growth stage runs here
+        optimizer = trainer.optimizer
+        while trainer.pre_roll_steps[-1] == 0:  # n ~ U{0..4}: draw until a step runs
+            optimizer.modes.clear()
+            trainer._pre_roll()
+        self.assertTrue(optimizer.modes)
+        self.assertFalse(any(optimizer.modes))
+        self.assertTrue(optimizer.training)
+
+    def test_resume_into_a_fresh_directory_keeps_the_best_selection_in_the_report(self):
+        # Astra, PR #9 (4462115755): the report starts from the checkpoint's best, as train.py:282-283
+        source = BoxSource(device(), worlds=2)
+        config = tiny_config(max_epochs=1)
+        trainer_for(source, config, self.run_dir).train()
+        latest = self.run_dir / "checkpoints" / "latest.pt"
+        ck = torch.load(latest, map_location="cpu", weights_only=False)
+        with tempfile.TemporaryDirectory() as fresh:
+            resumed = trainer_for(source, config, fresh, resume=str(latest))
+            best = resumed.report.report["best_selection"]
+        self.assertIsNotNone(best)
+        self.assertEqual(best["epoch"], ck["best_selection"]["epoch"])
+        self.assertEqual(best["metric"], ck["best_selection"]["metric"])
+
     def test_train_validates_checkpoints_and_reports(self):
         source = BoxSource(device(), worlds=2)
-        config = tiny_config(max_epochs=2, growth_stages=((1, 1), (2, 2)), iteration_counts=(1, 2), batches_per_epoch=2)
+        config = tiny_config(
+            max_epochs=2, growth_stages=((1, 1), (2, 2)), iteration_counts=(1, 2), batches_per_epoch=2, log_every=50
+        )
         trainer = trainer_for(source, config, self.run_dir)
         trainer.train()
         self.assertEqual(trainer.epoch, 2)
@@ -351,7 +530,19 @@ class TestTrainerLoop(unittest.TestCase):
         self.assertIsNotNone(report["best_selection"])
         self.assertTrue(math.isfinite(report["best_selection"]["metric"]))
         self.assertTrue(report["best_selection"]["eligible"])
-        self.assertEqual(len((self.run_dir / "epochs.csv").read_text().strip().splitlines()), 3)
+        # per-epoch counts, the last update of every epoch logged, the best record's updates current (Astra, PR #9)
+        per_epoch = [assign(sample_epoch_jobs(config.seed, e, config), 1)[1] for e in (1, 2)]
+        self.assertEqual([e["updates"] for e in report["epochs"]], per_epoch)
+        self.assertEqual([e["query_count"] for e in report["epochs"]], per_epoch)
+        self.assertEqual(
+            [row["update"] for row in report["updates"]],
+            sorted({1, per_epoch[0]} | {per_epoch[0] + 1, expected_updates}),
+        )
+        best_epoch = int(report["best_selection"]["epoch"])
+        self.assertEqual(report["best_selection"]["completed_updates"], sum(per_epoch[:best_epoch]))
+        csv_lines = (self.run_dir / "epochs.csv").read_text().strip().splitlines()
+        self.assertEqual(len(csv_lines), 3)
+        self.assertEqual(csv_lines[0].split(",")[-1], "skipped")
         ck = torch.load(self.run_dir / "checkpoints" / "latest.pt", map_location="cpu", weights_only=False)
         self.assertEqual(ck["epoch"], 2)
         self.assertEqual(ck["updates_done"], expected_updates)
@@ -382,7 +573,7 @@ class TestTrainerLoop(unittest.TestCase):
         self.assertEqual(resumed.best, ck["best_selection"])
         resumed._start_epoch(2)
         resumed._load_batch()
-        self.assertAlmostEqual(float(resumed.optimizer.alpha), float(ck["optimizer_state"]["alpha"]))
+        self.assertAlmostEqual(float(resumed.optimizer.alpha.detach()), float(ck["optimizer_state"]["alpha"]))
         self.assertEqual(
             resumed.torch_optimizer.state_dict()["state"].keys(), ck["torch_optimizer_state"]["state"].keys()
         )
@@ -390,7 +581,7 @@ class TestTrainerLoop(unittest.TestCase):
         self.assertEqual((fresh.start_epoch, fresh.updates_done, fresh.best), (1, 0, None))
         fresh._start_epoch(1)
         fresh._load_batch()
-        self.assertAlmostEqual(float(fresh.optimizer.alpha), float(ck["optimizer_state"]["alpha"]))
+        self.assertAlmostEqual(float(fresh.optimizer.alpha.detach()), float(ck["optimizer_state"]["alpha"]))
         self.assertEqual(len(fresh.torch_optimizer.state_dict()["state"]), 0)
 
     def test_in_epoch_checkpoint_replays_the_epoch(self):
@@ -428,7 +619,24 @@ def _rank_main(rank, rank_count, backend, port, run_dir, out_dir):
     dev = torch.device(f"cuda:{rank}") if backend == "nccl" else torch.device("cpu")
     if dev.type == "cuda":
         torch.cuda.set_device(dev)
-    source = BoxSource(str(dev) if dev.type == "cuda" else "cpu", worlds=2)
+    dev_name = str(dev) if dev.type == "cuda" else "cpu"
+    # Astra, PR #9 (4462115705): the first batch broadcasts the parameters of rank 0, not the caches of bind;
+    # rank 0 pins its boxes and rank 1 does not, so the registered free masks differ and must stay the rank's own
+    probe = NIOTrainer(
+        scenes=BoxSource(dev_name, worlds=2, free=(rank == 1)),
+        config=tiny_config(batches_per_epoch=3, growth_stages=((2, 2),), optimizer="test_relax_buffer"),
+        run_dir=Path(run_dir) / f"probe{rank}",
+        rank=rank,
+        rank_count=rank_count,
+        device=dev,
+    )
+    probe._start_epoch(1)
+    probe._load_batch()
+    own = (~wp.to_torch(probe.batch.solver.pinned))[:, None]
+    buffer_ok = bool(torch.equal(probe.optimizer.free_mask, own))
+    probe._release_batch()
+    del probe
+    source = BoxSource(dev_name, worlds=2)
     config = tiny_config(batches_per_epoch=3, growth_stages=((2, 2),))
     trainer = NIOTrainer(
         scenes=source,
@@ -441,10 +649,11 @@ def _rank_main(rank, rank_count, backend, port, run_dir, out_dir):
     trainer.train()
     torch.save(
         {
-            "alpha": float(trainer.optimizer.alpha),
+            "alpha": float(trainer.optimizer.alpha.detach()),
             "U": trainer.U,
             "updates": trainer.updates_done,
             "loads": trainer.loaded_batches,
+            "buffer_ok": buffer_ok,
         },
         Path(out_dir) / f"rank{rank}.pt",
     )
@@ -472,6 +681,7 @@ class TestRanks(unittest.TestCase):
         self.assertEqual(r0["updates"], r1["updates"])
         self.assertAlmostEqual(r0["alpha"], r1["alpha"], places=6)
         self.assertNotAlmostEqual(r0["alpha"], 0.3)
+        self.assertEqual((r0["buffer_ok"], r1["buffer_ok"]), (True, True))
 
 
 if __name__ == "__main__":

@@ -436,3 +436,64 @@ Deviations from the chapters, to be confirmed in review:
   candidate, and the `isfinite(gn)` gate covers a 0 x inf there, as today.
 - (I6) A resume in the same run directory restores the `report.json` history (`train.py:275-281`).
 - (I7) `Schedule` stores the rotation as a [3, 3] matrix (4.5 wrote `rot`, a quaternion).
+
+## Review round 1 of PR #9 (Astra, gpt-6-astra at reasoning effort ultra, 2026-11-04; review 5761452406)
+
+Anka: "have a astra agent review your trainer & data generator give it ultra effort". Ten inline comments, five P1
+and five P2, all applied in one commit with one regression test each (`experiments/nio/tests/test_trainer.py`
+unless stated; 104 NIO tests). Astra's equivalence probes against the legacy code (fields, jobs, scenes, the
+perturbation at three h, the checkpoint replay) all matched; its review and probe logs are in the AI-Docs task
+folder.
+
+- (R1-1, comment 4462115701, P1) A loss without a graph (every row pinned, the optimizer returns a constant)
+  crashed at `backward`. Now `backward` runs only when the loss requires a gradient; the trainable parameters get
+  zero gradients and the update completes (an AdamW step with zero gradients, what DDP would give). Test
+  `test_an_all_pinned_batch_completes_the_update_without_a_graph`.
+- (R1-2, 4462115705, P1) The first batch broadcast the parameters and every buffer of rank 0, so a non-persistent
+  buffer that `bind` derives from the rank's own model (a free mask) took rank 0's values. Now the parameters only,
+  as 3.5 says ("parameters broadcast from rank 0 once"); the caches of `bind` stay the rank's own. Test: the probe
+  of the two-rank test with `test_relax_buffer` (rank 0 pinned, rank 1 free).
+- (R1-3, 4462115713, P1) The warm-up factor was applied once per epoch. Now `learning_rate(epoch, updates_done)`
+  enters the AdamW groups before every update while `updates_done <= lr_warmup_updates`, as `train.py:301-305`
+  (the visit at `updates_done == warmup` restores the epoch's rate). Test
+  `test_warm_up_rate_changes_at_every_update` ([0.005, 0.02, 0.035, 0.05] for learning_rate 0.05, 3 warm-up
+  updates).
+- (R1-4, 4462115719, P1) Parameters with `requires_grad` False received synthesised zero gradients, so AdamW
+  decayed them. Now only the trainable parameters are filled, clipped and all-reduced (`_trainable_parameters`);
+  a frozen parameter keeps its value, as under DDP (no gradient, AdamW skips it). Test
+  `test_frozen_parameters_survive_the_update`.
+- (R1-5, 4462115726, P1) `rescale` and `rescale_per_body` divided by the RMS clamped at 1e-300 in float64 and
+  cast the factor to float32: infinity for a zero field, NaN after the product. A (1, 1, 1) body has no octave, so
+  its initial fields and its perturbation were NaN, the use flag being multiplied afterwards. Today's
+  `Augmenter._rescale` (`augment.py:98-102`) and `candidate_noise_all` (`augment.py:193-197`) overflow the same
+  way; the porting rule (70) calls it a bug: a zero field now stays zero. Tests `test_fields.TestZeroField` and
+  `test_perturbation_of_a_one_cell_body_is_finite`.
+- (R1-6, 4462115733, P2) The solver commits the displacement before the guard sees the energy, so a failed
+  world's rejected displacement stayed in the optimizer's history while the world was frozen; an optimizer with an
+  exponential step length then produced a NaN gradient norm from that history and skipped the healthy world's
+  update. Now `_guard` calls `optimizer.reset` with the mask of the worlds that failed in this iteration (no host
+  sync; an all-false mask clears nothing); the solver's reset of the world stays at the step end (decision 45).
+  Recorded as I8; 3.6 amended. Test `test_a_failed_world_drops_its_optimizer_history_at_once`.
+- (R1-7, 4462115738, P2) The pre-roll ran with the optimizer in training mode. Now eval mode for the pre-roll and
+  the previous mode restored, as `runner.py:583-586`. Test
+  `test_pre_roll_runs_in_evaluation_mode_and_restores_training`.
+- (R1-8, 4462115744, P2) The epoch record carried the run's cumulative update count in `updates` and
+  `query_count`, and `log_update` ran every `log_every` updates counted over the run, so the report's
+  `completed_updates` (and the best record's) could be stale at the epoch end. Now the epoch's own count, and the
+  first and the last update of every epoch are logged, as `train.py:384`; `log_epoch` no longer touches
+  `completed_updates` (as today). Test: `test_train_validates_checkpoints_and_reports` with `log_every` 50.
+- (R1-9, 4462115750, P2) `summarize_validation` and `best_record` dropped today's keys (`final_energy_joule`,
+  `final_max_penetration_r`, `samples`, the translation rest-bias keys; `sample_count`, `physical_survivors` in
+  the best record) and `epochs.csv` had no `skipped` column. Now the summary takes today's sample shape (one
+  record per world: the final residual and the final energy, penetration None until chapter 6), writes today's key
+  set, and `skipped` is the last CSV column (decision 63). Test
+  `test_validation_summary_and_best_record_have_the_legacy_shape`, against `experiments/lido/report.py`.
+- (R1-10, 4462115755, P2) A resume into a fresh run directory left the report's `best_selection` None although
+  the checkpoint had one. Now the checkpoint's best seeds the record (and `completed_updates`), as
+  `train.py:282-283`; a same-directory resume keeps its restored history (I6). Test
+  `test_resume_into_a_fresh_directory_keeps_the_best_selection_in_the_report`.
+- (I8) The optimizer's history of a world that fails the guard is cleared in the same iteration (`optimizer.reset`
+  with the mask of the newly failed worlds), before the step-end reset of the solver; the base hook is a no-op.
+- Not a defect of the PR, for the record: Astra's two-rank NCCL run stalled on this VM with the default
+  peer-to-peer transport on GPUs 2 and 3 and passed with `NCCL_P2P_DISABLE=1`; the same test passes on GPUs 0
+  and 1 as it is.

@@ -74,9 +74,11 @@ def multiscale_field(lattice: Tensor, shape, generator: torch.Generator, device)
 
 
 def rescale(field: Tensor, rms: float) -> Tensor:
-    """``field`` [P, 3] scaled to the RMS ``rms`` of the corner vector norms (``augment.py:98-102``)."""
-    cur = field.double().pow(2).sum(-1).mean().sqrt().clamp_min(1e-300)
-    return field * (float(rms) / cur).to(field.dtype)
+    """``field`` [P, 3] scaled to the RMS ``rms`` of the corner vector norms (``augment.py:98-102``). A zero field (a
+    body without an octave, ``wavelengths`` empty) stays zero; today's ``rms / 1e-300`` overflows float32 to NaN."""
+    cur = field.double().pow(2).sum(-1).mean().sqrt()
+    scale = torch.where(cur > 0, float(rms) / cur.clamp_min(1e-300), torch.zeros_like(cur))
+    return field * scale.to(field.dtype)
 
 
 def batched_tables(lattice: Tensor, body: Tensor, shapes: Tensor, device) -> list[tuple[int, Tensor, Tensor, tuple]]:
@@ -126,5 +128,7 @@ def rescale_per_body(field: Tensor, body: Tensor, rms: Tensor, body_count: int) 
         0, body, field.double().pow(2).sum(-1)
     )
     counts = torch.bincount(body, minlength=body_count).double()
-    cur = (sq / counts.clamp_min(1.0)).sqrt().clamp_min(1e-300)
-    return field * (torch.as_tensor(rms, device=field.device).double() / cur).to(field.dtype)[body, None]
+    cur = (sq / counts.clamp_min(1.0)).sqrt()
+    target = torch.as_tensor(rms, device=field.device).double()
+    scale = torch.where(cur > 0, target / cur.clamp_min(1e-300), torch.zeros_like(cur))  # a zero field stays zero
+    return field * scale.to(field.dtype)[body, None]

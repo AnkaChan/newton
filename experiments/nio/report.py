@@ -4,9 +4,9 @@
 """Run record of the NIO Trainer: ``report.json``, ``progress.json``, ``epochs.csv`` and ``failure.json`` in the run
 directory (design chapter 3, 3.5; decision 63). Today's ``RunReport`` (``experiments/lido/report.py``) with
 ``NIOTrainConfig`` and ``rank_count`` in place of ``TrainConfig`` and ``world_size``, the step-cap and tick fields
-gone, and a ``skipped`` count (updates the ``isfinite`` gate dropped) per update and per epoch. The files, the key
-names and the CSV columns are the dashboard's, so the existing readers keep working; keys that no longer have a
-source are written empty.
+gone, and a ``skipped`` count (updates the ``isfinite`` gate dropped) per update and per epoch, with a ``skipped``
+column at the end of ``epochs.csv``. The files, the key names and the CSV columns are the dashboard's, so the
+existing readers keep working; keys that no longer have a source are written empty.
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ from pathlib import Path
 
 STATUSES = ("initializing", "preparing", "running", "completed", "epoch_limit", "failed", "interrupted")
 
-# epochs.csv columns, in the dashboard's order (report.py:31-57 of experiments/lido)
+# epochs.csv columns, in the dashboard's order (report.py:31-57 of experiments/lido) plus ``skipped`` (decision 63)
 EPOCH_COLUMNS = (
     "epoch",
     "loss",
@@ -51,9 +51,11 @@ EPOCH_COLUMNS = (
     "regime_updates",
     "full_horizon_selection_metric",
     "full_horizon_selection_eligible",
+    "skipped",
 )
 
 _REGIME_KEYS = ("stage", "k_max", "h_max", "updates", "pre_roll_steps_mean", "device_memory_gb")
+REST_BIAS_KEYS = ("translation_rest_bias_mean", "translation_rest_bias_max")  # report.py:97 of experiments/lido
 
 
 # ----------------------------------------------------------------------------- plain values and files
@@ -122,21 +124,32 @@ def atomic_write(path: str | Path, text: str) -> None:
 # ----------------------------------------------------------------------------- records
 
 
-def summarize_validation(residuals: list, survived: list, iterations: int, physical_steps: int, seconds: float) -> dict:
-    """The epoch's validation in the dashboard's ``full_horizon_validation`` shape (``report.py:348-375``): per
-    world the final free-corner force residual [N] and whether it survived; the metric is the mean residual over the
-    survivors, eligible only when every world survived."""
-    pairs = [(float(r), bool(s)) for r, s in zip(residuals, survived, strict=True)]
-    finals = [r for r, s in pairs if s]
-    residual = _stats(finals)
+def summarize_validation(samples: list, iterations: int, physical_steps: int, seconds: float) -> dict:
+    """The epoch's validation in the dashboard's ``full_horizon_validation`` shape (``report.py:348-395``, the same
+    keys). Each sample is one world: ``{seed, survived, physical_records: [{residual_n, energy_joule, penetration_r,
+    inverted_cells}]}`` with the world's index in the validation order as ``seed`` and one record, the final one (the
+    free-corner force residual [N] and the energy [J] after the last step; penetration and inverted cells have no
+    source before chapter 6). The final statistics are over the survivors' last record; the metric is the mean
+    residual over the survivors, eligible only when every world survived; the translation keys stay None."""
+    samples = [plain(s) for s in samples]
+    survivors = [s for s in samples if s.get("survived")]
+    finals = [(s.get("physical_records") or [{}])[-1] for s in survivors]
+    residual = _stats([r.get("residual_n") for r in finals])
+    records = [r for s in samples for r in (s.get("physical_records") or [])]
+    mean_key, max_key = REST_BIAS_KEYS
     return {
         "iterations": int(iterations),
         "physical_steps": int(physical_steps),
-        "physical_survivors": len(finals),
-        "sample_count": len(pairs),
+        "physical_survivors": len(survivors),
+        "sample_count": len(samples),
         "seconds": plain(float(seconds)),
         "final_free_force_residual_norm_n": residual,
-        "selection": {"metric": residual["mean"], "eligible": bool(pairs) and len(finals) == len(pairs)},
+        "final_energy_joule": _stats([r.get("energy_joule") for r in finals], ("mean",)),
+        "final_max_penetration_r": _stats([r.get("penetration_r") for r in finals], ("mean", "max")),
+        "selection": {"metric": residual["mean"], "eligible": bool(samples) and len(survivors) == len(samples)},
+        mean_key: _mean([r.get(mean_key) for r in records]),
+        max_key: _stats([r.get(max_key) for r in records], ("max",))["max"],
+        "samples": samples,
     }
 
 
@@ -157,7 +170,8 @@ def selection_better(candidate: dict, best: dict | None) -> bool:
 
 
 def best_record(summary: dict, epoch: int, completed_updates: int) -> dict:
-    """The flat ``best_selection`` record of a validation summary."""
+    """The flat ``best_selection`` record of a validation summary or of a flat selection record, today's keys
+    (``report.py:415-431``); the source is always the full horizon (decision 49)."""
     summary = plain(summary)
     selection = summary.get("selection", summary)
     return {
@@ -165,9 +179,13 @@ def best_record(summary: dict, epoch: int, completed_updates: int) -> dict:
         "eligible": selection.get("eligible"),
         "epoch": int(epoch),
         "source": "full_horizon",
-        "completed_updates": int(completed_updates),
         "iterations": summary.get("iterations"),
         "physical_steps": summary.get("physical_steps"),
+        "sample_count": summary.get("sample_count"),
+        "physical_survivors": summary.get("physical_survivors"),
+        "final_energy_joule": summary.get("final_energy_joule"),
+        "final_max_penetration_r": summary.get("final_max_penetration_r"),
+        "completed_updates": int(completed_updates),
     }
 
 
@@ -187,7 +205,8 @@ def build_epoch_record(
     available_H: list,
     validation: dict | None,
 ) -> dict:
-    """One row of ``report["epochs"]`` with the dashboard's key names (``report.py:177-260``); the keys without a
+    """One row of ``report["epochs"]`` with the dashboard's key names (``report.py:177-260``); ``updates`` (and
+    ``query_count``, one iteration = one update) and ``skipped`` are the epoch's counts, as today; the keys without a
     source in the new Trainer are None."""
     regime = plain(regime) or {}
     return {
@@ -321,7 +340,6 @@ class RunReport:
         record = plain(record)
         self._report["epochs"].append(record)
         self._report["completed_epochs"] += 1
-        self._report["completed_updates"] = max(self._report["completed_updates"], int(record.get("updates") or 0))
         self._epoch = int(record.get("epoch") or self._epoch)
         if isinstance(record.get("regime"), dict):
             self._regime = record["regime"]

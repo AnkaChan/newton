@@ -3,7 +3,7 @@
 - Purpose: the design document of the NIO refactor. One chapter per component, written before the code. Each chapter gives the intent, the old and the new shape, the argument list, the data structures with dtype, shape and the meaning of every dimension, and the pseudo code. The pseudo code is what we iterate on.
 - Inputs: the design digest (`inputs/design_digest.md`), the switch inventory (`inputs/switch_inventory.md`), the hard-bounds audit (`inputs/hard_bounds.md`) and the requirements with the decision log R1 to R6 (`decisions.md`). Code references point at the clone `learned-instrinic-solver` at bb613eab3 and at Newton `newton/_src/sim/builder.py` of the same checkout. Chapter 3 also cites the legacy training code of that clone (`experiments/lido/train.py`, `runner.py`, `jobs.py`, `step.py`, `augment.py`, `validation.py`, `units.py`, `report.py`, `config.py`) and `experiments/nio/` at the PR #4 head (0566b80e9). Chapter 4 also cites the legacy scene generator of that clone (`experiments/lido/scenes_v5.py`, `pinning.py`, `shapes.py`, `scenes.py`, `grid.py`) and Newton's multi-world builder API (`newton/_src/sim/builder.py`, `sim/collide.py`, `geometry/types.py`).
 - Pseudo code convention: a call tree of function names. Names that exist today are written as they are (`newton.ModelBuilder.add_particles`, `grid.cell_graph`). Names that do not exist yet carry `(new)` the first time. Comments stand on their own lines. Forks are written as switches and get an ablation entry. From chapter 2 on, the control flow (for, if, else) is written out with indentation, one statement per line, so the logic of a step is visible (Anka, PR #3 review round 1, 2026-10-23).
-- Status: chapter 1 drafted 2026-10-21, agreed 2026-10-22 (PR #1, two review rounds), implemented in `experiments/nio/` (PR #2: `hex_mesh.py`, `builder.py`, `_legacy.py`, `tests/`); the tables are exposed as `model.nio.<table>_<field>` and the corner state as `state.nio.corner_q` / `corner_qd`. Chapter 2 drafted 2026-10-23 from the design discussion of the same day (Anka, chat), agreed 2026-10-23 (PR #3, two review rounds plus chat), implemented in `experiments/nio/` (PR #4: `solver.py`, `optimizer.py`, `objective.py`, tests); no optimizer implementation yet. Chapter 3 (the Trainer) drafted 2026-11-02 from the design chat of 2026-10-26 to 2026-11-02 (grill, Anka and Fable); PR #7; its five open questions were closed in chat on 2026-11-02 and 2026-11-03. Chapter 4 (the scene source `SceneSourceV5`) drafted 2026-11-02 (Anka, chat: "now create the scene generator's design"); PR #8; its forks and open questions were closed in chat the same day. Contacts are chapter 5. Chapters 3 and 4 implemented 2026-11-03 in `experiments/nio/` (PR #9: `fields.py`, `jobs.py`, `scenes.py`, `trainer.py`, `report.py`, `NIOOptimizer.bind`, tests), with the deviations I1 to I7 recorded in `decisions.md`.
+- Status: chapter 1 drafted 2026-10-21, agreed 2026-10-22 (PR #1, two review rounds), implemented in `experiments/nio/` (PR #2: `hex_mesh.py`, `builder.py`, `_legacy.py`, `tests/`); the tables are exposed as `model.nio.<table>_<field>` and the corner state as `state.nio.corner_q` / `corner_qd`. Chapter 2 drafted 2026-10-23 from the design discussion of the same day (Anka, chat), agreed 2026-10-23 (PR #3, two review rounds plus chat), implemented in `experiments/nio/` (PR #4: `solver.py`, `optimizer.py`, `objective.py`, tests); no optimizer implementation yet. Chapter 3 (the Trainer) drafted 2026-11-02 from the design chat of 2026-10-26 to 2026-11-02 (grill, Anka and Fable); PR #7; its five open questions were closed in chat on 2026-11-02 and 2026-11-03. Chapter 4 (the scene source `SceneSourceV5`) drafted 2026-11-02 (Anka, chat: "now create the scene generator's design"); PR #8; its forks and open questions were closed in chat the same day. Contacts are chapter 5. Chapters 3 and 4 implemented 2026-11-03 in `experiments/nio/` (review round 1 of PR #9, Astra, 2026-11-04, ten comments applied: `decisions.md`; PR #9: `fields.py`, `jobs.py`, `scenes.py`, `trainer.py`, `report.py`, `NIOOptimizer.bind`, tests), with the deviations I1 to I7 recorded in `decisions.md`.
 
 ## Chapter 1: `ModelBuilderNIO.add_nio_body`
 
@@ -580,6 +580,8 @@ train()
       -> report.log_epoch
 
 _update()
+  if lr_warmup_updates > 0 and updates_done <= lr_warmup_updates:
+    lr(epoch, updates_done) into the AdamW groups          # the warm-up is per update (train.py:301-305; review round 1 of PR #9)
   if batch is None:
     -> _load_batch()                                      # block B; stays None when the queue is empty: the rank is idle for the rest of the epoch
   if batch is None:
@@ -588,9 +590,10 @@ _update()
     if batch.k == 0:
       -> _begin_physical_step()                           # block C
     loss = -> _iteration()                                # block C: one update's loss with its graph
-    -> loss.backward
-  -> _all_reduce_gradients  (only if rank_count > 1)      # one coalesced all_reduce, divided by rank_count; no DDP wrapper
-  gn = -> torch.nn.utils.clip_grad_norm_                  # config.gradient_clip_norm (train.py:361)
+    if loss requires a gradient:                          # an iteration that used no parameter (every row pinned) leaves zero gradients
+      -> loss.backward
+  -> _all_reduce_gradients  (only if rank_count > 1)      # one coalesced all_reduce of the trainable parameters' gradients, divided by rank_count; no DDP wrapper
+  gn = -> torch.nn.utils.clip_grad_norm_                  # config.gradient_clip_norm (train.py:361), the trainable parameters; a frozen parameter is never touched
   if isfinite(gn):
     -> torch_optimizer.step                               # train.py:362-363; the same decision on every rank
   -> torch_optimizer.zero_grad
@@ -602,7 +605,7 @@ _update()
     if batch.h == batch.job.H:
       batch = None                                        # model, solver and states released; the next _update loads the next job
   updates_done += 1
-  -> report.log_update  (only on rank 0, every log_every updates)
+  -> report.log_update  (only on rank 0, every log_every updates of the epoch and at its last update, train.py:384)
 ```
 
 The batch:
@@ -625,7 +628,7 @@ _load_batch()
   -> _pre_roll  (only if the epoch's growth stage is the last and config.pre_roll_max_steps > 0)
   k = 0;  h = 0;  active = all True;  failed = all False
 
-_pre_roll()                                               # under torch.no_grad; inference only, as today (runner.py:574-600)
+_pre_roll()                                               # under torch.no_grad, the optimizer in eval mode for its duration and its mode restored after; inference only, as today (runner.py:574-600)
   n ~ U{0..config.pre_roll_max_steps} from generator
   for step in range(n):
     -> scenes.prescribe(model, state_in, steps + 1, dt)     # the pinned rows at the step's end time (chapter 4)
@@ -666,6 +669,7 @@ _guard()
   active = active & not failed_now;  failed = failed | failed_now
   corner_q rows of failed worlds = x0 rows                                      # frozen for the rest of the step: no forward on a diverged state
   energy = where(active, E_after detached, energy)                              # E_before of the next iteration
+  -> optimizer.reset(world_mask = failed_now)                                   # the history of a world that failed now is dropped at once (I8); the solver's reset of the world is the step end's
 
 _end_physical_step()
   -> solver._finalize_corners(state_out, dt)

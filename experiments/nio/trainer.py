@@ -115,9 +115,10 @@ class NIOTrainConfig:
 
 
 def learning_rate(epoch: int, updates_done: int, config: NIOTrainConfig) -> float:
-    """The rate of the epoch (``train.py:47-92``): constant, or a cosine from ``learning_rate`` at
+    """The rate of an update (``train.py:47-92``): constant, or a cosine from ``learning_rate`` at
     ``schedule_start_epoch`` to ``lr_final`` over ``schedule_epochs`` epochs (``max_epochs`` when 0), times the
-    linear warm-up over the run's first ``lr_warmup_updates`` updates (0.1 at update 0)."""
+    linear warm-up over the run's first ``lr_warmup_updates`` updates (0.1 at update 0). The Trainer applies it at
+    every epoch start and, during the warm-up, before every update (``train.py:301-305``)."""
     if config.lr_schedule == "constant":
         base = float(config.learning_rate)
     else:
@@ -361,10 +362,16 @@ class NIOTrainer:
         self.report = (
             RunReport(self.run_dir, config, self.rank_count, git_sha(), initialized_from) if self.rank == 0 else None
         )
-        if self.report is not None and resume and (self.run_dir / "report.json").exists():
-            import json
+        if self.report is not None and resume:
+            if (self.run_dir / "report.json").exists():
+                import json
 
-            self.report.restore_history(json.loads((self.run_dir / "report.json").read_text()))
+                self.report.restore_history(json.loads((self.run_dir / "report.json").read_text()))
+            else:
+                self.report.report["completed_updates"] = self.updates_done
+            if self.best and self.report.report["best_selection"] is None:
+                # the checkpoint's best enters the record of a fresh run directory (train.py:282-283)
+                self.report.set_best_selection(self.best, int(self.best.get("epoch", self.start_epoch - 1)))
         self._reset_epoch_statistics()
 
     # ---------------------------------------------------------------------------------------------- the loop
@@ -397,25 +404,33 @@ class NIOTrainer:
         queues, self.U = assign(jobs, self.rank_count)
         self.queue = deque(queues[self.rank])
         self.stage, self.K_max, self.H_max = growth_stage(self.epoch, self.config)
+        self._set_learning_rate()
+        self._reset_epoch_statistics()
+        if self.report is not None:
+            self.report.set_status("running", phase="training", epoch=self.epoch, regime=self._regime())
+
+    def _set_learning_rate(self) -> None:
+        """``learning_rate`` of (epoch, updates_done) into the AdamW groups (``train.py:287-289``)."""
         self.lr = learning_rate(self.epoch, self.updates_done, self.config)
         if self.torch_optimizer is not None:
             for group in self.torch_optimizer.param_groups:
                 group["lr"] = self.lr
-        self._reset_epoch_statistics()
-        if self.report is not None:
-            self.report.set_status("running", phase="training", epoch=self.epoch, regime=self._regime())
 
     def _reset_epoch_statistics(self) -> None:
         self.losses: list[float] = []
         self.grad_norms: list[float] = []
         self.skipped = 0
         self.resets = 0
+        self.updates_in_epoch = 0
         self.pre_roll_steps: list[int] = []
         self._t_checkpoint = time.perf_counter()
 
     def _update(self) -> None:
         """One update (chapter 3, 3.6): one iteration of the batch, backward, all-reduce, clip, the gated step."""
         t0 = time.perf_counter()
+        warmup = int(self.config.lr_warmup_updates or 0)
+        if warmup > 0 and self.updates_done <= warmup:
+            self._set_learning_rate()  # the warm-up is per update; the visit at updates_done == warmup restores the epoch's rate
         if self.batch is None:
             self._load_batch()
         loss = None
@@ -423,7 +438,8 @@ class NIOTrainer:
             if self.batch.k == 0:
                 self._begin_physical_step()
             loss = self._iteration()
-            loss.backward()
+            if loss.requires_grad:  # an iteration that used no parameter (every row pinned) has a zero gradient
+                loss.backward()
         if self.rank_count > 1:
             self._all_reduce_gradients()
         gn = self._clip_and_step()
@@ -434,12 +450,14 @@ class NIOTrainer:
                 self._end_physical_step()
             if self.batch.h == self.batch.job.H:
                 self._release_batch()
+        u = self.updates_in_epoch
         self.updates_done += 1
+        self.updates_in_epoch += 1
         self.last_loss = float(loss.detach()) if loss is not None else float("nan")
         self.losses.append(self.last_loss)
         self.grad_norms.append(gn)
         if self.report is not None:
-            if self.updates_done % max(1, int(self.config.log_every)) == 0:
+            if u % max(1, int(self.config.log_every)) == 0 or u == self.U - 1:  # train.py:384: the epoch's last too
                 active = int(self.batch.active.sum()) if self.batch is not None else 0
                 self.report.log_update(
                     self.epoch,
@@ -463,7 +481,7 @@ class NIOTrainer:
         decision on every rank, because the gradients are identical after the all-reduce."""
         if self.torch_optimizer is None:
             return 0.0
-        params = list(self.optimizer.parameters())
+        params = self._trainable_parameters()
         for p in params:
             if p.grad is None:
                 p.grad = torch.zeros_like(p)
@@ -476,9 +494,13 @@ class NIOTrainer:
         self.torch_optimizer.zero_grad(set_to_none=True)
         return float(gn)
 
+    def _trainable_parameters(self) -> list:
+        """The parameters with ``requires_grad``: a frozen parameter gets no synthesised gradient and no decay."""
+        return [p for p in self.optimizer.parameters() if p.requires_grad]
+
     def _all_reduce_gradients(self) -> None:
         """One coalesced all-reduce of the gradients, divided by the rank count; an idle rank sends zeros."""
-        params = list(self.optimizer.parameters())
+        params = self._trainable_parameters()
         if not params:
             return
         for p in params:
@@ -513,8 +535,10 @@ class NIOTrainer:
             )
             self.optimizer = solver.optimizer
             if self.rank_count > 1:
-                for tensor in list(self.optimizer.parameters()) + list(self.optimizer.buffers()):
-                    torch.distributed.broadcast(tensor.data, src=0)
+                for p in (
+                    self.optimizer.parameters()
+                ):  # the parameters of rank 0, once (3.5); the caches of bind stay the rank's own
+                    torch.distributed.broadcast(p.data, src=0)
             params = list(self.optimizer.parameters())
             self.torch_optimizer = (
                 torch.optim.AdamW(params, lr=self.lr, weight_decay=float(self.config.weight_decay)) if params else None
@@ -561,26 +585,32 @@ class NIOTrainer:
 
     def _pre_roll(self) -> None:
         """Inference-only physical steps before the training window (``runner.py:574-600``): n ~ U{0..max} from
-        the batch's stream, the phases under no_grad with ``pre_roll_iterations``, the guard and the reset per step."""
+        the batch's stream, the phases under no_grad with the optimizer in eval mode (``runner.py:583-586``) with
+        ``pre_roll_iterations``, the guard and the reset per step; the optimizer's mode is restored afterwards."""
         b = self.batch
         n = int(
             torch.randint(0, int(self.config.pre_roll_max_steps) + 1, (1,), generator=b.generator, device=self.device)
         )
         self.pre_roll_steps.append(n)
-        with torch.no_grad():
-            for _ in range(n):
-                self.scenes.prescribe(b.model, b.state_in, b.steps + 1, b.dt)
-                b.solver._pre_initialization_detection(b.state_in, b.dt)
-                b.solver._initialize_corners(b.state_in, b.state_out, None, b.dt)
-                for i in range(int(self.config.pre_roll_iterations)):
-                    b.solver._solve_corner_iteration(b.state_in, b.state_out, None, b.dt, clear_history=(i == 0))
-                b.solver._finalize_corners(b.state_out, b.dt)
-                b.state_in, b.state_out = b.state_out, b.state_in
-                energy = self._world_energy(wp.to_torch(b.state_in.nio.corner_q))
-                failed = ~(torch.isfinite(energy) & (energy <= float(self.config.blowup_energy_factor) * b.floor))
-                mask, _keep = self._world_mask(failed)
-                b.solver.reset(b.state_in, world_mask=mask)
-                b.steps = torch.where(failed, torch.zeros_like(b.steps), b.steps + 1)
+        was_training = self.optimizer.training
+        self.optimizer.eval()
+        try:
+            with torch.no_grad():
+                for _ in range(n):
+                    self.scenes.prescribe(b.model, b.state_in, b.steps + 1, b.dt)
+                    b.solver._pre_initialization_detection(b.state_in, b.dt)
+                    b.solver._initialize_corners(b.state_in, b.state_out, None, b.dt)
+                    for i in range(int(self.config.pre_roll_iterations)):
+                        b.solver._solve_corner_iteration(b.state_in, b.state_out, None, b.dt, clear_history=(i == 0))
+                    b.solver._finalize_corners(b.state_out, b.dt)
+                    b.state_in, b.state_out = b.state_out, b.state_in
+                    energy = self._world_energy(wp.to_torch(b.state_in.nio.corner_q))
+                    failed = ~(torch.isfinite(energy) & (energy <= float(self.config.blowup_energy_factor) * b.floor))
+                    mask, _keep = self._world_mask(failed)
+                    b.solver.reset(b.state_in, world_mask=mask)
+                    b.steps = torch.where(failed, torch.zeros_like(b.steps), b.steps + 1)
+        finally:
+            self.optimizer.train(was_training)
 
     # ---------------------------------------------------------------------------------------- the step
     def _world_energy(self, positions: Tensor) -> Tensor:
@@ -624,7 +654,9 @@ class NIOTrainer:
 
     def _guard(self) -> None:
         """The guard per world (decision 45): finite and at most ``blowup_energy_factor`` x floor; a failed world
-        leaves the loss and freezes on the start of the failed iteration for the rest of the step."""
+        leaves the loss and freezes on the start of the failed iteration for the rest of the step, and the optimizer
+        drops its history at once (the solver already committed the rejected displacement); the solver's own reset of
+        the world is the step end's."""
         b = self.batch
         E = b.E_after
         failed_now = b.active & ~(torch.isfinite(E) & (E <= float(self.config.blowup_energy_factor) * b.floor))
@@ -635,6 +667,8 @@ class NIOTrainer:
             rows = b.failed[b.corner_world]
             q_view.copy_(torch.where(rows[:, None], b.x0, q_view))
             b.energy = torch.where(b.active, E, b.energy)
+            mask, _keep = self._world_mask(failed_now)  # no host sync: a mask without a True entry clears nothing
+            self.optimizer.reset(mask)
 
     def _end_physical_step(self) -> None:
         b = self.batch
@@ -660,7 +694,7 @@ class NIOTrainer:
         config = self.config
         t0 = time.perf_counter()
         K_full, H_full = min(self.K_max, int(config.validation_iterations)), self.H_max
-        residuals, survived = [], []
+        samples = []
         if self.optimizer is not None:
             self.optimizer.eval()
         with torch.no_grad():
@@ -681,6 +715,7 @@ class NIOTrainer:
                 state_in, state_out = model.state(), model.state()
                 alive = torch.ones(W, dtype=torch.bool, device=self.device)
                 steps = torch.zeros(W, dtype=torch.int64, device=self.device)
+                energy = torch.zeros(W, device=self.device)
                 for _ in range(H_full):
                     self.scenes.prescribe(model, state_in, steps + 1, dt)
                     solver.step(state_in, state_out, None, None, dt)
@@ -696,13 +731,22 @@ class NIOTrainer:
                 count = (
                     torch.zeros(W, device=self.device).index_add(0, corner_world, free.to(norms.dtype)).clamp_min(1.0)
                 )
-                residuals += (total / count).tolist()
-                survived += alive.tolist()
+                rows = zip((total / count).tolist(), alive.tolist(), energy.tolist(), strict=True)
+                samples += [
+                    {
+                        "seed": len(samples) + i,
+                        "survived": bool(s),
+                        "physical_records": [
+                            {"residual_n": r, "energy_joule": e, "penetration_r": None, "inverted_cells": None}
+                        ],
+                    }
+                    for i, (r, s, e) in enumerate(rows)
+                ]
         if self.optimizer is not None:
             self.optimizer.train()
             if self.batch is not None:
                 self.optimizer.bind(self.batch.solver)
-        summary = summarize_validation(residuals, survived, K_full, H_full, time.perf_counter() - t0)
+        summary = summarize_validation(samples, K_full, H_full, time.perf_counter() - t0)
         candidate = {
             "metric": summary["selection"]["metric"],
             "eligible": summary["selection"]["eligible"],
@@ -730,7 +774,7 @@ class NIOTrainer:
         return build_epoch_record(
             epoch=epoch,
             loss=float(np.mean(finite)) if finite else None,
-            updates=self.updates_done,
+            updates=self.updates_in_epoch,
             skipped=self.skipped,
             seconds=seconds,
             lr=self.lr,
