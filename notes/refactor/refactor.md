@@ -148,7 +148,7 @@ Frequency `nio:edge`, one row per directed cell-graph edge (E rows), the context
 | `src`, `dst` | int32 | global cell ids |
 | `rest` | vec3 | rest centre offset src - dst in cells |
 
-The CSR offsets `[C+1]` are derived at solver init from `dst` (sorted), not stored. These are not Newton's bending edges (`add_edge`, `builder.py:10222`); they have their own frequency on purpose. Amendment 2026-11-03 (chapter 5): `finalize` records the window name as `model.nio_context_window` (the builder's `nio_context_window`, `experiments/nio/builder.py:146-152`), so an optimizer can check that the edges match its checkpoint.
+The CSR offsets `[C+1]` are derived at solver init from `dst` (sorted), not stored. These are not Newton's bending edges (`add_edge`, `builder.py:10222`); they have their own frequency on purpose. Amendment 2026-11-04 (review round 1 of PR #10): `add_nio_body` rejects a hex set whose corner-incidence graph is not connected (two voxel components would share one `free` flag and one reference corner, and the fusion matrix of chapter 5 would keep a null mode; `experiments/nio/hex_mesh.py:331-359` accepts any occupancy today). Amendment 2026-11-03 (chapter 5): `finalize` records the window name as `model.nio_context_window` (the builder's `nio_context_window`, `experiments/nio/builder.py:146-152`), so an optimizer can check that the edges match its checkpoint.
 
 Frequency `nio:face`, one row per exposed face (S rows; today's `FaceSamples`, `structs.py:27-32`; the rows come from `mesh.surface_quad_indices`):
 
@@ -394,6 +394,7 @@ _finalize_corners(state_out, dt)
 
 reset(state, world_mask, flags)   -> newton.SolverBase.reset; -> optimizer.reset(world_mask)
 notify_model_changed(flags)       # refresh the gravity and material views
+  -> optimizer.bind(self)         # amended 2026-11-04 (review round 1 of PR #10): the optimizer's material caches follow the model; outside capture, parameters untouched
 ```
 
 Names without a prefix are methods of `SolverNIO`; `update_collision_proxy` is chapter 1; `newton.SolverBase.__init__`, `reset`, `notify_model_changed` exist today (`solver.py:239, 538, 588`), the VBD names they mirror are cited in 2.1; everything else is new.
@@ -1005,8 +1006,8 @@ The host counterpart of an optimizer is the iteration kernel of `SolverVBD` (2.4
 | Frames and features | the `frames` Warp kernel, `node_features`, `edge_features` (`frames.py:101`, `features.py:58, 95`) | the same kernel and the same two chains, copied into `experiments/nio/frames.py` and `features.py` |
 | Network | `Net`, `Layer`, `ContactEncoder`, `csr_attention` (`network.py:157-551`, `csr_attention.py:556-581`) | the same classes and parameter names in `experiments/nio/network.py` and `csr_attention.py`; the backward lane race of `backward_rows_kernel` fixed (`csr_attention.py:189-227`; F1 of the correctness review) |
 | Output form | squash, unit, cell_norm or global_norm, with the step cap (`network.py:514-551`, `step.py:262-269`) | cell_norm or global_norm; no cap (5.4, 5.7) |
-| Gradient input | local or fusion (`step.py:246-252`, `fusion.py:676-711`) | both (F20); the fusion form removes the mass-weighted mean on free bodies (F2 of the correctness review) |
-| Free bodies | the centroid target: Newton step, Picard or the learned head on the contact cells or on all cells, three read-out modes (`step.py:270-277, 361-512`) | the learned head on all cells in `lognorm` mode, as the old code runs it (Anka, 2026-11-03, chat: "just keep old network unchanged"); the contact terms of its inputs are zero until chapter 6 |
+| Gradient input | local or fusion (`step.py:246-252`, `fusion.py:676-711`) | both (F20); the fusion form applies the adjoint of the centroid completion to g on free bodies, g_i - w_i sum_j g_j (F2 of the correctness review, corrected in review round 1 of PR #10, decision 77) |
+| Free bodies | the centroid target: Newton step, Picard or the learned head on the contact cells or on all cells, three read-out modes (`step.py:270-277, 361-512`) | the learned head on all cells in `lognorm` mode, as the old code runs it (Anka, 2026-11-03, chat: "just keep old network unchanged"); the contact terms of its inputs are zero until chapter 6; its attention stays within a world (today's batch is one scene; a batch here spans W independent worlds, decision 78) |
 | Fusion | `Fusion(solver = "auto", batched)`, five solver classes (`fusion.py:507-592`) | one solve per model: the Kron chain when every body is `kron`, the cuDSS block-diagonal factor otherwise (`experiments/nio/fusion.py`, new); dense on CPU |
 | History | carried across physical steps (`step.py:545-547`), cleared only at a body reload or a scene reset (`runner.py:127-129, 652-654`) | invalid at every step start and after the perturbation (`clear_history`), cleared per world by `reset`; the carry was a bug (Anka, 2026-11-03, chat) |
 | Contact tokens | `contact.contact_tokens`, 23 channels (`contact.py:70, 826`) | empty [0, 23]; chapter 6 |
@@ -1068,9 +1069,10 @@ What is not a field any more, and what the conversion tool does with a legacy va
 | `translation_cells` contact | all | TODO 2 (`docs/TODO.md:20-28`) |
 | `translation_step_max`, `translation_step_factor` | not in this chapter | the trust region of the Newton step (R4-A5); chapter 6 |
 | `physical_translation_correction`, `bounded_proposal_check` | dropped | inference experiments without a frozen result (`switch_inventory.md:99-100`) |
+| `inversion_lambda_factor` | 10, the constant of the chapter 2 objective (E2, `experiments/nio/objective.py:234`) | a legacy switch, 0 = off (`config.py:241-244`); the kept arms carry 10 (`L2combo_cell_norm_s73.json:202`); another saved value is refused |
 | `compile_network`, `USE_WARP`, `CUSTOM_OP`, `DETERMINISTIC` | not switches | Warp kernels on CUDA, the torch path is the test reference; compile is implementation |
 
-The legacy checkpoint. `legacy_checkpoint.convert(src, dst)` reads a legacy file (`network_state`, `config`, `step_cap`, `train.py:113-130`), applies the fills of `rollout.load_network` explicitly (`edge_module` from the weight names, `translation_cells` "contact", `correction_direction` "squash" and `translation_mode` "absolute" when absent, `rollout.py:124-135`), refuses a value of the table above with its reason, maps the rest onto `VolumetricConfig`, adapts the shapes as `adapt_state_dict` does (the token encoder's columns zero-padded to 23, a translation read-out of another width dropped and reported, `network.py:620-659`), and writes the chapter 3 format (`experiments/nio/trainer.py:747-765`): `optimizer_state` = the adapted state dict, `config` = an `NIOTrainConfig` dict with `optimizer = "volumetric"` and the `VolumetricConfig` under `optimizer_options["config"]`, `epoch` 0, `updates_done` 0, `best_selection` None, `torch_optimizer_state` {}, `initialized_from` = the source path and the dropped keys. The converted file enters through `init_from` (3.3) or `checkpoint` (5.3). A legacy run cannot `resume`: its AdamW state and its epoch count have another meaning. The checkpoints that convert are the capless arms of 2026-10-14 and later; v8 and everything before (squash, absolute, contact cells) do not, which TODO 2 and TODO 9 accepted.
+The legacy checkpoint. `legacy_checkpoint.convert(src, dst)` reads a legacy file (`network_state`, `config`, `step_cap`, `train.py:113-130`), expands the saved config with the legacy defaults of `TrainConfig` (`rollout.py:136`; an absent `gradient_input` is "fusion", `config.py:54-57`, while the new default is "local"), applies the fills of `rollout.load_network` explicitly (`edge_module` from the weight names, `translation_cells` "contact", `correction_direction` "squash" and `translation_mode` "absolute" when absent, `rollout.py:124-135`), refuses an active value of the table above with its reason (a field the saved forms do not read, `max_step_size` and `translation_cap_factor` under cell_norm and lognorm, is dropped and reported: both kept arms still carry them, `configs/ablation_combo/L2combo_cell_norm_s73.json:21, 211`), refuses `inversion_lambda_factor` other than 10 (the constant of the chapter 2 objective, `experiments/nio/objective.py:234`; `config.py:241-244`: the weights were trained against another energy), maps the rest onto `VolumetricConfig`, adapts the shapes as `adapt_state_dict` does (the token encoder's columns zero-padded to 23, a translation read-out of another width dropped and reported, `network.py:620-659`), and writes the chapter 3 format (`experiments/nio/trainer.py:747-765`): `optimizer_state` = the adapted state dict, `config` = an `NIOTrainConfig` dict with `optimizer = "volumetric"` and the `VolumetricConfig` under `optimizer_options["config"]`, `epoch` 0, `updates_done` 0, `best_selection` None, `torch_optimizer_state` {}, `initialized_from` = the source path and the dropped keys. The converted file enters through `checkpoint` (5.3: the file's config is adopted) or through the Trainer's `init_from` (3.3), which loads the parameters into the optimizer the caller configured and adopts nothing (`experiments/nio/trainer.py:767-779`): the caller copies the file's `optimizer_options` into its `NIOTrainConfig`; a strict `load_state_dict` fails loudly on another depth, and a same-shaped mismatch (`gradient_input`) does not, so `checkpoint` is the safe route. A legacy run cannot `resume`: its AdamW state and its epoch count have another meaning. The checkpoints that convert are the capless arms of 2026-10-14 and later; v8 and everything before (squash, absolute, contact cells) do not, which TODO 2 and TODO 9 accepted.
 
 ### 5.5 Data structures on the optimizer
 
@@ -1086,7 +1088,7 @@ The module tree, the parameter names of `Net` (W = `hidden_dim`, H = `num_heads`
 | `output_norm`, `correction_head` | LayerNorm W; [21, W], zero-init | `network.py:431-432` |
 | `step_head` | [1, W], zero weights, bias log(`cell_norm_start`); cell_norm only | `network.py:433, 441-444` |
 | `norm_head` | [1, W], zero weights, bias log(`global_norm_start`); global_norm with the pooled source only | `network.py:453-456` |
-| `translation` | `GlobalTranslation(W, H, translation_slots, translation_layers, mode = "lognorm", norm_column)`: `hidden_projection`, `kin_projection` [W, 18], `token_norm`, `slot_query` [slots, W], `slot_body` [W, 9], `pool_kv`, `pool_out`, `layers` (`SlotLayer`), `read_query` [W], `read_body` [W, 9], `read_norm`, `read_kv`, `read_out`, `read_same_bias`, `output_norm`, `head` [4 or 5, W] zero-init with bias log(start) on the length and norm columns | `global_translation.py:182-243`; `norm_column` = (`global_norm_source` == "translation") |
+| `translation` | `GlobalTranslation(W, H, translation_slots, translation_layers, mode = "lognorm", norm_column)`: `hidden_projection` [W, W], `kin_projection` [W, 18], `token_norm` (LayerNorm W), `slot_query` [slots, W], `slot_body` [W, 9], `pool_kv` [2 W, W], `pool_out` [W, W], `layers.k` for k < translation_layers (`SlotLayer`: `attention_norm`, `qkv` [3 W, W], `out_projection` [W, W], `same_body_bias` scalar, `ffn_norm`, `ffn` W to 4 W to W), `read_query` [W], `read_body` [W, 9], `read_norm`, `read_kv` [2 W, W], `read_out` [W, W], `read_same_bias` scalar, `output_norm`, `head` [4 or 5, W] zero-init with bias log(start) on the length and norm columns; every Linear with its bias, every LayerNorm with weight and bias: 133 keys for the L2 arm, 155 for L3 (Astra's state-dict comparison, review round 1 of PR #10) | `global_translation.py:148-157, 182-243`; `norm_column` = (`global_norm_source` == "translation") |
 
 No buffer: the `step_cap` buffer goes with the caps (`network.py:396-398`).
 
@@ -1096,10 +1098,12 @@ Caches of `bind`, from the model (B bodies, N corners, C cells, E edges, W world
 |---|---|---|
 | `corner_body`, `hex_body`, `hex_corners` | int64 [N], [C], [C, 8] | `nio:corner_body`, `nio:hex_body`, `nio:hex_corners` (1.5) |
 | `edges`, `edge_offsets`, `edge_rest` | int64 [2, E], int64 [C+1], float32 [E, 3] cells | `nio:edge_src`, `dst`, `rest`; the offsets from `dst`, which is sorted (1.5) |
+| `corner_lattice`, `lattice_shape` | int64 [N, 3], int64 [B, 3] | `nio:corner_lattice`, `nio:body_lattice_shape` (1.5): the Kron chain's padded lattices and its gather and scatter maps (`fusion.py:395-430`) |
 | `pinned` | bool [N] | `nio:corner_inv_mass` == 0 |
+| `token_offsets` | int64 [C + 1] | zeros: the contact encoder's row offsets without tokens (`network.py:202-207`) |
 | `flags` | float32 [C, 14] | the six exposed faces of the cell (`nio:hex_exposed`) and its eight pinned corners (`pinned[hex_corners]`), the layout of `batch.py:221` and `grid.py:128` |
 | `h` | float32 [B], gathered to [N] and [C] | `nio:body_h` [m] |
-| `mass` | float32 [N] | `nio:corner_mass` [kg] |
+| `mass` | float32 [N] | the physical lumped mass of every corner, pinned ones included: density h^3 x (cells sharing the corner) / 8 from `hex_corners` and `nio:body_density` (chapter 1, `_lumped_corner_mass`); today's head reads every corner's mass (`physics.py:177-196`), and `nio:corner_mass` is 0 on pinned corners (`experiments/nio/builder.py:559-563`), which would move the centroids, the log-mass input and make an all-pinned body's centroid 0 / 0 (decision 79) |
 | `free`, `kron`, `ref_corners`, `body_world` | bool [B], bool [B], int64 [B, 3], int64 [B] | `nio:body_free`, `kron`, `ref_corners`, `world` |
 | `mu_norm` | float32 [B] | per world: exp of the mean of log `nio:body_k_mu` over the world's bodies, gathered per body; today's scene rule (`units.py:114-117`; Anka, 2026-11-03, chat: "a") |
 | `force_scale` | float32 [N] | mu_norm h^2 per corner (`units.py:147-149`) |
@@ -1108,7 +1112,8 @@ Caches of `bind`, from the model (B bodies, N corners, C cells, E edges, W world
 | `hist_grad`, `hist_update` | float32 [C, 7, 3] | the history (`batch.py:100-101`); zero at bind |
 | `hist_valid` | bool [B] | `batch.py:102`; False at bind |
 | `hc` | `HexConstants` | Gq [8, 8, 3], weights [8], P_modes [7, 8], Gamma [8, 9, 21] on the device (`hex.py:120-138`) |
-| `fusion` | `KronChain` or `BlockSparse` | the solver of the model (below) |
+| `segments` | int64 [B], bool masks of the head | the per-world attention of the translation head: the slot and read-out masks built from `body_world` and `translation_slots`, static (decisions 78 and 82) |
+| `fusion` | `KronChain` or `BlockSparse` | the solver of the model (below); `bind` releases the previous `BlockSparse` factor before it builds the next one, and `__del__` releases the last (cuDSS memory outside torch's allocator: `fusion.py:288-296, 475-479`, `batch.py:252-268`) |
 
 Step constants of `initialize`, in cells and steps (dt = `data.dt`):
 
@@ -1117,9 +1122,10 @@ Step constants of `initialize`, in cells and steps (dt = `data.dt`):
 | `X`, `V`, `Y` | float32 [N, 3] | `corner_q_prev` / h, `corner_qd_prev` dt / h, `inertia` / h (`newton_solver.py:354-355`) |
 | `m_Y`, `m_prev` | float32 [C, 7, 3] | the modes of Y and X (`step.py:562-564`) |
 | `R_ref` | float32 [B, 3, 3] | `reference_rotation(X, ref_corners)` (`grid.py:453-465`) |
-| `mass_norm` | float32 [N] | mass / (mu_norm h dt^2): today's `corner_mass` (`physics.py:177-180`, `units.py:95, 137-139`) |
-| `c_n`, `cdot_n` | float32 [B, 3] | the mass-weighted centroids of X and V, float64 sums (`step.py:568-569`, `physics.py:188-196`) |
-| `cond` | float32 [B, 7] | log1p(lam), log(rho h^2 / (k_mu dt^2)), log1p(\|g\| dt^2 / h), log1p(eta / (k_mu dt)), log1p(kappa), beta, mu_f with kappa = ke_w / (E h), beta = kd_w / (ke_w dt), g = `model.gravity[world]` (`units.py:94-103, 120-134`) |
+| `mass_norm`, `M_tot` | float32 [N], [B] | mass / (mu_norm h dt^2): today's `corner_mass` (`physics.py:177-180`, `units.py:95, 137-139`); its sum per body (`physics.py:183-186`), log(max(M_tot, 1e-12)) is a head input (`step.py:101`) |
+| `g_w` | float32 [B, 3] | `model.gravity[world]` dt^2 / h: gravity in cells per step (`units.py:97`) |
+| `c_n`, `cdot_n`, `c_rig` | float32 [B, 3] | the mass-weighted centroids of X and V, float64 sums (`step.py:568-569`, `physics.py:188-196`); c_rig = c_n + cdot_n + g_w, today's inertial target without a contact force (`step.py:404`); not centroid(Y): Y's pinned rows are frozen at X (`step.py:560-561`), so the two differ on a pinned body |
+| `cond` | float32 [B, 7] | log1p(lam), log(rho h^2 / (k_mu dt^2)), log1p(\|g\| dt^2 / h), log1p(eta / (k_mu dt)), log1p(kappa), beta, mu_f with kappa = ke_w / (E h), beta = kd_w / (ke_w dt) where ke_w > 0 and 0 otherwise; kappa, beta and mu_f are 0 for a world without a shape, as today's `Material` stores them (`units.py:35-37, 102, 130`); g = `model.gravity[world]` (`units.py:94-103, 120-134`) |
 
 Per iteration (the layouts the network reads; `structs.py:198-218`):
 
@@ -1128,12 +1134,12 @@ Per iteration (the layouts the network reads; `structs.py:198-218`):
 | `x`, `g` | float32 [N, 3] | the iterate / h; minus `corner_forces` / `force_scale`, pinned rows 0: today's +grad in normalised units (`step.py:249`, the sign rule of 2.4) |
 | `m_c`, `F_c`, `R` | float32 [C, 7, 3], [C, 3, 3], [C, 3, 3] | the modes, the centre deformation, the frames (`hex.py:151-161`, `frames.py:101-120`) |
 | `g_m` | float32 [C, 7, 3] | local: 2 modes of g (`step.py:250`); fusion: `project_gradient(g)` (`fusion.py:676-711`) |
-| `node`, `edge_attr`, `tokens` | float32 [C, 142], [E, 24], [0, 23] | six packed 21-blocks, 14 flags, log rms, hist_valid (`features.py:58-92`); rest offset, centre offset, R^T R, R^T F (`features.py:95-116`); no tokens (`contact.py:70`) |
+| `node`, `edge_attr`, `sender`, `tokens` | float32 [C, 142], [E, 24], [E, 21], [0, 23] | six packed 21-blocks, 14 flags, log rms, hist_valid (`features.py:58-92`); rest offset, centre offset, R^T R, R^T F, and the sender's modes in the receiver's frame, the pair `edge_features` returns (`features.py:95-116`, read by the A02 edge network, `network.py:251-267`); no tokens (`contact.py:70`) |
 | `out` | corr [C, 7, 3], step [C] or log_norm [B], hidden [C, W] | `NetOutput` (`structs.py:212-218`) |
 | `kin`, `body_kin` | float32 [C, 18], [B, 9] | the head's kinematics in the body frame (`global_translation.py:77-78`, `step.py:82-125`): the contact entries (picard, token counts) are 0 |
 | `c_t`, `dm`, `dF`, `d` | [B, 3], [C, 7, 3], [C, 8, 3, 3], [N, 3] | the centroid target, the world modes, `modes_to_gauss(dm)` (`hex.py:169-171`), the displacement in cells |
 
-The fusion (`experiments/nio/fusion.py`, new; the maths of `fusion.py:1-33`). K_b = B^T W B is one constant matrix per body on the unit lattice, assembled from `hex_corners` and Gq (`fusion.py:224-239`); the pinned corners are removed (Dirichlet, `fusion.py:90-100`). `KronChain`, when every body is `kron`: the 1D stiffness and mass factors per axis of every body, padded to the largest side, generalised eigenvectors, a pointwise division, the zero eigenvalue of a free body inverted as 0 (`fusion.py:102-194, 388-454`). `BlockSparse` otherwise: the free systems of all bodies in one block-diagonal CSR, a free body with its reference corner fixed, one cuDSS factorisation per model through nvmath (`fusion.py:455-505, 241-256`). `Dense` on CPU (`fusion.py:364-386`), the test reference. Every solve is an autograd Function whose backward is the same solve (`fusion.py:258-269`). Both solvers run under the caller's CUDA-graph capture of `step` (R7; question 2 closed, Anka, 2026-11-03, chat: "both"): the Kron chain's pointwise division and the cuDSS solve phase. Today's capture records the whole iteration and falls back to eager on any failure (`capture.py:86-121`, `newton_solver.py:363-366`), so a captured cuDSS solve is not demonstrated yet; a test of the implementation captures `step` on each path, and a failure there is a finding to report, not a fallback. The two public operations: `fuse(dF, c_x, centroid_target) -> d` [N, 3] and `project_gradient(g) -> [C, 7, 3]` (5.6). The multigrid (`multigrid.py`) is not ported (Anka, 2026-11-03, chat: "a").
+The fusion (`experiments/nio/fusion.py`, new; the maths of `fusion.py:1-33`). K_b = B^T W B is one constant matrix per body on the unit lattice, assembled from `hex_corners` and Gq (`fusion.py:224-239`); the pinned corners are removed (Dirichlet, `fusion.py:90-100`). `KronChain`, when every body is `kron`: the 1D stiffness and mass factors per axis of every body, padded to the largest side, generalised eigenvectors, a pointwise division, the zero eigenvalue of a free body inverted as 0 (`fusion.py:102-194, 388-454`). `BlockSparse` otherwise: the free systems of all bodies in one block-diagonal CSR, a free body with its reference corner fixed, one cuDSS factorisation per model through nvmath (`fusion.py:455-505, 241-256`). `Dense` on CPU (`fusion.py:364-386`), the test reference. Every solve is an autograd Function whose backward is the same solve (`fusion.py:258-269`). Both solvers run under the caller's CUDA-graph capture of `step` (R7; question 2 closed, Anka, 2026-11-03, chat: "both"): the Kron chain's pointwise division and the cuDSS solve phase. Today's capture records the whole iteration and falls back to eager on any failure (`capture.py:86-121`, `newton_solver.py:363-366`), so a captured cuDSS solve is not demonstrated yet; a test of the implementation captures `step` on each path, and a failure there is a finding to report, not a fallback. The two public operations: `fuse(dF, c_x, centroid_target) -> d` [N, 3] and `project_gradient(g) -> [C, 7, 3]` (5.6). `fuse` completes a free body's centroid with I - 1 w^T on the shape solution (w_i = m_i / M, physical masses, `fusion.py:664-672`); `project_gradient` applies the adjoint of that completion, I - w 1^T (g_i - w_i sum_j g_j), to the gradient before the solve: the right-hand side then sums to zero per body, the solve does not depend on the gauge, and the result equals autograd through `fuse` (decision 77; today's plain mean, `fusion.py:683-690`, is the adjoint of a uniform-weight completion, and the draft's mass-weighted mean was the completion itself, which K cannot absorb). The free systems need a body whose corner-incidence graph is connected (chapter 1, amended in this round): one fixed reference corner then leaves no null mode in `BlockSparse`, and the Kron chain's one zero eigenvalue per axis is the translation. `BlockSparse.free` releases the cuDSS factor; `bind` calls it on the previous solver before it builds the next, `__del__` calls it too, and a failed construction leaves no factor behind (today: `fusion.py:288-296`, `batch.py:252-268`). The learned iteration has no host synchronisation: today's head compacts the bodies with tokens through `nonzero` on every forward (`global_translation.py:262-268`, the capture blocker of `docs/TODO.md:29-31`); with all cells every body is active, so `bind` builds the segment ids, the slot layout and the per-world masks once and the forward is static (decision 82). The test of the implementation captures the complete iteration (features, network, head, fusion) on each fusion path. The multigrid (`multigrid.py`) is not ported (Anka, 2026-11-03, chat: "a").
 
 ### 5.6 Pseudo code
 
@@ -1143,6 +1149,7 @@ The optimizer:
 class VolumetricNIO(NIOOptimizer)                           # experiments/nio/volumetric.py, @NIOOptimizer.register("volumetric")
 
 __init__(solver, *, config=None, checkpoint=None)
+  -> NIOOptimizer.__init__(solver)                          # nn.Module.__init__ first: a child module cannot be registered before it (experiments/nio/optimizer.py:66-70); SolverNIO calls bind afterwards (I1)
   if checkpoint is not None:
     ck = torch.load(checkpoint)
     saved = -> VolumetricConfig.from_dict(ck["config"]["optimizer_options"]["config"])
@@ -1150,21 +1157,27 @@ __init__(solver, *, config=None, checkpoint=None)
       raise ValueError                                      # no override: the file says what the weights mean
     config = saved
   self.config = config or VolumetricConfig()
-  -> _build_modules(config)                                 # the module tree of 5.5, network.py's classes under the same names
+  self.fusion = None
+  -> _build_modules(config, device = solver.model.device)   # the module tree of 5.5, network.py's classes under the same names, on the model's device (the framework moves no parameter)
   if checkpoint is not None:
     -> load_state_dict(ck["optimizer_state"])               # strict
-  -> NIOOptimizer.__init__(solver)                          # SolverNIO calls bind afterwards (I1)
 
 bind(solver)                                                # the caches of 5.5; never parameters
   model = solver.model
   if model.nio_context_window != config.context_window:
     raise ValueError
-  -> _read_tables(model)                                    # corner_body, hex_body, hex_corners, edges, edge_rest, pinned, flags, h, mass, free, kron, ref_corners, body_world
+  -> _read_tables(model)                                    # corner_body, hex_body, hex_corners, corner_lattice, lattice_shape, edges, edge_rest, pinned, flags, h, free, kron, ref_corners, body_world
+  -> _check_connected(hex_corners, corner_body)             # every body's corner-incidence graph is connected (chapter 1 amendment); else raise
   -> _edge_offsets                                          # CSR from the sorted dst, as grid.cell_graph gave it (grid.py:88)
-  -> _units(model)                                          # mu_norm per world, force_scale, lam, eta_mu, rho_h2_mu, E; ke_w, kd_w, mu_w from the world's shapes
+  token_offsets = zeros [C + 1]                             # no tokens (network.py:202-207)
+  mass = -> _lumped_mass(hex_corners, density, h)           # physical, pinned corners included (physics.py:177-180; decision 79)
+  -> _units(model)                                          # mu_norm per world, force_scale, lam, eta_mu, rho_h2_mu, E, g_w; ke_w, kd_w, mu_w from the world's shapes, 0 without a shape
+  -> _segments(body_world, config.translation_slots)        # the head's per-world slot and read-out masks, static (decisions 78, 82)
   hist_grad, hist_update = zeros [C, 7, 3];  hist_valid = False [B]
+  if fusion is not None:
+    -> fusion.free()                                        # the previous model's cuDSS factor (fusion.py:288-296)
   if every body is kron:
-    fusion = -> fusion.KronChain(hex_corners, lattice, pinned, free, ref_corners)      # fusion.py:388
+    fusion = -> fusion.KronChain(hex_corners, corner_lattice, lattice_shape, pinned, free, ref_corners)   # fusion.py:388-430
   else:
     fusion = -> fusion.BlockSparse(hex_corners, pinned, free, ref_corners)             # fusion.py:455; Dense on CPU
 ```
@@ -1176,13 +1189,14 @@ initialize(data)                                            # a new physical ste
   X = data.corner_q_prev / h;  V = data.corner_qd_prev dt / h;  Y = data.inertia / h
   m_Y = -> hex.modes(Y[hex_corners]);  m_prev = -> hex.modes(X[hex_corners])         # step.py:562-564
   R_ref = -> reference_rotation(X, ref_corners)             # grid.py:453
-  mass_norm = mass / (mu_norm h dt^2)
-  c_n = -> _centroid(X);  cdot_n = -> _centroid(V)          # physics.py:188; step.py:568-569
-  cond = -> _conditioning(dt)                               # units.py:120, the seven groups
+  mass_norm = mass / (mu_norm h dt^2);  M_tot = sum of mass_norm per body       # physics.py:177-186
+  c_n = -> _centroid(X);  cdot_n = -> _centroid(V)          # physics.py:188; step.py:568-569; the physical masses
+  c_rig = c_n + cdot_n + g_w                                # the inertial target without a contact force (step.py:404), not centroid(Y)
+  cond = -> _conditioning(dt)                               # units.py:120, the seven groups; beta = 0 where ke_w = 0
 
 iterate(data, clear_history) -> d [N, 3] m
   if clear_history:
-    hist_valid[:] = False                                   # the carry across steps was a bug (Anka, 2026-11-03, chat)
+    hist_valid[:] = False;  hist_grad[:] = 0;  hist_update[:] = 0   # the carry across steps was a bug (Anka, 2026-11-03, chat); the flag alone leaves NaN x 0 = NaN in the features (features.py:85-86)
   x = data.corner_q / h
   g = -data.corner_forces / force_scale;  g[pinned] = 0     # +grad in normalised units (step.py:249)
   m_c = -> hex.modes(x[hex_corners]);  F_c = -> hex.center_deformation(m_c)           # physics.py:96
@@ -1192,9 +1206,10 @@ iterate(data, clear_history) -> d [N, 3] m
   else:
     g_m = -> fusion.project_gradient(g)                     # fusion.py:676, with the mass-weighted mean removed on free bodies (F2)
   node = -> features.node_features(R, m_c, m_Y, m_prev, g_m, hist_grad, hist_update, hist_valid, flags, hex_body, B)   # features.py:58
-  edge_attr = -> features.edge_features(edges, edge_rest, R, F_c, centre = mean of x over the cell's corners)        # features.py:95
-  out = -> _forward(node, edge_attr, cond, tokens = empty [0, 23], edges, edge_offsets, hex_body)   # Net._forward, network.py:501-538
-  c_t, norm_column = -> _centroid_target(x, V, Y, out.hidden)                                      # the learned head, every body
+  edge_attr, sender = -> features.edge_features(edges, edge_rest, R, F_c, m_c, centre = mean of x over the cell's corners)   # features.py:95-116, the pair
+  out = -> _forward(node, edge_attr, sender, cond, tokens = empty [0, 23], token_offsets, edges, edge_offsets, hex_body)   # Net._forward, network.py:501-538
+  c_x = -> _centroid(x)                                     # physical masses, float64 sums (physics.py:188-196)
+  c_t, norm_column = -> _centroid_target(x, c_x, out.hidden)                                       # the learned head, every body
   if config.correction_direction == "global_norm":
     log_norm = norm_column if config.global_norm_source == "translation" else out.log_norm         # step.py:258-264
     dm = R (exp(log_norm)[hex_body] out.corr)               # step.py:265
@@ -1205,7 +1220,7 @@ iterate(data, clear_history) -> d [N, 3] m
   return d h                                                # metres
 
 commit(displacement)                                        # the applied displacement, 0 in the rows the solver zeroed
-  hist_grad = _g_world
+  hist_grad = _g_world with its non-finite cells set to 0   # the row-guard rule of 2.6 on the history, so a rejected iteration cannot poison the next
   hist_update = -> hex.modes((displacement / h)[hex_corners])                       # the achieved modes (step.py:343, 546)
   hist_valid[:] = True                                      # step.py:547
 
@@ -1217,12 +1232,10 @@ reset(world_mask)
 The centroid target and the fusion:
 
 ```
-_centroid_target(x, V, Y, hidden) -> (c_t [B, 3], norm_column [B] or None)         # step.py:361-447, lognorm, all cells
-  c_x = -> _centroid(x)
-  c_rig = -> _centroid(Y)                                   # the inertial centroid: c_n + cdot_n + g without external force (step.py:404)
+_centroid_target(x, c_x, hidden) -> (c_t [B, 3], norm_column [B] or None)          # step.py:361-447, lognorm, all cells
   picard = 0 [B];  counts = 0 [C]                           # sum of active ke over M, tokens per cell: chapter 6
-  kin, body_kin = -> _translation_features(x, V, Y, c_x, c_rig, picard, counts, mass_norm)   # step.py:82-125, in the body frame R_ref
-  raw = -> translation.forward(hidden, kin, hex_body, body_kin, free)                        # global_translation.py:245; [B, 4] or [B, 5]
+  kin, body_kin = -> _translation_features(x, V, Y, c_x, c_rig, picard, counts, M_tot)   # step.py:82-125, in the body frame R_ref; log(max(M_tot, 1e-12))
+  raw = -> translation.forward(hidden, kin, hex_body, body_kin, free, segments)             # global_translation.py:245; [B, 4] or [B, 5]; the slot layers and the read-out attend within one world (decision 78), no compaction (decision 82)
   if config.global_norm_source == "translation":
     norm_column = raw[:, -1];  raw = raw[:, :-1]             # step.py:427-429
   else:
@@ -1240,7 +1253,7 @@ fusion.fuse(dF, c_x, centroid_target) -> d [N, 3]           # experiments/nio/fu
   return d
 
 fusion.project_gradient(g) -> [C, 7, 3]                     # fusion.py:676-711
-  g = g - (mass-weighted mean of g per body)[corner_body]  (rows of free bodies only)   # F2: the mean the centroid completion removes
+  g = g - w (sum of g over the body's rows)  (rows of free bodies only; w_i = m_i / M, physical masses)   # the adjoint of fuse's completion, (I - 1 w^T)^T = I - w 1^T: the RHS sums to zero per body (F2, decision 77)
   z = -> solve(g)
   return Gamma^T W B z per cell                             # fusion.py:694-695
 ```
@@ -1277,15 +1290,15 @@ Every clamp, cap, cut-off and binary gate on this optimizer's path (R4: no hard 
 | A4 | scaled range s in (0, 2) | `step.py:431` | the Newton step scale | gone with scaled |
 | A5 | Newton trust region max(1 cell, 2 x inertial) | `step.py:499-508` | the contact Newton centroid step | not on this path (no Newton step without contacts); chapter 6, after the R4-M probe |
 | A6 | bounded proposal check | `proposal_check.py:156` | the whole proposal | gone |
-| A7 | direction floors eps 1e-3 | `network.py:39, 43`, `step.py:54` | not a bound: below \|raw\| = 1e-3 the output fades to 0 instead of keeping unit length | kept unchanged in cell_norm, global_norm and lognorm; probe: the share of cells and bodies with \|raw\| < eps on the `bench/` states with the first converted checkpoint, before chapter 6 (question 3 closed) |
-| B1 | node feature clip +-10 body-RMS | `features.py:84-86` | the gradient, previous gradient and previous update blocks | kept unchanged; probe: the saturated share per block (R4-B1), the same run as A7, before chapter 6 (question 3 closed) |
+| A7 | direction floors eps 1e-3 | `network.py:39, 43`, `step.py:54` | not a bound: below \|raw\| = 1e-3 the output fades to 0 instead of keeping unit length | kept unchanged in cell_norm, global_norm and lognorm; probe (decision 76): the 192 `bench/` states, pass A1 (cleared history) and pass A2 (the driver's history) of `bench/tier_states.py:25-27, 78-82`, iterations 1 and 8, the first converted checkpoint with its own config, contacts off; cell_norm: the share of cells with \|raw\| < eps; global_norm: the share of bodies with RMS(raw) < eps (`network.py:329-333, 519`); lognorm: the share of free bodies with \|raw_dir\| < eps; per state class |
+| B1 | node feature clip +-10 body-RMS | `features.py:84-86` | the gradient, previous gradient and previous update blocks | kept unchanged; probe (decision 76): the same run as A7, the saturated share of components and of cells per block (gradient, previous gradient, previous update), passes A1 and A2 (A1 makes the history blocks trivially 0), per state class (`hard_bounds.md:119`) |
 | B2, B3 | token clips | `contact.py:863, 873` | the contact tokens | chapter 6 |
-| hist_valid | binary: the history blocks x 0 or 1 | `features.py:77-89` | what the network sees of the history | kept; set by `clear_history`, `reset`, `commit` |
+| hist_valid | binary: the history blocks x 0 or 1 | `features.py:77-89` | what the network sees of the history | kept; set by `clear_history`, `reset`, `commit`; the buffers are zeroed with the flag (NaN x 0 = NaN otherwise, `features.py:85-86`) |
 | row guard | non-finite displacement row -> 0 | `experiments/nio/solver.py:398-399` | NaN and overflow only | chapter 2 (decisions 29, 36) |
 | inversion | lambda = 10 x max(mu, lambda) at J <= 0 | `experiments/nio/objective.py:101-103`, `physics.py:67-75` | the energy at inverted Gauss points | chapter 2 (E2) |
 | centroid completion | c(x + d) = c_t exactly for a free body | `fusion.py:664-672` | the network cannot move a free body's centre of mass except through the head | kept (by construction) |
-| translation removal | the mean of g removed before the fusion solve | `fusion.py:683-690` | the input of the fusion gradient form | kept, mass-weighted (F2) |
-| F | numerical floors: RMS floor 1e-12 (`features.py:19, 40`), frames 12 Jacobi sweeps, 6 polar steps, tie eps 1e-4 (`frames.py:17-19`), frame normalisation 1e-12 (`grid.py:461-463`), softmax 1e-12 (`network.py:102`), centroid mass 1e-300 (`fusion.py:666`) | round-off and ties | kept |
+| translation removal | the adjoint of the centroid completion applied to g before the fusion solve | `fusion.py:683-690` | the input of the fusion gradient form | kept, in the adjoint form g_i - w_i sum_j g_j (F2, decision 77) |
+| F | numerical floors: RMS floor 1e-12 (`features.py:19, 40`), frames 12 Jacobi sweeps stopping at 1e-7 x trace with negative eigenvalues clipped to 0, 6 polar steps with the determinant floored at 1e-30, tie eps 1e-4 (`frames.py:17-19, 48-66, 79`), frame normalisation 1e-12 (`grid.py:461-463`), softmax 1e-12 (`network.py:102`), the masked attention score -1e30 (`global_translation.py:79, 128`), LayerNorm eps 1e-5, total mass floor 1e-12 before its log (`step.py:101`), centroid mass 1e-300 (`fusion.py:666`) | round-off, ties and masks | kept |
 | multigrid | 8 V-cycles, rtol 1e-5 | `multigrid.py:199-200` | the solve accuracy of voxel bodies | gone with the multigrid (Kron and cuDSS are exact) |
 | G1, D3 | gradient clip 1.0 with the isfinite gate; the world guard 1e6 x floor | `experiments/nio/trainer.py:470-471, 580, 630` | the parameter update; the training states | chapter 3 (decisions 45, 48), listed for completeness |
 
@@ -1293,11 +1306,11 @@ Every clamp, cap, cut-off and binary gate on this optimizer's path (R4: no hard 
 
 | Fork | Switch | Options | Ablation entry |
 |---|---|---|---|
-| F20 gradient input | `gradient_input` | "local": 2 P_modes on the corner gradient, no solve, the rule for new configs since 2026-10-10 (`config.py:54-57`); "fusion": the gradient projected through K^-1, one solve per iteration, with F2 fixed (`fusion.py:676-711`) | none measured so far (`switch_inventory.md:74`); one arm of each from a converted checkpoint, same data |
+| F20 gradient input | `gradient_input` | "local": 2 P_modes on the corner gradient, no solve, the rule for new configs since 2026-10-10 (`config.py:54-57`); "fusion": the gradient projected through K^-1, one solve per iteration, with F2 in the adjoint form (`fusion.py:676-711`, decision 77) | none measured so far (`switch_inventory.md:74`); one arm of each from a converted checkpoint, same data |
 | F21 correction form | `correction_direction`, `global_norm_source` | "cell_norm": a length per cell, exp of the step head, the working choice; "global_norm" with "pooled": one length per body from the mean embedding; "global_norm" with "translation": the length from the translation read-out's extra column | TODO 12 (`docs/TODO.md:64-73`): the per-cell cooled point at epoch 40 and the global forms at epoch 60 |
 | F22 history across steps | `closed` | invalid at every step start and after the perturbation; no switch for the old carry (Anka, 2026-11-03, chat: "that is a wrong behavior! keep the old behavior unless it's a bug!") | none |
 | F23 free bodies without contacts | `closed` | the learned head runs on all cells with the contact terms of its inputs at zero, as the old code (Anka, 2026-11-03, chat: "just keep old network unchanged"); the alternative was the inertial centroid with the head idle until chapter 6 | none; the free-fall momentum drift is a diagnostic of the contacts chapter (TODO 13, `docs/TODO.md:75`) |
 
 ### 5.9 Open questions for Anka
 
-None open. Closed in chat (2026-11-03): (1) `num_layers` defaults to 1, the legacy default (`config.py:36`), not to the 2 of `L2combo_cell_norm` (12 of 12 eligible at epoch 60, `switch_inventory.md:83`) or the 3 of `L3combo_cellnorm_pen3` that the draft offered (Anka: "default 1"; the table row of 5.4; decision 74); (2) both fusion solvers, the Kron chain and the cuDSS block-diagonal factor, run under the caller's CUDA-graph capture (R7), verified by a test of the implementation on each path (Anka: "both"; the fusion paragraph of 5.5; decision 75); (3) the two probes of 5.7 (A7, B1) run on the `bench/` states with the first converted checkpoint before chapter 6 starts (Anka: "ok"; the status rows of 5.7; decision 76).
+None open. Closed in chat (2026-11-03): (1) `num_layers` defaults to 1, the legacy default (`config.py:36`), not to the 2 of `L2combo_cell_norm` (12 of 12 eligible at epoch 60, `switch_inventory.md:83`) or the 3 of `L3combo_cellnorm_pen3` that the draft offered (Anka: "default 1"; the table row of 5.4; decision 74); (2) both fusion solvers, the Kron chain and the cuDSS block-diagonal factor, run under the caller's CUDA-graph capture (R7), verified by a test of the implementation on each path (Anka: "both"; the fusion paragraph of 5.5; decision 75); (3) the two probes of 5.7 (A7, B1) run on the `bench/` states with the first converted checkpoint before chapter 6 starts (Anka: "ok"; the status rows of 5.7; decision 76). Review round 1 of PR #10 (Astra, 2026-11-04, 17 comments) changed 5.2 to 5.8 in place and amended chapters 1 and 2; the list is in `decisions.md` (P10-1 to P10-17, decisions 77 to 82).

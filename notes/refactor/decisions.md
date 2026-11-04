@@ -570,3 +570,60 @@ folder.
 - Not a defect of the PR, for the record: Astra's two-rank NCCL run stalled on this VM with the default
   peer-to-peer transport on GPUs 2 and 3 and passed with `NCCL_P2P_DISABLE=1`; the same test passes on GPUs 0
   and 1 as it is.
+
+## Review round 1 of PR #10 (Astra, gpt-6-astra at reasoning effort ultra, 2026-11-04; review 5761876635)
+
+Anka: "let astra review #10 first". Seventeen inline comments on the chapter 5 design, eight P1 and nine P2, all
+confirmed against the legacy code (Fable re-ran Astra's fusion probe: the draft's F2 projector is off by 1.46 from
+autograd, the adjoint by 3e-15) and applied in one commit; the design changes are decisions 77 to 82, the rest are
+chapter corrections. Astra's state-dict comparison of today's `Net` (L2: 133 keys, L3: 155) found no shape that
+contradicts 5.5; the translation leaves were unnamed and are now listed.
+
+- (77) F2 corrected (P10-1, comment 4462471677): `fuse` completes a free body's centroid with I - 1 w^T (w_i = m_i /
+  M, `fusion.py:664-672`); the gradient projection must apply the adjoint, I - w 1^T, g_i - w_i sum_j g_j. The
+  draft wrote the mass-weighted mean (the completion itself): its right-hand side does not sum to zero per body, so
+  the solve depends on the gauge (Kron pseudo-inverse against the fixed reference corner by 1.50) and differs from
+  autograd. Today's plain mean (`fusion.py:683-690`) is compatible but is the adjoint of a uniform-weight
+  completion; the correctness review's F2 ("mass-weighted") is restated as "the adjoint". 5.2, 5.5, 5.6, 5.7, 5.8
+  amended.
+- (78) The translation head attends within a world (P10-2, 4462471685): today's slot layers and read-out attend
+  over every body of the batch with a same-body bias only (`global_translation.py:277-286`), because today's batch
+  is one scene; a batch of the new framework is one model of W independent worlds (chapter 3), so the port
+  segments the slot attention and the read-out by `body_world` (masks built in `bind`) and keeps the attention
+  between the bodies of one world. The parity test against `Step.query` runs one world per batch, where the two
+  agree.
+- (79) The head's kinematics keep today's inputs (P10-4, 4462471695): the centroids, M_tot and log M use the
+  physical lumped mass of every corner, pinned ones included (`physics.py:177-196`), recomputed in `bind` from
+  `hex_corners`, `nio:body_density` and h (the builder zeroes `nio:corner_mass` on pinned corners,
+  `experiments/nio/builder.py:559-563`, which moved the centroids and made an all-pinned body's centroid 0 / 0);
+  c_rig = c_n + cdot_n + g_w as `step.py:404` with no contact force, not centroid(Y) (Y's pinned rows are frozen,
+  `step.py:560-561`).
+- (80) Chapter 1 amendment (P10-8, 4462471719): `add_nio_body` rejects a hex set whose corner-incidence graph is
+  not connected (`hex_mesh.py:331-359` accepts any occupancy; two components would share one `free` flag and one
+  reference corner and leave a null mode in the fusion matrix); `bind` checks it again.
+- (81) Chapter 2 amendment (P10-17, 4462471789): `SolverNIO.notify_model_changed` calls `optimizer.bind(self)`
+  after it refreshes its own views (today `experiments/nio/solver.py:280-281` refreshes the views only), so the
+  optimizer's material caches (mu_norm, force_scale, the conditioning) follow a material change; outside capture,
+  parameters untouched.
+- (82) The static head and the other chapter corrections: the head's `nonzero` compaction
+  (`global_translation.py:262-268`, the capture blocker of TODO 29-31) goes, `bind` builds the segments and slot
+  layout once and the forward is static; the capture test covers the complete iteration on both fusion paths
+  (P10-6, 4462471706). `clear_history` zeroes the history buffers with the flag, and `commit` writes the gradient
+  input with its non-finite cells zeroed (NaN x 0 = NaN in `features.py:85-86`; P10-7, 4462471714). `__init__`
+  calls the base first and builds the modules on the model's device (P10-3, 4462471691). The conditioning's beta is
+  0 where ke_w = 0 and the three contact groups are 0 without a shape (P10-5, 4462471699). The conversion tool
+  expands the legacy `TrainConfig` defaults (an absent `gradient_input` is "fusion"), drops inactive cap fields
+  with a report instead of refusing the kept arms, and refuses `inversion_lambda_factor` other than 10 (P10-10,
+  4462471738; P10-11, 4462471745). The `init_from` handoff is documented: the caller copies the file's
+  `optimizer_options`; `checkpoint` is the safe route (P10-9, 4462471731). `bind` releases the previous cuDSS
+  factor and `__del__` the last (P10-12, 4462471752). The pipeline handoffs are complete: `token_offsets`, the
+  `edge_features` pair with the sender modes, `c_x` computed in `iterate`, the Kron chain's lattice data, M_tot
+  (P10-13, 4462471758). The translation parameter inventory lists every leaf and shape (P10-14, 4462471766). The
+  numerical-gate inventory adds the mass floor, the frame kernel's thresholds, the attention sentinel and the
+  LayerNorm eps (P10-15, 4462471771). The A7 and B1 probes name the states, the two history passes, the
+  iterations, the checkpoint, the contact policy, the RMS-based count for global_norm and the per-class breakdown
+  (P10-16, 4462471780).
+- Astra's "not checked" list, carried into the implementation plan: the parity test (one world per batch,
+  `translation` "learned", lognorm, all cells, contacts off, the same correction and gradient forms, explicit
+  solver selection, controlled history), a trained checkpoint's first iteration with `hist_valid` 0, the A7 and B1
+  rates, the CUDA-graph capture of the cuDSS solve through nvmath, the F1 numerics on the GPU.
