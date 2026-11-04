@@ -14,8 +14,11 @@ emits the raw direction (3 columns), the log of the increment's length (bias log
 Two things differ from the legacy module, both decided in review round 1 of PR #10. Every body has cells, so the
 bodies are not compacted through ``nonzero``: the slot layout is static and the forward can be captured (decision
 82). A batch spans W independent Newton worlds, where today's batch is one scene: the slot layers and the read-out
-attend within a world only, through the masks of :func:`translation_segments`, which ``bind`` builds once (decision
-78). On one world the module computes what the legacy one computes.
+attend within a world only (decision 78). Review round 1 of PR #11: a score mask alone does not isolate the worlds
+(a non-finite key or value of one world reaches every softmax row), so the slots are laid out per world, [W, P] with
+P = M x (the most bodies in one world) and padding, by the static tables of :func:`translation_segments`, and the
+attention runs batched over the worlds; a pad is a zero token masked as a key. On one world the module computes what
+the legacy one computes.
 
 Layouts of the kinematic inputs (the body frame R_ref of every body, normalised units):
 
@@ -53,26 +56,45 @@ def mlp2(n_in: int, n_hidden: int, n_out: int) -> nn.Sequential:
 
 @dataclass
 class Segments:
-    """The static attention masks of a model (built once by ``translation_segments``): S = B x M slot tokens."""
+    """The static tables of the per-world attention (built once by ``translation_segments``): the S = B x M slot
+    tokens laid out as [W, P], W the worlds that have bodies, P = M x (the most bodies in one world), with pads."""
 
-    slot_body: Tensor  # [S] body of every slot
-    same: Tensor  # [S, S] bool: two slots of one body
-    other_world: Tensor  # [S, S] bool: two slots of different worlds (masked)
-    read_same: Tensor  # [B, S] bool: the body's own slots
-    read_other: Tensor  # [B, S] bool: slots of another world (masked)
+    world_count: int  # W
+    slots_per_world: int  # P
+    body_world: Tensor  # [B] int64: the row of every body's world
+    world_slots: Tensor  # [W, P] int64: the flat slot held by every position (0 on a pad)
+    slot_valid: Tensor  # [W, P] bool: the position holds a slot
+    slot_pos: Tensor  # [S] int64: the flat position w P + j of every slot
+    same: Tensor  # [W, P, P] bool: two positions hold slots of one body
+    read_same: Tensor  # [B, P] bool: the positions of the body's own slots in its world's row
 
 
 def translation_segments(body_world: Tensor, slots_per_body: int) -> Segments:
-    """The masks of the per-world attention for `body_world` [B] int64 and M slots per body."""
+    """The tables of the per-world attention for `body_world` [B] int64 and M slots per body. Host work at bind: the
+    worlds that have bodies, the body's rank inside its world, the padded positions."""
     B = int(body_world.shape[0])
+    M = int(slots_per_body)
     dev = body_world.device
-    slot_body = torch.arange(B, device=dev).repeat_interleave(int(slots_per_body))  # [S]
-    slot_world = body_world[slot_body]
-    same = slot_body[:, None] == slot_body[None, :]
-    other_world = slot_world[:, None] != slot_world[None, :]
-    read_same = torch.arange(B, device=dev)[:, None] == slot_body[None, :]
-    read_other = body_world[:, None] != slot_world[None, :]
-    return Segments(slot_body=slot_body, same=same, other_world=other_world, read_same=read_same, read_other=read_other)
+    worlds, row = torch.unique(body_world, return_inverse=True)  # the worlds that have bodies, the row of each body
+    W = int(worlds.numel())
+    per_world = torch.bincount(row, minlength=W)
+    P = M * int(per_world.max()) if B else 0
+    order = torch.argsort(row, stable=True)
+    first = torch.cumsum(per_world, 0) - per_world
+    rank = torch.empty(B, dtype=torch.long, device=dev)  # the body's rank inside its world, in body order
+    rank[order] = torch.arange(B, device=dev) - first[row[order]]
+    slot_body = torch.arange(B, device=dev).repeat_interleave(M)  # [S]
+    slot_pos = row[slot_body] * P + rank[slot_body] * M + torch.arange(M, device=dev).repeat(B)
+    world_slots = torch.zeros(W * P, dtype=torch.long, device=dev)
+    slot_valid = torch.zeros(W * P, dtype=torch.bool, device=dev)
+    pos_body = torch.full((W * P,), -1, dtype=torch.long, device=dev)
+    world_slots[slot_pos] = torch.arange(B * M, device=dev)
+    slot_valid[slot_pos] = True
+    pos_body[slot_pos] = slot_body
+    world_slots, slot_valid, pos_body = world_slots.view(W, P), slot_valid.view(W, P), pos_body.view(W, P)
+    same = (pos_body[:, :, None] == pos_body[:, None, :]) & slot_valid[:, :, None] & slot_valid[:, None, :]
+    read_same = pos_body[row] == torch.arange(B, device=dev)[:, None]
+    return Segments(W, P, row, world_slots, slot_valid, slot_pos, same, read_same)
 
 
 def segment_attention_pool(q: Tensor, k: Tensor, v: Tensor, seg: Tensor) -> Tensor:
@@ -92,16 +114,25 @@ def segment_attention_pool(q: Tensor, k: Tensor, v: Tensor, seg: Tensor) -> Tens
     return out.index_add_(0, seg, w[..., None] * v[:, None])
 
 
-def dense_attention(q: Tensor, k: Tensor, v: Tensor, bias: Tensor) -> Tensor:
-    """Multi-head softmax attention with an additive score bias: q [Nq,H,D], k and v [Nk,H,D], bias [Nq,Nk] shared
-    by the heads -> [Nq,H,D]. Dense: for the slot tokens only."""
-    out = F.scaled_dot_product_attention(q.transpose(0, 1), k.transpose(0, 1), v.transpose(0, 1), attn_mask=bias[None])
-    return out.transpose(0, 1)
+def world_attention(q: Tensor, k: Tensor, v: Tensor, bias: Tensor) -> Tensor:
+    """Multi-head softmax attention batched over the worlds with an additive score bias: q [W,Nq,H,D], k and v
+    [W,Nk,H,D], bias [W,Nq,Nk] shared by the heads -> [W,Nq,H,D]. One world never reads another's keys."""
+    out = F.scaled_dot_product_attention(
+        q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2), attn_mask=bias[:, None]
+    )
+    return out.transpose(1, 2)
+
+
+def padded(x: Tensor, segments: Segments) -> Tensor:
+    """The flat slot tokens x [S, W] in the per-world layout [W, P, W]; a pad is a zero token."""
+    W, P = segments.world_count, segments.slots_per_world
+    xw = x.index_select(0, segments.world_slots.reshape(-1)).view(W, P, x.shape[1])
+    return torch.where(segments.slot_valid[..., None], xw, 0.0)
 
 
 class SlotLayer(nn.Module):
-    """Pre-LayerNorm transformer layer over the slot tokens: dense multi-head attention with the learned same-body
-    bias and the other-world mask, then the 4W FFN."""
+    """Pre-LayerNorm transformer layer over the slot tokens: dense multi-head attention within each world with the
+    learned same-body bias (the pads masked), then the 4W FFN."""
 
     def __init__(self, width: int, heads: int):
         super().__init__()
@@ -114,12 +145,13 @@ class SlotLayer(nn.Module):
         self.ffn_norm = nn.LayerNorm(width)
         self.ffn = mlp2(width, 4 * width, width)
 
-    def forward(self, x: Tensor, same: Tensor, other_world: Tensor) -> Tensor:
-        N = x.shape[0]
-        q, k, v = self.qkv(self.attention_norm(x)).view(N, 3, self.heads, -1).unbind(1)
-        bias = self.same_body_bias * same.to(x.dtype) + NEG * other_world.to(x.dtype)
-        msg = dense_attention(q, k, v, bias)
-        x = x + self.out_projection(msg.reshape(N, -1))
+    def forward(self, x: Tensor, segments: Segments) -> Tensor:
+        W, P = segments.world_count, segments.slots_per_world
+        xw = padded(x, segments)
+        q, k, v = self.qkv(self.attention_norm(xw)).view(W, P, 3, self.heads, -1).unbind(2)
+        bias = self.same_body_bias * segments.same.to(x.dtype) + NEG * (~segments.slot_valid).to(x.dtype)[:, None, :]
+        msg = world_attention(q, k, v, bias).reshape(W * P, -1).index_select(0, segments.slot_pos)
+        x = x + self.out_projection(msg)
         return x + self.ffn(self.ffn_norm(x))
 
 
@@ -184,10 +216,11 @@ class GlobalTranslation(nn.Module):
         self, hidden: Tensor, kin: Tensor, hex_body: Tensor, body_kin: Tensor, free: Tensor, segments: Segments
     ) -> Tensor:
         """`hidden` [C,W] the final cell embeddings, `kin` [C,18], `hex_body` [C] the body of every cell, `body_kin`
-        [B,9], `free` [B] bool, `segments` the model's masks -> [B, 4 (+1)]. Static shapes: every body has cells."""
+        [B,9], `free` [B] bool, `segments` the model's tables -> [B, 4 (+1)]. Static shapes: every body has cells."""
         B = body_kin.shape[0]
         C = hidden.shape[0]
         M, H, W = self.slots_per_body, self.heads, self.width
+        Wn, P = segments.world_count, segments.slots_per_world
         # 1. tokens
         t = self.token_norm(self.hidden_projection(hidden) + self.kin_projection(kin))  # [C, W]
         # 2. slot pooling within each body
@@ -197,12 +230,13 @@ class GlobalTranslation(nn.Module):
         x = (slot_q + self.pool_out(pooled.reshape(B, M, W))).reshape(B * M, W)
         # 3. layers over the slots of the world, same-body bias
         for layer in self.layers:
-            x = layer(x, segments.same, segments.other_world)
+            x = layer(x, segments)
         # 4. read-out, one query per body over the slots of its world
         read_q = self.read_query[None] + self.read_body(body_kin)  # [B, W]
-        k, v = self.read_kv(self.read_norm(x)).view(B * M, 2, H, -1).unbind(1)
-        bias = self.read_same_bias * segments.read_same.to(x.dtype) + NEG * segments.read_other.to(x.dtype)
-        msg = dense_attention(read_q.view(B, H, -1), k, v, bias)
+        k, v = self.read_kv(self.read_norm(padded(x, segments))).view(Wn, P, 2, H, -1).unbind(2)  # [Wn, P, H, D]
+        rows = segments.body_world
+        bias = self.read_same_bias * segments.read_same.to(x.dtype) + NEG * (~segments.slot_valid[rows]).to(x.dtype)
+        msg = world_attention(read_q.view(B, 1, H, -1), k[rows], v[rows], bias[:, None, :])  # [B, 1, H, D]
         r = read_q + self.read_out(msg.reshape(B, W))
         raw = self.head(self.output_norm(r))  # [B, R]
         translation = torch.where(free[:, None], raw[:, :READOUT_WIDTH], torch.zeros_like(raw[:, :READOUT_WIDTH]))

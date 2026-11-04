@@ -28,6 +28,7 @@ from experiments.nio.volumetric import VolumetricConfig, VolumetricNIO
 H, DT = 0.05, 1.0 / 300.0
 E, NU, RHO, ETA = 1.0e5, 0.3, 1000.0, 50.0
 GRAVITY = (0.0, -9.81, 0.0)
+KE, KD, MU = 1.0e4, 10.0, 0.5  # the contact material of a world's shape (the conditioning channels kappa, beta, mu)
 CELLS = (2, 2, 3)
 SMALL = {
     "hidden_dim": 24,
@@ -268,6 +269,33 @@ class TestWorlds(unittest.TestCase):
         self.assertGreater(results[0].abs().max().item(), 0.0)
         self.assertLess((results[1][:n] - results[0]).abs().max().item(), 1e-6)
 
+    def test_a_non_finite_world_does_not_touch_the_other(self):
+        """World 1 starts the step at NaN positions (its forces, features and embeddings are NaN): world 0 moves as it
+        does alone and every row of it is finite (decision 78; review round 1 of PR #11)."""
+        dev = device()
+        config = VolumetricConfig(**SMALL, correction_direction="global_norm", global_norm_source="translation")
+        single = new_model("none", dev, worlds=1)
+        double = new_model("none", dev, worlds=2)
+        solvers = [
+            SolverNIO(m, optimizer="volumetric", optimizer_options={"config": config}, iterations=2)
+            for m in (single, double)
+        ]
+        randomise(solvers[0].optimizer, 5)
+        solvers[1].optimizer.load_state_dict(solvers[0].optimizer.state_dict())
+        n = int(single.nio.corner_body.shape[0])
+        results = []
+        for m, solver in zip((single, double), solvers, strict=True):
+            s0, s1 = m.state(), m.state()
+            q0 = wp.to_torch(s0.nio.corner_q)
+            if q0.shape[0] > n:
+                q0[n:] = float("nan")
+            start = q0.clone()
+            solver.step(s0, s1, None, None, DT)
+            results.append(wp.to_torch(s1.nio.corner_q) - start)
+        self.assertTrue(bool(torch.isfinite(results[1][:n]).all()))
+        self.assertGreater(results[0].abs().max().item(), 0.0)
+        self.assertLess((results[1][:n] - results[0]).abs().max().item(), 1e-6)
+
 
 class TestConfiguration(unittest.TestCase):
     @classmethod
@@ -285,6 +313,8 @@ class TestConfiguration(unittest.TestCase):
             {"num_layers": 0},
             {"hidden_dim": 25},
             {"cell_norm_start": 0.0},
+            {"contact_hidden_dim": 7},  # the fixed two-head contact encoder (review round 1 of PR #11)
+            {"correction_direction": "cell_norm", "global_norm_source": "translation"},  # 5.4: global_norm only
         ):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 VolumetricConfig(**{**SMALL, **bad})
@@ -353,6 +383,63 @@ class TestConfiguration(unittest.TestCase):
         self.assertFalse(any(k.startswith(("hist_", "fusion")) for k in keys))
 
 
+class TestBind(unittest.TestCase):
+    """The refusals and the step constants of `bind` and `initialize` (review round 1 of PR #11)."""
+
+    @classmethod
+    def setUpClass(cls):
+        wp.init()
+
+    def model(self, shape=False, **second_body):
+        k_mu, k_lambda = lame(E, NU)
+        b = ModelBuilderNIO(up_axis=newton.Axis.Y, gravity=GRAVITY)
+        b.begin_world()
+        for i, overrides in enumerate(({}, second_body)):
+            material = {"density": RHO, "k_mu": k_mu, "k_lambda": k_lambda, "k_damp": ETA, **overrides}
+            b.add_nio_body(
+                pos=(0.5 * i, 0.0, 0.0),
+                rot=(0.0, 0.0, 0.0, 1.0),
+                scale=1.0,
+                vel=(0.0, 0.0, 0.0),
+                mesh=HexMesh.create_box(CELLS, H),
+                **material,
+            )
+        if shape:
+            b.add_ground_plane(cfg=newton.ModelBuilder.ShapeConfig(ke=KE, kd=KD, mu=MU, has_shape_collision=False))
+        b.end_world()
+        return b.finalize(device="cpu")
+
+    def test_bind_refuses_a_massless_body(self):
+        """Density 0 (chapter 1: every corner kinematic) has no centroid weights, no inertia group and no mass to
+        log: refused by name instead of NaN features that would reach the other bodies of the world."""
+        model = self.model(density=0.0)
+        with self.assertRaisesRegex(ValueError, "density"):
+            SolverNIO(model, optimizer="volumetric", optimizer_options={"config": VolumetricConfig(**SMALL)})
+
+    def test_bind_refuses_a_non_positive_shear_modulus(self):
+        model = self.model(k_mu=0.0)
+        with self.assertRaisesRegex(ValueError, "k_mu"):
+            SolverNIO(model, optimizer="volumetric", optimizer_options={"config": VolumetricConfig(**SMALL)})
+
+    def test_conditioning_takes_the_world_shape_without_a_floor(self):
+        """kappa = ke / (E h), beta = kd / (ke dt) and mu from the world's shape; 0, 0 and 0 without one (decision
+        82); no clamp between the inputs and the channels."""
+        for shape in (False, True):
+            with self.subTest(shape=shape):
+                model = self.model(shape=shape)
+                solver = SolverNIO(
+                    model, optimizer="volumetric", optimizer_options={"config": VolumetricConfig(**SMALL)}
+                )
+                s0, s1 = model.state(), model.state()
+                solver.step(s0, s1, None, None, DT)
+                cond = solver.optimizer.cond.cpu().numpy()
+                kappa = KE / (E * H) if shape else 0.0
+                beta = KD / (KE * DT) if shape else 0.0
+                np.testing.assert_allclose(cond[:, 4], np.log1p(kappa), rtol=1e-5)
+                np.testing.assert_allclose(cond[:, 5], beta, rtol=1e-5, atol=1e-7)
+                np.testing.assert_allclose(cond[:, 6], MU if shape else 0.0, rtol=1e-6)
+
+
 class TestHistory(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -418,6 +505,25 @@ class TestCapture(unittest.TestCase):
                 )
                 self.assertGreater(
                     (wp.to_torch(eager.nio.corner_q) - wp.to_torch(s0.nio.corner_q)).abs().max().item(), 0.0
+                )
+                # the graph reads the step's inputs, not the captured values: other positions and velocities in,
+                # the eager result of those inputs out (review round 1 of PR #11)
+                gen = torch.Generator().manual_seed(11)
+                q0, qd0 = wp.to_torch(s0.nio.corner_q), wp.to_torch(s0.nio.corner_qd)
+                q0.add_(0.002 * torch.randn(q0.shape, generator=gen).to(dev))
+                qd0.add_(0.05 * torch.randn(qd0.shape, generator=gen).to(dev))
+                eager2 = model.state()
+                solver.step(s0, eager2, None, None, DT)
+                wp.synchronize_device(dev)
+                wp.capture_launch(capture.graph)
+                wp.synchronize_device(dev)
+                self.assertGreater(
+                    (wp.to_torch(eager2.nio.corner_q) - wp.to_torch(eager.nio.corner_q)).abs().max().item(), 1e-4
+                )
+                np.testing.assert_allclose(
+                    wp.to_torch(captured.nio.corner_q).cpu().numpy(),
+                    wp.to_torch(eager2.nio.corner_q).cpu().numpy(),
+                    atol=1e-6,
                 )
 
 

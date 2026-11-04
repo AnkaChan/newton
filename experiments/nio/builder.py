@@ -58,6 +58,7 @@ _ATTRIBUTES: dict[str, list[tuple]] = {
         ("rot", wp.quat, None, _MODEL, None),
         ("lattice_shape", wp.vec3i, None, _MODEL, None),
         ("world", wp.int32, -1, _MODEL, "world"),
+        ("context_window", wp.int32, 0, _MODEL, None),
         ("density", wp.float32, 0.0, _MODEL, None),
         ("k_mu", wp.float32, 0.0, _MODEL, None),
         ("k_lambda", wp.float32, 0.0, _MODEL, None),
@@ -145,6 +146,9 @@ class ModelBuilderNIO(newton.ModelBuilder):
 
     ``nio_context_window`` names the cell-graph window stored in ``nio:edge`` ("face", "ring1" or "ring2",
     ``experiments.lido.grid.NEIGHBOURHOODS``); "ring1" is the graph of every run so far (fork F3 of the design).
+    Every body records the window its edges were built with (``nio:body_context_window``, the index into
+    ``NEIGHBOURHOODS``): one window per model, so a body added under another window is refused, and ``finalize``
+    advertises the rows' window as ``model.nio_context_window`` (rows copied with ``add_builder`` keep theirs).
     """
 
     def __init__(self, *args, **kwargs):
@@ -239,6 +243,13 @@ class ModelBuilderNIO(newton.ModelBuilder):
             raise ValueError(f"scale must be positive, got {scale}")
         if self.nio_context_window not in NEIGHBOURHOODS:
             raise ValueError(f"nio_context_window must be one of {NEIGHBOURHOODS}, got {self.nio_context_window!r}")
+        window = NEIGHBOURHOODS.index(self.nio_context_window)
+        stored = self._nio_values("body_context_window")
+        if stored and int(stored[0]) != window:
+            raise ValueError(
+                f"nio_context_window {self.nio_context_window!r} differs from the window of the bodies already "
+                f"added ({NEIGHBOURHOODS[int(stored[0])]!r}); one cell-graph window per model"
+            )
         h = mesh.h * scale
         density, k_mu, k_lambda, k_damp = self._resolve_material(mesh, density, k_mu, k_lambda, k_damp)
         pos = np.asarray(pos, dtype=np.float64).reshape(3)
@@ -405,6 +416,7 @@ class ModelBuilderNIO(newton.ModelBuilder):
                 "nio:body_rot": rot,
                 "nio:body_lattice_shape": tuple(int(v) for v in mesh.lattice_shape),
                 "nio:body_world": int(self.current_world),
+                "nio:body_context_window": window,
                 "nio:body_density": float(density),
                 "nio:body_k_mu": float(k_mu.mean()),
                 "nio:body_k_lambda": float(k_lambda.mean()),
@@ -571,12 +583,19 @@ class ModelBuilderNIO(newton.ModelBuilder):
     # ----------------------------------------------------------------------------------------------- finalize
     def finalize(self, device=None, **kwargs):
         """Derive the per-body flags from the pins, build the model, check the NIO tables, and record the cell
-        graph's context window on the model (``model.nio_context_window``; an optimizer checks it against its
-        own, design chapter 5)."""
+        graph's context window on the model (``model.nio_context_window``: the window the bodies' rows were built
+        with, ``nio:body_context_window``, one per model; the builder's option when there is no body; an optimizer
+        checks it against its own, design chapter 5)."""
+        codes = sorted({int(v) for v in self._nio_values("body_context_window")})
+        if len(codes) > 1:
+            raise ValueError(
+                f"the nio bodies were built with different context windows {[NEIGHBOURHOODS[c] for c in codes]}; "
+                "one cell-graph window per model"
+            )
         self._body_flags()
         model = super().finalize(device, **kwargs)
         self._check_nio_tables(model)
-        model.nio_context_window = self.nio_context_window
+        model.nio_context_window = NEIGHBOURHOODS[codes[0]] if codes else self.nio_context_window
         return model
 
     def _body_flags(self) -> None:

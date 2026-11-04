@@ -79,6 +79,11 @@ class VolumetricConfig:
             setattr(self, name, int(value))
         if self.hidden_dim % self.num_heads != 0:
             raise ValueError(f"hidden_dim {self.hidden_dim} must be a multiple of num_heads {self.num_heads}")
+        if self.contact_hidden_dim % network.CONTACT_HEADS != 0:
+            raise ValueError(
+                f"contact_hidden_dim {self.contact_hidden_dim} must be a multiple of the contact encoder's "
+                f"{network.CONTACT_HEADS} heads"
+            )
         if self.context_window not in NEIGHBOURHOODS:
             raise ValueError(f"context_window must be one of {NEIGHBOURHOODS}, got {self.context_window!r}")
         if self.gradient_input not in GRADIENT_INPUTS:
@@ -91,6 +96,8 @@ class VolumetricConfig:
             raise ValueError(
                 f"global_norm_source must be one of {network.GLOBAL_NORM_SOURCES}, got {self.global_norm_source!r}"
             )
+        if self.global_norm_source == "translation" and self.correction_direction != "global_norm":
+            raise ValueError('global_norm_source "translation" needs correction_direction "global_norm" (5.4)')
         for name in ("cell_norm_start", "global_norm_start"):
             if not float(getattr(self, name)) > 0.0:
                 raise ValueError(f"{name} must be > 0 (cells), got {getattr(self, name)!r}")
@@ -148,9 +155,11 @@ class VolumetricNIO(NIOOptimizer):
         self.to(device)
 
     def _forward(
-        self, node, edge_attr, cond, tokens, token_offsets, edges, edge_offsets, hex_body
+        self, node, edge_attr, cond, tokens, token_offsets, edges, edge_offsets, hex_body, cells_per_body
     ) -> network.NetOutput:
-        return network.forward(self, node, edge_attr, cond, tokens, token_offsets, edges, edge_offsets, hex_body)
+        return network.forward(
+            self, node, edge_attr, cond, tokens, token_offsets, edges, edge_offsets, hex_body, cells_per_body
+        )
 
     # ---------------------------------------------------------------------------------------------------- bind
     def bind(self, solver) -> None:
@@ -167,6 +176,7 @@ class VolumetricNIO(NIOOptimizer):
         self.device = device
         self.hc = hx.HexConstants.get(device, torch.float32)
         self._read_tables(model)
+        self._check_materials(model)
         if not connected_hex_set(self.hex_corners.cpu().numpy(), self.N):
             # one body at a time: every body's corner-incidence graph must be connected (chapter 1 amendment)
             for b in range(self.B):
@@ -176,6 +186,12 @@ class VolumetricNIO(NIOOptimizer):
         self._edge_offsets()
         self.tokens = torch.zeros(0, feat.TOKEN_WIDTH, dtype=torch.float32, device=device)
         self.token_offsets = torch.zeros(self.C + 1, dtype=torch.long, device=device)
+        # constants of the model that the iteration reads (review round 1 of PR #11: nothing of them is rebuilt per
+        # iteration): the cells per body, their log, the zero contact channels of the head's kinematics
+        self.cells_per_body = torch.bincount(self.hex_body, minlength=self.B).to(torch.float32)  # [B]
+        self.log_cells = torch.log1p(self.cells_per_body)[:, None]  # [B,1]
+        self.zero_b = torch.zeros(self.B, 1, dtype=torch.float32, device=device)
+        self.zero_c = torch.zeros(self.C, 1, dtype=torch.float32, device=device)
         self._lumped_mass(model)
         self._units(model)
         self._segments()
@@ -206,6 +222,22 @@ class VolumetricNIO(NIOOptimizer):
         faces = ((exposed[:, None] >> torch.arange(6, device=exposed.device)[None, :]) & 1).to(torch.float32)
         self.flags = torch.cat([faces, self.pinned[self.hex_corners].to(torch.float32)], 1)  # [C,14]
 
+    def _check_materials(self, model) -> None:
+        """Every body needs density > 0, k_mu > 0 and k_lambda >= 0: the centroid weights m_i / M, the inertia group
+        rho h^2 / (k_mu dt^2) and its log, the reference modulus and the force scale are undefined otherwise (review
+        round 1 of PR #11). A kinematic body pins its corners and keeps a positive material; a body of density 0
+        (chapter 1: every corner kinematic) is refused here by name."""
+        nio = model.nio
+        for name, lowest, strict in (("density", 0.0, True), ("k_mu", 0.0, True), ("k_lambda", 0.0, False)):
+            values = _torch(getattr(nio, f"body_{name}")).double()
+            bad = (values <= lowest) if strict else (values < lowest)
+            rows = bad.nonzero().flatten().tolist()
+            if rows:
+                raise ValueError(
+                    f"nio body {rows[0]}: {name} = {float(values[rows[0]])} (VolumetricNIO needs density > 0, "
+                    f"k_mu > 0 and k_lambda >= 0 for every body)"
+                )
+
     def _edge_offsets(self) -> None:
         """CSR offsets from the destination column, which is sorted (chapter 1, as grid.cell_graph gave it)."""
         counts = torch.bincount(self.edges[1], minlength=self.C)
@@ -217,6 +249,10 @@ class VolumetricNIO(NIOOptimizer):
         density = _torch(model.nio.body_density)
         shares = torch.bincount(self.hex_corners.reshape(-1), minlength=self.N).to(torch.float32) / 8.0
         self.mass = density[self.corner_body] * self.h_corner**3 * shares  # [N] kg
+        total = torch.zeros(self.B, dtype=torch.float64, device=self.mass.device).index_add_(
+            0, self.corner_body, self.mass.double()
+        )
+        self.centroid_weight = (self.mass.double() / total[self.corner_body])[:, None]  # [N,1] m_i / M_b, float64
 
     def _units(self, model) -> None:
         """One reference modulus per world (the geometric mean of the world's k_mu), the force scale per corner,
@@ -294,13 +330,10 @@ class VolumetricNIO(NIOOptimizer):
 
     # ---------------------------------------------------------------------------------------------- the hooks
     def _centroid(self, x: Tensor) -> Tensor:
-        """Mass-weighted centroid per body [B,3], physical masses, float64 sums (physics.py:188-196)."""
-        m = self.mass.double()
-        num = torch.zeros(self.B, 3, dtype=torch.float64, device=x.device).index_add_(
-            0, self.corner_body, m[:, None] * x.double()
-        )
-        M = torch.zeros(self.B, dtype=torch.float64, device=x.device).index_add_(0, self.corner_body, m)
-        return (num / M[:, None]).to(x.dtype)
+        """Mass-weighted centroid per body [B,3]: the bind-time weights m_i / M_b (physical masses, float64 sums;
+        physics.py:188-196)."""
+        c = torch.zeros(self.B, 3, dtype=torch.float64, device=x.device)
+        return c.index_add_(0, self.corner_body, self.centroid_weight * x.double()).to(x.dtype)
 
     def _body_sum(self, v: Tensor) -> Tensor:
         return torch.zeros(self.B, *v.shape[1:], dtype=v.dtype, device=v.device).index_add_(0, self.corner_body, v)
@@ -321,6 +354,7 @@ class VolumetricNIO(NIOOptimizer):
         self.M_tot = torch.zeros(self.B, dtype=torch.float32, device=h.device).index_add_(
             0, self.corner_body, self.mass_norm
         )
+        self.log_m = torch.log(self.M_tot.clamp_min(TOTAL_MASS_FLOOR))[:, None]  # the head's mass input (step.py:101)
         self.c_n = self._centroid(self.X)
         self.cdot_n = self._centroid(self.V)
         self.g_w = self.gravity * (dt * dt / self.h_body)[:, None]  # [B,3] cells per step^2
@@ -329,10 +363,11 @@ class VolumetricNIO(NIOOptimizer):
 
     def _conditioning(self, dt: float) -> Tensor:
         """The seven dimensionless FiLM channels [B,7] (units.py:94-103, 120-134)."""
-        kappa = torch.where(
-            self.E > 0, self.ke_w / (self.E * self.h_body).clamp_min(1e-30), torch.zeros_like(self.ke_w)
+        kappa = self.ke_w / (self.E * self.h_body)  # E > 0 (bind checks the material); 0 without a shape
+        has_shape = self.ke_w > 0
+        beta = torch.where(  # kd / (ke dt) with a shape, 0 without one (decision 82); no floor in between
+            has_shape, self.kd_w / torch.where(has_shape, self.ke_w * dt, torch.ones_like(self.ke_w)), self.zero_b[:, 0]
         )
-        beta = torch.where(self.ke_w > 0, self.kd_w / (self.ke_w * dt).clamp_min(1e-30), torch.zeros_like(self.kd_w))
         return torch.stack(
             [
                 torch.log1p(self.lam),
@@ -373,12 +408,20 @@ class VolumetricNIO(NIOOptimizer):
             self.hist_valid,
             self.flags,
             self.hex_body,
-            self.B,
+            self.cells_per_body,
         )
         centre = x[self.hex_corners].mean(1)
         edge_attr = feat.edge_features(self.edges, self.edge_rest, R, F_c, centre)
         out = self._forward(
-            node, edge_attr, self.cond, self.tokens, self.token_offsets, self.edges, self.edge_offsets, self.hex_body
+            node,
+            edge_attr,
+            self.cond,
+            self.tokens,
+            self.token_offsets,
+            self.edges,
+            self.edge_offsets,
+            self.hex_body,
+            self.cells_per_body,
         )
         c_x = self._centroid(x.detach())
         c_t, norm_column = self._centroid_target(x, c_x, out.hidden)
@@ -394,16 +437,11 @@ class VolumetricNIO(NIOOptimizer):
 
     def _translation_features(self, x: Tensor, c_x: Tensor) -> tuple[Tensor, Tensor]:
         """kin [C,18] and body_kin [B,9] in the body frame (step.py:82-125); the contact terms are zero."""
-        B = self.B
         Rt = self.R_ref.transpose(-1, -2).to(x.dtype)
         rot_o = lambda v: torch.einsum("oab,ob->oa", Rt, v)  # noqa: E731
         cdot_b, drig_b = rot_o(self.cdot_n.to(x.dtype)), rot_o((self.c_rig - c_x).to(x.dtype))
-        zeros_b = torch.zeros(B, dtype=x.dtype, device=x.device)
-        log_m = torch.log(self.M_tot.clamp_min(TOTAL_MASS_FLOOR))
-        n_cells = torch.zeros(B, dtype=x.dtype, device=x.device).index_add_(
-            0, self.hex_body, torch.ones(self.C, dtype=x.dtype, device=x.device)
-        )
-        body_kin = torch.cat([cdot_b, drig_b, zeros_b[:, None], log_m[:, None], torch.log1p(n_cells)[:, None]], -1)
+        zeros_b, log_m = self.zero_b.to(x.dtype), self.log_m.to(x.dtype)  # [B,1] constants of the model and the step
+        body_kin = torch.cat([cdot_b, drig_b, zeros_b, log_m, self.log_cells.to(x.dtype)], -1)
         corners = self.hex_corners
         centre = x[corners].mean(1)
         vel = self.V[corners].mean(1)
@@ -418,9 +456,9 @@ class VolumetricNIO(NIOOptimizer):
                 rot_c(resid),
                 cdot_b[hb],
                 drig_b[hb],
-                zeros_b[hb, None],
-                log_m[hb, None],
-                torch.zeros(self.C, 1, dtype=x.dtype, device=x.device),
+                zeros_b[hb],
+                log_m[hb],
+                self.zero_c.to(x.dtype),
             ],
             -1,
         )

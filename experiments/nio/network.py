@@ -223,18 +223,17 @@ class Layer(nn.Module):
         return x + self.ffn(n), e
 
 
-def segment_mean(values: Tensor, seg: Tensor, count: int) -> Tensor:
-    """Mean of `values` [n, ...] per segment id `seg` [n] -> [count, ...]; zero for an empty segment."""
+def segment_mean(values: Tensor, seg: Tensor, cells: Tensor) -> Tensor:
+    """Mean of `values` [n, ...] per segment id `seg` [n] -> [B, ...] with `cells` [B] float the size of every
+    segment (a constant of the model); zero for an empty segment."""
+    count = int(cells.shape[0])
     sums = torch.zeros((count, *values.shape[1:]), dtype=values.dtype, device=values.device).index_add_(0, seg, values)
-    n = torch.zeros(count, dtype=values.dtype, device=values.device).index_add_(
-        0, seg, torch.ones_like(seg, dtype=values.dtype)
-    )
-    return sums / n.clamp_min(1.0).reshape(count, *([1] * (values.ndim - 1)))
+    return sums / cells.to(values.dtype).clamp_min(1.0).reshape(count, *([1] * (values.ndim - 1)))
 
 
-def body_rms_normalise(corr: Tensor, cell_body: Tensor, count: int, eps: float) -> Tensor:
+def body_rms_normalise(corr: Tensor, cell_body: Tensor, cells: Tensor, eps: float) -> Tensor:
     """`corr` [C, 21] divided by sqrt(mean over the body's cells of |corr_c|^2 + eps^2)."""
-    ms = segment_mean((corr * corr).sum(-1), cell_body, count)  # [B]
+    ms = segment_mean((corr * corr).sum(-1), cell_body, cells)  # [B]
     return corr / torch.sqrt(ms + eps * eps)[cell_body][:, None]
 
 
@@ -291,17 +290,23 @@ def forward(
     edges: Tensor,
     edge_offsets: Tensor,
     hex_body: Tensor,
+    cells_per_body: Tensor | None = None,
 ) -> NetOutput:
-    """The legacy `Net.forward` on the owner's tree (`network.py:491-538`): TF32 matmuls inside the network only."""
+    """The legacy `Net.forward` on the owner's tree (`network.py:491-538`): TF32 matmuls inside the network only.
+    `cells_per_body` [B] float is the model constant the global_norm reductions divide by; None counts it here."""
     prev = torch.get_float32_matmul_precision()
     torch.set_float32_matmul_precision("high")
     try:
-        return _forward(owner, node, edge_attr, cond, tokens, token_offsets, edges, edge_offsets, hex_body)
+        return _forward(
+            owner, node, edge_attr, cond, tokens, token_offsets, edges, edge_offsets, hex_body, cells_per_body
+        )
     finally:
         torch.set_float32_matmul_precision(prev)
 
 
-def _forward(owner, node, edge_attr, cond, tokens, token_offsets, edges, edge_offsets, hex_body) -> NetOutput:
+def _forward(
+    owner, node, edge_attr, cond, tokens, token_offsets, edges, edge_offsets, hex_body, cells_per_body=None
+) -> NetOutput:
     contact = owner.contact_encoder(tokens, token_offsets)
     x = owner.node_encoder(node) + owner.contact_projection(contact)
     e = owner.edge_encoder(edge_attr)
@@ -316,10 +321,12 @@ def _forward(owner, node, edge_attr, cond, tokens, token_offsets, edges, edge_of
         corr = raw / torch.sqrt(sq + UNIT_DIRECTION_EPS * UNIT_DIRECTION_EPS)
         step = torch.exp(owner.step_head(y)).squeeze(-1)
     else:  # global_norm: the field of a body normalised to RMS 1, one norm per body
-        B = cond.shape[0]
-        corr = body_rms_normalise(raw, hex_body, B, GLOBAL_NORM_EPS)
+        cells = cells_per_body
+        if cells is None:
+            cells = torch.bincount(hex_body, minlength=int(cond.shape[0])).to(y.dtype)
+        corr = body_rms_normalise(raw, hex_body, cells, GLOBAL_NORM_EPS)
         if owner.norm_head is not None:
-            log_norm = owner.norm_head(segment_mean(y, hex_body, B)).squeeze(-1)  # [B]
+            log_norm = owner.norm_head(segment_mean(y, hex_body, cells)).squeeze(-1)  # [B]
             step = torch.exp(log_norm).detach()[hex_body]
         else:  # "translation": the head's norm column fills the body's log norm (5.6, _centroid_target)
             step = torch.zeros(y.shape[0], dtype=y.dtype, device=y.device)

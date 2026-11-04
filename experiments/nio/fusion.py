@@ -326,8 +326,12 @@ class CsrSolver:
         if ncol not in self.solvers:
             opts = self.sa.DirectSolverOptions(sparse_system_type=self.sa.DirectSolverMatrixType.SPD)
             solver = self.sa.DirectSolver(self.csr, rhs_cm, options=opts, stream=torch.cuda.current_stream(self.device))
-            solver.plan()
-            solver.factorize()
+            try:
+                solver.plan()
+                solver.factorize()
+            except BaseException:
+                solver.free()  # nvmath's DirectSolver has no __del__: a failed set-up would keep its handles
+                raise
             self.solvers[ncol] = solver
         return self.solvers[ncol]
 
@@ -339,10 +343,12 @@ class CsrSolver:
         _CudaDevice(self.device.index).set_current()
 
     def _solve_cols(self, rhs: Tensor) -> Tensor:
-        """rhs [Nf, k] -> K^-1 rhs [Nf, k]; cuDSS wants a column-major right-hand side."""
+        """rhs [Nf, k] -> K^-1 rhs [Nf, k]; cuDSS wants a column-major right-hand side (strides (1, Nf), built
+        explicitly: a transpose of a contiguous [k, 1] keeps row-major strides for one row)."""
         self._activate()
-        k = rhs.shape[1]
-        rhs_cm = rhs.detach().t().contiguous().t()
+        n, k = rhs.shape
+        rhs_cm = torch.empty((k, n), dtype=rhs.dtype, device=rhs.device).t()
+        rhs_cm.copy_(rhs.detach())
         solver = self._solver(k, rhs_cm)
         solver.reset_operands(b=rhs_cm, stream=torch.cuda.current_stream(self.device))
         x = solver.solve(stream=torch.cuda.current_stream(self.device))
@@ -354,7 +360,8 @@ class CsrSolver:
 
 class BlockSparse(_Fusion):
     """One cuDSS factorisation of the block-diagonal Dirichlet-view free system of all bodies (`fusion.py:455-505`).
-    `free` releases the factor; so does `__del__`; a failed construction leaves no factor behind."""
+    `free` releases the factor; so does `__del__`; a failed construction leaves no factor behind. A model without a
+    kept row (every corner pinned) has no factor: the solve is zero."""
 
     def __init__(
         self,
@@ -373,7 +380,8 @@ class BlockSparse(_Fusion):
             raise ValueError("BlockSparse needs a CUDA model (cuDSS through nvmath-python)")
         kept = _dirichlet_rows(pinned, free, ref_corners, corner_body)
         csr, self.rows = assemble_kept_csr(hex_corners, kept, hc.Gq.dtype)
-        self.solver = CsrSolver(csr, dev)
+        if int(self.rows.numel()):
+            self.solver = CsrSolver(csr, dev)
 
     def free(self) -> None:
         if self.solver is not None:
@@ -386,6 +394,8 @@ class BlockSparse(_Fusion):
             pass
 
     def solve(self, r: Tensor) -> Tensor:
+        if self.solver is None:
+            return torch.zeros_like(r)
         sol = self.solver.solve_cols(r.index_select(0, self.rows))
         return torch.zeros_like(r).index_copy(0, self.rows, sol)
 

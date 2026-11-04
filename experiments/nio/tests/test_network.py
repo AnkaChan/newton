@@ -160,6 +160,19 @@ class TestNetworkTree(unittest.TestCase):
         missing = [n for n, p in owner.named_parameters() if p.grad is None and not n.startswith("translation.")]
         self.assertEqual(missing, [])
 
+    def test_contact_encoder_pools_tokens_with_its_two_heads(self):
+        """Tokens through the fixed two-head encoder (an even width): finite [C, 17], a zero row for a cell without
+        tokens and the token count over `tokens_per_cell` in the last column (review round 1 of PR #11)."""
+        encoder = network.ContactEncoder(8, tokens_per_cell=24)
+        gen = torch.Generator().manual_seed(5)
+        tokens = torch.randn(5, TOKENS, generator=gen)
+        offsets = torch.tensor([0, 2, 2, 5])  # cell 0: two tokens, cell 1: none, cell 2: three
+        out = encoder(tokens, offsets)
+        self.assertEqual(tuple(out.shape), (3, 17))
+        self.assertTrue(bool(torch.isfinite(out).all()))
+        self.assertEqual(out[1].abs().max().item(), 0.0)
+        self.assertTrue(torch.allclose(out[:, 16], torch.tensor([2.0 / 24.0, 0.0, 3.0 / 24.0])))
+
 
 class TestFeatures(unittest.TestCase):
     def test_node_and_edge_chains_equal_the_legacy_ones(self):
@@ -170,7 +183,8 @@ class TestFeatures(unittest.TestCase):
         m_c, m_Y, m_prev, g_m, hist_grad, hist_update = (torch.randn(C, 7, 3, generator=gen) for _ in range(6))
         hist_valid = torch.tensor([True, False])
         flags = (torch.rand(C, 14, generator=gen) < 0.3).float()
-        ours = features.node_features(R, m_c, m_Y, m_prev, g_m, hist_grad, hist_update, hist_valid, flags, body, B)
+        cells = torch.bincount(body, minlength=B).to(torch.float32)
+        ours = features.node_features(R, m_c, m_Y, m_prev, g_m, hist_grad, hist_update, hist_valid, flags, body, cells)
         theirs = legacy_features.node_features(
             R, m_c, m_Y, m_prev, g_m, hist_grad, hist_update, hist_valid, flags, body, B
         )
@@ -192,7 +206,10 @@ class TestFeatures(unittest.TestCase):
         R = torch.eye(3).expand(C, 3, 3)
         m = torch.randn(C, 7, 3, generator=gen)
         zeros = torch.zeros(C, 7, 3)
-        node = features.node_features(R, m, m, m, m, zeros, zeros, torch.tensor([False]), torch.zeros(C, 14), body, 1)
+        cells = torch.tensor([float(C)])
+        node = features.node_features(
+            R, m, m, m, m, zeros, zeros, torch.tensor([False]), torch.zeros(C, 14), body, cells
+        )
         self.assertEqual(node[:, 84:126].abs().max().item(), 0.0)
         self.assertEqual(node[:, 141].max().item(), 0.0)
         self.assertTrue(torch.isfinite(node).all())

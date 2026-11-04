@@ -279,6 +279,83 @@ class TestFusionCUDA(unittest.TestCase):
                 finally:
                     solver.free()
 
+    def test_block_sparse_handles_zero_and_one_kept_rows(self):
+        """A fully pinned body (no kept row) and a body with one unpinned corner (one kept row, a [1, 3] right-hand
+        side) solve on CUDA as on the dense path, forward and backward (review round 1 of PR #11)."""
+        gen = torch.Generator().manual_seed(8)
+        for kept in (0, 1):
+            with self.subTest(kept_rows=kept):
+                tables = Tables([Grid.build((2, 2, 2), pins="zmin_face", device="cuda")], device="cuda")
+                tables.dtype = torch.float32
+                tables.hc = hex.HexConstants.get(tables.device, torch.float32)
+                pinned = torch.ones(tables.N, dtype=torch.bool, device="cuda")
+                if kept == 1:
+                    pinned[(tables.corner_lattice == 1).all(1)] = False  # the centre corner of the 2 x 2 x 2 box
+                tables.pinned = pinned
+                tables.free = torch.tensor([False], device="cuda")
+                dm, c_x, c_t = random_proposal(tables, gen)
+                dm.requires_grad_(True)
+                dF = hex.modes_to_gauss(dm, tables.hc)
+                sparse = tables.block_sparse()
+                try:
+                    d = sparse.fuse(dF, c_x, c_t)
+                    d_dense = tables.dense().fuse(dF, c_x, c_t)
+                    self.assertTrue(bool(torch.isfinite(d).all()))
+                    self.assertEqual(d[pinned].abs().max().item(), 0.0)
+                    self.assertEqual(int((d.abs().sum(1) > 0).sum()), kept)
+                    self.assertLess((d - d_dense).abs().max().item(), 1e-5)
+                    if (
+                        kept
+                    ):  # the backward solve on the same shapes (no kept row: a constant, nothing to differentiate)
+                        (d * d).sum().backward()
+                        self.assertTrue(bool(torch.isfinite(dm.grad).all()))
+                    g = torch.randn(tables.N, 3, generator=gen).to("cuda")
+                    self.assertTrue(bool(torch.isfinite(sparse.project_gradient(g)).all()))
+                finally:
+                    sparse.free()
+
+    def test_a_failed_factorisation_releases_the_solver(self):
+        """A cuDSS object whose plan or factorize raises is freed before the error propagates, and nothing of it is
+        kept (review round 1 of PR #11): a counting stand-in for nvmath's DirectSolver."""
+        from types import SimpleNamespace
+
+        def fake_class(failing: str, made: list):
+            class Fake:
+                def __init__(self, *args, **kwargs):
+                    self.freed = False
+                    made.append(self)
+
+                def plan(self):
+                    if failing == "plan":
+                        raise RuntimeError("injected plan failure")
+
+                def factorize(self):
+                    if failing == "factorize":
+                        raise RuntimeError("injected factorize failure")
+
+                def free(self):
+                    self.freed = True
+
+            return Fake
+
+        for failing in ("plan", "factorize"):
+            with self.subTest(failing=failing):
+                made = []
+                solver = object.__new__(fusion.CsrSolver)
+                solver.solvers = {}
+                solver.csr = None
+                solver.device = torch.device("cuda:0")
+                solver.sa = SimpleNamespace(
+                    DirectSolver=fake_class(failing, made),
+                    DirectSolverOptions=lambda **kw: kw,
+                    DirectSolverMatrixType=SimpleNamespace(SPD="SPD"),
+                )
+                with self.assertRaises(RuntimeError):
+                    solver._solver(3, torch.ones(2, 3, device="cuda"))
+                self.assertEqual(len(made), 1)
+                self.assertTrue(made[0].freed)
+                self.assertEqual(solver.solvers, {})
+
 
 if __name__ == "__main__":
     unittest.main()

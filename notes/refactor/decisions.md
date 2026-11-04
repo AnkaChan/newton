@@ -674,3 +674,73 @@ through nvmath cuDSS, `Dense`; `fuse` with the centroid completion, `project_gra
   probes of decision 76 need the 192 bench states, which are not built on this VM; the chapter 2 items (F12 unrolling,
   the finite-difference check of dL/dtheta, the `_Energy` `pinned_torch` lifetime gap) are unchanged.
 
+## Review round 1 of PR #11 (Astra, gpt-6-astra at reasoning effort ultra, 2026-11-04; review 5776394005)
+
+Anka: "let astra review your implementation". Ten inline comments on c8db87238, four P1 and six P2, every one
+confirmed (the failing test written first, Astra's probes re-run where the test needed its premise) and applied in one
+commit with one regression test each. Astra's other checks, not findings, for the record: the real-size L2 and L3
+conversions (133 and 155 keys load strictly, the forward is bitwise equal, the query within 1.2e-7 cells); a
+heterogeneous two-world parity probe (four bodies, unequal h and materials, mixed pins, the global slot, three
+iterations across two committed steps) within 4.8e-7 cells; non-box sparse parity against the legacy sparse factor
+within 2.7e-6 cells; 5.96 ms eager and 1.22 ms captured per iterate on four 8 x 8 x 8 boxes (L40, the defaults).
+
+- (R11-1) The translation head let one world poison another [P1]. The -1e30 score bias does not isolate the worlds:
+  a non-finite key of world 1 makes the score row of every world-0 query non-finite, and a non-finite value enters the
+  weighted sum (0 x NaN = NaN). Astra's probe: world 1's candidate scaled by 1e6, every healthy row of world 0
+  non-finite, the row guard applies 0 instead of its 0.33 mm. Fix: the S = B x M slot tokens are laid out per world,
+  [W, P] with P = M x the most bodies in one world, by the static tables of `translation_segments` (`Segments`:
+  `world_count`, `slots_per_world`, `body_world`, `world_slots`, `slot_valid`, `slot_pos`, `same`, `read_same`); the
+  slot layers and the read-out run as attention batched over the worlds (`world_attention`), a pad is a zero token
+  masked as a key, the per-body gather of the read-out keys takes its world's row only. The parameters and the
+  one-world computation are unchanged (the parity tests hold). Tests: the head with NaN and with 1e20 in world 1, the
+  solver with NaN positions in world 1 (`test_a_non_finite_world_does_not_touch_the_other`): world 0 equals its run
+  alone. Judgment call: the padded batched layout, not a per-world Python loop (R7) and not a `nan_to_num` on the
+  inputs (a hidden gate, R4).
+- (R11-2) cuDSS refused zero and one kept rows [P1]. `rhs.t().contiguous().t()` keeps row-major strides when the
+  system has one row, and a model without a kept row (every corner pinned) has no system at all: both raised nvmath's
+  layout error on CUDA while the dense CPU path passed. Fix: the column-major right-hand side is built explicitly
+  (`torch.empty((k, n)).t()` then copy); no kept row means no factor and a zero solve. Test on CUDA: a 2 x 2 x 2 box
+  with every corner pinned and with its centre corner free, forward and backward, against `Dense`.
+- (R11-3) A zero-density body produced NaN features that reached the healthy bodies of its world [P1]. Decision:
+  `bind` refuses density <= 0, k_mu <= 0 and k_lambda < 0 by body (`_check_materials`), instead of inventing a
+  convention for a massless body: the centroid weights m_i / M, the inertia group rho h^2 / (k_mu dt^2) and its log,
+  the reference modulus and the force scale are undefined for it. A kinematic body in this design is a positive-density
+  body with its corners pinned (chapter 1 pins, chapter 4 manipulation); nothing in chapters 1 to 5 builds a density-0
+  body, and the legacy never had one. Alternative, if Anka wants density-0 bodies through this optimizer: count-based
+  centroid weights n_i / N_b (exact, density free) and a defined value of the inertia channel for a massless body.
+  Judgment call for Anka. R11-8 relies on k_mu > 0, which this check guarantees.
+- (R11-4) The context window stamped on the model was the builder's current option, not the rows' [P1]. An option
+  changed after the first body, or rows copied with `add_builder` from a builder of another window, advertised the
+  wrong window and `bind` accepted a 32-edge face graph for a "ring1" config. Fix: the window is stored per body at
+  add time (`nio:body_context_window`, a new int32 column of the chapter 1 body table, the index into
+  `NEIGHBOURHOODS`); `add_nio_body` refuses a window other than the rows' window before it writes a row; `finalize`
+  refuses a mix and advertises the rows' window. Test: the option change, the second window, the copied rows alone
+  and next to a ring1 body.
+- (R11-5) A cuDSS object whose plan or factorisation raised was never freed [P2]. It was stored only after both
+  succeeded, so neither `free` nor `__del__` saw it, and nvmath's `DirectSolver` has no `__del__`. Fix: freed in an
+  except clause before the error propagates. Test: a counting stand-in for nvmath, failing in plan and in factorize.
+- (R11-6) Constants of the model were rebuilt every iteration [P2]. `seg_rms` built a dense [B, C] comparison twice
+  per iterate, `_centroid` re-summed the masses per call, the head's kinematics rebuilt the cell counts and the zero
+  contact channels. Fix: `bind` keeps `cells_per_body`, `log_cells`, `centroid_weight` (m_i / M_b in float64), `zero_b`
+  and `zero_c`; `initialize` keeps `log_m`; `features.seg_rms`, `node_features`, `network.segment_mean`,
+  `body_rms_normalise` and `forward` take the count tensor (`forward` counts it itself when the caller gives none).
+  Measured on four worlds of 8 x 8 x 8 cells (`probe_iterate_ops.py`, one iterate under the profiler): aten::arange 4
+  to 0, aten::eq 2 to 0, aten::zeros 13 to 9, aten::empty_strided 17 to 12. The parity, worlds and capture tests are
+  unchanged.
+- (R11-7) The config accepted two combinations the network cannot run [P2]: an odd `contact_hidden_dim` (the fixed
+  two-head contact encoder fails its reshape on non-empty tokens) and `global_norm_source` "translation" with
+  `correction_direction` "cell_norm" (5.4 defines the source for global_norm only; the legacy `Net.__init__` and the
+  conversion tool refuse it). Both refused in `__post_init__`. Tests: the two refusals, and one non-empty-token pass of
+  the encoder at an even width.
+- (R11-8) Two conditioning floors were neither legacy nor listed [P2]: `clamp_min(1e-30)` on E h and on ke dt.
+  Removed: kappa = ke / (E h) (E > 0 by R11-3), beta = kd / (ke dt) where ke > 0 and 0 otherwise (decision 82) through
+  `torch.where`, no floor. 5.7 now lists the non-finite history gate of decision 82 (`commit`) and states that the
+  conditioning has no floor. Test: the channels of a world with and without a shape.
+- (R11-9) The dispatch test passed with the Warp path disabled [P2]. It compared numbers only. Fix: a spy on
+  `network.csr_attention_warp` asserts one call, and none with `USE_WARP` off.
+- (R11-10) The capture test replayed with unchanged inputs [P2]. It now changes the positions and velocities, runs a
+  fresh eager step, asserts that this reference differs from the first, and compares the replay with it, on both
+  fusion paths.
+- Verified after the round: 161 tests OK (152 plus 9), `ruff check` and `ruff format --check` clean.
+- Open after this round: the real legacy checkpoint and the A7/B1 probes as before; Anka's decision on density-0
+  bodies (R11-3).

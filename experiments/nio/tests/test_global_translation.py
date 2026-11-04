@@ -95,13 +95,50 @@ class TestGlobalTranslation(unittest.TestCase):
         self.assertLess((out2[:2] - out[:2]).abs().max().item(), 1e-6)
         self.assertGreater((out2[2:] - out[2:]).abs().max().item(), 1e-4)
 
-    def test_no_host_synchronisation_shapes(self):
-        """The forward builds nothing from the data (no nonzero): the segment tables carry every shape."""
+    def test_segment_tables_are_static_per_world(self):
+        """The tables carry every shape of the forward (no nonzero): the worlds that have bodies, padded to the
+        largest slot count, the flat position of every slot, the same-body and read-out masks per world."""
         segments = gt.translation_segments(torch.tensor([0, 1, 1]), SLOTS)
-        self.assertEqual(tuple(segments.same.shape), (9, 9))
-        self.assertEqual(tuple(segments.read_same.shape), (3, 9))
-        self.assertEqual(int(segments.other_world.sum()), 2 * (3 * 6))
-        self.assertTrue(bool(segments.same[0, 1]) and not bool(segments.same[0, 3]))
+        self.assertEqual((segments.world_count, segments.slots_per_world), (2, 6))
+        self.assertEqual(segments.body_world.tolist(), [0, 1, 1])
+        self.assertEqual(tuple(segments.world_slots.shape), (2, 6))
+        self.assertEqual(segments.slot_valid.sum(1).tolist(), [3, 6])
+        self.assertEqual(segments.slot_pos.tolist(), [0, 1, 2, 6, 7, 8, 9, 10, 11])
+        self.assertEqual(tuple(segments.same.shape), (2, 6, 6))
+        self.assertTrue(bool(segments.same[1, 0, 1]) and not bool(segments.same[1, 0, 3]))
+        self.assertFalse(bool(segments.same[0, 3, 3]))  # a pad belongs to no body
+        self.assertEqual(tuple(segments.read_same.shape), (3, 6))
+        self.assertEqual(segments.read_same.sum(1).tolist(), [3, 3, 3])
+        # a world that has no body takes no row
+        sparse = gt.translation_segments(torch.tensor([0, 3, 3]), SLOTS)
+        self.assertEqual((sparse.world_count, sparse.slots_per_world), (2, 6))
+        self.assertEqual(sparse.body_world.tolist(), [0, 1, 1])
+
+    def test_a_non_finite_world_leaves_the_other_world_unchanged(self):
+        """World 1's embeddings NaN, or so large that its tokens overflow: world 0's read-out equals its run alone
+        and stays finite (decision 78; review round 1 of PR #11, Astra's probe)."""
+        gen = torch.Generator().manual_seed(3)
+        head = gt.GlobalTranslation(W, H, SLOTS, LAYERS, log_norm_start=0.005, norm_column=True)
+        randomise(head, gen)
+        hidden, kin, hex_body, body_kin = inputs(gen, bodies=4)
+        free = torch.tensor([True, True, True, True])
+        body_world = torch.tensor([0, 0, 1, 1])
+        cells0 = hex_body < 2
+        alone = head(
+            hidden[cells0],
+            kin[cells0],
+            hex_body[cells0],
+            body_kin[:2],
+            free[:2],
+            gt.translation_segments(torch.zeros(2, dtype=torch.long), SLOTS),
+        )
+        for bad in (float("nan"), 1e20):
+            with self.subTest(bad=bad):
+                poisoned = hidden.clone()
+                poisoned[~cells0] = bad
+                out = head(poisoned, kin, hex_body, body_kin, free, gt.translation_segments(body_world, SLOTS))
+                self.assertTrue(bool(torch.isfinite(out[:2]).all()))
+                self.assertLess((out[:2] - alone).abs().max().item(), 1e-5)
 
 
 if __name__ == "__main__":

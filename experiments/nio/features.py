@@ -21,13 +21,12 @@ EDGE_WIDTH = 24
 TOKEN_WIDTH = 23  # the contact token channels (`contact.TOKEN_DIM`), the width the contact encoder is built for
 
 
-def seg_rms(v: Tensor, seg: Tensor, count: int) -> Tensor:
-    """Per-body RMS over all components of v [C,7,3] -> [count], floored (`features.py:29-40`)."""
+def seg_rms(v: Tensor, seg: Tensor, cells: Tensor) -> Tensor:
+    """Per-body RMS over all components of v [C,7,3] -> [B], floored (`features.py:29-40`); `cells` [B] float is
+    the count of cells per body, a constant of the model that the caller keeps (21 values per cell)."""
     sq_cells = (v * v).sum((1, 2))
-    sq = torch.zeros(count, dtype=v.dtype, device=v.device).index_add(0, seg, sq_cells)
-    # cells per body as a masked count, not an index_add of a constant (an inductor miscompile, features.py:36-38)
-    n = 21.0 * (seg[None, :] == torch.arange(count, device=seg.device)[:, None]).sum(1).to(v.dtype)
-    return (sq / n.clamp_min(1.0)).sqrt().clamp_min(RMS_FLOOR)
+    sq = torch.zeros(cells.shape[0], dtype=v.dtype, device=v.device).index_add(0, seg, sq_cells)
+    return (sq / (21.0 * cells.to(v.dtype)).clamp_min(1.0)).sqrt().clamp_min(RMS_FLOOR)
 
 
 def to_frame(Rt: Tensor, v: Tensor) -> Tensor:
@@ -56,18 +55,19 @@ def node_features(
     hist_valid: Tensor,
     flags: Tensor,
     seg: Tensor,
-    O: int,
+    cells: Tensor,
 ) -> Tensor:
     """The 142 per-cell values (`features.py:58-92`): six packed 21-blocks in the cell frame (modes, inertial
     residual, step displacement, gradient, previous gradient, previous update), the 14 flags, log of the body's
-    gradient RMS, the history flag. `seg` [C] is the body of every cell, `O` the body count, `hist_valid` [O] bool;
-    the history blocks are multiplied by the flag, so the buffers must be zero where the flag is False (NaN x 0)."""
+    gradient RMS, the history flag. `seg` [C] is the body of every cell, `cells` [O] float the cells per body (a
+    constant of the model), `hist_valid` [O] bool; the history blocks are multiplied by the flag, so the buffers
+    must be zero where the flag is False (NaN x 0)."""
     Rt = R.transpose(1, 2)
     dtype = m_c.dtype
-    rms = seg_rms(g_m, seg, O)
+    rms = seg_rms(g_m, seg, cells)
     rms_c = rms[seg][:, None, None]
     hist_ok = hist_valid.to(dtype)[seg][:, None, None]
-    rms_u = seg_rms(hist_update, seg, O)[seg][:, None, None]
+    rms_u = seg_rms(hist_update, seg, cells)[seg][:, None, None]
     return torch.cat(
         [
             pack(to_frame(Rt, m_c)),

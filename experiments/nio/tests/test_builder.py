@@ -688,3 +688,36 @@ class TestChapter5Amendments(unittest.TestCase):
             mesh=HexMesh.create_from_voxels(occupancy, 0.05),
         )
         self.assertEqual(b._nio_count("body"), 1)
+
+    def test_the_model_carries_the_window_of_its_rows(self):
+        """`nio:body_context_window` records the window every body's edges were built with: the model advertises
+        that window, a later option change does not rewrite it, a second window is refused, and rows copied with
+        `add_builder` keep theirs (review round 1 of PR #11)."""
+        box = HexMesh.create_box((2, 2, 2), 0.05)
+
+        def add(b):
+            return b.add_nio_body(
+                pos=(0.0, 0.0, 0.0), rot=(0.0, 0.0, 0.0, 1.0), scale=1.0, vel=(0.0, 0.0, 0.0), mesh=box
+            )
+
+        b = ModelBuilderNIO()
+        b.nio_context_window = "face"
+        add(b)
+        b.nio_context_window = "ring1"  # changed after the body: the stored edges are the face graph
+        with self.assertRaises(ValueError):
+            add(b)  # a second window in one model
+        self.assertEqual(b._nio_count("body"), 1)
+        model = b.finalize(device="cpu")
+        self.assertEqual(model.nio_context_window, "face")
+        self.assertEqual(np_of(model.nio.body_context_window).tolist(), [0])  # NEIGHBOURHOODS.index("face")
+        src = ModelBuilderNIO()
+        src.nio_context_window = "face"
+        add(src)
+        dst = ModelBuilderNIO()  # the default ring1, no body yet: the copied rows decide
+        dst.add_builder(src)
+        self.assertEqual(dst.finalize(device="cpu").nio_context_window, "face")
+        dst = ModelBuilderNIO()
+        add(dst)  # a ring1 body
+        dst.add_builder(src)  # face rows next to it
+        with self.assertRaises(ValueError):
+            dst.finalize(device="cpu")

@@ -6,6 +6,7 @@ torch reference at head widths inside and across a warp (F1 of the correctness r
 D = 12 and 24), repeatability of the query gradient, empty rows."""
 
 import unittest
+from unittest import mock
 
 import torch
 
@@ -165,15 +166,28 @@ class TestCSRAttentionWarp(unittest.TestCase):
         self.assertEqual(q.grad.abs().max().item() + k.grad.abs().max().item() + v.grad.abs().max().item(), 0.0)
 
     def test_dispatch_uses_the_warp_path_on_cuda(self):
-        """network.csr_attention on CUDA tensors goes through the kernels (the op name is the new package's)."""
+        """network.csr_attention on CUDA tensors goes through the kernels (the op name is the new package's): the
+        Warp entry point is called once, and not at all with USE_WARP off (review round 1 of PR #11)."""
         gen = torch.Generator().manual_seed(7)
         edges, offsets = random_graph(60, gen, device=DEV)
         q, k, v, _, _, _ = inputs(60, 2, 16, edges.shape[1], gen, False, False, 0, device=DEV)
-        with torch.no_grad():
+        with (
+            mock.patch.object(network, "csr_attention_warp", wraps=network.csr_attention_warp) as spy,
+            torch.no_grad(),
+        ):
             out = network.csr_attention(q, k, v, edges, offsets)
+        spy.assert_called_once()
+        with torch.no_grad():
             ref = torch_reference(network, q, k, v, edges, offsets)
         self.assertLess((out - ref).abs().max().item(), 1e-5)
         self.assertTrue(hasattr(torch.ops.nio, "csr_attention"))
+        with (
+            mock.patch.object(network, "USE_WARP", False),
+            mock.patch.object(network, "csr_attention_warp") as spy,
+            torch.no_grad(),
+        ):
+            network.csr_attention(q, k, v, edges, offsets)
+        spy.assert_not_called()
 
 
 if __name__ == "__main__":
