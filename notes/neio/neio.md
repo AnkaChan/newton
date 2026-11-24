@@ -26,8 +26,9 @@ Newton's `SolverVBD` is the model. `step(state_in, state_out, control, contacts,
 | Contact normal law | quadratic, optional log barrier (`rigid_vbd_kernels.py:1961-1989`) | cubic, on Newton's detection (Anka: "let's stick with cubic contact law but use newton's colision detection"); chapter 3 |
 | Detection | pipeline slots `PRE_INIT`, `PRE_POST_INIT`, `ITERATIONS` (`solvers/solver.py:201-227`) | the same |
 | Truncation | `_penetration_free_truncation` after each particle colour (`solver_vbd.py:3742`) | the same method, once per iteration, on the optimizer's displacement |
-| Attachment of a particle to a body | none; examples write kinematic particles by hand | a kinematic particle that follows its body (Anka: "A"); 1.5 |
+| Attachment of a particle to a body | none; examples write kinematic particles by hand | a kinematic particle that follows its body (Anka: "A"); solver data, set by `attach_particles` (1.3) |
 | State between steps | duals with decay (`solver_vbd.py:338`) | nothing physical; each optimizer keeps its history |
+| Additions to `Model` and `State` | custom attributes `vbd:joint_is_hard`, `vbd:dahl_eps_max`, `vbd:dahl_tau` (`solver_vbd.py:2121`) | none |
 
 ### 1.3 Argument list
 
@@ -59,18 +60,30 @@ SolverNeIO.__init__(
 SolverNeIO.step(state_in, state_out, control, contacts, dt)     # the SolverBase signature (solvers/solver.py:571)
 SolverNeIO.reset(state, world_mask=None, flags=None)            # as solvers/solver.py:538; also clears the optimizer histories
 SolverNeIO.notify_model_changed(flags)                          # as solvers/solver.py:588; rebinds the optimizers
-SolverNeIO.register_custom_attributes(builder)                  # class method, as solver_vbd.py:2121; declares neio:attachment_body
+SolverNeIO.attach_particles(particles, body, state)              # new: these particles follow `body` from now on; one-way
+SolverNeIO.detach_particles(particles)                          # new: they become free particles again
 ```
 
 Names, order and defaults follow `SolverVBD.__init__` (`solver_vbd.py:306-363`). Three names are new: the two optimizer slots with their options, and `rigid_contact_radius`.
+
+`SolverNeIO` adds nothing to `Model` and nothing to `State` (Anka, 2026-11-24, chat: "solver specific data should stay in solver"). It declares no custom attribute and has no `register_custom_attributes`. It reads the standard model arrays and reads and writes the standard state arrays `particle_q`, `particle_qd`, `body_q`, `body_qd`, `particle_f`, `body_f`. Attachments are solver data, set by a method at run time, as `SolverVBD.set_joint_constraint_mode` sets solver data (`solver_vbd.py:2274`):
+
+```
+SolverNeIO.attach_particles(
+    particles: Sequence[int] | wp.array,        # particle indices
+    body: int,                                  # the body they follow
+    state: newton.State,                        # the local points are taken from this state: local = inverse(body_q[body]) * particle_q
+)
+SolverNeIO.detach_particles(
+    particles: Sequence[int] | wp.array,
+)
+```
 
 Use, as a caller writes it:
 
 ```
 builder = newton.ModelBuilder()
-SolverNeIO.register_custom_attributes(builder)
-# bodies, joints, shapes, cloth and tets exactly as for SolverVBD; no builder.color() call
-builder.add_particle(pos, vel, mass, custom_attributes={"neio:attachment_body": hand})   # this particle follows body `hand`
+# bodies, joints, shapes, cloth and tets exactly as for SolverVBD; no builder.color() call, no NeIO attribute
 model = builder.finalize()
 
 solver = SolverNeIO(
@@ -80,6 +93,7 @@ solver = SolverNeIO(
     particle_enable_self_contact=True,
     collision_pipeline=newton.CollisionPipeline(model),
 )
+solver.attach_particles(cloth_corner_particles, hand, state_0)     # optional: these particles follow body `hand`
 for each substep:
     state_0.clear_forces()
     solver.step(state_0, state_1, control, None, dt)
@@ -126,13 +140,10 @@ Buffers of the solver, allocated once on the model's device (P particles, B bodi
 | `body_forces`, `body_torques` | vec3 [B], vec3 [B] | the force pass |
 | body-particle contact lists, `_particle_contact_head`, `_particle_contact_next` | as `SolverVBD` | `solver_vbd.py:1158-1174`, `solver_vbd.py:1260-1261` |
 | body-body contact lists | as `SolverVBD` | `solver_vbd.py:1190-1197`, without multipliers |
-| `attachment_local` | vec3 [P] | the attached particle's point in its body frame, from the model's initial `particle_q` and `body_q` at construction |
+| `attachment_body` | int32 [P] | the body each particle follows; -1 = not attached; written by `attach_particles` and `detach_particles` |
+| `attachment_local` | vec3 [P] | the attached particle's point in its body frame, written by `attach_particles` |
 
-On the model, one new custom attribute in the namespace `neio`, declared by `register_custom_attributes` as `SolverVBD` declares `vbd:joint_is_hard` (`solver_vbd.py:2121`):
-
-| Attribute | dtype, shape | Meaning |
-|---|---|---|
-| `neio:attachment_body` | int32 [P], default -1 | the body this particle follows; -1 = not attached |
+Nothing is added to the model or to the state. Every array above lives on the solver.
 
 Conventions reused from Newton: a kinematic particle has mass 0 or lacks `ParticleFlags.ACTIVE` (`particle_vbd_kernels.py:2578`); a kinematic body has inverse mass 0 (`rigid_vbd_kernels.py:5777-5780`); an attached particle is treated as kinematic. The iterate lives in `state_in` during the step and is copied to `state_out`, as in `SolverVBD` (`solver_vbd.py:3744`).
 
@@ -194,7 +205,7 @@ _apply_particle_update(state_in, contacts, displacement):
     particle_optimizer.commit(applied)                      # the truncated move
 ```
 
-Names that exist today: `forward_step` (`particle_vbd_kernels.py:1408`), `update_velocity` (`particle_vbd_kernels.py:1529`), `forward_step_rigid_bodies` (`rigid_vbd_kernels.py:3952`), `update_body_velocity` (`rigid_vbd_kernels.py:6732`); the `SolverVBD` methods that `SolverNeIO` writes again under the same name with the same kernel calls: `_pre_initialization_detection` (`solver_vbd.py:4371`), `_mid_step_detection` (`solver_vbd.py:4385`), `_refresh_body_particle_contact_state` (`solver_vbd.py:3200`), `_penetration_free_truncation` (`solver_vbd.py:2906`). New names: `_iteration_detection`, `_evaluate_forces`, `_apply_rigid_body_update`, `_apply_particle_update`, `write_attached_particles`, the optimizer hooks (chapter 2).
+Names that exist today: `forward_step` (`particle_vbd_kernels.py:1408`), `update_velocity` (`particle_vbd_kernels.py:1529`), `forward_step_rigid_bodies` (`rigid_vbd_kernels.py:3952`), `update_body_velocity` (`rigid_vbd_kernels.py:6732`); the `SolverVBD` methods that `SolverNeIO` writes again under the same name with the same kernel calls: `_pre_initialization_detection` (`solver_vbd.py:4371`), `_mid_step_detection` (`solver_vbd.py:4385`), `_refresh_body_particle_contact_state` (`solver_vbd.py:3200`), `_penetration_free_truncation` (`solver_vbd.py:2906`). New names: `_iteration_detection`, `_evaluate_forces`, `_apply_rigid_body_update`, `_apply_particle_update`, `write_attached_particles`, `attach_particles`, `detach_particles`, the optimizer hooks (chapter 2).
 
 ### 1.7 Forks
 
@@ -211,7 +222,7 @@ Names that exist today: `forward_step` (`particle_vbd_kernels.py:1408`), `update
 
 1. Slot names: `rigid_optimizer` and `particle_optimizer` follow the `rigid_` and `particle_` prefixes of `SolverVBD`. The registered name of the second network is `neio_deformable`. Keep `particle_optimizer`, or name the slot `deformable_optimizer`?
 2. `checkpoint` is a required optimizer option, with no default path in the code. Agree, or should the two reference files be the defaults?
-3. Attachment: one per-particle attribute `neio:attachment_body`; the local point comes from the initial pose. Agree, or author the local point too?
+3. Attachment: `attach_particles(particles, body, state)` takes the local points from the given state. Agree, or pass the local points as an argument too?
 4. `rigid_optimizer=None` replaces `integrate_with_external_rigid_solver`. Agree, or keep the `SolverVBD` flag name?
 
 ## Chapter 2: `NeIOOptimizer`, `NeIORigid`, `NeIODeformable`
