@@ -38,7 +38,8 @@ One row per settled decision. Anka's words are quoted.
 | D14 | Default of `iterations` | 10, as `SolverVBD`. | Anka: "10" |
 | D15 | Does contact damping enter the objective in stage 1? | Yes: the `SolverVBD` damping term on top of the cubic law. | Anka: "B" |
 | D16 | What happens when an optimizer returns a value that is not finite? | The solver zeroes the rows that are not finite. The optimizer, in `commit`, resets the history (last gradient, last update, step scale) of every normalisation group that holds a value that is not finite. Flat, no host read. | Anka: "A" |
-| D17 | Does `SolverNeIO` change `Model` or `State`? | No. Solver specific data stays in the solver. No custom attribute, no `register_custom_attributes`. Attachments are solver data, set by `SolverNeIO.attach_particles` and `detach_particles`. | Anka: "any chagnes to model and states? solver specific data should stay in solver" |
+| D17 | Does `SolverNeIO` change `Model` or `State`? | No. Solver specific data stays in the solver. No custom attribute, no `register_custom_attributes`. (The attach methods of the first version of this row are withdrawn by D18.) | Anka: "any chagnes to model and states? solver specific data should stay in solver" |
+| D18 | How much machinery does an attachment get? | None. An attached particle is a kinematic particle, as in `SolverVBD`; the caller writes its position. No attach method, no attachment arrays, no kernel. D9 stands in its core (kinematic, one-way). | Anka: "why do you make such a big deal about attachment" |
 
 ## Readings by Claude, open to correction in review
 
@@ -55,7 +56,7 @@ One row per settled decision. Anka's words are quoted.
 - From D15: each contact kind takes the damping term of its `SolverVBD` counterpart, with the `SolverVBD` material lookup for `kd`. Body-particle: on approach, `(kd / dt) n n^T` times the relative displacement (`VR:2016-2019`). Body-body: on approach and under load, `-kd (v . n) n` (`VR:1920-1922`). Self-contact: `damp_collision` (`VP:886-894`).
 - Settled by the design proposal, Anka did not object (2026-11-24): an interior tet particle uses the fixed rest axis of the source code (O3); body updates are not truncated in stage 1 (O4); the iterate lives in `state_in` during the step, as `SolverVBD` (O5).
 - Verified 2026-11-24: `evaluate_joint_force_hessian` in its legacy branch (`joint_compliant_alm = 0`) with `joint_is_hard = 0` sets the multiplier, `C0` and `alpha` to zero inside the evaluator (`VR:3098-3117`) and returns `(penalty_k, dual)` from `_material_force_terms` (`VR:152-162`), so the structural force is `penalty_k P C` (`VR:1617-1623`).
-- (Withdrawn by D17.) The per-particle model attribute `neio:attachment_body`. Now: the method `attach_particles(particles, body, state)` on the solver; the local points come from the given state (chapter 1.3, open question 1.8-3).
+- (Withdrawn by D17.) The per-particle model attribute `neio:attachment_body`. Withdrawn again by D18: no attachment machinery.
 
 ## Decisions taken in review
 

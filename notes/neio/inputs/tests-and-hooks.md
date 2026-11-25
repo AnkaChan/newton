@@ -26,7 +26,7 @@ Tests:
 | T2 | network parity | recorded input and output tensors of the source networks, stored once under `experiments/neio-reference/`, are reproduced by `NeIONetwork` within a float tolerance |
 | T3 | frame equivariance | a rotated state gives the rotated update, within a tolerance, for both optimizers |
 | T4 | force terms | the cubic law against its formula (sphere on plane); a ball joint gives `f = k C`; body-particle forces sum to zero over both sides; forces are zero at rest without gravity |
-| T5 | kinematic rows | pinned particles, attached particles and kinematic bodies do not move by the optimizer |
+| T5 | kinematic rows | pinned particles and kinematic bodies do not move by the optimizer |
 | T6 | validity guard | a non-finite row of an update becomes a zero row; its group gets the start history and moves again in the next iteration; other groups keep their history |
 | T7 | history option | the three arms run; `"clear"` restores the start values |
 | T8 | groups | two articulations and two cloth pieces in one world give four groups |
@@ -40,7 +40,7 @@ Demos, each with a video and the gradient norm left per step (after the iteratio
 | E1 | a rigid chain (revolute joints, one rod chain) | NeIO rigid alone |
 | E2 | a cloth on a rigid body (a free box, two-way) | NeIO deformable, rigid-soft contact, self-contact |
 | E3 | a tet ball on a rigid plate | NeIO deformable on tets |
-| E4 | a coupled grasp (a gripper closes on a soft object and lifts it) | both optimizers, friction, kinematic attachments where needed |
+| E4 | a coupled grasp (a gripper closes on a soft object and lifts it) | both optimizers, friction |
 
 For E1 and a hanging cloth (no contact), `SolverVBD` with many iterations is a loose position reference.
 
