@@ -18,9 +18,11 @@ from __future__ import annotations
 import contextlib
 from collections.abc import Mapping
 
+import numpy as np
 import torch
 import warp as wp
 
+from newton._src.geometry.flags import ShapeFlags
 from newton._src.solvers.vbd.particle_vbd_kernels import forward_step
 from newton._src.solvers.vbd.solver_vbd import SolverVBD
 
@@ -151,12 +153,37 @@ class SolverNeIO(SolverVBD):
             # the body side of a soft contact is not written then; the kernel still needs an array
             self._unused_body_forces = wp.zeros(1, dtype=wp.vec3, device=device)
 
+        if self._integrate_bodies:
+            self._check_contact_band()
+
         self.rigid_optimizer = self._make_optimizer(
             rigid_optimizer, rigid_optimizer_options, self._integrate_bodies, "rigid_optimizer"
         )
         self.particle_optimizer = self._make_optimizer(
             particle_optimizer, particle_optimizer_options, has_particles, "particle_optimizer"
         )
+
+    def _check_contact_band(self) -> None:
+        """The band of the cubic law for body-body contact is the summed ``shape_margin`` of the two shapes. Two
+        colliding shapes that both have margin 0 give no band: refuse the model and name the shapes."""
+        model = self.model
+        if int(model.shape_count) < 2:
+            return
+        margin = model.shape_margin.numpy()
+        body = model.shape_body.numpy()
+        collide = (model.shape_flags.numpy() & int(ShapeFlags.COLLIDE_SHAPES)) != 0
+        zero = np.flatnonzero(collide & (margin <= 0.0))
+        moving = zero[body[zero] >= 0]
+        for a in moving:
+            for b in zero:
+                if b != a and body[b] != body[a]:
+                    labels = getattr(model, "shape_label", None)
+                    name = (lambda i: f"{i} ({labels[i]})") if labels is not None else str
+                    raise ValueError(
+                        f"shapes {name(int(a))} and {name(int(b))} can collide and both have shape_margin 0. The cubic "
+                        "contact law of SolverNeIO needs a band: the summed margin of the two shapes must be positive "
+                        "(2.5 mm per shape gives the 5 mm band of the rigid checkpoint's training)."
+                    )
 
     def _make_optimizer(self, optimizer, options, needed: bool, slot: str) -> NeIOOptimizer | None:
         if optimizer is None or not needed:

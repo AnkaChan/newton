@@ -370,6 +370,16 @@ class TestSolver(unittest.TestCase):
         self.assertTrue(np.isfinite(replayed).all())
         self.assertLess(float(np.abs(replayed - eager).max()), 2.0e-3)
 
+    def test_zero_margin_pair_is_refused(self):
+        b = newton.ModelBuilder()
+        b.add_ground_plane()  # margin 0
+        body = b.add_body(xform=wp.transform(wp.vec3(0.0, 0.0, 0.1), wp.quat_identity()))
+        b.add_shape_box(body, hx=0.05, hy=0.05, hz=0.05)  # margin 0
+        b.color()
+        model = b.finalize(device=DEVICE)
+        with self.assertRaisesRegex(ValueError, "shape_margin 0"):
+            SolverNeIO(model, rigid_optimizer_options=options("rigid"))
+
     def test_options_and_registry(self):
         self.assertIn("neio_rigid", NeIOOptimizer.registry)
         self.assertIn("neio_deformable", NeIOOptimizer.registry)
