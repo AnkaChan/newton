@@ -206,12 +206,15 @@ def build(results_dir: str, page_dir: str) -> None:
                 continue
             rows.append(
                 f"<tr><td>{html.escape(run['title'])}</td><td>{label}</td><td>{status(run)}</td>"
+                f"<td>{number(run.get('particle_gradient_end_median'), 3)}</td>"
+                f"<td>{number(run.get('body_gradient_end_median'), 3)}</td>"
                 f"<td>{number(run.get('particle_error_left_percent_median'))}</td>"
                 f"<td>{number(run.get('body_error_left_percent_median'))}</td></tr>"
             )
     if rows:
         parts.append(
             ABLATION_TEXT + '<div class="scroll"><table><tr><th>Scene</th><th>Arm (30 iterations)</th><th>Result</th>'
+            "<th>Particles: gradient left, median [N]</th><th>Bodies: gradient left, median [N]</th>"
             "<th>Particles: error left, median [%]</th><th>Bodies: error left, median [%]</th></tr>"
             + "".join(rows)
             + "</table></div>"
