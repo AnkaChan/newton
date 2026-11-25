@@ -505,15 +505,28 @@ class TestSolver(unittest.TestCase):
         self.assertTrue(np.isfinite(replayed).all())
         self.assertLess(float(np.abs(replayed - eager).max()), 2.0e-3)
 
-    def test_zero_margin_pair_is_refused(self):
+    def test_scene_with_margin_zero_starts_without_contact_load(self):
+        """A Newton scene as authored: margin 0, the box rests with its surface on the ground. The contact force
+        starts where Newton's starts, so the box has no load at the start and stays where it is."""
         b = newton.ModelBuilder()
         b.add_ground_plane()  # margin 0
-        body = b.add_body(xform=wp.transform(wp.vec3(0.0, 0.0, 0.1), wp.quat_identity()))
-        b.add_shape_box(body, hx=0.05, hy=0.05, hz=0.05)  # margin 0
+        body = b.add_body(xform=wp.transform(wp.vec3(0.0, 0.0, 0.05), wp.quat_identity()))
+        b.add_shape_box(body, hx=0.05, hy=0.05, hz=0.05)  # margin 0, the bottom face touches the ground
         b.color()
         model = b.finalize(device=DEVICE)
-        with self.assertRaisesRegex(ValueError, "shape_margin 0"):
-            SolverNeIO(model, rigid_optimizer_options=options("rigid"))
+        self.assertEqual(float(model.shape_margin.numpy().max()), 0.0)
+        pipeline = newton.CollisionPipeline(model)
+        solver = SolverNeIO(model, iterations=30, rigid_optimizer_options=options("rigid"), collision_pipeline=pipeline)
+        state = run(solver, model, 120, 1.0 / 240.0)
+        sink = 0.05 - float(state.body_q.numpy()[0, 2])
+        speed = float(np.abs(state.body_qd.numpy()).max())
+        # rest depth of the cubic law on the four corner contacts: 4 k p^2 / r = m g
+        weight = float(model.body_mass.numpy()[0]) * 9.81
+        expected = math.sqrt(weight * solver.rigid_contact_band / (4.0 * float(model.shape_material_ke.numpy()[1])))
+        self.assertLess(abs(sink - expected), 5.0e-4)  # it settles at that depth; it is not thrown up
+        self.assertLess(speed, 0.05)
+        with self.assertRaisesRegex(ValueError, "rigid_contact_band"):
+            SolverNeIO(model, rigid_optimizer_options=options("rigid"), rigid_contact_band=0.0)
 
     def test_options_and_registry(self):
         self.assertIn("neio_rigid", NeIOOptimizer.registry)

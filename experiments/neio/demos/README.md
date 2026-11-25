@@ -123,13 +123,14 @@ Options:
 | `--no-video` | Write the numbers and the trajectory only |
 | `--rigid=rigid_e` or `--rigid=rigid_c` | Checkpoint of NeIO rigid, as above |
 
-What the `neio` arm changes in the example, apart from the solver:
+The `neio` arm does not change the scene of the example. Every model parameter stays as Newton ships it: margins,
+contact stiffness, friction, materials, masses, time step. What differs is on the solver side:
 
-- In a model with bodies, a colliding shape with `margin` 0 gets a margin of 2.5 mm. The cubic contact law of NeIO
-  needs a band; body-body contact takes it from the summed shape margins.
 - Options of `SolverVBD` that `SolverNeIO` does not have are dropped. The result file lists them under
   `dropped_options`.
 - NeIO runs with one normalisation group per world.
+- Joints are a plain penalty with the stiffness values that the example gives `SolverVBD`; `SolverVBD` treats them as
+  hard joints.
 
 The examples of the batch are listed in `newton_examples.txt`, one per line with its frame count and its arguments:
 
@@ -245,8 +246,8 @@ See `experiments/neio/README.md` for the constructor call and the options of `So
 
 ## 8. Limits to know before you run
 
-- Every colliding shape of a model with bodies needs `shape_margin` > 0. `SolverNeIO` refuses the model otherwise and
-  names the shapes.
+- The band length of the cubic contact law for body-body contact is a solver default (`rigid_contact_band`, 5 mm in
+  metres). A scene in another length unit needs that argument in its own unit.
 - A model must be coloured (`builder.color()`), as for `SolverVBD`. NeIO does not read the colours.
 - Scenes must start without deep overlap: the cubic contact force grows with the square of the overlap.
 - A captured step is 15 to 30 times faster than an eager one. An example that does not capture its step runs slowly.

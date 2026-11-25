@@ -17,11 +17,8 @@
   substeps, the controls and the camera are the example's own. ``--iterations=N`` overrides the iteration count;
   ``--tag=NAME`` then names the result files (default: the arm).
 
-Two things of the scene are changed for the ``neio`` arm, and both are written to the result file:
-
-- In a model with bodies, a colliding shape with ``margin`` 0 gets 2.5 mm. The cubic contact law of NeIO needs a
-  band; body-body contact takes it from the summed shape margins.
-- The options of ``SolverVBD`` that ``SolverNeIO`` does not have are dropped (their names are recorded).
+The scene of the example is never changed: every parameter of its model stays as Newton ships it. The options of
+``SolverVBD`` that ``SolverNeIO`` does not have are dropped; the result file records their names.
 """
 
 from __future__ import annotations
@@ -39,8 +36,6 @@ from pathlib import Path
 import numpy as np
 
 from .record import DEFORMABLE, FPS, HEIGHT, RIGID_CHECKPOINTS, RIGID_DEFAULT, WIDTH, start_xvfb
-
-MARGIN = 0.0025  # [m]
 
 
 def make_neio_factory(log: dict, iterations: int | None, rigid_checkpoint: str = RIGID_DEFAULT):
@@ -88,35 +83,21 @@ def _vbd():
 @contextlib.contextmanager
 def neio_in_place_of_vbd(module, log: dict, iterations: int | None, rigid_checkpoint: str = RIGID_DEFAULT):
     """While an example is constructed: ``SolverVBD`` (of ``newton.solvers`` and of the example ``module``) builds
-    a ``SolverNeIO``, and ``finalize`` gives every colliding shape with margin 0 the margin ``MARGIN``."""
+    a ``SolverNeIO``. Nothing else of the example changes."""
     import newton
-    from newton import ShapeFlags
 
     original_solver = newton.solvers.SolverVBD
-    original_finalize = newton.ModelBuilder.finalize
-
-    def finalize(builder, *args, **kwargs):
-        changed = 0
-        for index, margin in enumerate(builder.shape_margin if builder.body_count else ()):  # only with bodies
-            if margin <= 0.0 and builder.shape_flags[index] & int(ShapeFlags.COLLIDE_SHAPES):
-                builder.shape_margin[index] = MARGIN
-                changed += 1
-        log["shapes_given_margin"] = log.get("shapes_given_margin", 0) + changed
-        return original_finalize(builder, *args, **kwargs)
-
     factory = make_neio_factory(log, iterations, rigid_checkpoint)
     imported = hasattr(module, "SolverVBD")  # the example did ``from newton.solvers import SolverVBD``
     newton.solvers.SolverVBD = factory
     if imported:
         module.SolverVBD = factory
-    newton.ModelBuilder.finalize = finalize
     try:
         yield
     finally:
         newton.solvers.SolverVBD = original_solver
         if imported:
             module.SolverVBD = original_solver
-        newton.ModelBuilder.finalize = original_finalize
 
 
 def run(

@@ -15,7 +15,7 @@ import newton
 from experiments.neio import SolverNeIO
 
 builder = newton.ModelBuilder()
-# bodies, joints, shapes, cloth and tets as for SolverVBD; every colliding shape needs a margin > 0
+# bodies, joints, shapes, cloth and tets as for SolverVBD; a scene made for SolverVBD needs no change
 builder.color()  # needed by the inherited SolverVBD setup; NeIO does not read the colours
 model = builder.finalize()
 
@@ -39,12 +39,20 @@ solver.step(state_0, state_1, control, None, dt)
 | Where | Option | Values |
 |---|---|---|
 | solver | `initialization` | `"inertia-full"` (default: start at the inertial target, as `SolverVBD`), `"inertia-velocity-only"` (start at `x + dt v`, as the checkpoints trained) |
+| solver | `rigid_contact_band` | band length of the cubic law for body-body contact [m], default `5e-3`; not a scene parameter |
 | optimizer | `group_by` | NeIO rigid: `"articulation"` (default), `"world"`. NeIO deformable: `"deformable"` (default), `"world"`. The checkpoints trained with one group per world; on free bodies in contact that value is the robust one |
 | optimizer | `history_at_step_start` | `"carry"` (default, as trained), `"clear"`, `"keep_scale"` |
 | optimizer | `inference` | `"compiled"` (default, `torch.compile`), `"torch"` (eager) |
 
-Contact stiffness, damping, friction and the band of the cubic contact law come from the model: `shape_material_*`,
-`soft_contact_*`, `shape_margin`, `particle_radius`, and `particle_self_contact_margin` for self-contact.
+Contact stiffness, damping and friction come from the model (`shape_material_*`, `soft_contact_*`). The contact force
+starts where Newton's starts: at the contact surfaces as the model defines them (`shape_margin`, `particle_radius`,
+`particle_self_contact_margin`). The cubic contact law `N = k p^2 / r` needs a band length `r`:
+
+| Contact | Band length `r` |
+|---|---|
+| body-body | `rigid_contact_band`, a solver default of 5 mm (the value of the rigid checkpoint's training) |
+| body-particle | `particle_radius + shape_margin` |
+| self-contact | `particle_self_contact_margin` |
 
 ## Files
 

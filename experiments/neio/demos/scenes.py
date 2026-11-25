@@ -4,8 +4,8 @@
 """The stage 1 demo scenes of NeIO: rigid bodies, deformables (cloth and tets) and their coupling.
 
 Every scene is a function that returns a :class:`Scene`: a coloured Newton model, the time step, the camera and the
-solver options that the scene needs (self-contact, collision). Contact scenes author ``shape_margin`` = 2.5 mm per
-shape, which gives the 5 mm body-body band of the rigid checkpoint's training.
+solver options that the scene needs (self-contact, collision). The shapes of these scenes have a margin of 2.5 mm;
+that is geometry of the scenes, not a requirement of ``SolverNeIO``.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ import warp as wp
 
 import newton
 
-MARGIN = 0.0025  # shape margin [m]: two shapes give the 5 mm band of the cubic contact law
+MARGIN = 0.0025  # shape margin [m] of these scenes
 CLOTH = dict(tri_ke=10.0, tri_ka=20.0, tri_kd=0.0, edge_ke=1.0e-3, edge_kd=0.0)  # the cloth material of the training
 CLOTH_DENSITY = 0.2  # [kg/m^2]
 

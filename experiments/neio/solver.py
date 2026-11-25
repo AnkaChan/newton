@@ -18,11 +18,9 @@ from __future__ import annotations
 import contextlib
 from collections.abc import Mapping
 
-import numpy as np
 import torch
 import warp as wp
 
-from newton._src.geometry.flags import ShapeFlags
 from newton._src.solvers.vbd.particle_vbd_kernels import forward_step
 from newton._src.solvers.vbd.solver_vbd import SolverVBD
 
@@ -57,6 +55,10 @@ class SolverNeIO(SolverVBD):
         dat_conservative_bound_relaxation: As ``SolverVBD``.
         rigid_joint_linear_ke: Stiffness of the structural linear joint rows [N/m], as ``SolverVBD``.
         rigid_joint_angular_ke: Stiffness of the structural angular joint rows [N m/rad], as ``SolverVBD``.
+        rigid_contact_band: Band length ``r`` of the cubic contact law ``N = k p^2 / r`` for body-body contact
+            [m]. ``p`` is Newton's penetration: the overlap of the two contact surfaces as the model defines them
+            (``shape_margin`` included). The force starts where Newton's starts, so a scene needs no change. The
+            default is the value of the rigid checkpoint's training.
         rigid_soft_enable_dat: As ``SolverVBD``: truncate body pose updates against the rigid-soft division planes.
         initialization: Where the iterate starts in a step. ``"inertia-full"``: at the inertial target, which
             includes gravity and the external force, as ``SolverVBD``. ``"inertia-velocity-only"``: at ``x + dt v``,
@@ -85,6 +87,7 @@ class SolverNeIO(SolverVBD):
         dat_conservative_bound_relaxation: float = 0.85,
         rigid_joint_linear_ke: float = 1.0e5,
         rigid_joint_angular_ke: float = 1.0e5,
+        rigid_contact_band: float = 5.0e-3,
         rigid_soft_enable_dat: bool = False,
         initialization: str = "inertia-full",
         collision_pipeline=None,
@@ -97,7 +100,10 @@ class SolverNeIO(SolverVBD):
             raise ValueError(f"initialization must be one of {INITIALIZATION}, got {initialization!r}")
         if int(model.particle_count) > 0 and particle_optimizer is None:
             raise ValueError("the model has particles: SolverNeIO needs a particle_optimizer to integrate them")
+        if not rigid_contact_band > 0.0:
+            raise ValueError(f"rigid_contact_band must be > 0, got {rigid_contact_band}")
         self.initialization = initialization
+        self.rigid_contact_band = float(rigid_contact_band)
         has_bodies = int(model.body_count) > 0
         has_particles = int(model.particle_count) > 0
         super().__init__(
@@ -153,38 +159,12 @@ class SolverNeIO(SolverVBD):
             # the body side of a soft contact is not written then; the kernel still needs an array
             self._unused_body_forces = wp.zeros(1, dtype=wp.vec3, device=device)
 
-        if self._integrate_bodies:
-            self._check_contact_band()
-
         self.rigid_optimizer = self._make_optimizer(
             rigid_optimizer, rigid_optimizer_options, self._integrate_bodies, "rigid_optimizer"
         )
         self.particle_optimizer = self._make_optimizer(
             particle_optimizer, particle_optimizer_options, has_particles, "particle_optimizer"
         )
-
-    def _check_contact_band(self) -> None:
-        """The band of the cubic law for body-body contact is the summed ``shape_margin`` of the two shapes. Two
-        colliding shapes that both have margin 0 give no band: refuse the model and name the shapes."""
-        model = self.model
-        if int(model.shape_count) < 2:
-            return
-        margin = model.shape_margin.numpy()
-        body = model.shape_body.numpy()
-        collide = (model.shape_flags.numpy() & int(ShapeFlags.COLLIDE_SHAPES)) != 0
-        zero = np.flatnonzero(collide & (margin <= 0.0))
-        moving = zero[body[zero] >= 0]
-        for a in moving:
-            for b in zero:
-                if b != a and body[b] != body[a]:
-                    labels = getattr(model, "shape_label", None) or None
-                    first = f"{int(a)} ({labels[int(a)]})" if labels else str(int(a))
-                    second = f"{int(b)} ({labels[int(b)]})" if labels else str(int(b))
-                    raise ValueError(
-                        f"shapes {first} and {second} can collide and both have shape_margin 0. The cubic "
-                        "contact law of SolverNeIO needs a band: the summed margin of the two shapes must be positive "
-                        "(2.5 mm per shape gives the 5 mm band of the rigid checkpoint's training)."
-                    )
 
     def _make_optimizer(self, optimizer, options, needed: bool, slot: str) -> NeIOOptimizer | None:
         if optimizer is None or not needed:
@@ -651,7 +631,7 @@ class SolverNeIO(SolverVBD):
                     contacts.rigid_contact_margin0,
                     contacts.rigid_contact_margin1,
                     model.shape_body,
-                    model.shape_margin,
+                    self.rigid_contact_band,
                     model.shape_material_ke,
                     model.shape_material_kd,
                     model.shape_material_mu,

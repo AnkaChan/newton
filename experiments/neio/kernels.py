@@ -583,7 +583,7 @@ def accumulate_body_body_contact_force(
     rigid_contact_margin0: wp.array[float],
     rigid_contact_margin1: wp.array[float],
     shape_body: wp.array[wp.int32],
-    shape_margin: wp.array[float],
+    band: float,
     shape_material_ke: wp.array[float],
     shape_material_kd: wp.array[float],
     shape_material_mu: wp.array[float],
@@ -593,8 +593,9 @@ def accumulate_body_body_contact_force(
 ):
     """Cubic contact, damping and friction of one rigid contact on its two bodies; one thread per rigid contact.
 
-    The penetration is Newton's: minus the separation of the two surfaces moved out by their margins. The band of
-    the cubic law is the summed ``shape_margin`` of the two shapes. The geometry (skeleton points for the normal
+    The penetration is Newton's: minus the separation of the two surfaces moved out by their margins, so the force
+    starts where Newton's starts. ``band`` is the length ``r`` of the cubic law, a constant of the solver; it does
+    not come from the scene. The geometry (skeleton points for the normal
     part, surface anchors for friction) is that of ``evaluate_rigid_contact_from_collision`` of ``SolverVBD``."""
     i = wp.tid()
     if i >= rigid_contact_count[0]:
@@ -628,7 +629,6 @@ def accumulate_body_body_contact_force(
     penetration = -contact_surface_separation(x_s_a, x_s_b, n, rigid_contact_margin0[i], rigid_contact_margin1[i])
     if penetration <= 0.0:
         return
-    band = shape_margin[s0] + shape_margin[s1]
     ke, kd, mu = _average_contact_material(
         shape_material_ke[s0],
         shape_material_kd[s0],

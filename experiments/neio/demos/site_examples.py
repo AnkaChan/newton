@@ -219,18 +219,18 @@ the iteration counts (1 to 20), the materials and the masses. The page shows wha
 </ul>
 <h2 id="read">How to read the page</h2>
 <ul>
-<li><b>Changes to an example in the NeIO runs</b>, apart from the solver: in a model with bodies, a colliding shape
-with margin 0 gets 2.5 mm (the cubic contact law needs a band); joints are a plain penalty of 1e5 N/m and 1e5 N m/rad
-(the shipped examples use hard joints); options that only <code>SolverVBD</code> has are dropped; one normalisation
-group per world.</li>
+<li><b>The scene of an example is not changed.</b> Margins, contact stiffness, friction, materials, masses and the time
+step are the example's. On the solver side: joints are a plain penalty with the stiffness the example gives
+<code>SolverVBD</code> (which treats them as hard joints); options that only <code>SolverVBD</code> has are dropped;
+one normalisation group per world; the cubic contact law has a band length of 5 mm for body-body contact, a default
+of <code>SolverNeIO</code>.</li>
 <li><b>Error left</b>: for every time step, the gradient norm at the final iterate divided by the gradient norm at the
 first iteration; the median over the steps, in percent. 100 % means no progress.</li>
 <li><b>Mean distance to the shipped run</b>: over all frames and all particles (or bodies), in the length unit of
 the example. Some examples use metres, some centimetres; compare the distance with the scene size given under the
 example name. The shipped run is not a converged reference, and it uses another contact law, so a distance is not an
 error. A distance that is large against the scene size means another motion.</li>
-<li><b>The 2.5 mm margin is written as 0.0025 length units.</b> In an example in centimetres it is 100 times smaller
-than intended.</li>
+
 <li><b>Time per frame</b> is the wall time of one frame of 1/60 s on a shared GPU. An example that does not capture
 its step runs NeIO eagerly and is slow.</li>
 </ul>
