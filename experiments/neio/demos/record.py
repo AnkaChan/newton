@@ -1,0 +1,175 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 The Newton Developers
+# SPDX-License-Identifier: Apache-2.0
+
+"""Run one demo scene with one solver arm; write a video, the trajectory and the convergence numbers.
+
+    python -m experiments.neio.demos.record <scene> <arm> <out_dir>
+
+Arms: ``neio10``, ``neio30`` (SolverNeIO with 10 or 30 iterations and its defaults), ``vbd`` (SolverVBD, the look
+reference), and the ablation arms ``neio30_velocity`` (the iterate starts at ``x + dt v``), ``neio30_world`` (one
+normalisation group per world), ``neio30_clear`` and ``neio30_keepscale`` (history option).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+WIDTH, HEIGHT, FPS = 960, 540, 60
+CHECKPOINTS = Path(__file__).resolve().parents[2] / "neio-reference" / "checkpoints"
+RIGID = str(CHECKPOINTS / "rigid_c" / "weights_80000.pt")
+DEFORMABLE = str(CHECKPOINTS / "particle_local_iso_500k" / "weights_500000.pt")
+
+ARMS = {
+    "neio10": dict(iterations=10),
+    "neio30": dict(iterations=30),
+    "neio30_velocity": dict(iterations=30, initialization="inertia-velocity-only"),
+    "neio30_world": dict(iterations=30, group_by="world"),
+    "neio30_clear": dict(iterations=30, history="clear"),
+    "neio30_keepscale": dict(iterations=30, history="keep_scale"),
+    "vbd": dict(iterations=30),
+}
+
+
+def start_xvfb():
+    if os.environ.get("DISPLAY"):
+        return None
+    read_fd, write_fd = os.pipe()
+    process = subprocess.Popen(
+        [shutil.which("Xvfb"), "-displayfd", str(write_fd), "-screen", "0", f"{WIDTH}x{HEIGHT}x24", "-ac", "+extension",
+         "GLX", "-nolisten", "tcp"],
+        pass_fds=(write_fd,), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    os.close(write_fd)
+    with os.fdopen(read_fd) as pipe:
+        os.environ["DISPLAY"] = f":{pipe.readline().strip()}"
+    return process
+
+
+def make_solver(scene, arm: str, pipeline):
+    import newton
+
+    from .. import SolverNeIO
+
+    options = dict(ARMS[arm])
+    iterations = options.pop("iterations")
+    model = scene.model
+    if arm == "vbd":
+        return newton.solvers.SolverVBD(
+            model, iterations=iterations, rigid_compliant_alm=False, rigid_avbd_beta=0.0, collision_pipeline=pipeline,
+            **scene.solver,
+        )
+    history = options.pop("history", "carry")
+    world = options.pop("group_by", None) == "world"
+    rigid = dict(checkpoint=RIGID, inference="torch", history_at_step_start=history, group_by="world" if world else "articulation")
+    particle = dict(checkpoint=DEFORMABLE, inference="torch", history_at_step_start=history, group_by="world" if world else "deformable")
+    return SolverNeIO(
+        model, iterations=iterations, collision_pipeline=pipeline,
+        rigid_optimizer_options=rigid if model.body_count else None,
+        particle_optimizer_options=particle if model.particle_count else None,
+        **options, **scene.solver,
+    )
+
+
+def record(scene_name: str, arm: str, out_dir: str, video: bool = True) -> dict:
+    xvfb = start_xvfb() if video else None
+    import imageio_ffmpeg
+    import warp as wp
+
+    import newton
+
+    from .scenes import SCENES
+
+    wp.config.log_level = 30
+    scene = SCENES[scene_name]()
+    model = scene.model
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    pipeline = newton.CollisionPipeline(model, **scene.pipeline) if scene.contact else None
+    solver = make_solver(scene, arm, pipeline)
+    neio = arm != "vbd"
+    if neio:
+        solver.record_convergence = True
+    state_0, state_1, control = model.state(), model.state(), model.control()
+    if model.joint_count:
+        newton.eval_fk(model, model.joint_q, model.joint_qd, state_0)
+
+    substeps = max(1, round(1.0 / (FPS * scene.dt)))
+    frames = round(scene.seconds * FPS)
+    encoder = viewer = None
+    if video:
+        viewer = newton.viewer.ViewerGL(width=WIDTH, height=HEIGHT, headless=True)
+        viewer.set_model(model)
+        position, pitch, yaw = scene.camera
+        viewer.set_camera(wp.vec3(*position), pitch, yaw)
+        encoder = subprocess.Popen(
+            [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s",
+             f"{WIDTH}x{HEIGHT}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "23",
+             "-movflags", "+faststart", str(out / f"{scene_name}_{arm}.mp4")],
+            stdin=subprocess.PIPE,
+        )
+    particle_traj, body_traj = [], []
+    failed_at = None
+    wall = 0.0
+    sim_time = 0.0
+    for frame in range(frames):
+        for _ in range(substeps):
+            if scene.drive is not None:
+                scene.drive(sim_time, control)
+            state_0.clear_forces()
+            wp.synchronize()
+            t0 = time.perf_counter()
+            solver.step(state_0, state_1, control, None, scene.dt)
+            wp.synchronize()
+            wall += time.perf_counter() - t0
+            state_0, state_1 = state_1, state_0
+            sim_time += scene.dt
+        if model.particle_count:
+            particle_traj.append(state_0.particle_q.numpy().copy())
+        if model.body_count:
+            body_traj.append(state_0.body_q.numpy().copy())
+        values = np.concatenate([a[-1].ravel() for a in (particle_traj, body_traj) if a])
+        if failed_at is None and (not np.isfinite(values).all() or np.abs(values).max() > 1.0e3):
+            failed_at = frame
+        if viewer is not None and failed_at is None:
+            viewer.begin_frame(sim_time)
+            viewer.log_state(state_0)
+            viewer.end_frame()
+            encoder.stdin.write(viewer.get_frame().numpy().tobytes())
+        if failed_at is not None:
+            break
+    if encoder is not None:
+        encoder.stdin.close()
+        encoder.wait()
+        viewer.close()
+    if xvfb is not None:
+        xvfb.terminate()
+
+    result = dict(scene=scene_name, arm=arm, kind=scene.kind, title=scene.title, description=scene.description,
+                  particles=int(model.particle_count), bodies=int(model.body_count), joints=int(model.joint_count),
+                  tets=int(model.tet_count), triangles=int(model.tri_count), dt=scene.dt, seconds=scene.seconds,
+                  frames=frames, substeps=substeps, failed_at_frame=failed_at,
+                  ms_per_step=1000.0 * wall / max(1, (failed_at if failed_at is not None else frames) * substeps))
+    if neio and solver.convergence:
+        for key in ("particle", "body"):
+            pairs = [(c["start"][key], c["end"][key]) for c in solver.convergence if key in c["start"]]
+            if pairs:
+                left = np.array([100.0 * e / s for s, e in pairs if s > 0 and np.isfinite(e)])
+                if len(left):
+                    result[f"{key}_error_left_percent_median"] = float(np.median(left))
+                    result[f"{key}_error_left_percent_p90"] = float(np.percentile(left, 90))
+    np.savez_compressed(out / f"{scene_name}_{arm}.npz",
+                        particle_q=np.array(particle_traj, dtype=np.float32), body_q=np.array(body_traj, dtype=np.float32))
+    (out / f"{scene_name}_{arm}.json").write_text(json.dumps(result, indent=1))
+    return result
+
+
+if __name__ == "__main__":
+    print(json.dumps(record(sys.argv[1], sys.argv[2], sys.argv[3], video="--no-video" not in sys.argv), indent=1))

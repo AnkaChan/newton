@@ -30,7 +30,7 @@ from .optimizer import NeIOOptimizer, NeIOStateData
 from .rigid import NeIORigid  # noqa: F401  (registers "neio_rigid")
 
 
-INITIALIZATION = ("inertia-velocity-only", "inertia-full")
+INITIALIZATION = ("inertia-full", "inertia-velocity-only")
 
 
 class SolverNeIO(SolverVBD):
@@ -57,9 +57,10 @@ class SolverNeIO(SolverVBD):
         rigid_joint_linear_ke: Stiffness of the structural linear joint rows [N/m], as ``SolverVBD``.
         rigid_joint_angular_ke: Stiffness of the structural angular joint rows [N m/rad], as ``SolverVBD``.
         rigid_soft_enable_dat: As ``SolverVBD``: truncate body pose updates against the rigid-soft division planes.
-        initialization: Where the iterate starts in a step. ``"inertia-velocity-only"``: at ``x + dt v``, as the
-            checkpoints trained. ``"inertia-full"``: at the inertial target, which includes gravity and the external
-            force, as ``SolverVBD``. The objective is the same in both: its inertial target always includes them.
+        initialization: Where the iterate starts in a step. ``"inertia-full"``: at the inertial target, which
+            includes gravity and the external force, as ``SolverVBD``. ``"inertia-velocity-only"``: at ``x + dt v``,
+            as the checkpoints trained. The objective is the same in both: its inertial target always includes
+            gravity and the external force.
         collision_pipeline: As ``SolverBase``: the solver detects; ``step`` then takes ``contacts=None``.
         collision_frequency: As ``SolverBase``.
         collision_frequency_type: As ``SolverBase``.
@@ -84,7 +85,7 @@ class SolverNeIO(SolverVBD):
         rigid_joint_linear_ke: float = 1.0e5,
         rigid_joint_angular_ke: float = 1.0e5,
         rigid_soft_enable_dat: bool = False,
-        initialization: str = "inertia-velocity-only",
+        initialization: str = "inertia-full",
         collision_pipeline=None,
         collision_frequency: Mapping | None = None,
         collision_frequency_type: Mapping | None = None,
@@ -119,6 +120,10 @@ class SolverNeIO(SolverVBD):
             collision_frequency_type=collision_frequency_type,
         )
         device = self.device
+        # Diagnostics for demos and tests, off by default: with True, each step records the gradient norm at its
+        # first iteration and at its final iterate (one extra force pass per step, and host reads).
+        self.record_convergence = False
+        self.convergence: list[dict] = []
         self._in_step = False
         self._first_iteration = True
         self._data = NeIOStateData()
@@ -294,6 +299,9 @@ class SolverNeIO(SolverVBD):
             self._begin_iterations(state_in, contacts, dt)
             self._first_iteration = False
         self._evaluate_forces(state_in, state_out, control, contacts, dt)
+        if first and self.record_convergence:
+            self._step_args = (state_in, state_out, control, contacts, dt)
+            self._gradient_start = self._gradient_norms()
 
         # the two passes are independent: neither reads the other's output (design F7)
         body_update = None
@@ -346,6 +354,23 @@ class SolverNeIO(SolverVBD):
             self.particle_optimizer.commit(applied)
             self._pending_displacement = None
         wp.copy(state_out.particle_q, state_in.particle_q)
+
+    def _gradient_norms(self) -> dict:
+        """Norm of the current forces over the free particles and over the free bodies (host read; diagnostics)."""
+        out = {}
+        if self.particle_optimizer is not None:
+            out["particle"] = float(wp.to_torch(self.particle_forces).norm())
+        if self.rigid_optimizer is not None:
+            both = torch.cat((wp.to_torch(self.body_forces), wp.to_torch(self.body_torques)), -1)
+            out["body"] = float(both.norm())
+        return out
+
+    def _finalize_rigid_bodies(self, state_in, state_out, dt: float):
+        if self.record_convergence and not self._first_iteration:
+            # the forces at the final iterate, before the velocity update changes the step-start copies
+            self._evaluate_forces(*self._step_args)
+            self.convergence.append(dict(start=self._gradient_start, end=self._gradient_norms()))
+        super()._finalize_rigid_bodies(state_in, state_out, dt)
 
     # ---------------------------------------------------------------------------------------------- objective
     def _evaluate_forces(self, state_in, state_out, control, contacts, dt: float) -> None:

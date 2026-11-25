@@ -98,9 +98,15 @@ class NeIORigid(LearnedNeIOOptimizer):
         step = (self._new_log_scale.exp()[graph.group] * direction).masked_fill(self.kinematic[:, None], 0.0)
         self._gradient = gradient
         self._rotation = rotation.clone()
-        return torch.cat((quat_rotate(rotation, step[:, :3]), quat_rotate(rotation, step[:, 3:])), -1)
+        self._step = step  # body frame: the history keeps it exactly, with no round trip through the world frame
+        self._proposed = torch.cat((quat_rotate(rotation, step[:, :3]), quat_rotate(rotation, step[:, 3:])), -1)
+        return self._proposed
 
     def commit(self, applied: Tensor) -> None:
+        # A body whose update the solver applied unchanged keeps the exact body-frame step of the network. A
+        # round trip through the world frame would add rounding noise of the large components to the small ones;
+        # divided by a collapsed step scale, that noise would saturate the "last update" input.
         rotation = self._rotation
-        update = torch.cat((quat_rotate_inv(rotation, applied[:, :3]), quat_rotate_inv(rotation, applied[:, 3:])), -1)
-        self._store_history(self._gradient, update)
+        changed = (applied != self._proposed).any(dim=1, keepdim=True)
+        converted = torch.cat((quat_rotate_inv(rotation, applied[:, :3]), quat_rotate_inv(rotation, applied[:, 3:])), -1)
+        self._store_history(self._gradient, torch.where(changed, converted, self._step))
