@@ -25,8 +25,9 @@ damping terms of <code>SolverVBD</code>. All contact numbers come from the model
 
 <h2 id="read">How to read the page</h2>
 <ul>
-<li>Each scene shows three videos: <code>SolverVBD</code> with 30 iterations (compliant ALM, its recommended mode), NeIO
-with 10 iterations, NeIO with 30 iterations. All three use the same model and the same time step.</li>
+<li>Each scene has one video with three panels that play in step. Left to right: <code>SolverVBD</code> with 30
+iterations (compliant ALM, its recommended mode), NeIO with 10 iterations, NeIO with 30 iterations. All three use the
+same model and the same time step. The first video of the page shows all nine scenes in sequence.</li>
 <li><code>SolverVBD</code> is a reference for the look only. In scenes with contact it uses another contact law
 (quadratic, not cubic), so the two solvers do not minimise the same objective there and the motion can differ.</li>
 <li>The NeIO runs on this page use one normalisation group per world, the grouping of the training. The ablation table

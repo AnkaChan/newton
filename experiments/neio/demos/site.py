@@ -5,8 +5,9 @@
 
     python -m experiments.neio.demos.site <results_dir> <page_dir>
 
-The page is one self-contained ``index.html`` next to its videos. Every video gets a content hash in its file name,
-so a replaced video is never served from a cache under the old name.
+The page is one self-contained ``index.html`` next to its videos. The runs of one scene are combined into one video
+with one labelled panel per solver, so that they play in step. One more video shows all scenes in sequence. Every
+video gets a content hash in its file name, so a replaced video is never served from a cache under the old name.
 """
 
 from __future__ import annotations
@@ -14,8 +15,9 @@ from __future__ import annotations
 import hashlib
 import html
 import json
-import shutil
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -54,14 +56,12 @@ main { max-width:1120px; margin:0 auto; padding:28px 16px 64px; }
 h1 { font-size:1.9rem; margin:0 0 4px; } h2 { font-size:1.35rem; margin:42px 0 10px; padding-top:14px; border-top:1px solid var(--line); }
 h3 { font-size:1.08rem; margin:26px 0 6px; } p, li { max-width:78ch; } .muted { color:var(--muted); }
 code { font:0.9em ui-monospace,SFMono-Regular,Menlo,monospace; background:color-mix(in srgb,var(--fg) 8%,transparent); padding:1px 5px; border-radius:4px; }
-.videos { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:10px 0 6px; }
-.videos figure { margin:0; background:var(--card); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
-.videos video { width:100%; display:block; background:#000; } .videos figcaption { padding:6px 10px; font-size:0.86rem; color:var(--muted); }
+figure.video { margin:10px 0 6px; background:var(--card); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+figure.video video { width:100%; display:block; background:#000; } figure.video figcaption { padding:6px 10px; font-size:0.86rem; color:var(--muted); }
 .failed { color:var(--bad); font-weight:600; } .ok { color:var(--good); }
 .scroll { overflow-x:auto; } table { border-collapse:collapse; font-size:0.9rem; margin:8px 0 4px; }
 th, td { border-bottom:1px solid var(--line); padding:6px 10px; text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
 th:first-child, td:first-child { text-align:left; } th { color:var(--muted); font-weight:600; }
-@media (max-width:760px) { .videos { grid-template-columns:1fr; } }
 """
 
 
@@ -89,14 +89,88 @@ def status(run) -> str:
     return '<span class="ok">ran to the end</span>'
 
 
-def publish_video(results: Path, page: Path, scene: str, arm: str) -> str | None:
+FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+
+
+def video_source(results: Path, scene: str, arm: str) -> Path | None:
     source = results / f"{scene}_{arm}.mp4"
-    if not source.exists() or source.stat().st_size < 2000:
-        return None
-    digest = hashlib.sha256(source.read_bytes()).hexdigest()[:8]
-    name = f"{scene}_{arm}.{digest}.mp4"
-    shutil.copyfile(source, page / name)
+    return source if source.exists() and source.stat().st_size >= 2000 else None
+
+
+def panel_row(scratch: Path, first_input: int, labels: list[str], title: str | None, out: str) -> str:
+    """Filter chain for one scene: a label on each input, the inputs side by side, optionally a title bar on top."""
+
+    def text(name: str, value: str, options: str) -> str:
+        path = scratch / f"{name}.txt"
+        path.write_text(value)  # a text file avoids the escaping rules of the filter graph
+        return f"drawtext=fontfile={FONT}:textfile={path}:fontcolor=white:{options}"
+
+    chains, panels = [], ""
+    for k, label in enumerate(labels):
+        chains.append(
+            f"[{first_input + k}:v]{text(f'{out}_{k}', label, 'x=16:y=14:fontsize=30:box=1:boxcolor=black@0.55:boxborderw=10')}[{out}p{k}]"
+        )
+        panels += f"[{out}p{k}]"
+    row = f"hstack=inputs={len(labels)}" if len(labels) > 1 else "null"
+    if title is not None:
+        row += f",pad=iw:ih+64:0:64:color=0x16181b,{text(f'{out}_title', title, 'x=20:y=16:fontsize=34')}"
+    chains.append(f"{panels}{row}[{out}]")
+    return ";".join(chains)
+
+
+def encode(sources: list[Path], filter_graph: str, output: str, page: Path, stem: str) -> str:
+    """Run ffmpeg and store the result in the page folder under a name with a content hash."""
+    import imageio_ffmpeg
+
+    command = [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error"]
+    for source in sources:
+        command += ["-i", str(source)]
+    target = page / f"{stem}.tmp.mp4"
+    command += ["-filter_complex", filter_graph, "-map", f"[{output}]", "-an", "-c:v", "libx264", "-preset", "slow"]
+    command += ["-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(target)]
+    subprocess.run(command, check=True)
+    name = f"{stem}.{hashlib.sha256(target.read_bytes()).hexdigest()[:8]}.mp4"
+    target.replace(page / name)
     return name
+
+
+def main_videos(results: Path, runs: dict, scene: str) -> tuple[list[Path], list[str]]:
+    """The videos of the main arms of one scene that exist, with their panel labels."""
+    sources, labels = [], []
+    for arm, label in MAIN_ARMS:
+        source = video_source(results, scene, arm) if (scene, arm) in runs else None
+        if source is not None:
+            sources.append(source)
+            failed = runs[(scene, arm)]["failed_at_frame"] is not None
+            labels.append(label + (" (blow-up)" if failed else ""))
+    return sources, labels
+
+
+def combined_video(results: Path, page: Path, runs: dict, scene: str) -> str | None:
+    """One video per scene: the main arms side by side, in step."""
+    sources, labels = main_videos(results, runs, scene)
+    if not sources:
+        return None
+    with tempfile.TemporaryDirectory() as scratch:
+        return encode(sources, panel_row(Path(scratch), 0, labels, None, "v"), "v", page, f"{scene}_combined")
+
+
+def reel_video(results: Path, page: Path, runs: dict, scenes: list[str]) -> str | None:
+    """One video for the page: every scene that has all main arms, one after the other, with its title."""
+    sources, chains, outputs = [], [], ""
+    with tempfile.TemporaryDirectory() as scratch:
+        for scene in scenes:
+            scene_sources, labels = main_videos(results, runs, scene)
+            if len(scene_sources) != len(MAIN_ARMS):
+                continue
+            out = f"s{len(chains)}"
+            chains.append(panel_row(Path(scratch), len(sources), labels, runs[(scene, MAIN_ARMS[0][0])]["title"], out))
+            sources += scene_sources
+            outputs += f"[{out}]"
+        if not chains:
+            return None
+        chains.append(f"{outputs}concat=n={len(chains)}:v=1:a=0[v]")
+        return encode(sources, ";".join(chains), "v", page, "all_scenes")
 
 
 def trajectory_difference(results: Path, scene: str, arm: str) -> tuple[float, float] | None:
@@ -126,18 +200,15 @@ def scene_block(results: Path, page: Path, runs: dict, scene: str) -> str:
     out = [
         f'<h3 id="{scene}">{html.escape(first["title"])}</h3>',
         f'<p>{html.escape(first["description"])} <span class="muted">({"; ".join(counts)}; time step 1/{round(1 / first["dt"])} s)</span></p>',
-        '<div class="videos">',
     ]
-    for arm, label in MAIN_ARMS:
-        run = runs.get((scene, arm))
-        video = publish_video(results, page, scene, arm) if run else None
-        media = (
-            f'<video src="{video}" controls loop muted playsinline preload="metadata"></video>'
-            if video
-            else '<div style="padding:40px 10px;text-align:center" class="muted">no video</div>'
-        )
-        out.append(f"<figure>{media}<figcaption>{label}: {status(run)}</figcaption></figure>")
-    out.append("</div>")
+    video = combined_video(results, page, runs, scene)
+    media = (
+        f'<video src="{video}" controls loop muted playsinline preload="metadata"></video>'
+        if video
+        else '<div style="padding:40px 10px;text-align:center" class="muted">no video</div>'
+    )
+    caption = "; ".join(f"{label}: {status(runs.get((scene, arm)))}" for arm, label in MAIN_ARMS)
+    out.append(f'<figure class="video">{media}<figcaption>Left to right. {caption}</figcaption></figure>')
     rows = []
     for arm, label in MAIN_ARMS[1:]:
         run = runs.get((scene, arm))
@@ -174,6 +245,17 @@ def build(results_dir: str, page_dir: str) -> None:
         run = next((runs[(scene, arm)] for arm, _ in MAIN_ARMS if (scene, arm) in runs), None)
         if run:
             by_kind.setdefault(run["kind"], []).append(scene)
+    reel = reel_video(
+        results, page, runs, [scene for scene in SCENE_ORDER if any(scene in v for v in by_kind.values())]
+    )
+    if reel:
+        parts.append(
+            '<h2 id="all">All scenes in one video</h2>'
+            f'<figure class="video"><video src="{reel}" controls loop muted playsinline preload="metadata"></video>'
+            "<figcaption>All scenes in sequence. Left to right: "
+            + ", ".join(label for _, label in MAIN_ARMS)
+            + ".</figcaption></figure>"
+        )
     for kind in ("rigid", "deformable", "coupling"):
         if kind in by_kind:
             parts.append(f'<h2 id="{kind}">{KIND_TITLE[kind]}</h2>')
