@@ -30,15 +30,16 @@ KINDS = (
     ("Deformables", ("cloth_hanging", "cloth_bending", "cloth_twist", "cloth_rollers", "cloth_stiff", "softbody_")),
     ("Coupling", ("",)),
 )
-# What the end of each video shows. Written from the recordings of 2026-11-25 (rigid checkpoint rigid_e).
+# What the end of each video shows. Written from the end frames of the recordings of 2026-11-25 with the scenes
+# unchanged (rigid checkpoint rigid_e).
 NOTES = {
     "basic_joints": "2 iterations: one link hangs off its joint. 30 iterations: as the shipped run.",
-    "basic_shapes": "30 iterations: the shapes land, but the capsule and the cone topple; the shipped run keeps them upright.",
-    "basic_urdf": "30 iterations: the quadrupeds stand as in the shipped run.",
-    "basic_conveyor": "30 iterations: the belt carries the bodies; two boxes leave the belt.",
+    "basic_shapes": "Both NeIO runs throw the shapes around; the shipped run keeps them where they land.",
+    "basic_urdf": "2 iterations: blow-up. 30 iterations: the quadrupeds stand as in the shipped run.",
+    "basic_conveyor": "1 iteration: blow-up. 30 iterations: the belt carries the bodies as in the shipped run.",
     "newton_cradle": "Both NeIO runs swing as the shipped run.",
-    "balance_bird": "10 iterations: the bird flies off. 30 iterations: it balances as in the shipped run.",
-    "domino_spiral": "10 iterations: the dominoes scatter. 30 iterations: blow-up in the first frames.",
+    "balance_bird": "Both NeIO runs balance the bird. With 10 iterations it has turned on the cone at the end.",
+    "domino_spiral": "Both NeIO runs topple the spiral as the shipped run.",
     "vbd_rigid_rigid_contact": "Both NeIO runs keep the bodies in the box; the capsule ends at another place.",
     "cable_twist": "Both NeIO runs are close to the shipped run.",
     "cable_pile": "Both NeIO runs throw the pile out of view.",
@@ -46,8 +47,8 @@ NOTES = {
     "cable_bundle_hysteresis": "Both NeIO runs are close to the shipped run.",
     "cable_plectoneme": "Both NeIO runs form the loop; it is larger than in the shipped run.",
     "cable_twist_buckling": "Both NeIO runs are close to the shipped run.",
-    "cable_cross_slide_table": "Both NeIO runs blow up.",
-    "cloth_hanging": "Both NeIO runs crumple the cloth; the shipped run hangs smooth.",
+    "cable_cross_slide_table": "5 iterations: blow-up. 30 iterations: as the shipped run.",
+    "cloth_hanging": "10 iterations: the cloth is thrown up and twists. 30 iterations: it hangs, crumpled at the ground.",
     "cloth_bending": "Both NeIO runs keep the folds; the sheet comes to rest in another pose.",
     "cloth_twist": "Both NeIO runs twist the cloth; 4 iterations leave a rough surface.",
     "cloth_rollers": "Both NeIO runs keep the cloth on the rollers.",
@@ -57,14 +58,14 @@ NOTES = {
     "softbody_gift": "Both NeIO runs keep the stack; it rests in another pose.",
     "softbody_dropping_to_cloth": "The block bounces off the cloth to another place in each run.",
     "rigid_soft_contact": "Both NeIO runs are close to the shipped run.",
-    "vbd_dat_rigid_soft": "8 iterations: the bodies leave the cloth. 30 iterations: the cloth holds them.",
+    "vbd_dat_rigid_soft": "8 iterations: only the ball stays on the cloth. 30 iterations: the cloth holds the bodies.",
     "vbd_soft_rigid_contact": "Both NeIO runs blow up.",
     "vbd_soft_rigid_mix_contact": "Both NeIO runs are close to the shipped run.",
-    "vbd_gripper_soft_grid": "5 iterations: the sheet hangs at another angle. 30 iterations: the sheet stays flat.",
+    "vbd_gripper_soft_grid": "5 iterations: the sheet leaves the view. 30 iterations: the sheet stays flat.",
     "proxy_joint_gripper": "Both NeIO runs hold the soft body between the fingers.",
     "cloth_franka": "The robot is not integrated by NeIO here. The cloth folds in both NeIO runs.",
     "softbody_franka": "The robot is not integrated by NeIO here. The soft body is moved in both NeIO runs.",
-    "cloth_poker_cards": "Both NeIO runs scatter the cards.",
+    "cloth_poker_cards": "10 iterations: the cards stay in a pile at the block. 30 iterations: the cards scatter.",
 }
 
 
@@ -201,6 +202,16 @@ def status_table(results: Path) -> str:
             run = runs.get(arm)
             cells.append("not run" if run is None else f"{status(run)} ({run['iterations']} it)")
         lines.append(f"| `{name}` | {cells[0]} | {cells[1]} | {NOTES.get(name, '')} |")
+    counts = {arm: [0, 0] for arm in ARMS[1:]}
+    for name in jobs():
+        for arm, run in load(results, name).items():
+            if arm in counts:
+                counts[arm][run["failed_at_frame"] is None] += 1
+    lines.append("")
+    lines.append(
+        f"Counts: {counts['neio'][1]} of {sum(counts['neio'])} runs reach the end with the example's iteration "
+        f"count, {counts['neio30'][1]} of {sum(counts['neio30'])} with 30 iterations."
+    )
     return "\n".join(lines)
 
 

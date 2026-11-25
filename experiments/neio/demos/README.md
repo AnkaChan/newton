@@ -192,18 +192,19 @@ python -m experiments.neio.demos.site_examples out/examples page_examples/
 ## 6. Status of the Newton examples
 
 <!-- STATUS -->
-Recorded on 2026-11-25 with `run_newton_examples.sh`, NeIO rigid checkpoint `rigid_e`. "Ran to the end" means no
-value left the finite range; it does not mean a correct motion. Read the last column.
+Recorded on 2026-11-25 with `run_newton_examples.sh`, NeIO rigid checkpoint `rigid_e`, the scenes of the examples
+unchanged. "Ran to the end" means no value left the finite range; it does not mean a correct motion. Read the last
+column. The notes come from the end frames of the videos.
 
 | Example | NeIO, the example's iterations | NeIO, 30 iterations | What the videos show |
 |---|---|---|---|
 | `basic_joints` | ran to the end (2 it) | ran to the end (30 it) | 2 iterations: one link hangs off its joint. 30 iterations: as the shipped run. |
-| `basic_shapes` | blow-up at 0.93 s (5 it) | ran to the end (30 it) | 30 iterations: the shapes land, but the capsule and the cone topple; the shipped run keeps them upright. |
-| `basic_urdf` | blow-up at 0.58 s (2 it) | ran to the end (30 it) | 30 iterations: the quadrupeds stand as in the shipped run. |
-| `basic_conveyor` | blow-up at 0.22 s (1 it) | ran to the end (30 it) | 30 iterations: the belt carries the bodies; two boxes leave the belt. |
+| `basic_shapes` | ran to the end (5 it) | ran to the end (30 it) | Both NeIO runs throw the shapes around; the shipped run keeps them where they land. |
+| `basic_urdf` | blow-up at 0.47 s (2 it) | ran to the end (30 it) | 2 iterations: blow-up. 30 iterations: the quadrupeds stand as in the shipped run. |
+| `basic_conveyor` | blow-up at 0.10 s (1 it) | ran to the end (30 it) | 1 iteration: blow-up. 30 iterations: the belt carries the bodies as in the shipped run. |
 | `newton_cradle` | ran to the end (10 it) | ran to the end (30 it) | Both NeIO runs swing as the shipped run. |
-| `balance_bird` | ran to the end (10 it) | ran to the end (30 it) | 10 iterations: the bird flies off. 30 iterations: it balances as in the shipped run. |
-| `domino_spiral` | ran to the end (10 it) | blow-up at 0.12 s (30 it) | 10 iterations: the dominoes scatter. 30 iterations: blow-up in the first frames. |
+| `balance_bird` | ran to the end (10 it) | ran to the end (30 it) | Both NeIO runs balance the bird. With 10 iterations it has turned on the cone at the end. |
+| `domino_spiral` | ran to the end (10 it) | ran to the end (30 it) | Both NeIO runs topple the spiral as the shipped run. |
 | `vbd_rigid_rigid_contact` | ran to the end (15 it) | ran to the end (30 it) | Both NeIO runs keep the bodies in the box; the capsule ends at another place. |
 | `cable_twist` | ran to the end (5 it) | ran to the end (30 it) | Both NeIO runs are close to the shipped run. |
 | `cable_pile` | ran to the end (5 it) | ran to the end (30 it) | Both NeIO runs throw the pile out of view. |
@@ -211,8 +212,8 @@ value left the finite range; it does not mean a correct motion. Read the last co
 | `cable_bundle_hysteresis` | ran to the end (5 it) | ran to the end (30 it) | Both NeIO runs are close to the shipped run. |
 | `cable_plectoneme` | ran to the end (20 it) | ran to the end (30 it) | Both NeIO runs form the loop; it is larger than in the shipped run. |
 | `cable_twist_buckling` | ran to the end (10 it) | ran to the end (30 it) | Both NeIO runs are close to the shipped run. |
-| `cable_cross_slide_table` | blow-up at 0.03 s (5 it) | blow-up at 1.10 s (30 it) | Both NeIO runs blow up. |
-| `cloth_hanging` | ran to the end (10 it) | ran to the end (30 it) | Both NeIO runs crumple the cloth; the shipped run hangs smooth. |
+| `cable_cross_slide_table` | blow-up at 0.08 s (5 it) | ran to the end (30 it) | 5 iterations: blow-up. 30 iterations: as the shipped run. |
+| `cloth_hanging` | ran to the end (10 it) | ran to the end (30 it) | 10 iterations: the cloth is thrown up and twists. 30 iterations: it hangs, crumpled at the ground. |
 | `cloth_bending` | ran to the end (10 it) | ran to the end (30 it) | Both NeIO runs keep the folds; the sheet comes to rest in another pose. |
 | `cloth_twist` | ran to the end (4 it) | ran to the end (30 it) | Both NeIO runs twist the cloth; 4 iterations leave a rough surface. |
 | `cloth_rollers` | ran to the end (12 it) | ran to the end (30 it) | Both NeIO runs keep the cloth on the rollers. |
@@ -222,16 +223,16 @@ value left the finite range; it does not mean a correct motion. Read the last co
 | `softbody_gift` | ran to the end (15 it) | ran to the end (30 it) | Both NeIO runs keep the stack; it rests in another pose. |
 | `softbody_dropping_to_cloth` | ran to the end (10 it) | ran to the end (30 it) | The block bounces off the cloth to another place in each run. |
 | `rigid_soft_contact` | ran to the end (10 it) | ran to the end (30 it) | Both NeIO runs are close to the shipped run. |
-| `vbd_dat_rigid_soft` | ran to the end (8 it) | ran to the end (30 it) | 8 iterations: the bodies leave the cloth. 30 iterations: the cloth holds them. |
-| `vbd_soft_rigid_contact` | blow-up at 1.17 s (15 it) | blow-up at 0.25 s (30 it) | Both NeIO runs blow up. |
+| `vbd_dat_rigid_soft` | ran to the end (8 it) | ran to the end (30 it) | 8 iterations: only the ball stays on the cloth. 30 iterations: the cloth holds the bodies. |
+| `vbd_soft_rigid_contact` | blow-up at 0.25 s (15 it) | blow-up at 0.27 s (30 it) | Both NeIO runs blow up. |
 | `vbd_soft_rigid_mix_contact` | ran to the end (15 it) | ran to the end (30 it) | Both NeIO runs are close to the shipped run. |
-| `vbd_gripper_soft_grid` | ran to the end (5 it) | ran to the end (30 it) | 5 iterations: the sheet hangs at another angle. 30 iterations: the sheet stays flat. |
+| `vbd_gripper_soft_grid` | ran to the end (5 it) | ran to the end (30 it) | 5 iterations: the sheet leaves the view. 30 iterations: the sheet stays flat. |
 | `proxy_joint_gripper` | ran to the end (30 it) | ran to the end (30 it) | Both NeIO runs hold the soft body between the fingers. |
 | `cloth_franka` | ran to the end (5 it) | ran to the end (30 it) | The robot is not integrated by NeIO here. The cloth folds in both NeIO runs. |
 | `softbody_franka` | ran to the end (5 it) | ran to the end (30 it) | The robot is not integrated by NeIO here. The soft body is moved in both NeIO runs. |
-| `cloth_poker_cards` | ran to the end (10 it) | ran to the end (30 it) | Both NeIO runs scatter the cards. |
+| `cloth_poker_cards` | ran to the end (10 it) | ran to the end (30 it) | 10 iterations: the cards stay in a pile at the block. 30 iterations: the cards scatter. |
 
-Counts: 28 of 33 runs reach the end with the example's iteration count, 30 of 33 with 30 iterations.
+Counts: 29 of 33 runs reach the end with the example's iteration count, 32 of 33 with 30 iterations.
 
 Make this table again from a results folder:
 
