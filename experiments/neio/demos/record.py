@@ -24,6 +24,7 @@ from pathlib import Path
 import numpy as np
 
 WIDTH, HEIGHT, FPS = 960, 540, 60
+FOV = 30.0  # degrees
 CHECKPOINTS = Path(__file__).resolve().parents[2] / "neio-reference" / "checkpoints"
 RIGID = str(CHECKPOINTS / "rigid_c" / "weights_80000.pt")
 DEFORMABLE = str(CHECKPOINTS / "particle_local_iso_500k" / "weights_500000.pt")
@@ -79,13 +80,9 @@ def make_solver(scene, arm: str, pipeline):
     iterations = options.pop("iterations")
     model = scene.model
     if arm == "vbd":
+        # the recommended mode of SolverVBD: compliant ALM with the stiffness of the model
         return newton.solvers.SolverVBD(
-            model,
-            iterations=iterations,
-            rigid_compliant_alm=False,
-            rigid_avbd_beta=0.0,
-            collision_pipeline=pipeline,
-            **scene.solver,
+            model, iterations=iterations, rigid_compliant_alm=True, collision_pipeline=pipeline, **scene.solver
         )
     history = options.pop("history", "carry")
     world = options.pop("group_by", "world") == "world"
@@ -134,8 +131,7 @@ def record(
     if neio:
         solver.record_convergence = True
     state_0, state_1, control = model.state(), model.state(), model.control()
-    if model.joint_count:
-        newton.eval_fk(model, model.joint_q, model.joint_qd, state_0)
+    # the states start from the body poses of the builder (no eval_fk: a scene may give its links relative rotations)
 
     substeps = max(1, round(1.0 / (FPS * scene.dt)))
     frames = round((scene.seconds if seconds is None else seconds) * FPS)
@@ -145,6 +141,7 @@ def record(
         viewer.set_model(model)
         position, pitch, yaw = scene.camera
         viewer.set_camera(wp.vec3(*position), pitch, yaw)
+        viewer.camera.fov = FOV
         encoder = subprocess.Popen(
             [
                 imageio_ffmpeg.get_ffmpeg_exe(),
@@ -264,6 +261,9 @@ def record(
                 left = 100.0 * end[keep] / start[keep]
                 result[f"{key}_error_left_percent_median"] = float(np.median(left))
                 result[f"{key}_error_left_percent_p90"] = float(np.percentile(left, 90))
+                # absolute norms [N]: comparable between arms that start a step at different points
+                result[f"{key}_gradient_start_median"] = float(np.median(start[keep]))
+                result[f"{key}_gradient_end_median"] = float(np.median(end[keep]))
     np.savez_compressed(
         out / f"{scene_name}_{arm}.npz",
         particle_q=np.array(particle_traj, dtype=np.float32),
