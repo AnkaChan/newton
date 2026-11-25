@@ -78,7 +78,8 @@ def make_solver(scene, arm: str, pipeline):
     )
 
 
-def record(scene_name: str, arm: str, out_dir: str, video: bool = True, seconds: float | None = None) -> dict:
+def record(scene_name: str, arm: str, out_dir: str, video: bool = True, seconds: float | None = None,
+           capture: bool = True) -> dict:
     xvfb = start_xvfb() if video else None
     import imageio_ffmpeg
     import warp as wp
@@ -115,22 +116,45 @@ def record(scene_name: str, arm: str, out_dir: str, video: bool = True, seconds:
              "-movflags", "+faststart", str(out / f"{scene_name}_{arm}.mp4")],
             stdin=subprocess.PIPE,
         )
-    particle_traj, body_traj = [], []
+    particle_traj, body_traj, convergence = [], [], []
     failed_at = None
     wall = 0.0
     sim_time = 0.0
-    for frame in range(frames):
+    graph = None
+    arrays = [name for name in ("particle_q", "particle_qd", "body_q", "body_qd") if getattr(state_0, name, None) is not None]
+
+    def frame_steps():
+        """One video frame: ``substeps`` solver steps; the result is always in ``state_0``."""
+        a, b = state_0, state_1
         for _ in range(substeps):
-            if scene.drive is not None:
-                scene.drive(sim_time, control)
-            state_0.clear_forces()
-            wp.synchronize()
-            t0 = time.perf_counter()
-            solver.step(state_0, state_1, control, None, scene.dt)
-            wp.synchronize()
-            wall += time.perf_counter() - t0
-            state_0, state_1 = state_1, state_0
-            sim_time += scene.dt
+            a.clear_forces()
+            solver.step(a, b, control, None, scene.dt)
+            a, b = b, a
+        if substeps % 2:
+            for name in arrays:
+                wp.copy(getattr(state_0, name), getattr(state_1, name))
+
+    for frame in range(frames):
+        if scene.drive is not None:
+            scene.drive(sim_time, control)
+        if neio:
+            solver.convergence_slot = 0
+        wp.synchronize()
+        t0 = time.perf_counter()
+        if frame == 0 or not capture:
+            frame_steps()  # the first frame runs eagerly: it loads the kernels and sizes the buffers
+        else:
+            if graph is None:
+                with wp.ScopedCapture() as scope:
+                    frame_steps()
+                graph = scope.graph
+                wall, t0 = 0.0, time.perf_counter()
+            wp.capture_launch(graph)
+        wp.synchronize()
+        wall += time.perf_counter() - t0
+        sim_time += scene.dt * substeps
+        if neio:
+            convergence.append(solver.convergence_buffer[:substeps].cpu().numpy().copy())
         if model.particle_count:
             particle_traj.append(state_0.particle_q.numpy().copy())
         if model.body_count:
@@ -152,19 +176,21 @@ def record(scene_name: str, arm: str, out_dir: str, video: bool = True, seconds:
     if xvfb is not None:
         xvfb.terminate()
 
+    timed_frames = max(1, (failed_at if failed_at is not None else frames) - (1 if capture else 0))
     result = dict(scene=scene_name, arm=arm, kind=scene.kind, title=scene.title, description=scene.description,
                   particles=int(model.particle_count), bodies=int(model.body_count), joints=int(model.joint_count),
                   tets=int(model.tet_count), triangles=int(model.tri_count), dt=scene.dt, seconds=scene.seconds,
-                  frames=frames, substeps=substeps, failed_at_frame=failed_at,
-                  ms_per_step=1000.0 * wall / max(1, (failed_at if failed_at is not None else frames) * substeps))
-    if neio and solver.convergence:
-        for key in ("particle", "body"):
-            pairs = [(c["start"][key], c["end"][key]) for c in solver.convergence if key in c["start"]]
-            if pairs:
-                left = np.array([100.0 * e / s for s, e in pairs if s > 0 and np.isfinite(e)])
-                if len(left):
-                    result[f"{key}_error_left_percent_median"] = float(np.median(left))
-                    result[f"{key}_error_left_percent_p90"] = float(np.percentile(left, 90))
+                  frames=frames, substeps=substeps, failed_at_frame=failed_at, captured=bool(capture),
+                  ms_per_step=1000.0 * wall / (timed_frames * substeps))
+    if neio and convergence:
+        numbers = np.concatenate(convergence)  # [steps, 4]: particle start, particle end, body start, body end
+        for key, column in (("particle", 0), ("body", 2)):
+            start, end = numbers[:, column], numbers[:, column + 1]
+            keep = (start > 0) & np.isfinite(end)
+            if keep.any():
+                left = 100.0 * end[keep] / start[keep]
+                result[f"{key}_error_left_percent_median"] = float(np.median(left))
+                result[f"{key}_error_left_percent_p90"] = float(np.percentile(left, 90))
     np.savez_compressed(out / f"{scene_name}_{arm}.npz",
                         particle_q=np.array(particle_traj, dtype=np.float32), body_q=np.array(body_traj, dtype=np.float32))
     (out / f"{scene_name}_{arm}.json").write_text(json.dumps(result, indent=1))
@@ -174,4 +200,4 @@ def record(scene_name: str, arm: str, out_dir: str, video: bool = True, seconds:
 if __name__ == "__main__":
     limit = [float(a.split("=")[1]) for a in sys.argv if a.startswith("--seconds=")]
     print(json.dumps(record(sys.argv[1], sys.argv[2], sys.argv[3], video="--no-video" not in sys.argv,
-                            seconds=limit[0] if limit else None), indent=1))
+                            seconds=limit[0] if limit else None, capture="--eager" not in sys.argv), indent=1))

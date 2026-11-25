@@ -340,6 +340,36 @@ class TestSolver(unittest.TestCase):
         self.assertEqual(float(solver.rigid_optimizer.last_update.abs().max()), 0.0)
         self.assertAlmostEqual(float(solver.rigid_optimizer.log_scale[0, 0]), math.log(1.0e-4), places=5)
 
+    def test_step_is_capturable(self):
+        """``step`` records under ``wp.ScopedCapture`` and the replay follows the eager run (loosely: atomic adds
+        make both runs differ in the last bits)."""
+        dt = 1.0 / 300.0
+
+        def make():
+            model = cloth_model(10, fix_left=True)
+            solver = SolverNeIO(model, iterations=5, particle_optimizer_options=options("deformable"))
+            return model, solver, model.state(), model.state(), model.control()
+
+        model, solver, s0, s1, control = make()
+        for _ in range(2):
+            solver.step(s0, s1, control, None, dt)
+            s0, s1 = s1, s0
+        torch.cuda.synchronize()
+        with wp.ScopedCapture() as capture:
+            solver.step(s0, s1, control, None, dt)
+            solver.step(s1, s0, control, None, dt)
+        for _ in range(9):  # a capture records and does not execute: 2 eager steps + 9 x 2 replayed steps
+            wp.capture_launch(capture.graph)
+        replayed = s0.particle_q.numpy()
+
+        model, solver, s0, s1, control = make()
+        for _ in range(20):
+            solver.step(s0, s1, control, None, dt)
+            s0, s1 = s1, s0
+        eager = s0.particle_q.numpy()
+        self.assertTrue(np.isfinite(replayed).all())
+        self.assertLess(float(np.abs(replayed - eager).max()), 2.0e-3)
+
     def test_options_and_registry(self):
         self.assertIn("neio_rigid", NeIOOptimizer.registry)
         self.assertIn("neio_deformable", NeIOOptimizer.registry)

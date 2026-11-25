@@ -120,10 +120,14 @@ class SolverNeIO(SolverVBD):
             collision_frequency_type=collision_frequency_type,
         )
         device = self.device
-        # Diagnostics for demos and tests, off by default: with True, each step records the gradient norm at its
-        # first iteration and at its final iterate (one extra force pass per step, and host reads).
+        # Diagnostics for demos and tests, off by default. With True, each step writes four numbers into the row
+        # ``convergence_slot`` of ``convergence_buffer`` and then advances the slot: the norm of the particle forces
+        # at the first iteration and at the final iterate, and the same for the bodies (one extra force pass per
+        # step). The writes are device operations, so a captured step replays them; the caller sets the slot before
+        # a capture and reads the buffer after a replay.
         self.record_convergence = False
-        self.convergence: list[dict] = []
+        self.convergence_buffer = torch.zeros(64, 4, dtype=torch.float32, device=wp.device_to_torch(device))
+        self.convergence_slot = 0
         self._in_step = False
         self._first_iteration = True
         self._data = NeIOStateData()
@@ -301,7 +305,7 @@ class SolverNeIO(SolverVBD):
         self._evaluate_forces(state_in, state_out, control, contacts, dt)
         if first and self.record_convergence:
             self._step_args = (state_in, state_out, control, contacts, dt)
-            self._gradient_start = self._gradient_norms()
+            self._write_gradient_norms(0)
 
         # the two passes are independent: neither reads the other's output (design F7)
         body_update = None
@@ -355,21 +359,20 @@ class SolverNeIO(SolverVBD):
             self._pending_displacement = None
         wp.copy(state_out.particle_q, state_in.particle_q)
 
-    def _gradient_norms(self) -> dict:
-        """Norm of the current forces over the free particles and over the free bodies (host read; diagnostics)."""
-        out = {}
+    def _write_gradient_norms(self, column: int) -> None:
+        """Norms of the current forces into the convergence buffer (columns 0, 1: particles; 2, 3: bodies)."""
+        row = self.convergence_buffer[self.convergence_slot % self.convergence_buffer.shape[0]]
         if self.particle_optimizer is not None:
-            out["particle"] = float(wp.to_torch(self.particle_forces).norm())
+            row[column] = wp.to_torch(self.particle_forces).norm()
         if self.rigid_optimizer is not None:
-            both = torch.cat((wp.to_torch(self.body_forces), wp.to_torch(self.body_torques)), -1)
-            out["body"] = float(both.norm())
-        return out
+            row[2 + column] = torch.cat((wp.to_torch(self.body_forces), wp.to_torch(self.body_torques)), -1).norm()
 
     def _finalize_rigid_bodies(self, state_in, state_out, dt: float):
         if self.record_convergence and not self._first_iteration:
             # the forces at the final iterate, before the velocity update changes the step-start copies
             self._evaluate_forces(*self._step_args)
-            self.convergence.append(dict(start=self._gradient_start, end=self._gradient_norms()))
+            self._write_gradient_norms(1)
+            self.convergence_slot += 1
         super()._finalize_rigid_bodies(state_in, state_out, dt)
 
     # ---------------------------------------------------------------------------------------------- objective
