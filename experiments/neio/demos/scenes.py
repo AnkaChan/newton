@@ -80,16 +80,26 @@ def rigid_chain() -> Scene:
         parent_xform = _xf(0.0, 0.0, 1.6) if prev < 0 else _xf(hx, 0.0, 0.0)
         joints.append(
             b.add_joint_revolute(
-                parent=prev, child=link, axis=axis, parent_xform=parent_xform, child_xform=_xf(-hx, 0.0, 0.0),
+                parent=prev,
+                child=link,
+                axis=axis,
+                parent_xform=parent_xform,
+                child_xform=_xf(-hx, 0.0, 0.0),
                 custom_attributes={"vbd:joint_is_hard": 0},
             )
         )
         prev = link
     b.add_articulation(joints)
     return Scene(
-        "rigid_chain", "Rigid chain", "rigid",
+        "rigid_chain",
+        "Rigid chain",
+        "rigid",
         "Six links on revolute joints with alternating axes, released from the horizontal. No contact.",
-        _finish(b), 1.0 / 240.0, 4.0, look_at((0.95, -2.3, 1.3), (0.25, 0.0, 1.05)), contact=False,
+        _finish(b),
+        1.0 / 240.0,
+        4.0,
+        look_at((0.95, -2.3, 1.3), (0.25, 0.0, 1.05)),
+        contact=False,
     )
 
 
@@ -98,12 +108,19 @@ def box_stack() -> Scene:
     b = newton.ModelBuilder()
     b.add_ground_plane(cfg=shape_cfg())
     for i in range(5):
-        body = b.add_body(xform=_xf(0.012 * i, -0.008 * i, 0.07 + 0.125 * i, wp.quat_from_axis_angle(wp.vec3(0, 0, 1), 0.25 * i)))
+        body = b.add_body(
+            xform=_xf(0.012 * i, -0.008 * i, 0.07 + 0.125 * i, wp.quat_from_axis_angle(wp.vec3(0, 0, 1), 0.25 * i))
+        )
         b.add_shape_box(body, hx=0.07 - 0.006 * i, hy=0.07 - 0.006 * i, hz=0.05, cfg=shape_cfg())
     return Scene(
-        "box_stack", "Box stack", "rigid",
+        "box_stack",
+        "Box stack",
+        "rigid",
         "Five free boxes fall onto each other and come to rest. Body-body contact with friction.",
-        _finish(b), 1.0 / 240.0, 4.0, look_at((0.85, -0.85, 0.6), (0.0, 0.0, 0.24)),
+        _finish(b),
+        1.0 / 240.0,
+        4.0,
+        look_at((0.85, -0.85, 0.6), (0.0, 0.0, 0.24)),
     )
 
 
@@ -131,7 +148,10 @@ def chain_on_ground() -> Scene:
         else:
             joints.append(
                 b.add_joint_ball(
-                    parent=prev, child=link, parent_xform=_xf(reach, 0.0, 0.0), child_xform=_xf(-reach, 0.0, 0.0),
+                    parent=prev,
+                    child=link,
+                    parent_xform=_xf(reach, 0.0, 0.0),
+                    child_xform=_xf(-reach, 0.0, 0.0),
                     custom_attributes={"vbd:joint_is_hard": 0},
                 )
             )
@@ -139,9 +159,14 @@ def chain_on_ground() -> Scene:
         start = start + along * 2.0
     b.add_articulation(joints)
     return Scene(
-        "chain_on_ground", "Chain on the ground", "rigid",
+        "chain_on_ground",
+        "Chain on the ground",
+        "rigid",
         "A free chain of six capsules on ball joints starts as a zig-zag in the air, falls on the ground and settles. One articulation with contact and friction.",
-        _finish(b), 1.0 / 240.0, 4.0, look_at((0.25, -1.25, 0.6), (0.0, 0.05, 0.1)),
+        _finish(b),
+        1.0 / 240.0,
+        4.0,
+        look_at((0.25, -1.25, 0.6), (0.0, 0.05, 0.1)),
     )
 
 
@@ -151,13 +176,28 @@ def cloth_hang() -> Scene:
     b = newton.ModelBuilder()
     n, cell = 32, 0.02
     b.add_cloth_grid(
-        pos=wp.vec3(0.0, 0.0, 1.2), rot=wp.quat_identity(), vel=wp.vec3(0.0), dim_x=n, dim_y=n, cell_x=cell, cell_y=cell,
-        mass=CLOTH_DENSITY * cell * cell, fix_left=True, particle_radius=0.004, **CLOTH,
+        pos=wp.vec3(0.0, 0.0, 1.2),
+        rot=wp.quat_identity(),
+        vel=wp.vec3(0.0),
+        dim_x=n,
+        dim_y=n,
+        cell_x=cell,
+        cell_y=cell,
+        mass=CLOTH_DENSITY * cell * cell,
+        fix_left=True,
+        particle_radius=0.004,
+        **CLOTH,
     )
     return Scene(
-        "cloth_hang", "Hanging cloth", "deformable",
+        "cloth_hang",
+        "Hanging cloth",
+        "deformable",
         "A cloth of 1089 particles held along one edge swings down. Membrane and bending, no contact.",
-        _finish(b), 1.0 / 300.0, 4.0, look_at((1.55, -0.95, 1.2), (0.3, 0.32, 0.85)), contact=False,
+        _finish(b),
+        1.0 / 300.0,
+        4.0,
+        look_at((1.55, -0.95, 1.2), (0.3, 0.32, 0.85)),
+        contact=False,
     )
 
 
@@ -169,14 +209,29 @@ def cloth_sphere() -> Scene:
     n, cell = 48, 0.0125
     half = 0.5 * n * cell
     b.add_cloth_grid(
-        pos=wp.vec3(-half, -half, 0.50), rot=wp.quat_identity(), vel=wp.vec3(0.0), dim_x=n, dim_y=n, cell_x=cell,
-        cell_y=cell, mass=CLOTH_DENSITY * cell * cell, particle_radius=0.003, **CLOTH,
+        pos=wp.vec3(-half, -half, 0.50),
+        rot=wp.quat_identity(),
+        vel=wp.vec3(0.0),
+        dim_x=n,
+        dim_y=n,
+        cell_x=cell,
+        cell_y=cell,
+        mass=CLOTH_DENSITY * cell * cell,
+        particle_radius=0.003,
+        **CLOTH,
     )
     return Scene(
-        "cloth_sphere", "Cloth on a sphere", "deformable",
+        "cloth_sphere",
+        "Cloth on a sphere",
+        "deformable",
         "A cloth of 2401 particles falls on a fixed sphere and drapes. Body-particle contact and self-contact.",
-        _finish(b, soft_ke=1.0e3, soft_mu=0.5), 1.0 / 300.0, 4.0, look_at((0.66, -0.66, 0.52), (0.0, 0.0, 0.17)),
-        solver=dict(particle_enable_self_contact=True, particle_self_contact_margin=0.005, particle_self_contact_gap=0.005),
+        _finish(b, soft_ke=1.0e3, soft_mu=0.5),
+        1.0 / 300.0,
+        4.0,
+        look_at((0.66, -0.66, 0.52), (0.0, 0.0, 0.17)),
+        solver=dict(
+            particle_enable_self_contact=True, particle_self_contact_margin=0.005, particle_self_contact_gap=0.005
+        ),
         pipeline=dict(soft_contact_gap=0.01),
     )
 
@@ -192,14 +247,30 @@ def tet_drop() -> Scene:
         tilt = wp.quat_from_axis_angle(wp.normalize(wp.vec3(1.0, 0.4, 0.0)), 0.5 + 0.3 * k)
         corner = wp.vec3(x, 0.0, 0.3) - wp.quat_rotate(tilt, half)  # the grid turns about its corner: place its centre
         b.add_soft_grid(
-            pos=corner, rot=tilt, vel=wp.vec3(0.0), dim_x=n, dim_y=n, dim_z=n, cell_x=cell,
-            cell_y=cell, cell_z=cell, density=600.0, k_mu=young / (2 * (1 + nu)),
-            k_lambda=young * nu / ((1 + nu) * (1 - 2 * nu)), k_damp=0.0, particle_radius=0.004,
+            pos=corner,
+            rot=tilt,
+            vel=wp.vec3(0.0),
+            dim_x=n,
+            dim_y=n,
+            dim_z=n,
+            cell_x=cell,
+            cell_y=cell,
+            cell_z=cell,
+            density=600.0,
+            k_mu=young / (2 * (1 + nu)),
+            k_lambda=young * nu / ((1 + nu) * (1 - 2 * nu)),
+            k_damp=0.0,
+            particle_radius=0.004,
         )
     return Scene(
-        "tet_drop", "Tet blocks", "deformable",
+        "tet_drop",
+        "Tet blocks",
+        "deformable",
         "Two tet blocks of 343 particles each fall on the ground: a soft one (30 kPa) and a stiff one (600 kPa).",
-        _finish(b, soft_ke=1.0e4, soft_mu=0.6), 1.0 / 300.0, 3.0, look_at((0.0, -1.05, 0.45), (0.0, 0.0, 0.12)),
+        _finish(b, soft_ke=1.0e4, soft_mu=0.6),
+        1.0 / 300.0,
+        3.0,
+        look_at((0.0, -1.05, 0.45), (0.0, 0.0, 0.12)),
         pipeline=dict(soft_contact_gap=0.01),
     )
 
@@ -218,15 +289,30 @@ def cloth_on_boxes() -> Scene:
     n, cell = 44, 0.0125
     half = 0.5 * n * cell
     b.add_cloth_grid(
-        pos=wp.vec3(-half, -half, 0.42), rot=wp.quat_identity(), vel=wp.vec3(0.0), dim_x=n, dim_y=n, cell_x=cell,
-        cell_y=cell, mass=CLOTH_DENSITY * cell * cell, particle_radius=0.003, **CLOTH,
+        pos=wp.vec3(-half, -half, 0.42),
+        rot=wp.quat_identity(),
+        vel=wp.vec3(0.0),
+        dim_x=n,
+        dim_y=n,
+        cell_x=cell,
+        cell_y=cell,
+        mass=CLOTH_DENSITY * cell * cell,
+        particle_radius=0.003,
+        **CLOTH,
     )
     return Scene(
-        "cloth_on_boxes", "Cloth over free bodies", "coupling",
+        "cloth_on_boxes",
+        "Cloth over free bodies",
+        "coupling",
         "A cloth falls over two free boxes and a free ball. Rigid and deformable are solved in the same step; the "
         "contact acts on both sides.",
-        _finish(b, soft_ke=1.0e3, soft_mu=0.5), 1.0 / 300.0, 4.0, look_at((0.8, -0.8, 0.55), (0.0, 0.0, 0.12)),
-        solver=dict(particle_enable_self_contact=True, particle_self_contact_margin=0.005, particle_self_contact_gap=0.005),
+        _finish(b, soft_ke=1.0e3, soft_mu=0.5),
+        1.0 / 300.0,
+        4.0,
+        look_at((0.8, -0.8, 0.55), (0.0, 0.0, 0.12)),
+        solver=dict(
+            particle_enable_self_contact=True, particle_self_contact_margin=0.005, particle_self_contact_gap=0.005
+        ),
         pipeline=dict(soft_contact_gap=0.01),
     )
 
@@ -237,17 +323,33 @@ def box_on_soft() -> Scene:
     b.add_ground_plane(cfg=shape_cfg(ke=1.0e4))
     n, cell, young, nu = 10, 0.02, 5.0e4, 0.3
     b.add_soft_grid(
-        pos=wp.vec3(-0.1, -0.1, 0.008), rot=wp.quat_identity(), vel=wp.vec3(0.0), dim_x=n, dim_y=n, dim_z=4, cell_x=cell,
-        cell_y=cell, cell_z=cell, density=400.0, k_mu=young / (2 * (1 + nu)),
-        k_lambda=young * nu / ((1 + nu) * (1 - 2 * nu)), k_damp=0.0, particle_radius=0.004,
+        pos=wp.vec3(-0.1, -0.1, 0.008),
+        rot=wp.quat_identity(),
+        vel=wp.vec3(0.0),
+        dim_x=n,
+        dim_y=n,
+        dim_z=4,
+        cell_x=cell,
+        cell_y=cell,
+        cell_z=cell,
+        density=400.0,
+        k_mu=young / (2 * (1 + nu)),
+        k_lambda=young * nu / ((1 + nu) * (1 - 2 * nu)),
+        k_damp=0.0,
+        particle_radius=0.004,
     )
     # the box lands flat: its bottom face meets the surface particles of the block
     body = b.add_body(xform=_xf(0.015, -0.01, 0.20, wp.quat_from_axis_angle(wp.vec3(0.0, 0.0, 1.0), 0.4)))
     b.add_shape_box(body, hx=0.05, hy=0.05, hz=0.04, cfg=shape_cfg(ke=1.0e4))
     return Scene(
-        "box_on_soft", "Rigid box on a soft block", "coupling",
+        "box_on_soft",
+        "Rigid box on a soft block",
+        "coupling",
         "A rigid box of 0.8 kg falls flat on a soft tet block (50 kPa), sinks in and comes to rest on it. Two-way rigid-soft contact.",
-        _finish(b, soft_ke=1.0e4, soft_mu=0.6), 1.0 / 300.0, 3.0, look_at((0.62, -0.62, 0.4), (0.0, 0.0, 0.1)),
+        _finish(b, soft_ke=1.0e4, soft_mu=0.6),
+        1.0 / 300.0,
+        3.0,
+        look_at((0.62, -0.62, 0.4), (0.0, 0.0, 0.1)),
         pipeline=dict(soft_contact_gap=0.01),
     )
 
@@ -259,16 +361,36 @@ def grasp() -> Scene:
     b.add_ground_plane(cfg=shape_cfg(ke=1.0e4))
     n, cell, young, nu = 5, 0.02, 1.5e5, 0.3
     b.add_soft_grid(
-        pos=wp.vec3(-0.05, -0.05, 0.008), rot=wp.quat_identity(), vel=wp.vec3(0.0), dim_x=n, dim_y=n, dim_z=n, cell_x=cell,
-        cell_y=cell, cell_z=cell, density=300.0, k_mu=young / (2 * (1 + nu)),
-        k_lambda=young * nu / ((1 + nu) * (1 - 2 * nu)), k_damp=0.0, particle_radius=0.004,
+        pos=wp.vec3(-0.05, -0.05, 0.008),
+        rot=wp.quat_identity(),
+        vel=wp.vec3(0.0),
+        dim_x=n,
+        dim_y=n,
+        dim_z=n,
+        cell_x=cell,
+        cell_y=cell,
+        cell_z=cell,
+        density=300.0,
+        k_mu=young / (2 * (1 + nu)),
+        k_lambda=young * nu / ((1 + nu) * (1 - 2 * nu)),
+        k_damp=0.0,
+        particle_radius=0.004,
     )
     soft = dict(custom_attributes={"vbd:joint_is_hard": 0})
     palm = b.add_link(xform=_xf(0.0, 0.0, 0.30))
     b.add_shape_box(palm, hx=0.13, hy=0.03, hz=0.015, cfg=shape_cfg(ke=1.0e4))
     lift = b.add_joint_prismatic(
-        parent=-1, child=palm, axis=wp.vec3(0.0, 0.0, 1.0), parent_xform=_xf(0.0, 0.0, 0.30), child_xform=_xf(0.0, 0.0, 0.0),
-        target_pos=0.0, target_ke=4.0e3, target_kd=40.0, limit_lower=-0.3, limit_upper=0.5, **soft,
+        parent=-1,
+        child=palm,
+        axis=wp.vec3(0.0, 0.0, 1.0),
+        parent_xform=_xf(0.0, 0.0, 0.30),
+        child_xform=_xf(0.0, 0.0, 0.0),
+        target_pos=0.0,
+        target_ke=4.0e3,
+        target_kd=40.0,
+        limit_lower=-0.3,
+        limit_upper=0.5,
+        **soft,
     )
     joints = [lift]
     for side in (-1.0, 1.0):
@@ -276,9 +398,17 @@ def grasp() -> Scene:
         b.add_shape_box(finger, hx=0.012, hy=0.03, hz=0.085, cfg=shape_cfg(ke=1.0e4, mu=1.0))
         joints.append(
             b.add_joint_prismatic(
-                parent=palm, child=finger, axis=wp.vec3(1.0, 0.0, 0.0), parent_xform=_xf(side * 0.10, 0.0, -0.10),
-                child_xform=_xf(0.0, 0.0, 0.0), target_pos=0.0, target_ke=3.0e3, target_kd=30.0, limit_lower=-0.09,
-                limit_upper=0.09, **soft,
+                parent=palm,
+                child=finger,
+                axis=wp.vec3(1.0, 0.0, 0.0),
+                parent_xform=_xf(side * 0.10, 0.0, -0.10),
+                child_xform=_xf(0.0, 0.0, 0.0),
+                target_pos=0.0,
+                target_ke=3.0e3,
+                target_kd=30.0,
+                limit_lower=-0.09,
+                limit_upper=0.09,
+                **soft,
             )
         )
     b.add_articulation(joints)
@@ -292,15 +422,31 @@ def grasp() -> Scene:
         control.joint_target_q.assign(np.array([down + up, close, -close], dtype=np.float32))
 
     return Scene(
-        "grasp", "Coupled grasp", "coupling",
+        "grasp",
+        "Coupled grasp",
+        "coupling",
         "A gripper on three driven prismatic joints lowers, closes on a soft tet cube and lifts it. Drives, friction "
         "and two-way rigid-soft contact in one step.",
-        model, 1.0 / 300.0, 4.0, look_at((0.68, -0.68, 0.45), (0.0, 0.0, 0.17)), pipeline=dict(soft_contact_gap=0.01), drive=drive,
+        model,
+        1.0 / 300.0,
+        4.0,
+        look_at((0.68, -0.68, 0.45), (0.0, 0.0, 0.17)),
+        pipeline=dict(soft_contact_gap=0.01),
+        drive=drive,
     )
 
 
 SCENES: dict[str, Callable[[], Scene]] = {
     f.__name__: f
-    for f in (rigid_chain, box_stack, chain_on_ground, cloth_hang, cloth_sphere, tet_drop, cloth_on_boxes, box_on_soft, grasp)
+    for f in (
+        rigid_chain,
+        box_stack,
+        chain_on_ground,
+        cloth_hang,
+        cloth_sphere,
+        tet_drop,
+        cloth_on_boxes,
+        box_on_soft,
+        grasp,
+    )
 }
-

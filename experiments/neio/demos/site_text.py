@@ -46,14 +46,15 @@ precision, and a swinging chain amplifies small differences over four seconds.</
 
 ABLATION = """
 <h2 id="ablation">Ablations</h2>
-<p>Each arm changes one option against the defaults and runs 30 iterations. The defaults are: the iterate starts at the
-inertial target, which includes gravity (as <code>SolverVBD</code>); one normalisation group per articulation and per
-deformable; the optimizer history is carried from one time step to the next (as the checkpoints trained).</p>
+<p>Each arm changes one option against the configuration of this page and runs 30 iterations. The page configuration
+is: the iterate starts at the inertial target, which includes gravity (as <code>SolverVBD</code>); one normalisation
+group per world; the optimizer history is carried from one time step to the next (as the checkpoints trained).</p>
 <ul>
+<li><b>Group per articulation and per deformable</b>: each articulation, each free body and each cloth piece or tet
+body has its own gradient scale and its own step scale. This is the default in the code today. The checkpoints
+trained with one group per world.</li>
 <li><b>Start at x + dt v</b>: the iterate starts without the gravity part, as in the training of the checkpoints. The
 objective is the same.</li>
-<li><b>One group per world</b>: all bodies of a world share one gradient scale and one step scale, and so do all
-particles. The checkpoints trained this way.</li>
 <li><b>History cleared each step</b>: last gradient, last update and step scale restart at every time step.</li>
 <li><b>Vectors cleared, scale kept</b>: only the step scale survives a time step.</li>
 </ul>

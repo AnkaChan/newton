@@ -19,6 +19,8 @@ from newton._src.geometry.tri_mesh_collision import (
     get_edge_colliding_edges_count,
     get_vertex_colliding_triangles_count,
 )
+from newton._src.sim.contacts import contact_surface_point, contact_surface_separation
+from newton._src.solvers.solver import integrate_rigid_body
 from newton._src.solvers.vbd.particle_vbd_kernels import (
     NUM_THREADS_PER_COLLISION_PRIMITIVE,
     damp_collision,
@@ -27,8 +29,6 @@ from newton._src.solvers.vbd.particle_vbd_kernels import (
     evaluate_spring_force_and_hessian_both_vertices,
     evaluate_volumetric_neo_hookean_force_and_hessian,
 )
-from newton._src.sim.contacts import contact_surface_point, contact_surface_separation
-from newton._src.solvers.solver import integrate_rigid_body
 from newton._src.solvers.vbd.rigid_vbd_kernels import (
     _average_contact_material,
     compute_projected_isotropic_friction,
@@ -738,7 +738,9 @@ def accumulate_self_contact_force(
                     c2_prev = pos_prev[b1] + (pos_prev[b2] - pos_prev[b1]) * t
                     dx = (c1 - c1_prev) - (c2 - c2_prev)
                     load = neio_cubic_contact(dis, band, soft_contact_ke)
-                    force, gap_rate = neio_self_contact_force(load, n, dx, soft_contact_kd, friction_mu, friction_epsilon, dt)
+                    force, gap_rate = neio_self_contact_force(
+                        load, n, dx, soft_contact_kd, friction_mu, friction_epsilon, dt
+                    )
                     w0 = 1.0 - s
                     w1 = s
                     d0, _h0 = damp_collision(gap_rate, w0, n, soft_contact_kd, dt)
@@ -767,7 +769,9 @@ def accumulate_self_contact_force(
                     closest_prev = bary[0] * pos_prev[ta] + bary[1] * pos_prev[tb] + bary[2] * pos_prev[tc]
                     dx = (pos[v] - pos_prev[v]) - (closest - closest_prev)
                     load = neio_cubic_contact(dis, band, soft_contact_ke)
-                    force, gap_rate = neio_self_contact_force(load, n, dx, soft_contact_kd, friction_mu, friction_epsilon, dt)
+                    force, gap_rate = neio_self_contact_force(
+                        load, n, dx, soft_contact_kd, friction_mu, friction_epsilon, dt
+                    )
                     da, _ha = damp_collision(gap_rate, -bary[0], n, soft_contact_kd, dt)
                     db, _hb = damp_collision(gap_rate, -bary[1], n, soft_contact_kd, dt)
                     dc, _hc = damp_collision(gap_rate, -bary[2], n, soft_contact_kd, dt)

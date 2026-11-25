@@ -31,7 +31,6 @@ from .deformable import NeIODeformable  # noqa: F401  (registers "neio_deformabl
 from .optimizer import NeIOOptimizer, NeIOStateData
 from .rigid import NeIORigid  # noqa: F401  (registers "neio_rigid")
 
-
 INITIALIZATION = ("inertia-full", "inertia-velocity-only")
 
 
@@ -177,10 +176,11 @@ class SolverNeIO(SolverVBD):
         for a in moving:
             for b in zero:
                 if b != a and body[b] != body[a]:
-                    labels = getattr(model, "shape_label", None)
-                    name = (lambda i: f"{i} ({labels[i]})") if labels is not None else str
+                    labels = getattr(model, "shape_label", None) or None
+                    first = f"{int(a)} ({labels[int(a)]})" if labels else str(int(a))
+                    second = f"{int(b)} ({labels[int(b)]})" if labels else str(int(b))
                     raise ValueError(
-                        f"shapes {name(int(a))} and {name(int(b))} can collide and both have shape_margin 0. The cubic "
+                        f"shapes {first} and {second} can collide and both have shape_margin 0. The cubic "
                         "contact law of SolverNeIO needs a band: the summed margin of the two shapes must be positive "
                         "(2.5 mm per shape gives the 5 mm band of the rigid checkpoint's training)."
                     )
@@ -422,7 +422,15 @@ class SolverNeIO(SolverVBD):
                 wp.launch(
                     K.accumulate_triangle_force,
                     dim=model.tri_count,
-                    inputs=[dt, pos, pos_prev, model.tri_indices, model.tri_poses, model.tri_materials, model.tri_areas],
+                    inputs=[
+                        dt,
+                        pos,
+                        pos_prev,
+                        model.tri_indices,
+                        model.tri_poses,
+                        model.tri_materials,
+                        model.tri_areas,
+                    ],
                     outputs=[self.particle_forces],
                     device=device,
                 )

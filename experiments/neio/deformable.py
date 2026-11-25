@@ -100,7 +100,9 @@ class NeIODeformable(LearnedNeIOOptimizer):
             links = np.concatenate((pairs, model.spring_indices.numpy().reshape(-1, 2).astype(np.int64)))
         flags = wp.to_torch(model.particle_flags)
         free = ((flags & int(ParticleFlags.ACTIVE)) != 0) & (wp.to_torch(model.particle_mass) > 0.0)
-        world = wp.to_torch(model.particle_world) if model.particle_world is not None else torch.zeros(count, device=device)
+        world = (
+            wp.to_torch(model.particle_world) if model.particle_world is not None else torch.zeros(count, device=device)
+        )
         if self.group_by == "world":
             _, compact = np.unique(world.cpu().numpy(), return_inverse=True)
             group = torch.as_tensor(compact.astype(np.int64), device=device)

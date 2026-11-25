@@ -74,7 +74,9 @@ class NeIORigid(LearnedNeIOOptimizer):
             keep = (parent >= 0) & (child >= 0) & enabled & (kind != int(JointType.FREE))
             pairs = np.stack((parent[keep], child[keep]), -1).astype(np.int64)
         free = wp.to_torch(solver.body_inv_mass_effective) > 0.0
-        world = wp.to_torch(model.body_world) if model.body_world is not None else torch.zeros(body_count, device=device)
+        world = (
+            wp.to_torch(model.body_world) if model.body_world is not None else torch.zeros(body_count, device=device)
+        )
         if self.group_by == "world":
             _, compact = np.unique(world.cpu().numpy(), return_inverse=True)
             group = torch.as_tensor(compact.astype(np.int64), device=device)
@@ -87,7 +89,9 @@ class NeIORigid(LearnedNeIOOptimizer):
             self._apply_history_option()
         graph = self.graph
         rotation = data.body_q[:, 3:7]
-        gradient = -torch.cat((quat_rotate_inv(rotation, data.body_forces), quat_rotate_inv(rotation, data.body_torques)), -1)
+        gradient = -torch.cat(
+            (quat_rotate_inv(rotation, data.body_forces), quat_rotate_inv(rotation, data.body_torques)), -1
+        )
         gradient = gradient.masked_fill(self.kinematic[:, None], 0.0)  # +gradient with respect to a body-frame step
         rms = self._gradient_rms(gradient)
         scale = self.log_scale.exp()[graph.group]
@@ -108,5 +112,7 @@ class NeIORigid(LearnedNeIOOptimizer):
         # divided by a collapsed step scale, that noise would saturate the "last update" input.
         rotation = self._rotation
         changed = (applied != self._proposed).any(dim=1, keepdim=True)
-        converted = torch.cat((quat_rotate_inv(rotation, applied[:, :3]), quat_rotate_inv(rotation, applied[:, 3:])), -1)
+        converted = torch.cat(
+            (quat_rotate_inv(rotation, applied[:, :3]), quat_rotate_inv(rotation, applied[:, 3:])), -1
+        )
         self._store_history(self._gradient, torch.where(changed, converted, self._step), self._proposed)

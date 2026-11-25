@@ -45,9 +45,23 @@ def options(kind: str, **more) -> dict:
 def cloth_model(n=8, fix_left=False):
     b = newton.ModelBuilder()
     cell = 0.02
-    b.add_cloth_grid(pos=wp.vec3(0.0, 0.0, 1.0), rot=wp.quat_identity(), vel=wp.vec3(0.0), dim_x=n, dim_y=n, cell_x=cell,
-                     cell_y=cell, mass=0.2 * cell * cell, fix_left=fix_left, tri_ke=10.0, tri_ka=20.0, tri_kd=0.0,
-                     edge_ke=1.0e-3, edge_kd=0.0, particle_radius=0.004)
+    b.add_cloth_grid(
+        pos=wp.vec3(0.0, 0.0, 1.0),
+        rot=wp.quat_identity(),
+        vel=wp.vec3(0.0),
+        dim_x=n,
+        dim_y=n,
+        cell_x=cell,
+        cell_y=cell,
+        mass=0.2 * cell * cell,
+        fix_left=fix_left,
+        tri_ke=10.0,
+        tri_ka=20.0,
+        tri_kd=0.0,
+        edge_ke=1.0e-3,
+        edge_kd=0.0,
+        particle_radius=0.004,
+    )
     b.color()
     return b.finalize(device=DEVICE)
 
@@ -62,10 +76,21 @@ def chain_model(links=3, free_boxes=0, ground=False):
     for i in range(links):
         link = b.add_link(xform=wp.transform(wp.vec3(hx + 2 * hx * i, 0.0, 1.5), wp.quat_identity()))
         b.add_shape_box(link, hx=hx, hy=0.03, hz=0.03, cfg=shape_cfg())
-        px = wp.transform(wp.vec3(0.0, 0.0, 1.5), wp.quat_identity()) if prev < 0 else wp.transform(wp.vec3(hx, 0, 0), wp.quat_identity())
-        joints.append(b.add_joint_revolute(parent=prev, child=link, axis=wp.vec3(0, 1, 0), parent_xform=px,
-                                           child_xform=wp.transform(wp.vec3(-hx, 0, 0), wp.quat_identity()),
-                                           custom_attributes={"vbd:joint_is_hard": 0}))
+        px = (
+            wp.transform(wp.vec3(0.0, 0.0, 1.5), wp.quat_identity())
+            if prev < 0
+            else wp.transform(wp.vec3(hx, 0, 0), wp.quat_identity())
+        )
+        joints.append(
+            b.add_joint_revolute(
+                parent=prev,
+                child=link,
+                axis=wp.vec3(0, 1, 0),
+                parent_xform=px,
+                child_xform=wp.transform(wp.vec3(-hx, 0, 0), wp.quat_identity()),
+                custom_attributes={"vbd:joint_is_hard": 0},
+            )
+        )
         prev = link
     if joints:
         b.add_articulation(joints)
@@ -93,7 +118,9 @@ class TestCheckpoints(unittest.TestCase):
         rigid = load_neio_checkpoint(RIGID, "rigid")
         deformable = load_neio_checkpoint(DEFORMABLE, "deformable")
         self.assertEqual((rigid.input_size, rigid.width, rigid.vector_size, rigid.scale_size), (18, 192, 6, 6))
-        self.assertEqual((deformable.input_size, deformable.width, deformable.vector_size, deformable.scale_size), (9, 96, 3, 1))
+        self.assertEqual(
+            (deformable.input_size, deformable.width, deformable.vector_size, deformable.scale_size), (9, 96, 3, 1)
+        )
         self.assertEqual(sum(p.numel() for p in rigid.parameters()), 451212)
         self.assertAlmostEqual(rigid.initial_scale, 1.0e-4)
 
@@ -116,15 +143,23 @@ class TestNetworkParity(unittest.TestCase):
         net = load_neio_checkpoint(RIGID, "rigid").to(TORCH)
         group, kin = ref["node_ids"].to(TORCH), ref["kinematic"].to(TORCH)
         graph = Graph(ref["pairs"].T, len(group), group, ~kin)
-        for it in ref["iterations"]:
-            it = {k: v.to(TORCH) for k, v in it.items()}
+        for recorded in ref["iterations"]:
+            it = {k: v.to(TORCH) for k, v in recorded.items()}
             g = it["gradient"].masked_fill(kin[:, None], 0)
             rms = group_rms(g, graph.free_count, group)[group, None]
             scale = it["log_scale"][:, 0, :]
-            features = torch.cat((soft_clip(g / rms), soft_clip(it["last_gradient"].masked_fill(kin[:, None], 0) / rms),
-                                  soft_clip(it["last_update"].masked_fill(kin[:, None], 0) / scale.exp()[group])), -1)
+            features = torch.cat(
+                (
+                    soft_clip(g / rms),
+                    soft_clip(it["last_gradient"].masked_fill(kin[:, None], 0) / rms),
+                    soft_clip(it["last_update"].masked_fill(kin[:, None], 0) / scale.exp()[group]),
+                ),
+                -1,
+            )
             with torch.no_grad():
-                direction, new_scale = net(features, graph.source, graph.target, graph.inv_degree, group, graph.inv_group_size, scale)
+                direction, new_scale = net(
+                    features, graph.source, graph.target, graph.inv_degree, group, graph.inv_group_size, scale
+                )
             update = (new_scale.exp()[group] * direction).masked_fill(kin[:, None], 0)
             self.assertLess(float((features - it["features"]).abs().max()), 1.0e-5)
             self.assertLess(float((update - it["update"]).abs().max() / it["update"].abs().max()), 1.0e-4)
@@ -136,19 +171,32 @@ class TestNetworkParity(unittest.TestCase):
         group, pin = ref["node_ids"].to(TORCH), ref["pinned"].to(TORCH)
         graph = Graph(ref["mesh_edges"], len(group), group, ~pin)
         self.assertTrue(torch.equal(graph.source.cpu(), ref["graph_edges"][0]))
-        for it in ref["iterations"]:
-            it = {k: v.to(TORCH) for k, v in it.items()}
+        for recorded in ref["iterations"]:
+            it = {k: v.to(TORCH) for k, v in recorded.items()}
             frames = it["frames"]
             g = it["gradient"].masked_fill(pin[:, None], 0)
             rms = group_rms(g, graph.free_count, group)[group, None]
             scale = it["log_scale"][:, 0, :1]
-            world = torch.stack((g / rms, it["last_gradient"].masked_fill(pin[:, None], 0) / rms,
-                                 it["last_update"].masked_fill(pin[:, None], 0)), 1)
+            world = torch.stack(
+                (
+                    g / rms,
+                    it["last_gradient"].masked_fill(pin[:, None], 0) / rms,
+                    it["last_update"].masked_fill(pin[:, None], 0),
+                ),
+                1,
+            )
             local = torch.einsum("nij,nki->nkj", frames, world)
             local = torch.cat((local[:, :2], local[:, 2:] / scale.exp()[group][:, None, :]), 1)
             with torch.no_grad():
-                direction, new_scale = net(soft_clip(local).flatten(1), graph.source, graph.target, graph.inv_degree, group,
-                                           graph.inv_group_size, scale)
+                direction, new_scale = net(
+                    soft_clip(local).flatten(1),
+                    graph.source,
+                    graph.target,
+                    graph.inv_degree,
+                    group,
+                    graph.inv_group_size,
+                    scale,
+                )
             update = torch.einsum("nij,nj->ni", frames, new_scale.exp()[group] * direction)
             self.assertLess(float((update - it["update"]).abs().max() / it["update"].abs().max()), 1.0e-4)
             self.assertLess(float((new_scale - it["new_log_scale"][:, 0, :1]).abs().max()), 1.0e-4)
@@ -159,13 +207,19 @@ class TestNetworkParity(unittest.TestCase):
         group = ref["node_ids"].to(TORCH)
         graph = Graph(ref["mesh_edges"], len(group), group, torch.ones_like(group, dtype=torch.bool))
         frames = torch.zeros(len(group), 3, 3, device=TORCH)
-        wp.launch(K.fit_local_frames, dim=len(group), device=DEVICE, inputs=[
-            wp.from_torch(it["positions"].to(TORCH).contiguous(), dtype=wp.vec3),
-            wp.from_torch(graph.source.to(torch.int32).contiguous(), dtype=wp.int32),
-            wp.from_torch(graph.row_ptr.to(torch.int32).contiguous(), dtype=wp.int32),
-            wp.from_torch(ref["rest_edge"].to(TORCH).contiguous(), dtype=wp.vec3),
-            wp.from_torch(ref["rest_frame"].to(TORCH).contiguous(), dtype=wp.mat33)],
-            outputs=[wp.from_torch(frames, dtype=wp.mat33)])
+        wp.launch(
+            K.fit_local_frames,
+            dim=len(group),
+            device=DEVICE,
+            inputs=[
+                wp.from_torch(it["positions"].to(TORCH).contiguous(), dtype=wp.vec3),
+                wp.from_torch(graph.source.to(torch.int32).contiguous(), dtype=wp.int32),
+                wp.from_torch(graph.row_ptr.to(torch.int32).contiguous(), dtype=wp.int32),
+                wp.from_torch(ref["rest_edge"].to(TORCH).contiguous(), dtype=wp.vec3),
+                wp.from_torch(ref["rest_frame"].to(TORCH).contiguous(), dtype=wp.mat33),
+            ],
+            outputs=[wp.from_torch(frames, dtype=wp.mat33)],
+        )
         self.assertLess(float((frames - it["frames"].to(TORCH)).abs().max()), 1.0e-4)
 
 
@@ -174,7 +228,12 @@ class TestSolver(unittest.TestCase):
     def test_rigid_chain_follows_the_vbd_reference(self):
         dt, steps = 1.0 / 240.0, 120
         model = chain_model(4)
-        reference = run(newton.solvers.SolverVBD(model, iterations=200, rigid_compliant_alm=False, rigid_avbd_beta=0.0), model, steps, dt)
+        reference = run(
+            newton.solvers.SolverVBD(model, iterations=200, rigid_compliant_alm=False, rigid_avbd_beta=0.0),
+            model,
+            steps,
+            dt,
+        )
         model = chain_model(4)
         state = run(SolverNeIO(model, iterations=30, rigid_optimizer_options=options("rigid")), model, steps, dt)
         error = np.linalg.norm(state.body_q.numpy()[:, :3] - reference.body_q.numpy()[:, :3], axis=-1)
@@ -203,8 +262,13 @@ class TestSolver(unittest.TestCase):
             b.add_shape_box(body, hx=0.06, hy=0.06, hz=0.05, cfg=shape_cfg())
             b.color()
             model = b.finalize(device=DEVICE)
-            solver = SolverNeIO(model, iterations=10, initialization=initialization,
-                                collision_pipeline=newton.CollisionPipeline(model), rigid_optimizer_options=options("rigid"))
+            solver = SolverNeIO(
+                model,
+                iterations=10,
+                initialization=initialization,
+                collision_pipeline=newton.CollisionPipeline(model),
+                rigid_optimizer_options=options("rigid"),
+            )
             state = run(solver, model, 300, 1.0 / 240.0)
             z = float(state.body_q.numpy()[0, 2])
             mass = float(model.body_mass.numpy()[0])
@@ -220,7 +284,12 @@ class TestSolver(unittest.TestCase):
         b.add_shape_box(body, hx=0.06, hy=0.06, hz=0.05, cfg=shape_cfg(mu=0.0))
         b.color()
         model = b.finalize(device=DEVICE)
-        solver = SolverNeIO(model, iterations=1, collision_pipeline=newton.CollisionPipeline(model), rigid_optimizer_options=options("rigid"))
+        solver = SolverNeIO(
+            model,
+            iterations=1,
+            collision_pipeline=newton.CollisionPipeline(model),
+            rigid_optimizer_options=options("rigid"),
+        )
         s0, s1, control = model.state(), model.state(), model.control()
         solver.rigid_optimizer.iterate = lambda data, clear: torch.zeros(1, 6, device=TORCH)
         solver.rigid_optimizer.commit = lambda applied: None
@@ -234,11 +303,22 @@ class TestSolver(unittest.TestCase):
             rotation = wp.to_torch(s0.body_q)[:, 3:7]
             u = torch.tensor([step], dtype=torch.float32, device=TORCH)
             world = torch.cat((quat_rotate(rotation, u[:, :3]), quat_rotate(rotation, u[:, 3:])), -1).contiguous()
-            wp.launch(K.apply_body_update, dim=1, inputs=[wp.from_torch(world), model.body_com], outputs=[s0.body_q], device=DEVICE)
+            wp.launch(
+                K.apply_body_update,
+                dim=1,
+                inputs=[wp.from_torch(world), model.body_com],
+                outputs=[s0.body_q],
+                device=DEVICE,
+            )
             solver._evaluate_forces(s0, s1, control, contacts, dt)
             rotation = wp.to_torch(s0.body_q)[:, 3:7]
-            g = -torch.cat((quat_rotate_inv(rotation, wp.to_torch(solver.body_forces)),
-                            quat_rotate_inv(rotation, wp.to_torch(solver.body_torques))), -1)
+            g = -torch.cat(
+                (
+                    quat_rotate_inv(rotation, wp.to_torch(solver.body_forces)),
+                    quat_rotate_inv(rotation, wp.to_torch(solver.body_torques)),
+                ),
+                -1,
+            )
             return g[0].double().cpu().numpy()
 
         hessian = np.zeros((6, 6))
@@ -248,7 +328,9 @@ class TestSolver(unittest.TestCase):
             plus[j], minus[j] = eps, -eps
             hessian[:, j] = (gradient(plus) - gradient(minus)) / (2 * eps)
         mass = float(model.body_mass.numpy()[0])
-        self.assertAlmostEqual(hessian[0, 0], mass / dt**2, delta=0.02 * mass / dt**2)  # pure inertia along x without friction
+        self.assertAlmostEqual(
+            hessian[0, 0], mass / dt**2, delta=0.02 * mass / dt**2
+        )  # pure inertia along x without friction
         self.assertGreater(float(np.linalg.eigvalsh(0.5 * (hessian + hessian.T)).min()), 0.0)
 
     def test_body_particle_contact_is_equal_and_opposite(self):
@@ -257,15 +339,33 @@ class TestSolver(unittest.TestCase):
         body = b.add_body(xform=wp.transform(wp.vec3(0.07, 0.07, 0.9), wp.quat_identity()))
         b.add_shape_box(body, hx=0.05, hy=0.05, hz=0.05, cfg=shape_cfg(ke=1.0e3, mu=0.0))
         cell = 0.02
-        b.add_cloth_grid(pos=wp.vec3(0.0, 0.0, 0.952), rot=wp.quat_identity(), vel=wp.vec3(0.0), dim_x=7, dim_y=7, cell_x=cell,
-                         cell_y=cell, mass=0.2 * cell * cell, tri_ke=10.0, tri_ka=20.0, tri_kd=0.0, edge_ke=1.0e-3, edge_kd=0.0,
-                         particle_radius=0.004)
+        b.add_cloth_grid(
+            pos=wp.vec3(0.0, 0.0, 0.952),
+            rot=wp.quat_identity(),
+            vel=wp.vec3(0.0),
+            dim_x=7,
+            dim_y=7,
+            cell_x=cell,
+            cell_y=cell,
+            mass=0.2 * cell * cell,
+            tri_ke=10.0,
+            tri_ka=20.0,
+            tri_kd=0.0,
+            edge_ke=1.0e-3,
+            edge_kd=0.0,
+            particle_radius=0.004,
+        )
         b.color()
         model = b.finalize(device=DEVICE)
         model.soft_contact_ke, model.soft_contact_kd, model.soft_contact_mu = 1.0e3, 0.0, 0.0
         model.gravity.zero_()
-        solver = SolverNeIO(model, iterations=1, collision_pipeline=newton.CollisionPipeline(model, soft_contact_gap=0.01),
-                            rigid_optimizer_options=options("rigid"), particle_optimizer_options=options("deformable"))
+        solver = SolverNeIO(
+            model,
+            iterations=1,
+            collision_pipeline=newton.CollisionPipeline(model, soft_contact_gap=0.01),
+            rigid_optimizer_options=options("rigid"),
+            particle_optimizer_options=options("deformable"),
+        )
         s0, s1, control = model.state(), model.state(), model.control()
         solver.step(s0, s1, control, None, 1.0 / 300.0)
         # forces at the step-start positions: zero the iterate's motion by evaluating at the start copies
@@ -282,14 +382,27 @@ class TestSolver(unittest.TestCase):
     def test_groups(self):
         model = chain_model(3, free_boxes=2)
         solver = SolverNeIO(model, iterations=1, rigid_optimizer_options=options("rigid"))
-        self.assertEqual(solver.rigid_optimizer.graph.group_count, 3)  # one articulation and two free bodies (decision D6)
+        self.assertEqual(
+            solver.rigid_optimizer.graph.group_count, 3
+        )  # one articulation and two free bodies (decision D6)
         self.assertEqual(solver.rigid_optimizer.log_scale.shape, (3, 6))
         solver = SolverNeIO(model, iterations=1, rigid_optimizer_options=options("rigid", group_by="world"))
         self.assertEqual(solver.rigid_optimizer.graph.group_count, 1)
         b = newton.ModelBuilder()
         for x in (0.0, 1.0):
-            b.add_cloth_grid(pos=wp.vec3(x, 0.0, 1.0), rot=wp.quat_identity(), vel=wp.vec3(0.0), dim_x=4, dim_y=4, cell_x=0.02,
-                             cell_y=0.02, mass=1.0e-4, tri_ke=10.0, tri_ka=20.0, edge_ke=1.0e-3)
+            b.add_cloth_grid(
+                pos=wp.vec3(x, 0.0, 1.0),
+                rot=wp.quat_identity(),
+                vel=wp.vec3(0.0),
+                dim_x=4,
+                dim_y=4,
+                cell_x=0.02,
+                cell_y=0.02,
+                mass=1.0e-4,
+                tri_ke=10.0,
+                tri_ka=20.0,
+                edge_ke=1.0e-3,
+            )
         b.color()
         model = b.finalize(device=DEVICE)
         solver = SolverNeIO(model, iterations=1, particle_optimizer_options=options("deformable"))
@@ -299,8 +412,14 @@ class TestSolver(unittest.TestCase):
     def test_history_option(self):
         model = cloth_model(6, fix_left=True)
         start = math.log(1.0e-4)
-        for value, scale_kept, vectors_kept in (("carry", True, True), ("clear", False, False), ("keep_scale", True, False)):
-            solver = SolverNeIO(model, iterations=3, particle_optimizer_options=options("deformable", history_at_step_start=value))
+        for value, scale_kept, vectors_kept in (
+            ("carry", True, True),
+            ("clear", False, False),
+            ("keep_scale", True, False),
+        ):
+            solver = SolverNeIO(
+                model, iterations=3, particle_optimizer_options=options("deformable", history_at_step_start=value)
+            )
             run(solver, model, 2, 1.0 / 300.0)
             optimizer = solver.particle_optimizer
             before = optimizer.log_scale.clone()
@@ -310,7 +429,9 @@ class TestSolver(unittest.TestCase):
             if value == "clear":
                 self.assertAlmostEqual(float(optimizer.log_scale[0, 0]), start, places=5)
         with self.assertRaises(ValueError):
-            SolverNeIO(model, iterations=1, particle_optimizer_options=options("deformable", history_at_step_start="sometimes"))
+            SolverNeIO(
+                model, iterations=1, particle_optimizer_options=options("deformable", history_at_step_start="sometimes")
+            )
 
     def test_non_finite_update_is_zeroed_and_its_group_restarts(self):
         model = chain_model(2, free_boxes=1)
@@ -329,7 +450,9 @@ class TestSolver(unittest.TestCase):
         group = int(optimizer.graph.group[2])
         self.assertAlmostEqual(float(optimizer.log_scale[group, 0]), math.log(1.0e-4), places=5)  # start history (D16)
         other = int(optimizer.graph.group[0])
-        self.assertNotAlmostEqual(float(optimizer.log_scale[other, 2]), math.log(1.0e-4), places=3)  # the chain keeps its own
+        self.assertNotAlmostEqual(
+            float(optimizer.log_scale[other, 2]), math.log(1.0e-4), places=3
+        )  # the chain keeps its own
 
     def test_reset_clears_the_history(self):
         model = chain_model(3)
@@ -350,7 +473,7 @@ class TestSolver(unittest.TestCase):
             solver = SolverNeIO(model, iterations=5, particle_optimizer_options=options("deformable"))
             return model, solver, model.state(), model.state(), model.control()
 
-        model, solver, s0, s1, control = make()
+        _model, solver, s0, s1, control = make()
         for _ in range(2):
             solver.step(s0, s1, control, None, dt)
             s0, s1 = s1, s0
@@ -362,7 +485,7 @@ class TestSolver(unittest.TestCase):
             wp.capture_launch(capture.graph)
         replayed = s0.particle_q.numpy()
 
-        model, solver, s0, s1, control = make()
+        _model, solver, s0, s1, control = make()
         for _ in range(20):
             solver.step(s0, s1, control, None, dt)
             s0, s1 = s1, s0

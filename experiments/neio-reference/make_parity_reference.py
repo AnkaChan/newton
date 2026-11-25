@@ -86,9 +86,20 @@ def deformable(weights: str, out: str) -> None:
         torch.full((len(sizes), 1, 3), float(torch.log(torch.tensor(network.initial_scale))), device=device),
     )
     record = dict(
-        kind="deformable", rest=rest, faces=faces, mesh_edges=edges, graph_edges=graph.edges, row_ptr=graph.row_ptr,
-        rest_edge=graph.rest_edge, rest_frame=graph.rest_frame, up_axis=up_axis, lengths=lengths, node_ids=node_ids,
-        pinned=pinned, initial_scale=network.initial_scale, iterations=[],
+        kind="deformable",
+        rest=rest,
+        faces=faces,
+        mesh_edges=edges,
+        graph_edges=graph.edges,
+        row_ptr=graph.row_ptr,
+        rest_edge=graph.rest_edge,
+        rest_frame=graph.rest_frame,
+        up_axis=up_axis,
+        lengths=lengths,
+        node_ids=node_ids,
+        pinned=pinned,
+        initial_scale=network.initial_scale,
+        iterations=[],
     )
     with torch.no_grad():
         for k in range(3):
@@ -97,21 +108,37 @@ def deformable(weights: str, out: str) -> None:
             gradient[5] *= 300.0  # an outlier row: the soft clip must act
             frames = local_frames(positions, graph)
             features, raw_gradient = packed_node_features(
-                gradient=gradient, history=history, pinned=pinned, lengths=lengths, node_ids=node_ids,
+                gradient=gradient,
+                history=history,
+                pinned=pinned,
+                lengths=lengths,
+                node_ids=node_ids,
                 per_node_scale=False,
-                use_current_gradient=network.use_current_gradient, use_history_gradient=network.use_history_gradient,
-                use_history_update=network.use_history_update, use_gradient_magnitude=network.use_gradient_magnitude,
-                use_pin_feature=network.use_pin_feature, gradient_normalization=network.gradient_normalization,
+                use_current_gradient=network.use_current_gradient,
+                use_history_gradient=network.use_history_gradient,
+                use_history_update=network.use_history_update,
+                use_gradient_magnitude=network.use_gradient_magnitude,
+                use_pin_feature=network.use_pin_feature,
+                gradient_normalization=network.gradient_normalization,
                 history_update_normalization=network.feature_update_normalization,
                 clip=network.equivariance == "none",
             )
-            update, log_scale = network.forward_packed(features, graph, history.log_scale, lengths, node_ids, None, frames)
+            update, log_scale = network.forward_packed(
+                features, graph, history.log_scale, lengths, node_ids, None, frames
+            )
             applied = update.masked_fill(pinned[:, None], 0.0)
-            record["iterations"].append(dict(
-                positions=positions.clone(), gradient=gradient, last_gradient=history.last_gradient.clone(),
-                last_update=history.last_update.clone(), log_scale=history.log_scale.clone(), frames=frames,
-                update=update, new_log_scale=log_scale,
-            ))
+            record["iterations"].append(
+                dict(
+                    positions=positions.clone(),
+                    gradient=gradient,
+                    last_gradient=history.last_gradient.clone(),
+                    last_update=history.last_update.clone(),
+                    log_scale=history.log_scale.clone(),
+                    frames=frames,
+                    update=update,
+                    new_log_scale=log_scale,
+                )
+            )
             history = History(raw_gradient, applied, log_scale)
             positions = positions + applied
     torch.save({k: (v.cpu() if torch.is_tensor(v) else v) for k, v in _cpu(record).items()}, out)
@@ -148,26 +175,49 @@ def rigid(weights: str, out: str) -> None:
         torch.full((len(sizes), 1, 6), float(torch.log(torch.tensor(network.initial_scale))), device=device),
         None,
     )
-    record = dict(kind="rigid", pairs=pairs_t, graph_edges=graph.edges, row_ptr=graph.row_ptr, lengths=lengths,
-                  node_ids=node_ids, kinematic=kinematic, initial_scale=network.initial_scale, iterations=[])
+    record = dict(
+        kind="rigid",
+        pairs=pairs_t,
+        graph_edges=graph.edges,
+        row_ptr=graph.row_ptr,
+        lengths=lengths,
+        node_ids=node_ids,
+        kinematic=kinematic,
+        initial_scale=network.initial_scale,
+        iterations=[],
+    )
     with torch.no_grad():
         for k in range(3):
             scale = (10.0 ** (2 - k)) * (1.0 + 9.0 * (node_ids == 2).float())[:, None]
             gradient = scale * torch.randn(count, 6, generator=g).to(device)
             gradient[3] *= 500.0
             features, raw_gradient = packed_node_features(
-                gradient=gradient, history=history, pinned=kinematic, lengths=lengths, node_ids=node_ids,
-                use_current_gradient=network.use_current_gradient, use_history_gradient=network.use_history_gradient,
-                use_history_update=network.use_history_update, use_gradient_magnitude=network.use_gradient_magnitude,
-                use_pin_feature=network.use_pin_feature, gradient_normalization=network.gradient_normalization,
+                gradient=gradient,
+                history=history,
+                pinned=kinematic,
+                lengths=lengths,
+                node_ids=node_ids,
+                use_current_gradient=network.use_current_gradient,
+                use_history_gradient=network.use_history_gradient,
+                use_history_update=network.use_history_update,
+                use_gradient_magnitude=network.use_gradient_magnitude,
+                use_pin_feature=network.use_pin_feature,
+                gradient_normalization=network.gradient_normalization,
                 history_update_normalization=network.history_update_normalization,
             )
             update, log_scale = network.forward_packed(features, graph, history.log_scale, lengths, node_ids)
             update = update.masked_fill(kinematic[:, None], 0.0)
-            record["iterations"].append(dict(
-                gradient=gradient, last_gradient=history.last_gradient.clone(), last_update=history.last_update.clone(),
-                log_scale=history.log_scale.clone(), features=features, update=update, new_log_scale=log_scale,
-            ))
+            record["iterations"].append(
+                dict(
+                    gradient=gradient,
+                    last_gradient=history.last_gradient.clone(),
+                    last_update=history.last_update.clone(),
+                    log_scale=history.log_scale.clone(),
+                    features=features,
+                    update=update,
+                    new_log_scale=log_scale,
+                )
+            )
             history = History(raw_gradient, update, log_scale, None)
     torch.save(_cpu(record), out)
     print("rigid reference:", out, "nodes", count, "edges", graph.edges.shape[1])

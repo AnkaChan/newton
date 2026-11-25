@@ -20,14 +20,30 @@ from pathlib import Path
 
 import numpy as np
 
-SCENE_ORDER = ("rigid_chain", "box_stack", "chain_on_ground", "cloth_hang", "cloth_sphere", "tet_drop", "cloth_on_boxes",
-               "box_on_soft", "grasp")
-KIND_TITLE = {"rigid": "Rigid bodies (NeIO rigid)", "deformable": "Deformables (NeIO deformable)",
-              "coupling": "Coupling: both in one step"}
+SCENE_ORDER = (
+    "rigid_chain",
+    "box_stack",
+    "chain_on_ground",
+    "cloth_hang",
+    "cloth_sphere",
+    "tet_drop",
+    "cloth_on_boxes",
+    "box_on_soft",
+    "grasp",
+)
+KIND_TITLE = {
+    "rigid": "Rigid bodies (NeIO rigid)",
+    "deformable": "Deformables (NeIO deformable)",
+    "coupling": "Coupling: both in one step",
+}
 MAIN_ARMS = (("vbd", "SolverVBD, 30 iterations"), ("neio10", "NeIO, 10 iterations"), ("neio30", "NeIO, 30 iterations"))
-ABLATION_ARMS = (("neio30", "page configuration"), ("neio30_split", "group per articulation and per deformable"),
-                 ("neio30_velocity", "start at x + dt v"), ("neio30_clear", "history cleared each step"),
-                 ("neio30_keepscale", "vectors cleared, scale kept"))
+ABLATION_ARMS = (
+    ("neio30", "page configuration"),
+    ("neio30_split", "group per articulation and per deformable"),
+    ("neio30_velocity", "start at x + dt v"),
+    ("neio30_clear", "history cleared each step"),
+    ("neio30_keepscale", "vectors cleared, scale kept"),
+)
 
 CSS = """
 :root { --bg:#fbfbfa; --fg:#1d1d1f; --muted:#5f6368; --line:#d9d9de; --card:#ffffff; --accent:#0b62d6; --bad:#b3261e; --good:#1b7f3b; }
@@ -103,18 +119,23 @@ def scene_block(results: Path, page: Path, runs: dict, scene: str) -> str:
         return ""
     counts = []
     if first["bodies"]:
-        counts.append(f'{first["bodies"]} bodies, {first["joints"]} joints')
+        counts.append(f"{first['bodies']} bodies, {first['joints']} joints")
     if first["particles"]:
         what = "tets" if first["tets"] else "triangles"
-        counts.append(f'{first["particles"]} particles, {first["tets"] or first["triangles"]} {what}')
-    out = [f'<h3 id="{scene}">{html.escape(first["title"])}</h3>',
-           f'<p>{html.escape(first["description"])} <span class="muted">({"; ".join(counts)}; time step 1/{round(1 / first["dt"])} s)</span></p>',
-           '<div class="videos">']
+        counts.append(f"{first['particles']} particles, {first['tets'] or first['triangles']} {what}")
+    out = [
+        f'<h3 id="{scene}">{html.escape(first["title"])}</h3>',
+        f'<p>{html.escape(first["description"])} <span class="muted">({"; ".join(counts)}; time step 1/{round(1 / first["dt"])} s)</span></p>',
+        '<div class="videos">',
+    ]
     for arm, label in MAIN_ARMS:
         run = runs.get((scene, arm))
         video = publish_video(results, page, scene, arm) if run else None
-        media = (f'<video src="{video}" controls loop muted playsinline preload="metadata"></video>' if video
-                 else '<div style="padding:40px 10px;text-align:center" class="muted">no video</div>')
+        media = (
+            f'<video src="{video}" controls loop muted playsinline preload="metadata"></video>'
+            if video
+            else '<div style="padding:40px 10px;text-align:center" class="muted">no video</div>'
+        )
         out.append(f"<figure>{media}<figcaption>{label}: {status(run)}</figcaption></figure>")
     out.append("</div>")
     rows = []
@@ -125,11 +146,15 @@ def scene_block(results: Path, page: Path, runs: dict, scene: str) -> str:
         rows.append(
             f"<tr><td>{label}</td><td>{number(run.get('particle_error_left_percent_median'))}</td>"
             f"<td>{number(run.get('particle_error_left_percent_p90'))}</td><td>{number(run.get('body_error_left_percent_median'))}</td>"
-            f"<td>{number(run.get('body_error_left_percent_p90'))}</td><td>{number(run['ms_per_step'])}</td></tr>")
+            f"<td>{number(run.get('body_error_left_percent_p90'))}</td><td>{number(run['ms_per_step'])}</td></tr>"
+        )
     if rows:
-        out.append('<div class="scroll"><table><tr><th>Run</th><th>Particles: error left, median [%]</th><th>90th percentile [%]</th>'
-                   '<th>Bodies: error left, median [%]</th><th>90th percentile [%]</th><th>Time per step [ms]</th></tr>'
-                   + "".join(rows) + "</table></div>")
+        out.append(
+            '<div class="scroll"><table><tr><th>Run</th><th>Particles: error left, median [%]</th><th>90th percentile [%]</th>'
+            "<th>Bodies: error left, median [%]</th><th>90th percentile [%]</th><th>Time per step [ms]</th></tr>"
+            + "".join(rows)
+            + "</table></div>"
+        )
     return "\n".join(out)
 
 
@@ -137,11 +162,13 @@ def build(results_dir: str, page_dir: str) -> None:
     results, page = Path(results_dir), Path(page_dir)
     page.mkdir(parents=True, exist_ok=True)
     runs = load(results)
-    parts = [f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    parts = [
+        f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>NeIO stage 1: first results</title><style>{CSS}</style></head><body><main>
 <h1>NeIO stage 1: first results</h1>
 <p class="muted">Neural Intrinsic Optimizer on Newton. Rigid bodies, deformables and their coupling, inference only. 2026-11-24 (Pacific time).</p>
-{INTRO}"""]
+{INTRO}"""
+    ]
     by_kind = {}
     for scene in SCENE_ORDER:
         run = next((runs[(scene, arm)] for arm, _ in MAIN_ARMS if (scene, arm) in runs), None)
@@ -158,11 +185,15 @@ def build(results_dir: str, page_dir: str) -> None:
         for arm, label in MAIN_ARMS[1:]:
             difference = trajectory_difference(results, scene, arm)
             if difference and (scene, arm) in runs:
-                rows.append(f"<tr><td>{html.escape(runs[(scene, arm)]['title'])}</td><td>{label}</td>"
-                            f"<td>{difference[0]:.2f}</td><td>{difference[1]:.2f}</td></tr>")
+                rows.append(
+                    f"<tr><td>{html.escape(runs[(scene, arm)]['title'])}</td><td>{label}</td>"
+                    f"<td>{difference[0]:.2f}</td><td>{difference[1]:.2f}</td></tr>"
+                )
     if rows:
-        parts.append(DIFFERENCE_TEXT + '<div class="scroll"><table><tr><th>Scene</th><th>Run</th><th>Mean difference [mm]</th>'
-                     '<th>Largest difference [mm]</th></tr>' + "".join(rows) + "</table></div>")
+        parts.append(
+            DIFFERENCE_TEXT + '<div class="scroll"><table><tr><th>Scene</th><th>Run</th><th>Mean difference [mm]</th>'
+            "<th>Largest difference [mm]</th></tr>" + "".join(rows) + "</table></div>"
+        )
 
     # ablations
     rows = []
@@ -173,13 +204,18 @@ def build(results_dir: str, page_dir: str) -> None:
             run = runs.get((scene, arm))
             if run is None:
                 continue
-            rows.append(f"<tr><td>{html.escape(run['title'])}</td><td>{label}</td><td>{status(run)}</td>"
-                        f"<td>{number(run.get('particle_error_left_percent_median'))}</td>"
-                        f"<td>{number(run.get('body_error_left_percent_median'))}</td></tr>")
+            rows.append(
+                f"<tr><td>{html.escape(run['title'])}</td><td>{label}</td><td>{status(run)}</td>"
+                f"<td>{number(run.get('particle_error_left_percent_median'))}</td>"
+                f"<td>{number(run.get('body_error_left_percent_median'))}</td></tr>"
+            )
     if rows:
-        parts.append(ABLATION_TEXT + '<div class="scroll"><table><tr><th>Scene</th><th>Arm (30 iterations)</th><th>Result</th>'
-                     '<th>Particles: error left, median [%]</th><th>Bodies: error left, median [%]</th></tr>' + "".join(rows)
-                     + "</table></div>")
+        parts.append(
+            ABLATION_TEXT + '<div class="scroll"><table><tr><th>Scene</th><th>Arm (30 iterations)</th><th>Result</th>'
+            "<th>Particles: error left, median [%]</th><th>Bodies: error left, median [%]</th></tr>"
+            + "".join(rows)
+            + "</table></div>"
+        )
     parts.append(CLOSING + "</main></body></html>")
     (page / "index.html").write_text("\n".join(parts))
     print("page:", page / "index.html", "runs:", len(runs))
@@ -193,5 +229,10 @@ CLOSING = ""
 if __name__ == "__main__":
     from . import site_text
 
-    INTRO, DIFFERENCE_TEXT, ABLATION_TEXT, CLOSING = site_text.INTRO, site_text.DIFFERENCE, site_text.ABLATION, site_text.CLOSING
+    INTRO, DIFFERENCE_TEXT, ABLATION_TEXT, CLOSING = (
+        site_text.INTRO,
+        site_text.DIFFERENCE,
+        site_text.ABLATION,
+        site_text.CLOSING,
+    )
     build(sys.argv[1], sys.argv[2])

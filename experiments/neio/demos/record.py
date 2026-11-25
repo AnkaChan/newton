@@ -47,9 +47,22 @@ def start_xvfb():
         return None
     read_fd, write_fd = os.pipe()
     process = subprocess.Popen(
-        [shutil.which("Xvfb"), "-displayfd", str(write_fd), "-screen", "0", f"{WIDTH}x{HEIGHT}x24", "-ac", "+extension",
-         "GLX", "-nolisten", "tcp"],
-        pass_fds=(write_fd,), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        [
+            shutil.which("Xvfb"),
+            "-displayfd",
+            str(write_fd),
+            "-screen",
+            "0",
+            f"{WIDTH}x{HEIGHT}x24",
+            "-ac",
+            "+extension",
+            "GLX",
+            "-nolisten",
+            "tcp",
+        ],
+        pass_fds=(write_fd,),
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
     )
     os.close(write_fd)
     with os.fdopen(read_fd) as pipe:
@@ -67,23 +80,41 @@ def make_solver(scene, arm: str, pipeline):
     model = scene.model
     if arm == "vbd":
         return newton.solvers.SolverVBD(
-            model, iterations=iterations, rigid_compliant_alm=False, rigid_avbd_beta=0.0, collision_pipeline=pipeline,
+            model,
+            iterations=iterations,
+            rigid_compliant_alm=False,
+            rigid_avbd_beta=0.0,
+            collision_pipeline=pipeline,
             **scene.solver,
         )
     history = options.pop("history", "carry")
     world = options.pop("group_by", "world") == "world"
-    rigid = dict(checkpoint=RIGID, inference="torch", history_at_step_start=history, group_by="world" if world else "articulation")
-    particle = dict(checkpoint=DEFORMABLE, inference="torch", history_at_step_start=history, group_by="world" if world else "deformable")
+    rigid = dict(
+        checkpoint=RIGID,
+        inference="torch",
+        history_at_step_start=history,
+        group_by="world" if world else "articulation",
+    )
+    particle = dict(
+        checkpoint=DEFORMABLE,
+        inference="torch",
+        history_at_step_start=history,
+        group_by="world" if world else "deformable",
+    )
     return SolverNeIO(
-        model, iterations=iterations, collision_pipeline=pipeline,
+        model,
+        iterations=iterations,
+        collision_pipeline=pipeline,
         rigid_optimizer_options=rigid if model.body_count else None,
         particle_optimizer_options=particle if model.particle_count else None,
-        **options, **scene.solver,
+        **options,
+        **scene.solver,
     )
 
 
-def record(scene_name: str, arm: str, out_dir: str, video: bool = True, seconds: float | None = None,
-           capture: bool = True) -> dict:
+def record(
+    scene_name: str, arm: str, out_dir: str, video: bool = True, seconds: float | None = None, capture: bool = True
+) -> dict:
     xvfb = start_xvfb() if video else None
     import imageio_ffmpeg
     import warp as wp
@@ -115,9 +146,31 @@ def record(scene_name: str, arm: str, out_dir: str, video: bool = True, seconds:
         position, pitch, yaw = scene.camera
         viewer.set_camera(wp.vec3(*position), pitch, yaw)
         encoder = subprocess.Popen(
-            [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s",
-             f"{WIDTH}x{HEIGHT}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "23",
-             "-movflags", "+faststart", str(out / f"{scene_name}_{arm}.mp4")],
+            [
+                imageio_ffmpeg.get_ffmpeg_exe(),
+                "-y",
+                "-loglevel",
+                "error",
+                "-f",
+                "rawvideo",
+                "-pix_fmt",
+                "rgb24",
+                "-s",
+                f"{WIDTH}x{HEIGHT}",
+                "-r",
+                str(FPS),
+                "-i",
+                "-",
+                "-c:v",
+                "libx264",
+                "-pix_fmt",
+                "yuv420p",
+                "-crf",
+                "23",
+                "-movflags",
+                "+faststart",
+                str(out / f"{scene_name}_{arm}.mp4"),
+            ],
             stdin=subprocess.PIPE,
         )
     particle_traj, body_traj, convergence = [], [], []
@@ -125,7 +178,9 @@ def record(scene_name: str, arm: str, out_dir: str, video: bool = True, seconds:
     wall = 0.0
     sim_time = 0.0
     graph = None
-    arrays = [name for name in ("particle_q", "particle_qd", "body_q", "body_qd") if getattr(state_0, name, None) is not None]
+    arrays = [
+        name for name in ("particle_q", "particle_qd", "body_q", "body_qd") if getattr(state_0, name, None) is not None
+    ]
 
     def frame_steps():
         """One video frame: ``substeps`` solver steps; the result is always in ``state_0``."""
@@ -181,11 +236,25 @@ def record(scene_name: str, arm: str, out_dir: str, video: bool = True, seconds:
         xvfb.terminate()
 
     timed_frames = max(1, (failed_at if failed_at is not None else frames) - (1 if capture else 0))
-    result = dict(scene=scene_name, arm=arm, kind=scene.kind, title=scene.title, description=scene.description,
-                  particles=int(model.particle_count), bodies=int(model.body_count), joints=int(model.joint_count),
-                  tets=int(model.tet_count), triangles=int(model.tri_count), dt=scene.dt, seconds=scene.seconds,
-                  frames=frames, substeps=substeps, failed_at_frame=failed_at, captured=bool(capture),
-                  ms_per_step=1000.0 * wall / (timed_frames * substeps))
+    result = dict(
+        scene=scene_name,
+        arm=arm,
+        kind=scene.kind,
+        title=scene.title,
+        description=scene.description,
+        particles=int(model.particle_count),
+        bodies=int(model.body_count),
+        joints=int(model.joint_count),
+        tets=int(model.tet_count),
+        triangles=int(model.tri_count),
+        dt=scene.dt,
+        seconds=scene.seconds,
+        frames=frames,
+        substeps=substeps,
+        failed_at_frame=failed_at,
+        captured=bool(capture),
+        ms_per_step=1000.0 * wall / (timed_frames * substeps),
+    )
     if neio and convergence:
         numbers = np.concatenate(convergence)  # [steps, 4]: particle start, particle end, body start, body end
         for key, column in (("particle", 0), ("body", 2)):
@@ -195,13 +264,27 @@ def record(scene_name: str, arm: str, out_dir: str, video: bool = True, seconds:
                 left = 100.0 * end[keep] / start[keep]
                 result[f"{key}_error_left_percent_median"] = float(np.median(left))
                 result[f"{key}_error_left_percent_p90"] = float(np.percentile(left, 90))
-    np.savez_compressed(out / f"{scene_name}_{arm}.npz",
-                        particle_q=np.array(particle_traj, dtype=np.float32), body_q=np.array(body_traj, dtype=np.float32))
+    np.savez_compressed(
+        out / f"{scene_name}_{arm}.npz",
+        particle_q=np.array(particle_traj, dtype=np.float32),
+        body_q=np.array(body_traj, dtype=np.float32),
+    )
     (out / f"{scene_name}_{arm}.json").write_text(json.dumps(result, indent=1))
     return result
 
 
 if __name__ == "__main__":
     limit = [float(a.split("=")[1]) for a in sys.argv if a.startswith("--seconds=")]
-    print(json.dumps(record(sys.argv[1], sys.argv[2], sys.argv[3], video="--no-video" not in sys.argv,
-                            seconds=limit[0] if limit else None, capture="--eager" not in sys.argv), indent=1))
+    print(
+        json.dumps(
+            record(
+                sys.argv[1],
+                sys.argv[2],
+                sys.argv[3],
+                video="--no-video" not in sys.argv,
+                seconds=limit[0] if limit else None,
+                capture="--eager" not in sys.argv,
+            ),
+            indent=1,
+        )
+    )

@@ -39,15 +39,24 @@ class LearnedNeIOOptimizer(NeIOOptimizer):
 
     group_by_values: tuple = ()  # the normalisation group rules of the subclass; the first is its default
 
-    def __init__(self, solver, *, checkpoint: str, history_at_step_start: str = "carry", inference: str = "compiled",
-                 group_by: str | None = None):
+    def __init__(
+        self,
+        solver,
+        *,
+        checkpoint: str,
+        history_at_step_start: str = "carry",
+        inference: str = "compiled",
+        group_by: str | None = None,
+    ):
         NeIOOptimizer.__init__(self, solver)
         group_by = self.group_by_values[0] if group_by is None else group_by
         if group_by not in self.group_by_values:
             raise ValueError(f"group_by must be one of {self.group_by_values}, got {group_by!r}")
         self.group_by = group_by
         if history_at_step_start not in HISTORY_AT_STEP_START:
-            raise ValueError(f"history_at_step_start must be one of {HISTORY_AT_STEP_START}, got {history_at_step_start!r}")
+            raise ValueError(
+                f"history_at_step_start must be one of {HISTORY_AT_STEP_START}, got {history_at_step_start!r}"
+            )
         if inference not in INFERENCE:
             raise ValueError(f"inference must be one of {INFERENCE}, got {inference!r}")
         self.history_at_step_start = history_at_step_start
@@ -71,7 +80,10 @@ class LearnedNeIOOptimizer(NeIOOptimizer):
         self.last_gradient = torch.zeros(node_count, vector, dtype=torch.float32, device=device)
         self.last_update = torch.zeros(node_count, vector, dtype=torch.float32, device=device)
         self.log_scale = torch.full(
-            (self.graph.group_count, self.network.scale_size), self.network.initial_log_scale, dtype=torch.float32, device=device
+            (self.graph.group_count, self.network.scale_size),
+            self.network.initial_log_scale,
+            dtype=torch.float32,
+            device=device,
         )
         self._gradient = torch.zeros_like(self.last_gradient)
         self._new_log_scale = self.log_scale.clone()
@@ -102,7 +114,9 @@ class LearnedNeIOOptimizer(NeIOOptimizer):
         applied ``update`` no longer shows them. One segment reduction and masked writes; no host read."""
         graph = self.graph
         new_scale = self._new_log_scale
-        bad_node = ~(torch.isfinite(gradient).all(-1) & torch.isfinite(update).all(-1) & torch.isfinite(proposed).all(-1))
+        bad_node = ~(
+            torch.isfinite(gradient).all(-1) & torch.isfinite(update).all(-1) & torch.isfinite(proposed).all(-1)
+        )
         bad_group = torch.zeros(graph.group_count, dtype=torch.float32, device=bad_node.device)
         bad_group = bad_group.index_add_(0, graph.group, bad_node.to(torch.float32)) > 0
         bad_group = bad_group | ~torch.isfinite(new_scale).all(-1)
@@ -123,7 +137,9 @@ class LearnedNeIOOptimizer(NeIOOptimizer):
             nodes = torch.ones(graph.node_count, dtype=torch.bool, device=graph.group.device)
         else:
             mask = wp.to_torch(world_mask).bool() if not torch.is_tensor(world_mask) else world_mask.bool()
-            slot = torch.where(self.node_world < 0, torch.full_like(self.node_world, mask.shape[0] - 1), self.node_world)
+            slot = torch.where(
+                self.node_world < 0, torch.full_like(self.node_world, mask.shape[0] - 1), self.node_world
+            )
             nodes = mask[slot.clamp(max=int(mask.shape[0]) - 1)]
         groups = torch.zeros(graph.group_count, dtype=torch.float32, device=nodes.device)
         groups = groups.index_add_(0, graph.group, nodes.to(torch.float32)) > 0

@@ -110,8 +110,15 @@ class NeIONetwork(nn.Module):
         initial_scale: Start step scale [m] (and [rad] for the rotation part of a body).
     """
 
-    def __init__(self, input_size: int, width: int, vector_size: int, scale_size: int, depth: int = 1,
-                 initial_scale: float = 1.0e-4):
+    def __init__(
+        self,
+        input_size: int,
+        width: int,
+        vector_size: int,
+        scale_size: int,
+        depth: int = 1,
+        initial_scale: float = 1.0e-4,
+    ):
         super().__init__()
         self.input_size, self.width, self.vector_size, self.scale_size = input_size, width, vector_size, scale_size
         self.depth = depth
@@ -134,8 +141,16 @@ class NeIONetwork(nn.Module):
             hidden = hidden + block.mlp(block.norm2(hidden))
         return self.output_norm(hidden)
 
-    def forward(self, features: Tensor, source: Tensor, target: Tensor, inv_degree: Tensor, group: Tensor,
-                inv_group_size: Tensor, log_scale: Tensor) -> tuple[Tensor, Tensor]:
+    def forward(
+        self,
+        features: Tensor,
+        source: Tensor,
+        target: Tensor,
+        inv_degree: Tensor,
+        group: Tensor,
+        inv_group_size: Tensor,
+        log_scale: Tensor,
+    ) -> tuple[Tensor, Tensor]:
         """(direction [N, V] in (-1, 1), new log step scale [G, S]) from the node inputs and the old log scale."""
         hidden = self.trunk(features, source, target, inv_degree)
         direction = torch.tanh(self.direction_head(hidden))
@@ -147,14 +162,32 @@ class NeIONetwork(nn.Module):
 
 # ------------------------------------------------------------------------------------------------- checkpoints
 _DEFORMABLE_REQUIRED = {
-    "width": 96, "depth": 1, "neighbor_projection": True, "node_update_input": "combined",
-    "aggregation_layer_norm": True, "mlp_layer_norm": True, "output_layer_norm": True, "scale_layer_norm": True,
-    "share_message_passing": False, "scale_mode": "global", "scale_context_rings": 0, "direction_mode": "learned",
-    "direction_normalization": "none", "message_passing": "mean", "use_current_gradient": True,
-    "use_history_gradient": True, "use_history_update": True, "use_gradient_magnitude": False,
-    "use_pin_feature": False, "independent_axes": False, "gradient_normalization": "global",
-    "history_update_normalization": "scale", "node_feature_mode": "optimizer", "isotropic_scale": True,
-    "equivariance": "local", "neighbor_vectors": "none",
+    "width": 96,
+    "depth": 1,
+    "neighbor_projection": True,
+    "node_update_input": "combined",
+    "aggregation_layer_norm": True,
+    "mlp_layer_norm": True,
+    "output_layer_norm": True,
+    "scale_layer_norm": True,
+    "share_message_passing": False,
+    "scale_mode": "global",
+    "scale_context_rings": 0,
+    "direction_mode": "learned",
+    "direction_normalization": "none",
+    "message_passing": "mean",
+    "use_current_gradient": True,
+    "use_history_gradient": True,
+    "use_history_update": True,
+    "use_gradient_magnitude": False,
+    "use_pin_feature": False,
+    "independent_axes": False,
+    "gradient_normalization": "global",
+    "history_update_normalization": "scale",
+    "node_feature_mode": "optimizer",
+    "isotropic_scale": True,
+    "equivariance": "local",
+    "neighbor_vectors": "none",
 }
 _DEFORMABLE_IGNORED = {"initial_scale", "attention_heads", "feature_material_ranges", "gravity_axis"}
 _RIGID_REQUIRED = {"width": 192, "depth": 1, "use_pin_feature": False, "vector_size": 6}
