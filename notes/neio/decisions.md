@@ -40,6 +40,7 @@ One row per settled decision. Anka's words are quoted.
 | D16 | What happens when an optimizer returns a value that is not finite? | The solver zeroes the rows that are not finite. The optimizer, in `commit`, resets the history (last gradient, last update, step scale) of every normalisation group that holds a value that is not finite. Flat, no host read. | Anka: "A" |
 | D17 | Does `SolverNeIO` change `Model` or `State`? | No. Solver specific data stays in the solver. No custom attribute, no `register_custom_attributes`. (The attach methods of the first version of this row are withdrawn by D18.) | Anka: "any chagnes to model and states? solver specific data should stay in solver" |
 | D18 | How much machinery does an attachment get? | None. An attached particle is a kinematic particle, as in `SolverVBD`; the caller writes its position. No attach method, no attachment arrays, no kernel. D9 stands in its core (kinematic, one-way). | Anka: "why do you make such a big deal about attachment" |
+| D19 | Can the rigid and the particle optimizer passes run at the same time? | Yes in the design, through the captured graph: the two passes are independent (D4) and become two branches of one captured CUDA graph. It is a reserved option (`concurrent_optimizers`), not implemented in stage 1. | Anka, 2026-11-25: "let's try the capture; leave it as an option but not implemented just now" |
 
 ## Readings by Claude, open to correction in review
 

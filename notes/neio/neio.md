@@ -92,7 +92,7 @@ Rules:
 - An optimizer instance instead of a name: the solver calls `bind(self)` on it and does not create one. A later Trainer hands the same instance to every solver.
 - Contact stiffness, damping and friction come from the model: `shape_material_ke/kd/mu`, `soft_contact_ke/kd/mu`, with the lookup of `SolverVBD` (`rigid_vbd_kernels.py:1000-1016`).
 
-Not arguments: every ALM and AVBD argument of `SolverVBD` (`rigid_compliant_alm`, `rigid_avbd_*`, `rigid_contact_hard`, `rigid_contact_k_start`, `rigid_joint_*_k_start`), `rigid_soft_contact_use_log_barrier`, `particle_enable_tile_solve`, `deterministic`, `rigid_body_contact_buffer_size` and `rigid_body_particle_contact_buffer_size` (the force pass launches per contact and keeps no per-body list; chapter 3), a checkpoint or any network option (they travel in the optimizer options), `initialization` (reserved; Anka, 2026-11-24: later values inertia-full, inertia-velocity-only, inertia-adaptive; stage 1 has the `SolverVBD` forward step only).
+Not arguments: every ALM and AVBD argument of `SolverVBD` (`rigid_compliant_alm`, `rigid_avbd_*`, `rigid_contact_hard`, `rigid_contact_k_start`, `rigid_joint_*_k_start`), `rigid_soft_contact_use_log_barrier`, `particle_enable_tile_solve`, `deterministic`, `rigid_body_contact_buffer_size` and `rigid_body_particle_contact_buffer_size` (the force pass launches per contact and keeps no per-body list; chapter 3), a checkpoint or any network option (they travel in the optimizer options), `initialization` (reserved; Anka, 2026-11-24: later values inertia-full, inertia-velocity-only, inertia-adaptive; stage 1 has the `SolverVBD` forward step only), `concurrent_optimizers` (reserved, F7).
 
 ### 1.4 Input types
 
@@ -139,7 +139,7 @@ step(state_in, state_out, control, contacts, dt):                      # mirrors
     for k in range(iterations):
         _mid_step_detection(state_in, dt)                   # the same method inside the loop, as SolverVBD; only for an ITERATIONS slot when due
         _evaluate_forces(state_in, contacts, dt)            # chapter 3: bodies and particles at the same iterate
-        body_update = _solve_rigid_body_iteration(clear_history = (k == 0))
+        body_update = _solve_rigid_body_iteration(clear_history = (k == 0))    # independent of the next line: neither pass reads the other (F7)
         displacement = _solve_particle_iteration(clear_history = (k == 0))
         _apply_rigid_body_update(state_in, contacts, body_update)
         _apply_particle_update(state_in, contacts, displacement)
@@ -199,6 +199,7 @@ Names that exist today: `forward_step` (`particle_vbd_kernels.py:1408`), `update
 | F4 joints | closed for now (Anka, 2026-11-24) | plain penalty; ALM later | ALM around the network, later |
 | F5 start of the iterate | reserved `initialization` | stage 1: the forward step; later inertia-full, inertia-velocity-only, inertia-adaptive | later |
 | F6 `iterations` default | closed (Anka, 2026-11-24) | 10 | the deformable checkpoint trained at 30 |
+| F7 the two optimizer passes at the same time | reserved `concurrent_optimizers`, not implemented in stage 1 (Anka, 2026-11-25, chat: "let's try the capture; leave it as an option but not implemented just now") | in sequence (stage 1); two branches of one captured CUDA graph, each pass on its own stream, joined before the apply step | a timing test on the first coupled demo. To check first: that `wp.ScopedCapture` records two streams |
 
 ### 1.8 Open questions for Anka
 
