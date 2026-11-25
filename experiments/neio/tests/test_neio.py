@@ -21,11 +21,12 @@ import warp as wp
 import newton
 from experiments.neio import NeIOOptimizer, SolverNeIO, load_neio_checkpoint
 from experiments.neio import kernels as K
-from experiments.neio.network import Graph, group_rms, soft_clip
+from experiments.neio.network import Graph, group_rms, history_features, soft_clip
 from experiments.neio.rigid import quat_rotate, quat_rotate_inv
 
 REFERENCE = Path(__file__).resolve().parents[2] / "neio-reference"
 RIGID = str(REFERENCE / "checkpoints" / "rigid_c" / "weights_80000.pt")
+RIGID_WINDOW = str(REFERENCE / "checkpoints" / "rigid_e" / "weights_270000.pt")  # reads the last three iterations
 DEFORMABLE = str(REFERENCE / "checkpoints" / "particle_local_iso_500k" / "weights_500000.pt")
 DEVICE = "cuda:0" if wp.is_cuda_available() else "cpu"
 TORCH = torch.device("cuda" if DEVICE.startswith("cuda") else "cpu")
@@ -123,6 +124,9 @@ class TestCheckpoints(unittest.TestCase):
         )
         self.assertEqual(sum(p.numel() for p in rigid.parameters()), 451212)
         self.assertAlmostEqual(rigid.initial_scale, 1.0e-4)
+        window = load_neio_checkpoint(RIGID_WINDOW, "rigid")
+        self.assertEqual((window.history_window, window.input_size), (3, 42))
+        self.assertEqual(sum(p.numel() for p in window.parameters()), 455820)
 
     def test_unsupported_config_value_raises(self):
         saved = torch.load(DEFORMABLE, map_location="cpu", weights_only=True)
@@ -139,22 +143,30 @@ class TestNetworkParity(unittest.TestCase):
     """The ported network reproduces tensors recorded from the source code (``make_parity_reference.py``)."""
 
     def test_rigid(self):
-        ref = torch.load(REFERENCE / "parity" / "rigid.pt", weights_only=True)
-        net = load_neio_checkpoint(RIGID, "rigid").to(TORCH)
+        self.check_rigid("rigid.pt", RIGID)
+
+    def test_rigid_with_history_window(self):
+        self.check_rigid("rigid_e.pt", RIGID_WINDOW)
+
+    def check_rigid(self, reference: str, checkpoint: str):
+        ref = torch.load(REFERENCE / "parity" / reference, weights_only=True)
+        net = load_neio_checkpoint(checkpoint, "rigid").to(TORCH)
+        self.assertEqual(net.history_window, ref.get("history_window", 1))
         group, kin = ref["node_ids"].to(TORCH), ref["kinematic"].to(TORCH)
         graph = Graph(ref["pairs"].T, len(group), group, ~kin)
         for recorded in ref["iterations"]:
-            it = {k: v.to(TORCH) for k, v in recorded.items()}
+            it = {k: v.to(TORCH) for k, v in recorded.items() if v is not None}
             g = it["gradient"].masked_fill(kin[:, None], 0)
             rms = group_rms(g, graph.free_count, group)[group, None]
             scale = it["log_scale"][:, 0, :]
-            features = torch.cat(
-                (
-                    soft_clip(g / rms),
-                    soft_clip(it["last_gradient"].masked_fill(kin[:, None], 0) / rms),
-                    soft_clip(it["last_update"].masked_fill(kin[:, None], 0) / scale.exp()[group]),
-                ),
-                -1,
+            older = it.get("older")
+            features = history_features(
+                g,
+                it["last_gradient"].masked_fill(kin[:, None], 0),
+                it["last_update"].masked_fill(kin[:, None], 0),
+                None if older is None else older.masked_fill(kin[:, None], 0),
+                rms,
+                scale.exp()[group],
             )
             with torch.no_grad():
                 direction, new_scale = net(

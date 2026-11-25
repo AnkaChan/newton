@@ -25,6 +25,24 @@ def soft_clip(value: Tensor) -> Tensor:
     return SOFT_CLIP * torch.tanh(value / SOFT_CLIP)
 
 
+def history_features(
+    gradient: Tensor, last_gradient: Tensor, last_update: Tensor, older: Tensor | None, rms: Tensor, scale: Tensor
+) -> Tensor:
+    """Node inputs of a network without a local frame: the gradient, then the (gradient, update) pairs of the last
+    ``history_window`` iterations, newest first. Every gradient is divided by the RMS of the current gradient
+    ``rms`` [N, 1], every update by the step scale ``scale`` [N, V]; every channel is soft-clipped.
+
+    ``older`` [N, 2 V (history_window - 1)] holds the pairs before the last pair, newest first; None for window 1.
+    """
+    vector = gradient.shape[-1]
+    channels = [soft_clip(gradient / rms), soft_clip(last_gradient / rms), soft_clip(last_update / scale)]
+    if older is not None:
+        for start in range(0, older.shape[-1], 2 * vector):
+            channels.append(soft_clip(older[:, start : start + vector] / rms))
+            channels.append(soft_clip(older[:, start + vector : start + 2 * vector] / scale))
+    return torch.cat(channels, -1)
+
+
 def group_sum(value: Tensor, group: Tensor, group_count: int) -> Tensor:
     """Sum of the rows of ``value`` [N, ...] per group -> [G, ...]; one scatter-add."""
     out = torch.zeros((group_count, *value.shape[1:]), dtype=value.dtype, device=value.device)
@@ -102,12 +120,13 @@ class NeIONetwork(nn.Module):
     """Encoder, ``depth`` neighbour-mean blocks, output norm, a direction head and a step-scale head.
 
     Args:
-        input_size: Numbers per node (9 deformable, 18 rigid).
+        input_size: Numbers per node (9 deformable; rigid: 6 + 12 ``history_window``, so 18 for window 1).
         width: Hidden width.
         vector_size: Outputs of the direction head per node (3 or 6).
         scale_size: Outputs of the scale head per group (1 = one step scale, or ``vector_size``).
         depth: Number of blocks.
         initial_scale: Start step scale [m] (and [rad] for the rotation part of a body).
+        history_window: Number of earlier iterations whose gradient and update the network reads.
     """
 
     def __init__(
@@ -118,8 +137,10 @@ class NeIONetwork(nn.Module):
         scale_size: int,
         depth: int = 1,
         initial_scale: float = 1.0e-4,
+        history_window: int = 1,
     ):
         super().__init__()
+        self.history_window = history_window
         self.input_size, self.width, self.vector_size, self.scale_size = input_size, width, vector_size, scale_size
         self.depth = depth
         self.initial_scale = float(initial_scale)
@@ -191,7 +212,7 @@ _DEFORMABLE_REQUIRED = {
 }
 _DEFORMABLE_IGNORED = {"initial_scale", "attention_heads", "feature_material_ranges", "gravity_axis"}
 _RIGID_REQUIRED = {"width": 192, "depth": 1, "use_pin_feature": False, "vector_size": 6}
-_RIGID_IGNORED = {"initial_scale"}
+_RIGID_IGNORED = {"initial_scale", "history_window"}  # the window is free: it sets the input size
 
 
 def _check_config(config: dict, required: dict, ignored: set, path: str) -> None:
@@ -220,7 +241,12 @@ def load_neio_checkpoint(path: str, kind: str) -> NeIONetwork:
     elif kind == "rigid":
         config = dict(saved["config"])
         _check_config(config, _RIGID_REQUIRED, _RIGID_IGNORED, path)
-        network = NeIONetwork(18, 192, 6, 6, depth=1, initial_scale=float(config["initial_scale"]))
+        window = config.get("history_window", 1)
+        if type(window) is not int or window < 1:
+            raise ValueError(f"{path}: network config history_window = {window!r}; it must be a positive integer")
+        network = NeIONetwork(
+            6 + 12 * window, 192, 6, 6, depth=1, initial_scale=float(config["initial_scale"]), history_window=window
+        )
     else:
         raise ValueError(f"kind must be 'rigid' or 'deformable', got {kind!r}")
     network.load_state_dict(saved["network"], strict=True)

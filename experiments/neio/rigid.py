@@ -17,7 +17,7 @@ import warp as wp
 from newton import JointType
 
 from .learned import LearnedNeIOOptimizer
-from .network import soft_clip
+from .network import history_features
 from .optimizer import NeIOOptimizer, NeIOStateData
 
 Tensor = torch.Tensor
@@ -95,9 +95,7 @@ class NeIORigid(LearnedNeIOOptimizer):
         gradient = gradient.masked_fill(self.kinematic[:, None], 0.0)  # +gradient with respect to a body-frame step
         rms = self._gradient_rms(gradient)
         scale = self.log_scale.exp()[graph.group]
-        features = torch.cat(
-            (soft_clip(gradient / rms), soft_clip(self.last_gradient / rms), soft_clip(self.last_update / scale)), -1
-        )
+        features = history_features(gradient, self.last_gradient, self.last_update, self.older, rms, scale)
         direction, self._new_log_scale = self._network(features)
         step = (self._new_log_scale.exp()[graph.group] * direction).masked_fill(self.kinematic[:, None], 0.0)
         self._gradient = gradient

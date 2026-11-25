@@ -14,7 +14,7 @@ from experiments.neio import SolverNeIO
 
 builder = newton.ModelBuilder()
 # bodies, joints, shapes, cloth and tets as for SolverVBD; every colliding shape needs a margin > 0
-builder.color()                      # needed by the inherited SolverVBD setup; NeIO does not read the colours
+builder.color()  # needed by the inherited SolverVBD setup; NeIO does not read the colours
 model = builder.finalize()
 
 solver = SolverNeIO(

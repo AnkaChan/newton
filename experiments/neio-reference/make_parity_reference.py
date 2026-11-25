@@ -9,8 +9,9 @@ Run once per source, with the python of that source checkout (its package must b
     <rigid checkout>/.venv/bin/python make_parity_reference.py rigid <weights.pt> <out.pt>
 
 The file holds everything ``experiments/neio`` needs to repeat one packed forward pass: the raw gradient, the
-history, the graph, the groups, the frames (deformable) and the outputs of the source code. Three consecutive
-iterations are recorded so that the history path (last gradient, last update, log scale) is covered.
+history, the graph, the groups, the frames (deformable) and the outputs of the source code. Consecutive
+iterations are recorded so that the history path (last gradient, last update, log scale) is covered: three, or two
+more than the history window of a rigid network that reads more than the last iteration.
 """
 
 from __future__ import annotations
@@ -169,11 +170,12 @@ def rigid(weights: str, out: str) -> None:
     kinematic = torch.zeros(count, dtype=torch.bool, device=device)
     kinematic[0] = True
 
+    window = getattr(network, "history_window", 1)
     history = History(
         torch.zeros(count, 6, device=device),
         torch.zeros(count, 6, device=device),
         torch.full((len(sizes), 1, 6), float(torch.log(torch.tensor(network.initial_scale))), device=device),
-        None,
+        torch.zeros(count, 12 * (window - 1), device=device) if window > 1 else None,
     )
     record = dict(
         kind="rigid",
@@ -184,10 +186,11 @@ def rigid(weights: str, out: str) -> None:
         node_ids=node_ids,
         kinematic=kinematic,
         initial_scale=network.initial_scale,
+        history_window=window,
         iterations=[],
     )
     with torch.no_grad():
-        for k in range(3):
+        for k in range(3 if window == 1 else window + 2):
             scale = (10.0 ** (2 - k)) * (1.0 + 9.0 * (node_ids == 2).float())[:, None]
             gradient = scale * torch.randn(count, 6, generator=g).to(device)
             gradient[3] *= 500.0
@@ -213,12 +216,13 @@ def rigid(weights: str, out: str) -> None:
                     last_gradient=history.last_gradient.clone(),
                     last_update=history.last_update.clone(),
                     log_scale=history.log_scale.clone(),
+                    older=None if history.older is None else history.older.clone(),
                     features=features,
                     update=update,
                     new_log_scale=log_scale,
                 )
             )
-            history = History(raw_gradient, update, log_scale, None)
+            history = History(raw_gradient, update, log_scale, history.shifted() if window > 1 else None)
     torch.save(_cpu(record), out)
     print("rigid reference:", out, "nodes", count, "edges", graph.edges.shape[1])
 

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 """What NeIO rigid and NeIO deformable share: the loaded network, the node graph with its normalisation groups, the
-history (last gradient, last update, log step scale), the history option of decision D7 and the history reset of a
+history (the gradients and updates of the last ``history_window`` iterations, log step scale), the history option of decision D7 and the history reset of a
 group with a value that is not finite (decision D16)."""
 
 from __future__ import annotations
@@ -26,8 +26,8 @@ class LearnedNeIOOptimizer(NeIOOptimizer):
         solver: The ``SolverNeIO`` that creates the optimizer.
         checkpoint: Path of the weights file; loaded unchanged with ``strict=True``.
         history_at_step_start: ``"carry"`` keeps the history across time steps (as the checkpoints trained);
-            ``"clear"`` resets all three parts at the first iteration of a step; ``"keep_scale"`` resets the two
-            vectors and keeps the step scale.
+            ``"clear"`` resets all parts at the first iteration of a step; ``"keep_scale"`` resets the stored
+            gradients and updates and keeps the step scale.
         inference: ``"compiled"`` runs the network through ``torch.compile``; ``"torch"`` runs it eagerly.
         group_by: The normalisation group, the set of nodes that share one gradient RMS, one step scale and the
             pooled mean of the scale head. NeIO rigid: ``"articulation"`` or ``"world"``. NeIO deformable:
@@ -85,6 +85,13 @@ class LearnedNeIOOptimizer(NeIOOptimizer):
             dtype=torch.float32,
             device=device,
         )
+        # the (gradient, update) pairs before the last pair, newest first; only a network with history_window > 1
+        window = self.network.history_window
+        self.older = (
+            torch.zeros(node_count, 2 * vector * (window - 1), dtype=torch.float32, device=device)
+            if window > 1
+            else None
+        )
         self._gradient = torch.zeros_like(self.last_gradient)
         self._new_log_scale = self.log_scale.clone()
 
@@ -94,6 +101,8 @@ class LearnedNeIOOptimizer(NeIOOptimizer):
             return
         self.last_gradient.zero_()
         self.last_update.zero_()
+        if self.older is not None:
+            self.older.zero_()
         if self.history_at_step_start == "clear":
             self.log_scale.fill_(self.network.initial_log_scale)
 
@@ -121,6 +130,10 @@ class LearnedNeIOOptimizer(NeIOOptimizer):
         bad_group = bad_group.index_add_(0, graph.group, bad_node.to(torch.float32)) > 0
         bad_group = bad_group | ~torch.isfinite(new_scale).all(-1)
         bad_rows = bad_group[graph.group][:, None]
+        if self.older is not None:
+            # the last pair moves in, the oldest pair drops out
+            shifted = torch.cat((self.last_gradient, self.last_update, self.older), -1)[:, : self.older.shape[1]]
+            self.older.copy_(torch.where(bad_rows, torch.zeros_like(shifted), shifted))
         self.last_gradient.copy_(torch.where(bad_rows, torch.zeros_like(gradient), gradient))
         self.last_update.copy_(torch.where(bad_rows, torch.zeros_like(update), update))
         self.log_scale.copy_(
@@ -146,4 +159,6 @@ class LearnedNeIOOptimizer(NeIOOptimizer):
         rows = groups[graph.group][:, None]
         self.last_gradient.masked_fill_(rows, 0.0)
         self.last_update.masked_fill_(rows, 0.0)
+        if self.older is not None:
+            self.older.masked_fill_(rows, 0.0)
         self.log_scale.masked_fill_(groups[:, None], self.network.initial_log_scale)
