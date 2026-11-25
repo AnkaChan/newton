@@ -4,7 +4,10 @@
 """Run one of Newton's examples with its own solver or with ``SolverNeIO``; write a video and the numbers.
 
     python -m experiments.neio.demos.newton_examples <example> <arm> <out_dir> [--frames=N] [--no-video]
-        [--iterations=N] [--tag=NAME] [-- <arguments of the example>]
+        [--iterations=N] [--tag=NAME] [--rigid=rigid_e|rigid_c] [-- <arguments of the example>]
+    python -m experiments.neio.demos.newton_examples <example> <arm> --show [--iterations=N] [-- <arguments>]
+
+``--show`` opens the viewer window and runs until the window is closed; it writes no files.
 
 ``<example>`` is a name of ``python -m newton.examples`` (for example ``cloth_hanging``). Arms:
 
@@ -26,6 +29,7 @@ from __future__ import annotations
 import contextlib
 import importlib
 import inspect
+import itertools
 import json
 import subprocess
 import sys
@@ -34,14 +38,12 @@ from pathlib import Path
 
 import numpy as np
 
-from .record import DEFORMABLE, FPS, HEIGHT, WIDTH, start_xvfb
+from .record import DEFORMABLE, FPS, HEIGHT, RIGID_CHECKPOINTS, RIGID_DEFAULT, WIDTH, start_xvfb
 
-CHECKPOINTS = Path(__file__).resolve().parents[2] / "neio-reference" / "checkpoints"
-RIGID = str(CHECKPOINTS / "rigid_e" / "weights_270000.pt")  # history window 3
 MARGIN = 0.0025  # [m]
 
 
-def make_neio_factory(log: dict, iterations: int | None):
+def make_neio_factory(log: dict, iterations: int | None, rigid_checkpoint: str = RIGID_DEFAULT):
     """A stand-in for ``SolverVBD`` inside an example: same call, returns a ``SolverNeIO``."""
     import torch
 
@@ -56,7 +58,7 @@ def make_neio_factory(log: dict, iterations: int | None):
         log["kept_options"] = sorted(key for key in kept if key != "collision_pipeline")
         if iterations is not None:
             kept["iterations"] = iterations
-        rigid = dict(checkpoint=RIGID, inference="torch", group_by="world")
+        rigid = dict(checkpoint=RIGID_CHECKPOINTS[rigid_checkpoint], inference="torch", group_by="world")
         particle = dict(checkpoint=DEFORMABLE, inference="torch", group_by="world")
         bodies = bool(model.body_count) and not external
         solver = SolverNeIO(
@@ -70,6 +72,7 @@ def make_neio_factory(log: dict, iterations: int | None):
         solver.convergence_buffer = torch.zeros(512, 4, dtype=torch.float32, device=solver.convergence_buffer.device)
         log["solver"] = solver
         log["iterations"] = int(solver.iterations)
+        log["rigid_checkpoint"] = rigid_checkpoint if bodies else None
         return solver
 
     factory.register_custom_attributes = lambda builder: _vbd().register_custom_attributes(builder)
@@ -83,7 +86,7 @@ def _vbd():
 
 
 @contextlib.contextmanager
-def neio_in_place_of_vbd(module, log: dict, iterations: int | None):
+def neio_in_place_of_vbd(module, log: dict, iterations: int | None, rigid_checkpoint: str = RIGID_DEFAULT):
     """While an example is constructed: ``SolverVBD`` (of ``newton.solvers`` and of the example ``module``) builds
     a ``SolverNeIO``, and ``finalize`` gives every colliding shape with margin 0 the margin ``MARGIN``."""
     import newton
@@ -101,7 +104,7 @@ def neio_in_place_of_vbd(module, log: dict, iterations: int | None):
         log["shapes_given_margin"] = log.get("shapes_given_margin", 0) + changed
         return original_finalize(builder, *args, **kwargs)
 
-    factory = make_neio_factory(log, iterations)
+    factory = make_neio_factory(log, iterations, rigid_checkpoint)
     imported = hasattr(module, "SolverVBD")  # the example did ``from newton.solvers import SolverVBD``
     newton.solvers.SolverVBD = factory
     if imported:
@@ -119,14 +122,17 @@ def neio_in_place_of_vbd(module, log: dict, iterations: int | None):
 def run(
     name: str,
     arm: str,
-    out_dir: str,
-    frames: int = 240,
+    out_dir: str | None,
+    frames: int | None = 240,
     video: bool = True,
     iterations: int | None = None,
     extra=(),
     tag: str | None = None,
+    show: bool = False,
+    rigid: str = RIGID_DEFAULT,
 ) -> dict:
     tag = tag or arm
+    video = video and not show
     xvfb = start_xvfb() if video else None
     import imageio_ffmpeg
     import warp as wp
@@ -141,16 +147,17 @@ def run(
     parser = (
         example_class.create_parser() if hasattr(example_class, "create_parser") else newton.examples.create_parser()
     )
-    args, unknown = parser.parse_known_args(["--viewer", "gl" if video else "null", "--headless", *extra])
+    args, unknown = parser.parse_known_args(["--viewer", "gl" if video or show else "null", "--headless", *extra])
     # an example that adds its options under ``__main__`` (for example ``--solver``) reads them from ``args`` by name
     for key, value in zip(unknown[::2], unknown[1::2], strict=True):
         setattr(args, key.lstrip("-").replace("-", "_"), value)
-    if video:
-        viewer = newton.viewer.ViewerGL(width=WIDTH, height=HEIGHT, headless=True)
+    if video or show:
+        viewer = newton.viewer.ViewerGL(width=WIDTH, height=HEIGHT, headless=not show)
     else:
         viewer = newton.viewer.ViewerNull(num_frames=10**9)
-    out = Path(out_dir)
-    out.mkdir(parents=True, exist_ok=True)
+    if not show:
+        out = Path(out_dir)
+        out.mkdir(parents=True, exist_ok=True)
 
     log: dict = {}
     neio = arm == "neio"
@@ -162,7 +169,7 @@ def run(
         if deferred_capture:
             example_class.capture = lambda self: setattr(self, "graph", None)
         try:
-            with neio_in_place_of_vbd(module, log, iterations):
+            with neio_in_place_of_vbd(module, log, iterations, rigid):
                 example = example_class(viewer, args)
         finally:
             if deferred_capture:
@@ -185,7 +192,10 @@ def run(
     failed_at, error = None, None
     wall, timed = 0.0, 0
     captured = False
-    for frame in range(frames):
+    frame = -1
+    for frame in itertools.count() if frames is None else range(frames):
+        if show and not viewer.is_running():
+            break
         if neio:
             solver.convergence_slot = 0
         wp.synchronize()
@@ -217,9 +227,12 @@ def run(
         if not np.isfinite(values).all() or np.abs(values).max() > 1.0e3:
             failed_at = frame
             break
-        if encoder is not None:
+        if encoder is not None or show:
             example.render()
+        if encoder is not None:
             encoder.stdin.write(viewer.get_frame().numpy().tobytes())
+        if show:  # a window run has no end: keep only what the summary needs
+            del particle_traj[:-1], body_traj[:-1], convergence[:-600]
     if encoder is not None:
         encoder.stdin.close()
         encoder.wait()
@@ -238,7 +251,7 @@ def run(
         triangles=int(model.tri_count),
         frame_dt=float(getattr(example, "frame_dt", 1.0 / FPS)),
         substeps=substeps,
-        frames=frames,
+        frames=frame + 1 if frames is None else frames,
         failed_at_frame=failed_at,
         error=error,
         captured=captured if neio else getattr(example, "graph", None) is not None,
@@ -255,6 +268,8 @@ def run(
                 result[f"{key}_error_left_percent_median"] = float(np.median(left))
                 result[f"{key}_error_left_percent_p90"] = float(np.percentile(left, 90))
                 result[f"{key}_gradient_end_median"] = float(np.median(end[keep]))
+    if show:
+        return result
     np.savez_compressed(
         out / f"{name}_{tag}.npz",
         particle_q=np.array(particle_traj, dtype=np.float32),
@@ -269,14 +284,18 @@ if __name__ == "__main__":
     extra = argv[argv.index("--") + 1 :] if "--" in argv else []
     argv = argv[: argv.index("--")] if "--" in argv else argv
     options = {a.split("=")[0]: a.split("=")[1] for a in argv if a.startswith("--") and "=" in a}
+    show = "--show" in argv
+    positional = [a for a in argv if not a.startswith("--")]
     print(
         json.dumps(
             run(
-                argv[0],
-                argv[1],
-                argv[2],
-                frames=int(options.get("--frames", 240)),
+                positional[0],
+                positional[1],
+                None if show else positional[2],
+                frames=int(options["--frames"]) if "--frames" in options else (None if show else 240),
                 video="--no-video" not in argv,
+                show=show,
+                rigid=options.get("--rigid", RIGID_DEFAULT),
                 iterations=int(options["--iterations"]) if "--iterations" in options else None,
                 extra=extra,
                 tag=options.get("--tag"),

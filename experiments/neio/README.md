@@ -2,6 +2,8 @@
 
 Stage 1: NeIO rigid, NeIO deformable and their coupling, inference only. Design: `notes/neio/neio.md`.
 
+**How to run the demos and Newton's examples with NeIO: see the manual, [`demos/README.md`](demos/README.md).**
+
 `SolverNeIO` runs the step of `SolverVBD`. The block solves of an iteration are replaced by one force pass and two
 trained networks: `NeIORigid` for articulated rigid bodies and `NeIODeformable` for particles (cloth and tets). Both
 checkpoints load unchanged.
@@ -54,16 +56,20 @@ Contact stiffness, damping, friction and the band of the cubic contact law come 
 | `learned.py` | what both optimizers share: graph, groups, history |
 | `rigid.py`, `deformable.py` | `NeIORigid`, `NeIODeformable` |
 | `kernels.py` | Warp kernels: element forces, cubic contact, body update, frame fit |
-| `demos/` | nine demo scenes, the recorder, the page builder |
-| `tests/test_neio.py` | 18 tests |
+| `demos/` | nine demo scenes, the recorder, the runner for Newton's examples, batch scripts, the page builder; manual in `demos/README.md` |
+| `tests/test_neio.py` | 19 tests |
 
 ## Tests and demos
 
 ```bash
 uv run --extra dev --extra torch-cu12 -m unittest experiments.neio.tests.test_neio
 uv run --extra dev --extra torch-cu12 -m experiments.neio.demos.record cloth_sphere neio10 <out_dir>
+uv run --extra dev --extra torch-cu12 -m experiments.neio.demos.newton_examples cloth_hanging neio <out_dir>
 uv run --extra dev --extra torch-cu12 -m experiments.neio.demos.site <results_dir> <page_dir>
 ```
+
+The rigid checkpoints: `rigid_c` (80,000 steps) reads the last iteration; `rigid_e` (270,000 steps) reads the last
+three iterations (`history_window` 3 in its config). `NeIORigid` takes the window from the checkpoint.
 
 The parity tensors under `experiments/neio-reference/parity/` were recorded once from the two source checkouts with
 `experiments/neio-reference/make_parity_reference.py`.

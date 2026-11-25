@@ -3,7 +3,13 @@
 
 """Run one demo scene with one solver arm; write a video, the trajectory and the convergence numbers.
 
-    python -m experiments.neio.demos.record <scene> <arm> <out_dir>
+    python -m experiments.neio.demos.record <scene> <arm> <out_dir> [--seconds=S] [--no-video] [--eager]
+        [--rigid=rigid_e|rigid_c]
+    python -m experiments.neio.demos.record <scene> <arm> --show [--eager] [--rigid=rigid_e|rigid_c]
+
+``--show`` opens the viewer window and runs until the window is closed; it writes no files. ``--eager`` runs
+without graph capture. ``--rigid`` selects the checkpoint of NeIO rigid: ``rigid_e`` (default; 270,000 steps,
+history window 3) or ``rigid_c`` (80,000 steps, history window 1; the checkpoint of the first results page).
 
 Arms: ``neio10``, ``neio30`` (SolverNeIO with 10 or 30 iterations, one normalisation group per world), ``vbd``
 (SolverVBD, the look reference), and the ablation arms ``neio30_split`` (one group per articulation and per
@@ -13,6 +19,7 @@ deformable), ``neio30_velocity`` (the iterate starts at ``x + dt v``), ``neio30_
 
 from __future__ import annotations
 
+import itertools
 import json
 import os
 import shutil
@@ -26,7 +33,11 @@ import numpy as np
 WIDTH, HEIGHT, FPS = 960, 540, 60
 FOV = 30.0  # degrees
 CHECKPOINTS = Path(__file__).resolve().parents[2] / "neio-reference" / "checkpoints"
-RIGID = str(CHECKPOINTS / "rigid_c" / "weights_80000.pt")
+RIGID_CHECKPOINTS = {
+    "rigid_e": str(CHECKPOINTS / "rigid_e" / "weights_270000.pt"),  # history window 3
+    "rigid_c": str(CHECKPOINTS / "rigid_c" / "weights_80000.pt"),  # history window 1
+}
+RIGID_DEFAULT = "rigid_e"
 DEFORMABLE = str(CHECKPOINTS / "particle_local_iso_500k" / "weights_500000.pt")
 
 # The main arms use one normalisation group per world, the grouping the checkpoints trained with: on free bodies in
@@ -71,7 +82,7 @@ def start_xvfb():
     return process
 
 
-def make_solver(scene, arm: str, pipeline):
+def make_solver(scene, arm: str, pipeline, rigid_checkpoint: str = RIGID_DEFAULT):
     import newton
 
     from .. import SolverNeIO
@@ -87,7 +98,7 @@ def make_solver(scene, arm: str, pipeline):
     history = options.pop("history", "carry")
     world = options.pop("group_by", "world") == "world"
     rigid = dict(
-        checkpoint=RIGID,
+        checkpoint=RIGID_CHECKPOINTS[rigid_checkpoint],
         inference="torch",
         history_at_step_start=history,
         group_by="world" if world else "articulation",
@@ -110,8 +121,16 @@ def make_solver(scene, arm: str, pipeline):
 
 
 def record(
-    scene_name: str, arm: str, out_dir: str, video: bool = True, seconds: float | None = None, capture: bool = True
+    scene_name: str,
+    arm: str,
+    out_dir: str | None,
+    video: bool = True,
+    seconds: float | None = None,
+    capture: bool = True,
+    show: bool = False,
+    rigid: str = RIGID_DEFAULT,
 ) -> dict:
+    video = video and not show
     xvfb = start_xvfb() if video else None
     import imageio_ffmpeg
     import warp as wp
@@ -123,10 +142,11 @@ def record(
     wp.config.log_level = 30
     scene = SCENES[scene_name]()
     model = scene.model
-    out = Path(out_dir)
-    out.mkdir(parents=True, exist_ok=True)
+    if not show:
+        out = Path(out_dir)
+        out.mkdir(parents=True, exist_ok=True)
     pipeline = newton.CollisionPipeline(model, **scene.pipeline) if scene.contact else None
-    solver = make_solver(scene, arm, pipeline)
+    solver = make_solver(scene, arm, pipeline, rigid)
     neio = arm != "vbd"
     if neio:
         solver.record_convergence = True
@@ -135,13 +155,16 @@ def record(
 
     substeps = max(1, round(1.0 / (FPS * scene.dt)))
     frames = round((scene.seconds if seconds is None else seconds) * FPS)
+    if show and seconds is None:
+        frames = None  # until the window is closed
     encoder = viewer = None
-    if video:
-        viewer = newton.viewer.ViewerGL(width=WIDTH, height=HEIGHT, headless=True)
+    if video or show:
+        viewer = newton.viewer.ViewerGL(width=WIDTH, height=HEIGHT, headless=not show)
         viewer.set_model(model)
         position, pitch, yaw = scene.camera
         viewer.set_camera(wp.vec3(*position), pitch, yaw)
         viewer.camera.fov = FOV
+    if video:
         encoder = subprocess.Popen(
             [
                 imageio_ffmpeg.get_ffmpeg_exe(),
@@ -190,7 +213,10 @@ def record(
             for name in arrays:
                 wp.copy(getattr(state_0, name), getattr(state_1, name))
 
-    for frame in range(frames):
+    frame = -1
+    for frame in itertools.count() if frames is None else range(frames):
+        if show and not viewer.is_running():
+            break
         if scene.drive is not None:
             scene.drive(sim_time, control)
         if neio:
@@ -222,16 +248,21 @@ def record(
             viewer.begin_frame(sim_time)
             viewer.log_state(state_0)
             viewer.end_frame()
-            encoder.stdin.write(viewer.get_frame().numpy().tobytes())
+            if encoder is not None:
+                encoder.stdin.write(viewer.get_frame().numpy().tobytes())
         if failed_at is not None:
             break
+        if show:  # a window run has no end: keep only what the summary needs
+            del particle_traj[:-1], body_traj[:-1], convergence[:-600]
     if encoder is not None:
         encoder.stdin.close()
         encoder.wait()
+    if viewer is not None:
         viewer.close()
     if xvfb is not None:
         xvfb.terminate()
 
+    frames = frame + 1 if frames is None else frames
     timed_frames = max(1, (failed_at if failed_at is not None else frames) - (1 if capture else 0))
     result = dict(
         scene=scene_name,
@@ -250,6 +281,7 @@ def record(
         substeps=substeps,
         failed_at_frame=failed_at,
         captured=bool(capture),
+        rigid_checkpoint=rigid if neio and model.body_count else None,
         ms_per_step=1000.0 * wall / (timed_frames * substeps),
     )
     if neio and convergence:
@@ -264,6 +296,8 @@ def record(
                 # absolute norms [N]: comparable between arms that start a step at different points
                 result[f"{key}_gradient_start_median"] = float(np.median(start[keep]))
                 result[f"{key}_gradient_end_median"] = float(np.median(end[keep]))
+    if show:
+        return result
     np.savez_compressed(
         out / f"{scene_name}_{arm}.npz",
         particle_q=np.array(particle_traj, dtype=np.float32),
@@ -275,15 +309,20 @@ def record(
 
 if __name__ == "__main__":
     limit = [float(a.split("=")[1]) for a in sys.argv if a.startswith("--seconds=")]
+    positional = [a for a in sys.argv[1:] if not a.startswith("--")]
+    show = "--show" in sys.argv
+    rigid = [a.split("=")[1] for a in sys.argv if a.startswith("--rigid=")]
     print(
         json.dumps(
             record(
-                sys.argv[1],
-                sys.argv[2],
-                sys.argv[3],
+                positional[0],
+                positional[1],
+                None if show else positional[2],
                 video="--no-video" not in sys.argv,
                 seconds=limit[0] if limit else None,
                 capture="--eager" not in sys.argv,
+                show=show,
+                rigid=rigid[0] if rigid else RIGID_DEFAULT,
             ),
             indent=1,
         )

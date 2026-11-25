@@ -1,0 +1,34 @@
+# Newton examples that the NeIO batch records. A line: <example> <frames> [arguments of the example]
+basic_joints 300 --solver vbd
+basic_shapes 300 --solver vbd
+basic_urdf 300 --solver vbd
+basic_conveyor 300 --solver vbd
+newton_cradle 300 --solver vbd
+balance_bird 300 --solver vbd
+domino_spiral 400 --solver vbd
+vbd_rigid_rigid_contact 300
+cable_twist 300
+cable_pile 300
+cable_y_junction 300
+cable_bundle_hysteresis 300
+cable_plectoneme 300
+cable_twist_buckling 300
+cable_cross_slide_table 300
+cloth_hanging 300
+cloth_bending 300
+cloth_twist 600
+cloth_rollers 400
+cloth_stiff_material_hanging 300
+cloth_stiff_material_stretch 300
+softbody_hanging 300
+softbody_gift 400
+softbody_dropping_to_cloth 300
+rigid_soft_contact 300 --solver vbd
+vbd_dat_rigid_soft 300
+vbd_soft_rigid_contact 300
+vbd_soft_rigid_mix_contact 300
+vbd_gripper_soft_grid 300
+proxy_joint_gripper 300
+cloth_franka 600
+softbody_franka 600
+cloth_poker_cards 300
