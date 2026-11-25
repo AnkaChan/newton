@@ -33,6 +33,8 @@ Tests:
 | T9 | capture | `step` records and replays under `wp.ScopedCapture` |
 | T10 | reset | `reset` restores the state and clears the history of the masked worlds |
 
+Every demo authors `shape_margin` = 2.5 mm per shape, which gives the 5 mm body-body band of the rigid checkpoint's training (Anka, 2026-11-25).
+
 Demos, each with a video and the gradient norm left per step (after the iterations against the step start, as error left in percent):
 
 | # | Demo | Shows |
