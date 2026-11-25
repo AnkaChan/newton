@@ -1,0 +1,121 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 The Newton Developers
+# SPDX-License-Identifier: Apache-2.0
+
+"""What NeIO rigid and NeIO deformable share: the loaded network, the node graph with its normalisation groups, the
+history (last gradient, last update, log step scale), the history option of decision D7 and the history reset of a
+group with a value that is not finite (decision D16)."""
+
+from __future__ import annotations
+
+import torch
+import warp as wp
+
+from .network import Graph, NeIONetwork, group_rms, load_neio_checkpoint
+from .optimizer import NeIOOptimizer
+
+Tensor = torch.Tensor
+
+HISTORY_AT_STEP_START = ("carry", "clear", "keep_scale")
+INFERENCE = ("compiled", "torch")
+
+
+class LearnedNeIOOptimizer(NeIOOptimizer):
+    """Base of the two stage 1 optimizers.
+
+    Args:
+        solver: The ``SolverNeIO`` that creates the optimizer.
+        checkpoint: Path of the weights file; loaded unchanged with ``strict=True``.
+        history_at_step_start: ``"carry"`` keeps the history across time steps (as the checkpoints trained);
+            ``"clear"`` resets all three parts at the first iteration of a step; ``"keep_scale"`` resets the two
+            vectors and keeps the step scale.
+        inference: ``"compiled"`` runs the network through ``torch.compile``; ``"torch"`` runs it eagerly.
+    """
+
+    kind: str = ""  # "rigid" or "deformable": which checkpoint layout to load
+
+    def __init__(self, solver, *, checkpoint: str, history_at_step_start: str = "carry", inference: str = "compiled"):
+        NeIOOptimizer.__init__(self, solver)
+        if history_at_step_start not in HISTORY_AT_STEP_START:
+            raise ValueError(f"history_at_step_start must be one of {HISTORY_AT_STEP_START}, got {history_at_step_start!r}")
+        if inference not in INFERENCE:
+            raise ValueError(f"inference must be one of {INFERENCE}, got {inference!r}")
+        self.history_at_step_start = history_at_step_start
+        self.inference = inference
+        self.network: NeIONetwork = load_neio_checkpoint(checkpoint, self.kind)
+        self.network.to(wp.device_to_torch(solver.model.device))
+        for parameter in self.network.parameters():
+            parameter.requires_grad_(False)
+        self._forward_network = torch.compile(self.network) if inference == "compiled" else self.network
+        self.graph: Graph | None = None
+        self.bind(solver)
+
+    # ------------------------------------------------------------------------------------------------ caches
+    def _set_graph(self, pairs: Tensor, node_count: int, group: Tensor, free: Tensor, node_world: Tensor) -> None:
+        """The node graph, the groups and fresh history buffers; called by ``bind`` of the subclass."""
+        self.graph = Graph(pairs, node_count, group, free)
+        self.kinematic = ~self.graph.free
+        self.node_world = node_world.to(torch.long)
+        device = self.graph.group.device
+        vector = self.network.vector_size
+        self.last_gradient = torch.zeros(node_count, vector, dtype=torch.float32, device=device)
+        self.last_update = torch.zeros(node_count, vector, dtype=torch.float32, device=device)
+        self.log_scale = torch.full(
+            (self.graph.group_count, self.network.scale_size), self.network.initial_log_scale, dtype=torch.float32, device=device
+        )
+        self._gradient = torch.zeros_like(self.last_gradient)
+        self._new_log_scale = self.log_scale.clone()
+
+    # ----------------------------------------------------------------------------------------------- history
+    def _apply_history_option(self) -> None:
+        if self.history_at_step_start == "carry":
+            return
+        self.last_gradient.zero_()
+        self.last_update.zero_()
+        if self.history_at_step_start == "clear":
+            self.log_scale.fill_(self.network.initial_log_scale)
+
+    def _gradient_rms(self, gradient: Tensor) -> Tensor:
+        """RMS of the gradient over the free coordinates of each node's group, per node [N, 1]."""
+        graph = self.graph
+        return group_rms(gradient, graph.free_count, graph.group)[graph.group, None]
+
+    def _network(self, features: Tensor) -> tuple[Tensor, Tensor]:
+        graph = self.graph
+        return self._forward_network(
+            features, graph.source, graph.target, graph.inv_degree, graph.group, graph.inv_group_size, self.log_scale
+        )
+
+    def _store_history(self, gradient: Tensor, update: Tensor) -> None:
+        """The history after an iteration; a group with a value that is not finite gets the start history (D16).
+        One segment reduction and masked writes; no host read."""
+        graph = self.graph
+        new_scale = self._new_log_scale
+        bad_node = ~(torch.isfinite(gradient).all(-1) & torch.isfinite(update).all(-1))
+        bad_group = torch.zeros(graph.group_count, dtype=torch.float32, device=bad_node.device)
+        bad_group = bad_group.index_add_(0, graph.group, bad_node.to(torch.float32)) > 0
+        bad_group = bad_group | ~torch.isfinite(new_scale).all(-1)
+        bad_rows = bad_group[graph.group][:, None]
+        self.last_gradient.copy_(torch.where(bad_rows, torch.zeros_like(gradient), gradient))
+        self.last_update.copy_(torch.where(bad_rows, torch.zeros_like(update), update))
+        self.log_scale.copy_(
+            torch.where(bad_group[:, None], torch.full_like(new_scale, self.network.initial_log_scale), new_scale)
+        )
+
+    def reset(self, world_mask) -> None:
+        """Start history for the groups of the masked worlds (``world_mask`` [world_count + 1] bool with the global
+        slot last; None or empty = every world)."""
+        if self.graph is None or self.graph.node_count == 0:
+            return
+        graph = self.graph
+        if world_mask is None or int(world_mask.shape[0]) == 0:
+            nodes = torch.ones(graph.node_count, dtype=torch.bool, device=graph.group.device)
+        else:
+            mask = wp.to_torch(world_mask).bool() if not torch.is_tensor(world_mask) else world_mask.bool()
+            slot = torch.where(self.node_world < 0, torch.full_like(self.node_world, mask.shape[0] - 1), self.node_world)
+            nodes = mask[slot.clamp(max=int(mask.shape[0]) - 1)]
+        groups = torch.zeros(graph.group_count, dtype=torch.float32, device=nodes.device)
+        groups = groups.index_add_(0, graph.group, nodes.to(torch.float32)) > 0
+        rows = groups[graph.group][:, None]
+        self.last_gradient.masked_fill_(rows, 0.0)
+        self.last_update.masked_fill_(rows, 0.0)
+        self.log_scale.masked_fill_(groups[:, None], self.network.initial_log_scale)
