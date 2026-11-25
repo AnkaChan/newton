@@ -25,7 +25,7 @@ Newton's `SolverVBD` is the model. `step(state_in, state_out, control, contacts,
 | Joints | compliant ALM or legacy AVBD with duals (`solver_vbd.py:4034`) | plain penalty with the authored stiffness (Anka: "A no ALM for now") |
 | Contact normal law | quadratic, optional log barrier (`rigid_vbd_kernels.py:1961-1989`) | cubic, on Newton's detection (Anka: "let's stick with cubic contact law but use newton's colision detection"); chapter 3 |
 | Detection | pipeline slots `PRE_INIT`, `PRE_POST_INIT`, `ITERATIONS` (`solvers/solver.py:201-227`) | the same |
-| Truncation | `_penetration_free_truncation` after each particle colour (`solver_vbd.py:3742`) | the same method, once per iteration, on the optimizer's displacement |
+| Truncation | particles: `_penetration_free_truncation` after each colour (`solver_vbd.py:3742`); bodies: `_rigid_penetration_free_truncation` after the forward step and each colour, only with `rigid_soft_enable_dat` (`solver_vbd.py:3467`, `solver_vbd.py:3965`) | the same two methods and the same option, once per iteration, on the optimizer's update |
 | Attachment of a particle to a body | none; a kinematic particle whose position the caller writes | the same; nothing new |
 | State between steps | duals with decay (`solver_vbd.py:338`) | nothing physical; each optimizer keeps its history |
 | Additions to `Model` and `State` | custom attributes `vbd:joint_is_hard`, `vbd:dahl_eps_max`, `vbd:dahl_tau` (`solver_vbd.py:2121`) | none |
@@ -49,10 +49,9 @@ SolverNeIO.__init__(
     particle_edge_contact_buffer_size: int = 64,          # as SolverVBD
     dat_conservative_bound_relaxation: float = 0.85,      # as SolverVBD
     rigid_contact_radius: float = 0.005,                  # new [m]: the band r of the cubic law for body-body contact
-    rigid_body_contact_buffer_size: int = 64,             # as SolverVBD
-    rigid_body_particle_contact_buffer_size: int = 256,   # as SolverVBD
     rigid_joint_linear_ke: float = 1.0e5,                 # as SolverVBD [N/m]: stiffness of structural linear joint rows
     rigid_joint_angular_ke: float = 1.0e5,                # as SolverVBD [N m/rad]
+    rigid_soft_enable_dat: bool = False,                  # as SolverVBD: truncate body pose updates against the rigid-soft division planes
     collision_pipeline: CollisionPipeline | None = None,  # as SolverBase: the solver detects; step then takes contacts=None
     collision_frequency: Mapping[CollisionSlot, int] | None = None,
     collision_frequency_type: Mapping[CollisionSlot, CollisionFrequencyType] | None = None,
@@ -93,7 +92,7 @@ Rules:
 - An optimizer instance instead of a name: the solver calls `bind(self)` on it and does not create one. A later Trainer hands the same instance to every solver.
 - Contact stiffness, damping and friction come from the model: `shape_material_ke/kd/mu`, `soft_contact_ke/kd/mu`, with the lookup of `SolverVBD` (`rigid_vbd_kernels.py:1000-1016`).
 
-Not arguments: every ALM and AVBD argument of `SolverVBD` (`rigid_compliant_alm`, `rigid_avbd_*`, `rigid_contact_hard`, `rigid_contact_k_start`, `rigid_joint_*_k_start`), `rigid_soft_contact_use_log_barrier`, `particle_enable_tile_solve`, `deterministic`, `rigid_soft_enable_dat` (body updates are not truncated in stage 1), a checkpoint or any network option (they travel in the optimizer options), `initialization` (reserved; Anka, 2026-11-24: later values inertia-full, inertia-velocity-only, inertia-adaptive; stage 1 has the `SolverVBD` forward step only).
+Not arguments: every ALM and AVBD argument of `SolverVBD` (`rigid_compliant_alm`, `rigid_avbd_*`, `rigid_contact_hard`, `rigid_contact_k_start`, `rigid_joint_*_k_start`), `rigid_soft_contact_use_log_barrier`, `particle_enable_tile_solve`, `deterministic`, `rigid_body_contact_buffer_size` and `rigid_body_particle_contact_buffer_size` (the force pass launches per contact and keeps no per-body list; chapter 3), a checkpoint or any network option (they travel in the optimizer options), `initialization` (reserved; Anka, 2026-11-24: later values inertia-full, inertia-velocity-only, inertia-adaptive; stage 1 has the `SolverVBD` forward step only).
 
 ### 1.4 Input types
 
@@ -124,8 +123,6 @@ Buffers of the solver, allocated once on the model's device (P particles, B bodi
 | `particle_displacements`, `pos_prev_collision_detection`, `truncation_ts` | vec3 [P], vec3 [P], float [P] | the truncation state of `SolverVBD` (`solver_vbd.py:1017-1019`) |
 | `body_q_prev`, `body_inertia_q` | transform [B], transform [B] | written by `forward_step_rigid_bodies` (`rigid_vbd_kernels.py:3952`) |
 | `body_forces`, `body_torques` | vec3 [B], vec3 [B] | the force pass |
-| body-particle contact lists, `_particle_contact_head`, `_particle_contact_next` | as `SolverVBD` | `solver_vbd.py:1158-1174`, `solver_vbd.py:1260-1261` |
-| body-body contact lists | as `SolverVBD` | `solver_vbd.py:1190-1197`, without multipliers |
 
 Nothing is added to the model or to the state. Every array above lives on the solver.
 
@@ -140,11 +137,11 @@ step(state_in, state_out, control, contacts, dt):                      # mirrors
     _initialize_particles(state_in, state_out, contacts, dt)
     _mid_step_detection(state_in, dt)                       # only for a PRE_POST_INIT slot
     for k in range(iterations):
-        _iteration_detection(state_in, k)                   # only for an ITERATIONS slot
+        _mid_step_detection(state_in, dt)                   # the same method inside the loop, as SolverVBD; only for an ITERATIONS slot when due
         _evaluate_forces(state_in, contacts, dt)            # chapter 3: bodies and particles at the same iterate
         body_update = _solve_rigid_body_iteration(clear_history = (k == 0))
         displacement = _solve_particle_iteration(clear_history = (k == 0))
-        _apply_rigid_body_update(state_in, body_update)
+        _apply_rigid_body_update(state_in, contacts, body_update)
         _apply_particle_update(state_in, contacts, displacement)
         state_out.particle_q = state_in.particle_q; state_out.body_q = state_in.body_q
     _finalize_rigid_bodies(state_in, state_out, dt)         # update_body_velocity
@@ -153,9 +150,8 @@ step(state_in, state_out, control, contacts, dt):                      # mirrors
 _initialize_rigid_bodies(state_in, control, contacts, dt):             # mirrors solver_vbd.py:3345
     if rigid_optimizer is None:
         return                                              # the bodies keep the poses of state_in
-    build the body-body contact lists                       # as SolverVBD, no multipliers
     forward_step_rigid_bodies(...)                          # body_q_prev, body_inertia_q; the iterate starts at the target
-    _refresh_body_particle_contact_state(contacts)          # per-body lists and the per-particle linked list
+    _rigid_penetration_free_truncation(state_in, contacts)  # only with rigid_soft_enable_dat, as SolverVBD
     rigid_optimizer.initialize(data)
 
 _initialize_particles(state_in, state_out, contacts, dt):              # mirrors solver_vbd.py:3014
@@ -167,19 +163,22 @@ _solve_rigid_body_iteration(clear_history):                            # replace
     if rigid_optimizer is None:
         return None
     body_update = rigid_optimizer.iterate(data, clear_history)   # [B, 6], world frame: translation [m], rotation vector [rad]
-    for each body row:                                      # one masked write, no host read
-        if the row is not finite or the body is kinematic:
-            body_update[row] = 0
+    keep = (every component of the row is finite) and (the body is not kinematic)    # bool [B], one batched operation on all bodies
+    body_update = where(keep, body_update, 0)               # one batched write, no loop, no host read
     return body_update
 
 _solve_particle_iteration(clear_history):                              # replaces solver_vbd.py:3564
     same steps with particle_optimizer; displacement [P, 3], world frame [m]
 
-_apply_rigid_body_update(state_in, body_update):                       # the pose update of rigid_vbd_kernels.py:5921-5944
-    for each body b:                                        # one kernel
-        com[b] = com[b] + body_update[b, 0:3]
-        rot[b] = normalize(exp(body_update[b, 3:6]) * rot[b])
-    rigid_optimizer.commit(body_update)
+_apply_rigid_body_update(state_in, contacts, body_update):
+    apply_body_update(body_update, state_in.body_q)         # one launch over all bodies
+    _rigid_penetration_free_truncation(state_in, contacts)  # only with rigid_soft_enable_dat, as SolverVBD after its body solve
+    applied = the pose change of state_in.body_q in this iteration   # equal to body_update without DAT
+    rigid_optimizer.commit(applied)
+
+apply_body_update(body_update, body_q):                                # the pose update of rigid_vbd_kernels.py:5921-5944; one thread per body
+    com = com + body_update[0:3]
+    rot = normalize(exp(body_update[3:6]) * rot)
 
 _apply_particle_update(state_in, contacts, displacement):
     particle_displacements = displacement
@@ -188,7 +187,7 @@ _apply_particle_update(state_in, contacts, displacement):
     particle_optimizer.commit(applied)                      # the truncated move
 ```
 
-Names that exist today: `forward_step` (`particle_vbd_kernels.py:1408`), `update_velocity` (`particle_vbd_kernels.py:1529`), `forward_step_rigid_bodies` (`rigid_vbd_kernels.py:3952`), `update_body_velocity` (`rigid_vbd_kernels.py:6732`); the `SolverVBD` methods that `SolverNeIO` writes again under the same name with the same kernel calls: `_pre_initialization_detection` (`solver_vbd.py:4371`), `_mid_step_detection` (`solver_vbd.py:4385`), `_refresh_body_particle_contact_state` (`solver_vbd.py:3200`), `_penetration_free_truncation` (`solver_vbd.py:2906`). New names: `_iteration_detection`, `_evaluate_forces`, `_apply_rigid_body_update`, `_apply_particle_update`, the optimizer hooks (chapter 2).
+Names that exist today: `forward_step` (`particle_vbd_kernels.py:1408`), `update_velocity` (`particle_vbd_kernels.py:1529`), `forward_step_rigid_bodies` (`rigid_vbd_kernels.py:3952`), `update_body_velocity` (`rigid_vbd_kernels.py:6732`); the `SolverVBD` methods that `SolverNeIO` writes again under the same name with the same kernel calls: `_pre_initialization_detection` (`solver_vbd.py:4371`), `_mid_step_detection` (`solver_vbd.py:4385`), `_penetration_free_truncation` (`solver_vbd.py:2906`), `_rigid_penetration_free_truncation` (`solver_vbd.py:2824-2834`). New names: `_evaluate_forces`, `_apply_rigid_body_update`, `apply_body_update`, `_apply_particle_update`, the optimizer hooks (chapter 2).
 
 ### 1.7 Forks
 
@@ -225,7 +224,7 @@ The host pattern is the protocol of the hex solver: `NIOOptimizer(torch.nn.Modul
 | Group of the RMS and the step scale | one mesh; one world (rigid source `rigid/model.py:19-20`) | one deformable; one articulation (Anka: "B; and per deformable") |
 | History across time steps | carried (deformable source `solver/solver_learned.py:105-106`, `solver/solver_learned.py:187-195`) | an option; default carried (Anka: "forn now do A, but leave options") |
 | Value that is not finite | rigid source: the world is frozen (`rigid/solver.py:190-202`); deformable source: no guard | the solver zeroes the row; `commit` resets the history of the group (Anka: "A") |
-| Network forward | torch, Triton kernels | plain torch, FP32 (Anka: "A") |
+| Network forward | torch, Triton kernels | plain torch, FP32 (Anka: "A"), compiled with `torch.compile` by default (review round 1) |
 
 ### 2.3 Argument list
 
@@ -235,14 +234,14 @@ NeIORigid.__init__(                                  # registered as "neio_rigid
     *,
     checkpoint: str,                                 # path of the weights file; loaded unchanged, strict
     history_at_step_start: str = "carry",            # "carry" | "clear" | "keep_scale" (2.5)
-    inference: str = "torch",                        # the only value in stage 1
+    inference: str = "compiled",                     # "compiled" = torch.compile of the network at bind | "torch" = eager
 )
 NeIODeformable.__init__(                             # registered as "neio_deformable"
     solver: SolverNeIO,
     *,
     checkpoint: str,
     history_at_step_start: str = "carry",
-    inference: str = "torch",
+    inference: str = "compiled",
 )
 
 class NeIOOptimizer(torch.nn.Module)
@@ -359,7 +358,7 @@ Names that exist today, in the sources: the network forward (deformable source `
 |---|---|---|---|
 | F7 history across steps | `history_at_step_start` | carry (default, as trained), clear, keep_scale | a test of the three arms on the first demos (Anka, 2026-11-24: "leave it as an option and test them") |
 | F8 normalisation group | closed (Anka, 2026-11-24) | per articulation, per deformable | the checkpoints trained per world and per mesh |
-| F9 inference path | `inference` | torch FP32; a fused path later | later |
+| F9 inference path | `inference` | compiled (default), torch (eager, the parity reference); a fused path later | later |
 | F10 rest frame of a particle without a face | internal | the fixed axis of the source code | the tet ball demo measures it |
 
 ### 2.8 Open questions for Anka
@@ -373,7 +372,7 @@ Names that exist today, in the sources: the network forward (deformable source `
 
 `SolverVBD` evaluates forces inside its solves: `solve_elasticity` sums the inertia force and the element forces of a particle and solves 3x3 in the same kernel (`particle_vbd_kernels.py:2585-2686`); `solve_rigid_body` does the same for a body with joints and contacts (`rigid_vbd_kernels.py:5783-5919`). The element forces are pure functions (`particle_vbd_kernels.py:178`, `particle_vbd_kernels.py:532`, `particle_vbd_kernels.py:694`, `rigid_vbd_kernels.py:2814`). The body-particle contact uses per-body lists and a per-particle linked list (`solver_vbd.py:3200-3291`).
 
-`_evaluate_forces` computes the same sums once per iteration for all nodes and stops before the solve. It calls the `SolverVBD` element functions and drops their Hessians. It reads contacts through the `SolverVBD` lists. The normal force of every contact is the cubic law of the checkpoints; damping and friction are the `SolverVBD` terms.
+`_evaluate_forces` computes the same sums once per iteration for all nodes and stops before the solve. It calls the `SolverVBD` element functions and drops their Hessians. It launches once over each element kind and once over each contact kind, and adds to the nodes with atomic adds; it needs neither the adjacency tables nor the contact lists that the per-colour solves of `SolverVBD` need. The normal force of every contact is the cubic law of the checkpoints; damping and friction are the `SolverVBD` terms.
 
 ### 3.2 Old and new
 
@@ -381,7 +380,7 @@ Names that exist today, in the sources: the network forward (deformable source `
 |---|---|---|
 | Particle inertia | `m (y - x) / dt^2` (`particle_vbd_kernels.py:2585`) | the same line |
 | Tets, membrane, bending | `particle_vbd_kernels.py:178`, `particle_vbd_kernels.py:532`, `particle_vbd_kernels.py:694` | the same functions |
-| Springs | `accumulate_spring_force_and_hessian`, per colour (`particle_vbd_kernels.py:1795`) | the same formula in a kernel without the colour filter |
+| Springs | `accumulate_spring_force_and_hessian`, per colour (`particle_vbd_kernels.py:1795`) | the same formula, one launch over the springs |
 | Body inertia | `rigid_vbd_kernels.py:5783-5820` | the same lines |
 | Joints, drives, limits, rods | `evaluate_joint_force_hessian` with ALM or AVBD state (`rigid_vbd_kernels.py:2814`) | the same function in its legacy branch with every row soft and the authored stiffness; it then zeroes the multiplier itself (`rigid_vbd_kernels.py:3099-3117`, `rigid_vbd_kernels.py:152-162`) and returns `k P C` (`rigid_vbd_kernels.py:1617-1623`) |
 | Contact normal force | quadratic or log barrier (`rigid_vbd_kernels.py:1961-1989`, `particle_vbd_kernels.py:1226`) | cubic, 3.3 |
@@ -425,8 +424,8 @@ The force pass writes three arrays of 1.5 and nothing else:
 
 | Attribute | dtype, shape | Written by |
 |---|---|---|
-| `particle_forces` | vec3 [P] | the body-particle gather overwrites; self-contact, springs and `evaluate_particle_forces` add |
-| `body_forces` | vec3 [B] | zeroed; the two contact kernels and `evaluate_body_forces` add |
+| `particle_forces` | vec3 [P] | zeroed; the inertia kernel writes; every `accumulate_*` kernel adds (atomic) |
+| `body_forces` | vec3 [B] | zeroed; the inertia kernel writes; the joint and contact kernels add (atomic) |
 | `body_torques` | vec3 [B] | the same; world frame, about the centre of mass |
 
 Constant inputs built at construction: `joint_penalty_k` float [rows] = the authored stiffness (`rigid_joint_linear_ke`, `rigid_joint_angular_ke`, the model's drive and limit values); `joint_is_hard` int32 [rows] = 0; the multiplier and `C0` arrays the evaluator's signature needs, all 0 and never written.
@@ -435,55 +434,64 @@ Constant inputs built at construction: `joint_penalty_k` float [rows] = the auth
 
 ```
 _evaluate_forces(state, contacts, dt):
-    body_forces = 0; body_torques = 0
-    neio_gather_particle_body_contact_force(all particles)        # overwrites particle_forces
-    neio_accumulate_body_particle_contact_force(all bodies)       # the reaction of the same contacts
-    neio_accumulate_body_body_contact_force(all bodies)
-    if particle_enable_self_contact:
-        neio_accumulate_self_contact_force()                      # atomic
+    particle_forces = 0; body_forces = 0; body_torques = 0
+    evaluate_particle_inertia_force()                             # one launch over the particles
+    accumulate_triangle_force()                                   # one launch over the triangles; atomic
+    accumulate_bending_force()                                    # one launch over the bending edges; atomic
+    accumulate_tet_force()                                        # one launch over the tets; atomic
     if model.spring_count > 0:
-        neio_accumulate_spring_force()                            # atomic
-    evaluate_particle_forces(all particles)
-    evaluate_body_forces(all bodies)
+        accumulate_spring_force()                                 # one launch over the springs; atomic
+    evaluate_body_inertia_force()                                 # one launch over the bodies
+    accumulate_joint_force()                                      # one launch over the joints; atomic
+    accumulate_body_particle_contact_force(contacts)              # one launch over the soft contacts; atomic
+    accumulate_body_body_contact_force(contacts)                  # one launch over the rigid contacts; atomic
+    if particle_enable_self_contact:
+        accumulate_self_contact_force()                           # one launch over the collision pairs; atomic
+    particle_forces = where(particle is kinematic, 0, particle_forces)      # one batched write
+    body_forces, body_torques = where(body is kinematic, 0, ...)            # one batched write
 
-neio_body_particle_contact_force(particle, contact):                   # geometry of rigid_vbd_kernels.py:2030; a function
-    d, n, bx, body velocity = the contact geometry                # as _eval_body_particle_contact
+evaluate_particle_inertia_force():                                     # the line particle_vbd_kernels.py:2585; one thread per particle
+    particle_forces[p] = mass[p] * (inertia[p] - particle_q[p]) / dt^2
+
+accumulate_triangle_force():                                           # one thread per triangle
+    for v in the 3 vertices of the triangle:
+        f = evaluate_neo_hookean_membrane_force_hessian(triangle, v, ...)   # the force on this vertex; the Hessian is dropped
+        particle_forces[v] += f                                   # atomic
+
+accumulate_tet_force():                                                # one thread per tet
+    same steps with evaluate_volumetric_neo_hookean_force_and_hessian and the 4 vertices of the tet
+    # accumulate_bending_force: the same with evaluate_dihedral_angle_based_bending_force_hessian and the 4 vertices of the edge
+
+evaluate_body_inertia_force():                                         # the lines rigid_vbd_kernels.py:5783-5820; one thread per body
+    body_forces[b] = mass[b] * (com_target - com) / dt^2
+    body_torques[b] = R I (theta / dt^2)                          # theta = rotation vector of rot^-1 * rot_target
+
+accumulate_joint_force():                                              # one thread per joint
+    for b in (parent, child) of the joint:
+        if b is the world:
+            continue
+        f, tau = evaluate_joint_force_hessian(b, joint, ...)      # legacy branch, soft rows, fixed stiffness
+        body_forces[b] += f; body_torques[b] += tau               # atomic
+
+accumulate_body_particle_contact_force(contacts):                      # geometry of rigid_vbd_kernels.py:2030; one thread per soft contact
+    d, n, bx, body velocity = the contact geometry                # particle, edge or face record
     N = neio_cubic_contact(d, particle_radius + margin, k)
     f = N * n
     u = (x - x_prev) - body velocity * dt                         # relative displacement since step start
     if dot(n, u) < 0:
         f = f - (kd / dt) * n * dot(n, u)                         # damping on approach
     f = f + compute_projected_isotropic_friction(mu, N, n, u, friction_epsilon * dt)
-    return f                                                      # on the particle; the body gets -f and r x (-f)
-
-evaluate_particle_forces(particles):                                   # the force part of particle_vbd_kernels.py:2549; one thread per particle
-    for each particle p:
-        if p is kinematic:
-            particle_forces[p] = 0
-            continue
-        f = mass[p] * (inertia[p] - particle_q[p]) / dt^2
-        for each triangle of p:
-            f += evaluate_neo_hookean_membrane_force_hessian(...)       # force only
-        for each bending edge of p:
-            f += evaluate_dihedral_angle_based_bending_force_hessian(...)
-        for each tet of p:
-            f += evaluate_volumetric_neo_hookean_force_and_hessian(...)
-        particle_forces[p] += f
-
-evaluate_body_forces(bodies):                                          # the force part of rigid_vbd_kernels.py:5672; one thread per body
-    for each body b:
-        if b is kinematic:
-            body_forces[b] = 0; body_torques[b] = 0
-            continue
-        f = mass[b] * (com_target - com) / dt^2
-        tau = R I (theta / dt^2)                                  # theta = rotation vector of rot^-1 * rot_target
-        for each joint j of b:
-            f_j, tau_j = evaluate_joint_force_hessian(b, j, ...)  # legacy branch, soft rows, fixed stiffness
-            f += f_j; tau += tau_j
-        body_forces[b] += f; body_torques[b] += tau
+    for v, w in the particles of the record with their barycentric weights:
+        particle_forces[v] += w * f                               # atomic
+    if the shape belongs to a body b:
+        body_forces[b] -= f; body_torques[b] -= cross(bx - com, f)   # atomic
 ```
 
-Names that exist today: `evaluate_neo_hookean_membrane_force_hessian` (`particle_vbd_kernels.py:532`), `evaluate_dihedral_angle_based_bending_force_hessian` (`particle_vbd_kernels.py:694`), `evaluate_volumetric_neo_hookean_force_and_hessian` (`particle_vbd_kernels.py:178`), `evaluate_joint_force_hessian` (`rigid_vbd_kernels.py:2814`), `compute_projected_isotropic_friction` (`rigid_vbd_kernels.py:2279`), `_eval_body_particle_contact` (`rigid_vbd_kernels.py:2030`). New names: `_evaluate_forces`, `neio_cubic_contact`, `neio_body_particle_contact_force`, the four `neio_accumulate_*` and `neio_gather_*` kernels (the list handling of `rigid_vbd_kernels.py:5489` and `particle_vbd_kernels.py:2202` with the cubic force), `evaluate_particle_forces`, `evaluate_body_forces`.
+`accumulate_body_body_contact_force` has the same steps per rigid contact, with the band of 3.3 and the damping of `rigid_vbd_kernels.py:1920-1922`, and adds to both bodies. `accumulate_self_contact_force` has the same steps per vertex-triangle and edge-edge pair, with the damping of `particle_vbd_kernels.py:882-894`.
+
+Every kernel launches over its own elements and adds with atomic adds (Anka, PR #12 review round 1: "parallel launch and automic add?"). No kernel loops over the elements of a node, so the force pass needs no adjacency table, no colouring and no per-body contact list.
+
+Names that exist today: `evaluate_neo_hookean_membrane_force_hessian` (`particle_vbd_kernels.py:532`), `evaluate_dihedral_angle_based_bending_force_hessian` (`particle_vbd_kernels.py:694`), `evaluate_volumetric_neo_hookean_force_and_hessian` (`particle_vbd_kernels.py:178`), `evaluate_joint_force_hessian` (`rigid_vbd_kernels.py:2814`), `compute_projected_isotropic_friction` (`rigid_vbd_kernels.py:2279`), `_eval_body_particle_contact` (`rigid_vbd_kernels.py:2030`). New names: `_evaluate_forces`, `neio_cubic_contact`, the two `evaluate_*_inertia_force` kernels and the eight `accumulate_*_force` kernels.
 
 ### 3.7 Forks
 
@@ -491,7 +499,7 @@ Names that exist today: `evaluate_neo_hookean_membrane_force_hessian` (`particle
 |---|---|---|---|
 | F11 contact law | closed (Anka, 2026-11-24) | cubic for body-body, body-particle and self-contact | none |
 | F12 contact damping | closed (Anka, 2026-11-24) | the `SolverVBD` terms on top of the cubic law | the checkpoints trained without damping |
-| F13 body update truncation | internal | none in stage 1 | later |
+| F13 body update truncation | `rigid_soft_enable_dat` | off (default) or the `SolverVBD` rigid DAT (review round 1) | the demos with rigid-soft contact |
 | F14 joint kinds | internal | the kinds `evaluate_joint_force_hessian` supports; `DISTANCE` is refused | the rigid checkpoint trained on distance joints |
 
 ### 3.8 Open questions for Anka
