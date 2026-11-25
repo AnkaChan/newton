@@ -59,6 +59,7 @@ class NeIORigid(LearnedNeIOOptimizer):
     """NeIO rigid. Options: see :class:`LearnedNeIOOptimizer`."""
 
     kind = "rigid"
+    group_by_values = ("articulation", "world")
 
     def bind(self, solver) -> None:
         NeIOOptimizer.bind(self, solver)
@@ -72,9 +73,13 @@ class NeIORigid(LearnedNeIOOptimizer):
             enabled = model.joint_enabled.numpy().astype(bool)
             keep = (parent >= 0) & (child >= 0) & enabled & (kind != int(JointType.FREE))
             pairs = np.stack((parent[keep], child[keep]), -1).astype(np.int64)
-        group = torch.as_tensor(body_groups(model), device=device)
         free = wp.to_torch(solver.body_inv_mass_effective) > 0.0
         world = wp.to_torch(model.body_world) if model.body_world is not None else torch.zeros(body_count, device=device)
+        if self.group_by == "world":
+            _, compact = np.unique(world.cpu().numpy(), return_inverse=True)
+            group = torch.as_tensor(compact.astype(np.int64), device=device)
+        else:
+            group = torch.as_tensor(body_groups(model), device=device)
         self._set_graph(torch.as_tensor(pairs, device=device), body_count, group, free, world)
 
     def iterate(self, data: NeIOStateData, clear_history: bool) -> Tensor:

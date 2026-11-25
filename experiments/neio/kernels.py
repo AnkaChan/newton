@@ -13,13 +13,27 @@ from __future__ import annotations
 import warp as wp
 
 from newton._src.geometry.flags import ParticleFlags
+from newton._src.geometry.kernels import triangle_closest_point
+from newton._src.geometry.tri_mesh_collision import (
+    TriMeshCollisionInfo,
+    get_edge_colliding_edges_count,
+    get_vertex_colliding_triangles_count,
+)
 from newton._src.solvers.vbd.particle_vbd_kernels import (
+    NUM_THREADS_PER_COLLISION_PRIMITIVE,
+    damp_collision,
     evaluate_dihedral_angle_based_bending_force_hessian,
     evaluate_neo_hookean_membrane_force_hessian,
     evaluate_spring_force_and_hessian_both_vertices,
     evaluate_volumetric_neo_hookean_force_and_hessian,
 )
-from newton._src.solvers.vbd.rigid_vbd_kernels import evaluate_joint_force_hessian
+from newton._src.sim.contacts import contact_surface_point, contact_surface_separation
+from newton._src.solvers.solver import integrate_rigid_body
+from newton._src.solvers.vbd.rigid_vbd_kernels import (
+    _average_contact_material,
+    compute_projected_isotropic_friction,
+    evaluate_joint_force_hessian,
+)
 
 wp.set_module_options({"enable_backward": False})
 
@@ -382,6 +396,387 @@ def body_pose_change(
     applied[b, 3] = w[0]
     applied[b, 4] = w[1]
     applied[b, 5] = w[2]
+
+
+# ----------------------------------------------------------------------------------------- start of the iterate
+@wp.kernel
+def set_velocity_only_particle_start(
+    dt: float,
+    vel: wp.array[wp.vec3],
+    inv_mass: wp.array[float],
+    particle_flags: wp.array[wp.int32],
+    # output
+    displacements: wp.array[wp.vec3],
+):
+    """``initialization = "inertia-velocity-only"``: the iterate starts at ``x + dt v``. The inertial target of the
+    objective keeps gravity and the external force."""
+    p = wp.tid()
+    if not particle_flags[p] & ParticleFlags.ACTIVE or inv_mass[p] == 0.0:
+        displacements[p] = wp.vec3(0.0)
+        return
+    displacements[p] = vel[p] * dt
+
+
+@wp.kernel
+def set_velocity_only_body_start(
+    dt: float,
+    body_q_start: wp.array[wp.transform],
+    body_qd_start: wp.array[wp.spatial_vector],
+    body_com: wp.array[wp.vec3],
+    body_inertia: wp.array[wp.mat33],
+    body_inv_mass: wp.array[float],
+    body_inv_inertia: wp.array[wp.mat33],
+    # output
+    body_q: wp.array[wp.transform],
+):
+    """``initialization = "inertia-velocity-only"``: the pose after one step with the step-start velocity and no
+    force and no gravity. The inertial target of the objective is not changed."""
+    b = wp.tid()
+    if body_inv_mass[b] == 0.0:
+        return
+    q_new, _qd = integrate_rigid_body(
+        body_q_start[b],
+        body_qd_start[b],
+        wp.spatial_vector(),
+        body_com[b],
+        body_inertia[b],
+        body_inv_mass[b],
+        body_inv_inertia[b],
+        wp.vec3(0.0),
+        0.0,
+        dt,
+    )
+    body_q[b] = q_new
+
+
+# -------------------------------------------------------------------------------------------------- contact
+@wp.func
+def neio_cubic_contact(d: float, r: float, k: float) -> float:
+    """Normal load [N] of the cubic contact law: ``p = max(r - d, 0)``, ``N = k p^2 / r`` (energy ``k p^3 / (3 r)``).
+
+    ``d`` is the signed distance [m], ``r`` the band width [m] at which the force starts, ``k`` the stiffness [N/m].
+    """
+    p = wp.max(r - d, 0.0)
+    if r <= 0.0:
+        return 0.0
+    return k * p * p / r
+
+
+@wp.kernel
+def accumulate_body_particle_contact_force(
+    dt: float,
+    friction_epsilon: float,
+    pos: wp.array[wp.vec3],
+    pos_prev: wp.array[wp.vec3],
+    particle_radius: wp.array[float],
+    soft_contact_count: wp.array[int],
+    soft_contact_indices: wp.array[wp.vec3i],
+    soft_contact_barycentric: wp.array[wp.vec3],
+    soft_contact_shape: wp.array[int],
+    soft_contact_body_pos: wp.array[wp.vec3],
+    soft_contact_body_vel: wp.array[wp.vec3],
+    soft_contact_normal: wp.array[wp.vec3],
+    soft_contact_ke: float,
+    soft_contact_kd: float,
+    soft_contact_mu: float,
+    shape_material_ke: wp.array[float],
+    shape_material_kd: wp.array[float],
+    shape_material_mu: wp.array[float],
+    shape_margin: wp.array[float],
+    shape_body: wp.array[wp.int32],
+    body_q: wp.array[wp.transform],
+    body_q_prev: wp.array[wp.transform],
+    body_com: wp.array[wp.vec3],
+    write_body: int,
+    # outputs
+    particle_forces: wp.array[wp.vec3],
+    body_forces: wp.array[wp.vec3],
+    body_torques: wp.array[wp.vec3],
+):
+    """Cubic contact, damping and friction of one soft contact on its particles and on its body; one thread per
+    soft contact. The geometry is that of ``_eval_soft_ef_contact`` of ``SolverVBD``: a particle, edge or face
+    record against a point on a shape."""
+    i = wp.tid()
+    if i >= soft_contact_count[0]:
+        return
+    corners = soft_contact_indices[i]
+    bary = soft_contact_barycentric[i]
+    v0 = corners[0]
+    c1 = corners[1]
+    c2 = corners[2]
+    if c1 < 0:
+        bary = wp.vec3(1.0, 0.0, 0.0)
+    x = bary[0] * pos[v0]
+    x_prev = bary[0] * pos_prev[v0]
+    radius = particle_radius[v0]
+    if c1 >= 0:
+        x += bary[1] * pos[c1]
+        x_prev += bary[1] * pos_prev[c1]
+        radius = wp.max(radius, particle_radius[c1])
+    if c2 >= 0:
+        x += bary[2] * pos[c2]
+        x_prev += bary[2] * pos_prev[c2]
+        radius = wp.max(radius, particle_radius[c2])
+
+    shape_index = soft_contact_shape[i]
+    body_index = shape_body[shape_index]
+    X_wb = wp.transform_identity()
+    X_wb_prev = wp.transform_identity()
+    com_local = wp.vec3(0.0)
+    if body_index >= 0:
+        X_wb = body_q[body_index]
+        X_wb_prev = body_q_prev[body_index]
+        com_local = body_com[body_index]
+    bx = wp.transform_point(X_wb, soft_contact_body_pos[i])
+    n = soft_contact_normal[i]
+    margin = shape_margin[shape_index]
+    distance = wp.dot(n, x - bx)
+    band = radius + margin
+    if band - distance <= 0.0:
+        return
+
+    ke, kd, mu = _average_contact_material(
+        soft_contact_ke,
+        soft_contact_kd,
+        soft_contact_mu,
+        shape_material_ke[shape_index],
+        shape_material_kd[shape_index],
+        shape_material_mu[shape_index],
+    )
+    load = neio_cubic_contact(distance, band, ke)
+    force = load * n
+    bx_prev = wp.transform_point(X_wb_prev, soft_contact_body_pos[i])
+    bv = (bx - bx_prev) / dt + wp.transform_vector(X_wb, soft_contact_body_vel[i])
+    u = (x - x_prev) - bv * dt  # relative displacement since step start
+    approach = wp.dot(n, u)
+    if approach < 0.0:
+        force = force - (kd / dt) * approach * n  # damping on approach
+    f_friction, _k = compute_projected_isotropic_friction(mu, load, n, u, friction_epsilon * dt)
+    force = force + f_friction
+
+    wp.atomic_add(particle_forces, v0, bary[0] * force)
+    if c1 >= 0:
+        wp.atomic_add(particle_forces, c1, bary[1] * force)
+    if c2 >= 0:
+        wp.atomic_add(particle_forces, c2, bary[2] * force)
+    if write_body == 1 and body_index >= 0:
+        lever = bx - wp.transform_point(X_wb, com_local)
+        wp.atomic_add(body_forces, body_index, -force)
+        wp.atomic_add(body_torques, body_index, wp.cross(lever, -force))
+
+
+@wp.kernel
+def accumulate_body_body_contact_force(
+    dt: float,
+    friction_epsilon: float,
+    body_q: wp.array[wp.transform],
+    body_q_prev: wp.array[wp.transform],
+    body_com: wp.array[wp.vec3],
+    rigid_contact_count: wp.array[int],
+    rigid_contact_shape0: wp.array[int],
+    rigid_contact_shape1: wp.array[int],
+    rigid_contact_point0: wp.array[wp.vec3],
+    rigid_contact_point1: wp.array[wp.vec3],
+    rigid_contact_offset0: wp.array[wp.vec3],
+    rigid_contact_offset1: wp.array[wp.vec3],
+    rigid_contact_normal: wp.array[wp.vec3],
+    rigid_contact_margin0: wp.array[float],
+    rigid_contact_margin1: wp.array[float],
+    shape_body: wp.array[wp.int32],
+    shape_margin: wp.array[float],
+    shape_material_ke: wp.array[float],
+    shape_material_kd: wp.array[float],
+    shape_material_mu: wp.array[float],
+    # outputs
+    body_forces: wp.array[wp.vec3],
+    body_torques: wp.array[wp.vec3],
+):
+    """Cubic contact, damping and friction of one rigid contact on its two bodies; one thread per rigid contact.
+
+    The penetration is Newton's: minus the separation of the two surfaces moved out by their margins. The band of
+    the cubic law is the summed ``shape_margin`` of the two shapes. The geometry (skeleton points for the normal
+    part, surface anchors for friction) is that of ``evaluate_rigid_contact_from_collision`` of ``SolverVBD``."""
+    i = wp.tid()
+    if i >= rigid_contact_count[0]:
+        return
+    s0 = rigid_contact_shape0[i]
+    s1 = rigid_contact_shape1[i]
+    if s0 < 0 or s1 < 0:
+        return
+    b0 = shape_body[s0]
+    b1 = shape_body[s1]
+    if b0 == b1:
+        return
+    n = rigid_contact_normal[i]
+    X_a = wp.transform_identity()
+    X_a_prev = wp.transform_identity()
+    com_a = wp.vec3(0.0)
+    if b0 >= 0:
+        X_a = body_q[b0]
+        X_a_prev = body_q_prev[b0]
+        com_a = body_com[b0]
+    X_b = wp.transform_identity()
+    X_b_prev = wp.transform_identity()
+    com_b = wp.vec3(0.0)
+    if b1 >= 0:
+        X_b = body_q[b1]
+        X_b_prev = body_q_prev[b1]
+        com_b = body_com[b1]
+
+    x_s_a = wp.transform_point(X_a, rigid_contact_point0[i])
+    x_s_b = wp.transform_point(X_b, rigid_contact_point1[i])
+    penetration = -contact_surface_separation(x_s_a, x_s_b, n, rigid_contact_margin0[i], rigid_contact_margin1[i])
+    if penetration <= 0.0:
+        return
+    band = shape_margin[s0] + shape_margin[s1]
+    ke, kd, mu = _average_contact_material(
+        shape_material_ke[s0],
+        shape_material_kd[s0],
+        shape_material_mu[s0],
+        shape_material_ke[s1],
+        shape_material_kd[s1],
+        shape_material_mu[s1],
+    )
+    load = neio_cubic_contact(band - penetration, band, ke)
+    if load <= 0.0:
+        return
+
+    x_s_a_prev = wp.transform_point(X_a_prev, rigid_contact_point0[i])
+    x_s_b_prev = wp.transform_point(X_b_prev, rigid_contact_point1[i])
+    x_c_a = contact_surface_point(X_a, rigid_contact_point0[i], rigid_contact_offset0[i])
+    x_c_b = contact_surface_point(X_b, rigid_contact_point1[i], rigid_contact_offset1[i])
+    x_c_a_prev = contact_surface_point(X_a_prev, rigid_contact_point0[i], rigid_contact_offset0[i])
+    x_c_b_prev = contact_surface_point(X_b_prev, rigid_contact_point1[i], rigid_contact_offset1[i])
+
+    f_n = load * n
+    approach = wp.dot(n, x_s_b - x_s_b_prev - x_s_a + x_s_a_prev) / dt
+    if kd > 0.0 and approach < 0.0:
+        f_n = f_n - kd * approach * n  # damping on approach
+    slip = x_c_b - x_c_b_prev - x_c_a + x_c_a_prev
+    slip = slip - n * wp.dot(n, slip)
+    f_t = wp.vec3(0.0)
+    if mu > 0.0:
+        f_t, _k = compute_projected_isotropic_friction(mu, load, n, slip, friction_epsilon * dt)
+
+    # normal part at the skeleton points, friction at the surface anchors
+    if b0 >= 0:
+        x_com = wp.transform_point(X_a, com_a)
+        wp.atomic_add(body_forces, b0, -(f_n + f_t))
+        wp.atomic_add(body_torques, b0, wp.cross(x_s_a - x_com, -f_n) + wp.cross(x_c_a - x_com, -f_t))
+    if b1 >= 0:
+        x_com = wp.transform_point(X_b, com_b)
+        wp.atomic_add(body_forces, b1, f_n + f_t)
+        wp.atomic_add(body_torques, b1, wp.cross(x_s_b - x_com, f_n) + wp.cross(x_c_b - x_com, f_t))
+
+
+@wp.func
+def neio_self_contact_force(
+    load: float,
+    n: wp.vec3,
+    dx: wp.vec3,
+    kd: float,
+    mu: float,
+    friction_epsilon: float,
+    dt: float,
+):
+    """(normal + friction force at the contact, gap rate) of a self-contact pair with the normal load ``load``.
+
+    ``dx`` is the relative displacement of the two contact points since step start. Friction is the same law as
+    ``compute_friction`` of ``SolverVBD``; the caller adds the damping of ``damp_collision`` per vertex."""
+    f_friction, _k = compute_projected_isotropic_friction(mu, load, n, dx, friction_epsilon * dt)
+    return load * n + f_friction, wp.dot(n, dx) / dt
+
+
+@wp.kernel
+def accumulate_self_contact_force(
+    dt: float,
+    pos: wp.array[wp.vec3],
+    pos_prev: wp.array[wp.vec3],
+    tri_indices: wp.array2d[wp.int32],
+    edge_indices: wp.array2d[wp.int32],
+    collision_info_array: wp.array[TriMeshCollisionInfo],
+    band: float,
+    soft_contact_ke: float,
+    soft_contact_kd: float,
+    friction_mu: float,
+    friction_epsilon: float,
+    edge_edge_parallel_epsilon: float,
+    # output
+    particle_forces: wp.array[wp.vec3],
+):
+    """Cubic contact, damping and friction of the vertex-triangle and edge-edge pairs of the self-contact
+    detector. The launch and the pair lists are those of ``accumulate_self_contact_force_and_hessian`` of
+    ``SolverVBD`` (``NUM_THREADS_PER_COLLISION_PRIMITIVE`` threads stride over the list of one primitive); the
+    colour filter is gone and the normal law is cubic with the band ``particle_self_contact_margin``."""
+    t_id = wp.tid()
+    collision_info = collision_info_array[0]
+    primitive_id = t_id // NUM_THREADS_PER_COLLISION_PRIMITIVE
+    stride_start = t_id % NUM_THREADS_PER_COLLISION_PRIMITIVE
+
+    # edge-edge pairs: this edge's list gives the force on this edge's two vertices; the other edge has the pair too
+    if primitive_id < collision_info.edge_colliding_edges_buffer_sizes.shape[0]:
+        e1 = primitive_id
+        offset = collision_info.edge_colliding_edges_offsets[primitive_id]
+        count = get_edge_colliding_edges_count(collision_info, primitive_id)
+        counter = stride_start
+        while counter < count:
+            e2 = collision_info.edge_colliding_edges[2 * (offset + counter) + 1]
+            if e1 != -1 and e2 != -1:
+                a1 = edge_indices[e1, 2]
+                a2 = edge_indices[e1, 3]
+                b1 = edge_indices[e2, 2]
+                b2 = edge_indices[e2, 3]
+                st = wp.closest_point_edge_edge(pos[a1], pos[a2], pos[b1], pos[b2], edge_edge_parallel_epsilon)
+                s = st[0]
+                t = st[1]
+                dis = st[2]
+                if 0.0 < dis < band:
+                    c1 = pos[a1] + (pos[a2] - pos[a1]) * s
+                    c2 = pos[b1] + (pos[b2] - pos[b1]) * t
+                    n = (c1 - c2) / dis
+                    c1_prev = pos_prev[a1] + (pos_prev[a2] - pos_prev[a1]) * s
+                    c2_prev = pos_prev[b1] + (pos_prev[b2] - pos_prev[b1]) * t
+                    dx = (c1 - c1_prev) - (c2 - c2_prev)
+                    load = neio_cubic_contact(dis, band, soft_contact_ke)
+                    force, gap_rate = neio_self_contact_force(load, n, dx, soft_contact_kd, friction_mu, friction_epsilon, dt)
+                    w0 = 1.0 - s
+                    w1 = s
+                    d0, _h0 = damp_collision(gap_rate, w0, n, soft_contact_kd, dt)
+                    d1, _h1 = damp_collision(gap_rate, w1, n, soft_contact_kd, dt)
+                    wp.atomic_add(particle_forces, a1, w0 * force + d0)
+                    wp.atomic_add(particle_forces, a2, w1 * force + d1)
+            counter += NUM_THREADS_PER_COLLISION_PRIMITIVE
+
+    # vertex-triangle pairs: this vertex's list gives the force on the vertex and on the triangle's three vertices
+    if primitive_id < collision_info.vertex_colliding_triangles_buffer_sizes.shape[0]:
+        v = primitive_id
+        offset = collision_info.vertex_colliding_triangles_offsets[primitive_id]
+        count = get_vertex_colliding_triangles_count(collision_info, primitive_id)
+        counter = stride_start
+        while counter < count:
+            tri = collision_info.vertex_colliding_triangles[(offset + counter) * 2 + 1]
+            if v != -1 and tri != -1:
+                ta = tri_indices[tri, 0]
+                tb = tri_indices[tri, 1]
+                tc = tri_indices[tri, 2]
+                closest, bary, _feature = triangle_closest_point(pos[ta], pos[tb], pos[tc], pos[v])
+                diff = pos[v] - closest
+                dis = wp.length(diff)
+                if 0.0 < dis < band:
+                    n = diff / dis
+                    closest_prev = bary[0] * pos_prev[ta] + bary[1] * pos_prev[tb] + bary[2] * pos_prev[tc]
+                    dx = (pos[v] - pos_prev[v]) - (closest - closest_prev)
+                    load = neio_cubic_contact(dis, band, soft_contact_ke)
+                    force, gap_rate = neio_self_contact_force(load, n, dx, soft_contact_kd, friction_mu, friction_epsilon, dt)
+                    da, _ha = damp_collision(gap_rate, -bary[0], n, soft_contact_kd, dt)
+                    db, _hb = damp_collision(gap_rate, -bary[1], n, soft_contact_kd, dt)
+                    dc, _hc = damp_collision(gap_rate, -bary[2], n, soft_contact_kd, dt)
+                    dv, _hv = damp_collision(gap_rate, 1.0, n, soft_contact_kd, dt)
+                    wp.atomic_add(particle_forces, ta, -bary[0] * force + da)
+                    wp.atomic_add(particle_forces, tb, -bary[1] * force + db)
+                    wp.atomic_add(particle_forces, tc, -bary[2] * force + dc)
+                    wp.atomic_add(particle_forces, v, force + dv)
+            counter += NUM_THREADS_PER_COLLISION_PRIMITIVE
 
 
 # ------------------------------------------------------------------------------------------------ local frames

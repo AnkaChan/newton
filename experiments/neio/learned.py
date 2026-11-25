@@ -29,12 +29,23 @@ class LearnedNeIOOptimizer(NeIOOptimizer):
             ``"clear"`` resets all three parts at the first iteration of a step; ``"keep_scale"`` resets the two
             vectors and keeps the step scale.
         inference: ``"compiled"`` runs the network through ``torch.compile``; ``"torch"`` runs it eagerly.
+        group_by: The normalisation group, the set of nodes that share one gradient RMS, one step scale and the
+            pooled mean of the scale head. NeIO rigid: ``"articulation"`` or ``"world"``. NeIO deformable:
+            ``"deformable"`` or ``"world"``. The checkpoints trained with one group per world (rigid) and per mesh
+            (deformable).
     """
 
     kind: str = ""  # "rigid" or "deformable": which checkpoint layout to load
 
-    def __init__(self, solver, *, checkpoint: str, history_at_step_start: str = "carry", inference: str = "compiled"):
+    group_by_values: tuple = ()  # the normalisation group rules of the subclass; the first is its default
+
+    def __init__(self, solver, *, checkpoint: str, history_at_step_start: str = "carry", inference: str = "compiled",
+                 group_by: str | None = None):
         NeIOOptimizer.__init__(self, solver)
+        group_by = self.group_by_values[0] if group_by is None else group_by
+        if group_by not in self.group_by_values:
+            raise ValueError(f"group_by must be one of {self.group_by_values}, got {group_by!r}")
+        self.group_by = group_by
         if history_at_step_start not in HISTORY_AT_STEP_START:
             raise ValueError(f"history_at_step_start must be one of {HISTORY_AT_STEP_START}, got {history_at_step_start!r}")
         if inference not in INFERENCE:

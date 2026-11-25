@@ -21,12 +21,16 @@ from collections.abc import Mapping
 import torch
 import warp as wp
 
+from newton._src.solvers.vbd.particle_vbd_kernels import forward_step
 from newton._src.solvers.vbd.solver_vbd import SolverVBD
 
 from . import kernels as K
 from .deformable import NeIODeformable  # noqa: F401  (registers "neio_deformable")
 from .optimizer import NeIOOptimizer, NeIOStateData
 from .rigid import NeIORigid  # noqa: F401  (registers "neio_rigid")
+
+
+INITIALIZATION = ("inertia-velocity-only", "inertia-full")
 
 
 class SolverNeIO(SolverVBD):
@@ -44,14 +48,18 @@ class SolverNeIO(SolverVBD):
         particle_optimizer: The same for the particles.
         particle_optimizer_options: Constructor options of the particle optimizer.
         particle_enable_self_contact: As ``SolverVBD``.
-        particle_self_contact_radius: As ``SolverVBD`` [m]; also the band of the cubic contact law for self-contact.
-        particle_self_contact_margin: As ``SolverVBD`` [m]: the detection distance.
+        particle_self_contact_margin: As ``SolverVBD`` [m]: the distance at which self-contact pairs start to
+            interact; it is the band of the cubic contact law for self-contact.
+        particle_self_contact_gap: As ``SolverVBD`` [m]: extra detection distance; detection queries margin + gap.
         particle_vertex_contact_buffer_size: As ``SolverVBD``.
         particle_edge_contact_buffer_size: As ``SolverVBD``.
         dat_conservative_bound_relaxation: As ``SolverVBD``.
         rigid_joint_linear_ke: Stiffness of the structural linear joint rows [N/m], as ``SolverVBD``.
         rigid_joint_angular_ke: Stiffness of the structural angular joint rows [N m/rad], as ``SolverVBD``.
         rigid_soft_enable_dat: As ``SolverVBD``: truncate body pose updates against the rigid-soft division planes.
+        initialization: Where the iterate starts in a step. ``"inertia-velocity-only"``: at ``x + dt v``, as the
+            checkpoints trained. ``"inertia-full"``: at the inertial target, which includes gravity and the external
+            force, as ``SolverVBD``. The objective is the same in both: its inertial target always includes them.
         collision_pipeline: As ``SolverBase``: the solver detects; ``step`` then takes ``contacts=None``.
         collision_frequency: As ``SolverBase``.
         collision_frequency_type: As ``SolverBase``.
@@ -68,18 +76,24 @@ class SolverNeIO(SolverVBD):
         particle_optimizer: str | NeIOOptimizer | None = "neio_deformable",
         particle_optimizer_options: dict | None = None,
         particle_enable_self_contact: bool = False,
-        particle_self_contact_radius: float | None = None,
         particle_self_contact_margin: float | None = None,
+        particle_self_contact_gap: float | None = None,
         particle_vertex_contact_buffer_size: int = 32,
         particle_edge_contact_buffer_size: int = 64,
         dat_conservative_bound_relaxation: float = 0.85,
         rigid_joint_linear_ke: float = 1.0e5,
         rigid_joint_angular_ke: float = 1.0e5,
         rigid_soft_enable_dat: bool = False,
+        initialization: str = "inertia-velocity-only",
         collision_pipeline=None,
         collision_frequency: Mapping | None = None,
         collision_frequency_type: Mapping | None = None,
     ):
+        if initialization == "inertia-adaptive":
+            raise NotImplementedError('initialization "inertia-adaptive" is reserved and not implemented in stage 1')
+        if initialization not in INITIALIZATION:
+            raise ValueError(f"initialization must be one of {INITIALIZATION}, got {initialization!r}")
+        self.initialization = initialization
         has_bodies = int(model.body_count) > 0
         has_particles = int(model.particle_count) > 0
         super().__init__(
@@ -89,8 +103,8 @@ class SolverNeIO(SolverVBD):
             dat_conservative_bound_relaxation=dat_conservative_bound_relaxation,
             integrate_with_external_rigid_solver=has_bodies and rigid_optimizer is None,
             particle_enable_self_contact=particle_enable_self_contact,
-            particle_self_contact_radius=particle_self_contact_radius,
             particle_self_contact_margin=particle_self_contact_margin,
+            particle_self_contact_gap=particle_self_contact_gap,
             particle_vertex_contact_buffer_size=particle_vertex_contact_buffer_size,
             particle_edge_contact_buffer_size=particle_edge_contact_buffer_size,
             particle_enable_tile_solve=False,
@@ -120,8 +134,13 @@ class SolverNeIO(SolverVBD):
             self._body_update = wp.zeros((int(model.body_count), 6), dtype=float, device=device)
             self._body_applied = wp.zeros((int(model.body_count), 6), dtype=float, device=device)
             self._body_q_before = wp.zeros(int(model.body_count), dtype=wp.transform, device=device)
+            self._body_q_start = wp.zeros(int(model.body_count), dtype=wp.transform, device=device)
+            self._body_qd_start = wp.zeros(int(model.body_count), dtype=wp.spatial_vector, device=device)
         if has_particles:
             self._particle_q_before = wp.zeros(int(model.particle_count), dtype=wp.vec3, device=device)
+        if not self._integrate_bodies:
+            # the body side of a soft contact is not written then; the kernel still needs an array
+            self._unused_body_forces = wp.zeros(1, dtype=wp.vec3, device=device)
 
         self.rigid_optimizer = self._make_optimizer(
             rigid_optimizer, rigid_optimizer_options, self._integrate_bodies, "rigid_optimizer"
@@ -187,6 +206,67 @@ class SolverNeIO(SolverVBD):
                 optimizer.bind(self)
 
     # ------------------------------------------------------------------------------------------------- phases
+    def _initialize_rigid_bodies(self, state_in, control, contacts, dt: float, update_rigid_history: bool):
+        """As ``SolverVBD``; then the start of the iterate of the chosen ``initialization``."""
+        velocity_only = self._integrate_bodies and self.initialization == "inertia-velocity-only"
+        if velocity_only:
+            wp.copy(self._body_q_start, state_in.body_q)
+            wp.copy(self._body_qd_start, state_in.body_qd)
+        super()._initialize_rigid_bodies(state_in, control, contacts, dt, update_rigid_history)
+        if velocity_only:
+            model = self.model
+            wp.launch(
+                K.set_velocity_only_body_start,
+                dim=model.body_count,
+                inputs=[
+                    float(dt),
+                    self._body_q_start,
+                    self._body_qd_start,
+                    model.body_com,
+                    model.body_inertia,
+                    self.body_inv_mass_effective,
+                    self.body_inv_inertia_effective,
+                ],
+                outputs=[state_in.body_q],
+                device=self.device,
+            )
+            self._rigid_penetration_free_truncation(state_in, contacts)
+
+    def _initialize_particles(self, state_in, state_out, contacts, dt: float):
+        """As ``SolverVBD``; with ``"inertia-velocity-only"`` the start displacement is ``dt v``."""
+        model = self.model
+        if model.particle_count == 0 or self.initialization == "inertia-full":
+            super()._initialize_particles(state_in, state_out, contacts, dt)
+            return
+        if not self.rigid_soft_enable_dat and not self.particle_enable_self_contact:
+            self.pos_prev_collision_detection.assign(state_in.particle_q)
+            self.particle_displacements.zero_()
+        wp.launch(
+            forward_step,
+            dim=model.particle_count,
+            inputs=[
+                float(dt),
+                model.gravity,
+                model.particle_world,
+                self.particle_q_prev,
+                state_in.particle_q,
+                state_in.particle_qd,
+                model.particle_inv_mass,
+                state_in.particle_f,
+                model.particle_flags,
+            ],
+            outputs=[self.inertia, self.particle_displacements],
+            device=self.device,
+        )
+        wp.launch(
+            K.set_velocity_only_particle_start,
+            dim=model.particle_count,
+            inputs=[float(dt), state_in.particle_qd, model.particle_inv_mass, model.particle_flags],
+            outputs=[self.particle_displacements],
+            device=self.device,
+        )
+        self._penetration_free_truncation(state_in, contacts)
+
     def _begin_iterations(self, state_in, contacts, dt: float) -> None:
         """The optimizers' view of this step, after the inherited initialize phases."""
         data = self._data
@@ -213,7 +293,7 @@ class SolverNeIO(SolverVBD):
         if first:
             self._begin_iterations(state_in, contacts, dt)
             self._first_iteration = False
-        self._evaluate_forces(state_in, control, contacts, dt)
+        self._evaluate_forces(state_in, state_out, control, contacts, dt)
 
         # the two passes are independent: neither reads the other's output (design F7)
         body_update = None
@@ -268,7 +348,7 @@ class SolverNeIO(SolverVBD):
         wp.copy(state_out.particle_q, state_in.particle_q)
 
     # ---------------------------------------------------------------------------------------------- objective
-    def _evaluate_forces(self, state_in, control, contacts, dt: float) -> None:
+    def _evaluate_forces(self, state_in, state_out, control, contacts, dt: float) -> None:
         """``particle_forces``, ``body_forces``, ``body_torques`` = minus the gradient of the objective at the
         iterate. Called once per iteration, at its start. One launch per element kind, atomic adds."""
         model = self.model
@@ -395,7 +475,7 @@ class SolverNeIO(SolverVBD):
                     device=device,
                 )
 
-        self._evaluate_contact_forces(state_in, contacts, dt)
+        self._evaluate_contact_forces(state_in, state_out, contacts, dt)
 
         if model.particle_count and self.particle_optimizer is not None:
             wp.launch(
@@ -414,5 +494,105 @@ class SolverNeIO(SolverVBD):
                 device=device,
             )
 
-    def _evaluate_contact_forces(self, state_in, contacts, dt: float) -> None:
-        """The cubic contact forces of design chapter 3 (body-particle, body-body, self-contact)."""
+    def _evaluate_contact_forces(self, state_in, state_out, contacts, dt: float) -> None:
+        """The cubic contact forces of design chapter 3: one launch per contact kind, atomic adds on both sides."""
+        model = self.model
+        device = self.device
+        integrate = self.rigid_optimizer is not None
+        if contacts is not None and model.particle_count and self.particle_optimizer is not None and model.shape_count:
+            # the body poses the particles collide against, as SolverVBD selects them
+            if self.integrate_with_external_rigid_solver:
+                body_q, body_q_prev = state_out.body_q, state_in.body_q
+            else:
+                body_q = state_in.body_q
+                body_q_prev = self.body_q_prev if model.body_count > 0 else None
+            if body_q is None:
+                body_q = self._empty_body_q
+            if body_q_prev is None:
+                body_q_prev = self._empty_body_q
+            wp.launch(
+                K.accumulate_body_particle_contact_force,
+                dim=contacts.soft_contact_max,
+                inputs=[
+                    dt,
+                    self.friction_epsilon,
+                    state_in.particle_q,
+                    self.particle_q_prev,
+                    model.particle_radius,
+                    contacts.soft_contact_count,
+                    contacts.soft_contact_indices,
+                    contacts.soft_contact_barycentric,
+                    contacts.soft_contact_shape,
+                    contacts.soft_contact_body_pos,
+                    contacts.soft_contact_body_vel,
+                    contacts.soft_contact_normal,
+                    model.soft_contact_ke,
+                    model.soft_contact_kd,
+                    model.soft_contact_mu,
+                    model.shape_material_ke,
+                    model.shape_material_kd,
+                    model.shape_material_mu,
+                    model.shape_margin,
+                    model.shape_body,
+                    body_q,
+                    body_q_prev,
+                    model.body_com,
+                    int(integrate),
+                ],
+                outputs=[
+                    self.particle_forces,
+                    self.body_forces if integrate else self._unused_body_forces,
+                    self.body_torques if integrate else self._unused_body_forces,
+                ],
+                device=device,
+            )
+        if model.particle_count and self.particle_optimizer is not None and self.particle_enable_self_contact:
+            wp.launch(
+                K.accumulate_self_contact_force,
+                dim=self.particle_self_contact_evaluation_kernel_launch_size,
+                inputs=[
+                    dt,
+                    state_in.particle_q,
+                    self.particle_q_prev,
+                    model.tri_indices,
+                    model.edge_indices,
+                    self.trimesh_collision_info,
+                    self.particle_self_contact_margin,
+                    model.soft_contact_ke,
+                    model.soft_contact_kd,
+                    model.soft_contact_mu,
+                    self.friction_epsilon,
+                    self._self_contact_edge_edge_parallel_epsilon,
+                ],
+                outputs=[self.particle_forces],
+                device=device,
+            )
+        if contacts is not None and integrate and contacts.rigid_contact_max:
+            wp.launch(
+                K.accumulate_body_body_contact_force,
+                dim=contacts.rigid_contact_max,
+                inputs=[
+                    dt,
+                    self.friction_epsilon,
+                    state_in.body_q,
+                    self.body_q_prev,
+                    model.body_com,
+                    contacts.rigid_contact_count,
+                    contacts.rigid_contact_shape0,
+                    contacts.rigid_contact_shape1,
+                    contacts.rigid_contact_point0,
+                    contacts.rigid_contact_point1,
+                    contacts.rigid_contact_offset0,
+                    contacts.rigid_contact_offset1,
+                    contacts.rigid_contact_normal,
+                    contacts.rigid_contact_margin0,
+                    contacts.rigid_contact_margin1,
+                    model.shape_body,
+                    model.shape_margin,
+                    model.shape_material_ke,
+                    model.shape_material_kd,
+                    model.shape_material_mu,
+                ],
+                outputs=[self.body_forces, self.body_torques],
+                device=device,
+            )
