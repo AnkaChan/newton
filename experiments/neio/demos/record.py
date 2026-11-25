@@ -78,7 +78,7 @@ def make_solver(scene, arm: str, pipeline):
     )
 
 
-def record(scene_name: str, arm: str, out_dir: str, video: bool = True) -> dict:
+def record(scene_name: str, arm: str, out_dir: str, video: bool = True, seconds: float | None = None) -> dict:
     xvfb = start_xvfb() if video else None
     import imageio_ffmpeg
     import warp as wp
@@ -102,7 +102,7 @@ def record(scene_name: str, arm: str, out_dir: str, video: bool = True) -> dict:
         newton.eval_fk(model, model.joint_q, model.joint_qd, state_0)
 
     substeps = max(1, round(1.0 / (FPS * scene.dt)))
-    frames = round(scene.seconds * FPS)
+    frames = round((scene.seconds if seconds is None else seconds) * FPS)
     encoder = viewer = None
     if video:
         viewer = newton.viewer.ViewerGL(width=WIDTH, height=HEIGHT, headless=True)
@@ -172,4 +172,6 @@ def record(scene_name: str, arm: str, out_dir: str, video: bool = True) -> dict:
 
 
 if __name__ == "__main__":
-    print(json.dumps(record(sys.argv[1], sys.argv[2], sys.argv[3], video="--no-video" not in sys.argv), indent=1))
+    limit = [float(a.split("=")[1]) for a in sys.argv if a.startswith("--seconds=")]
+    print(json.dumps(record(sys.argv[1], sys.argv[2], sys.argv[3], video="--no-video" not in sys.argv,
+                            seconds=limit[0] if limit else None), indent=1))

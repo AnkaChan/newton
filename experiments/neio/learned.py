@@ -96,12 +96,13 @@ class LearnedNeIOOptimizer(NeIOOptimizer):
             features, graph.source, graph.target, graph.inv_degree, graph.group, graph.inv_group_size, self.log_scale
         )
 
-    def _store_history(self, gradient: Tensor, update: Tensor) -> None:
+    def _store_history(self, gradient: Tensor, update: Tensor, proposed: Tensor) -> None:
         """The history after an iteration; a group with a value that is not finite gets the start history (D16).
-        One segment reduction and masked writes; no host read."""
+        ``proposed`` is the update the optimizer returned: the solver zeroes its rows that are not finite, so the
+        applied ``update`` no longer shows them. One segment reduction and masked writes; no host read."""
         graph = self.graph
         new_scale = self._new_log_scale
-        bad_node = ~(torch.isfinite(gradient).all(-1) & torch.isfinite(update).all(-1))
+        bad_node = ~(torch.isfinite(gradient).all(-1) & torch.isfinite(update).all(-1) & torch.isfinite(proposed).all(-1))
         bad_group = torch.zeros(graph.group_count, dtype=torch.float32, device=bad_node.device)
         bad_group = bad_group.index_add_(0, graph.group, bad_node.to(torch.float32)) > 0
         bad_group = bad_group | ~torch.isfinite(new_scale).all(-1)

@@ -154,7 +154,8 @@ class NeIODeformable(LearnedNeIOOptimizer):
         direction, self._new_log_scale = self._network(features)
         step = self._new_log_scale.exp()[graph.group] * direction
         self._gradient = gradient
-        return torch.einsum("nij,nj->ni", frames, step).masked_fill(self.kinematic[:, None], 0.0)
+        self._proposed = torch.einsum("nij,nj->ni", frames, step).masked_fill(self.kinematic[:, None], 0.0)
+        return self._proposed
 
     def commit(self, applied: Tensor) -> None:
-        self._store_history(self._gradient, applied.masked_fill(self.kinematic[:, None], 0.0))
+        self._store_history(self._gradient, applied.masked_fill(self.kinematic[:, None], 0.0), self._proposed)

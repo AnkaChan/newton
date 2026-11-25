@@ -109,4 +109,4 @@ class NeIORigid(LearnedNeIOOptimizer):
         rotation = self._rotation
         changed = (applied != self._proposed).any(dim=1, keepdim=True)
         converted = torch.cat((quat_rotate_inv(rotation, applied[:, :3]), quat_rotate_inv(rotation, applied[:, 3:])), -1)
-        self._store_history(self._gradient, torch.where(changed, converted, self._step))
+        self._store_history(self._gradient, torch.where(changed, converted, self._step), self._proposed)

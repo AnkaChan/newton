@@ -81,7 +81,7 @@ def rigid_chain() -> Scene:
     return Scene(
         "rigid_chain", "Rigid chain", "rigid",
         "Six links on revolute joints with alternating axes, released from the horizontal. No contact.",
-        _finish(b), 1.0 / 240.0, 4.0, ((0.6, -2.6, 1.3), -8.0, 90.0), contact=False,
+        _finish(b), 1.0 / 240.0, 4.0, ((0.0, -2.9, 1.0), 0.0, 90.0), contact=False,
     )
 
 
@@ -110,7 +110,9 @@ def chain_on_ground() -> Scene:
     step = wp.quat_rotate(tilt, wp.vec3(2 * half + 2 * radius, 0.0, 0.0))
     for i in range(6):
         link = b.add_link(xform=wp.transform(wp.vec3(-0.3, 0.0, 0.25) + step * float(i), tilt))
-        b.add_shape_capsule(link, radius=radius, half_height=half, axis=newton.Axis.X, cfg=shape_cfg())
+        # the capsule's length is its local Z: turn it to the link's X
+        along_x = wp.transform(wp.vec3(0.0), wp.quat_from_axis_angle(wp.vec3(0.0, 1.0, 0.0), 0.5 * math.pi))
+        b.add_shape_capsule(link, xform=along_x, radius=radius, half_height=half, cfg=shape_cfg())
         if prev < 0:
             joints.append(b.add_joint_free(child=link))
         else:
@@ -285,4 +287,3 @@ SCENES: dict[str, Callable[[], Scene]] = {
     for f in (rigid_chain, box_stack, chain_on_ground, cloth_hang, cloth_sphere, tet_drop, cloth_on_boxes, box_on_soft, grasp)
 }
 
-_ = math
