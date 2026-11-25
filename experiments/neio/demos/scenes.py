@@ -40,6 +40,14 @@ class Scene:
     drive: Callable | None = None  # drive(time, control): scripted joint targets
 
 
+def look_at(position, target) -> tuple:
+    """Camera tuple (position, pitch [deg], yaw [deg]) that looks from ``position`` at ``target``."""
+    d = np.asarray(target, dtype=float) - np.asarray(position, dtype=float)
+    yaw = math.degrees(math.atan2(d[1], d[0]))
+    pitch = math.degrees(math.asin(d[2] / np.linalg.norm(d)))
+    return (tuple(float(v) for v in position), pitch, yaw)
+
+
 def shape_cfg(ke: float = 3.0e4, kd: float = 0.0, mu: float = 0.6) -> newton.ModelBuilder.ShapeConfig:
     cfg = newton.ModelBuilder.ShapeConfig()
     cfg.ke, cfg.kd, cfg.mu, cfg.margin = ke, kd, mu, MARGIN
@@ -81,7 +89,7 @@ def rigid_chain() -> Scene:
     return Scene(
         "rigid_chain", "Rigid chain", "rigid",
         "Six links on revolute joints with alternating axes, released from the horizontal. No contact.",
-        _finish(b), 1.0 / 240.0, 4.0, ((0.0, -2.9, 1.0), 0.0, 90.0), contact=False,
+        _finish(b), 1.0 / 240.0, 4.0, look_at((0.95, -2.3, 1.3), (0.25, 0.0, 1.05)), contact=False,
     )
 
 
@@ -95,7 +103,7 @@ def box_stack() -> Scene:
     return Scene(
         "box_stack", "Box stack", "rigid",
         "Five free boxes fall onto each other and come to rest. Body-body contact with friction.",
-        _finish(b), 1.0 / 240.0, 4.0, ((0.9, -0.9, 0.55), -18.0, 135.0),
+        _finish(b), 1.0 / 240.0, 4.0, look_at((0.85, -0.85, 0.6), (0.0, 0.0, 0.24)),
     )
 
 
@@ -105,11 +113,16 @@ def chain_on_ground() -> Scene:
     newton.solvers.SolverVBD.register_custom_attributes(b)
     b.add_ground_plane(cfg=shape_cfg())
     radius, half = 0.03, 0.07
+    reach = half + radius  # from the centre of a link to its joint
     joints, prev = [], -1
-    tilt = wp.quat_from_axis_angle(wp.vec3(0.0, 1.0, 0.0), -0.9)
-    step = wp.quat_rotate(tilt, wp.vec3(2 * half + 2 * radius, 0.0, 0.0))
+    start = wp.vec3(-0.42, 0.0, 0.34)
     for i in range(6):
-        link = b.add_link(xform=wp.transform(wp.vec3(-0.3, 0.0, 0.25) + step * float(i), tilt))
+        # a zig-zag in the air: the links alternate between two pitch angles and a small yaw
+        pitch = wp.quat_from_axis_angle(wp.vec3(0.0, 1.0, 0.0), 0.55 if i % 2 == 0 else -0.55)
+        yaw = wp.quat_from_axis_angle(wp.vec3(0.0, 0.0, 1.0), 0.25 * (i - 2.5))
+        rotation = wp.mul(yaw, pitch)
+        along = wp.quat_rotate(rotation, wp.vec3(reach, 0.0, 0.0))
+        link = b.add_link(xform=wp.transform(start + along, rotation))
         # the capsule's length is its local Z: turn it to the link's X
         along_x = wp.transform(wp.vec3(0.0), wp.quat_from_axis_angle(wp.vec3(0.0, 1.0, 0.0), 0.5 * math.pi))
         b.add_shape_capsule(link, xform=along_x, radius=radius, half_height=half, cfg=shape_cfg())
@@ -118,16 +131,17 @@ def chain_on_ground() -> Scene:
         else:
             joints.append(
                 b.add_joint_ball(
-                    parent=prev, child=link, parent_xform=_xf(half + radius, 0.0, 0.0), child_xform=_xf(-half - radius, 0.0, 0.0),
+                    parent=prev, child=link, parent_xform=_xf(reach, 0.0, 0.0), child_xform=_xf(-reach, 0.0, 0.0),
                     custom_attributes={"vbd:joint_is_hard": 0},
                 )
             )
         prev = link
+        start = start + along * 2.0
     b.add_articulation(joints)
     return Scene(
         "chain_on_ground", "Chain on the ground", "rigid",
-        "A free chain of six capsules on ball joints falls on the ground and folds. One articulation with contact.",
-        _finish(b), 1.0 / 240.0, 4.0, ((0.3, -1.9, 0.7), -15.0, 90.0),
+        "A free chain of six capsules on ball joints starts as a zig-zag in the air, falls on the ground and settles. One articulation with contact and friction.",
+        _finish(b), 1.0 / 240.0, 4.0, look_at((0.25, -1.25, 0.6), (0.0, 0.05, 0.1)),
     )
 
 
@@ -143,7 +157,7 @@ def cloth_hang() -> Scene:
     return Scene(
         "cloth_hang", "Hanging cloth", "deformable",
         "A cloth of 1089 particles held along one edge swings down. Membrane and bending, no contact.",
-        _finish(b), 1.0 / 300.0, 4.0, ((0.3, -2.0, 1.0), -5.0, 90.0), contact=False,
+        _finish(b), 1.0 / 300.0, 4.0, look_at((1.55, -0.95, 1.2), (0.3, 0.32, 0.85)), contact=False,
     )
 
 
@@ -161,7 +175,7 @@ def cloth_sphere() -> Scene:
     return Scene(
         "cloth_sphere", "Cloth on a sphere", "deformable",
         "A cloth of 2401 particles falls on a fixed sphere and drapes. Body-particle contact and self-contact.",
-        _finish(b, soft_ke=1.0e3, soft_mu=0.5), 1.0 / 300.0, 4.0, ((0.95, -0.95, 0.6), -18.0, 135.0),
+        _finish(b, soft_ke=1.0e3, soft_mu=0.5), 1.0 / 300.0, 4.0, look_at((0.66, -0.66, 0.52), (0.0, 0.0, 0.17)),
         solver=dict(particle_enable_self_contact=True, particle_self_contact_margin=0.005, particle_self_contact_gap=0.005),
         pipeline=dict(soft_contact_gap=0.01),
     )
@@ -172,18 +186,20 @@ def tet_drop() -> Scene:
     b = newton.ModelBuilder()
     b.add_ground_plane(cfg=shape_cfg(ke=1.0e4))
     n, cell = 6, 0.025
-    for k, (x, young) in enumerate(((-0.16, 3.0e4), (0.16, 6.0e5))):
+    half = wp.vec3(0.5 * n * cell)
+    for k, (x, young) in enumerate(((-0.2, 3.0e4), (0.2, 6.0e5))):
         nu = 0.3
         tilt = wp.quat_from_axis_angle(wp.normalize(wp.vec3(1.0, 0.4, 0.0)), 0.5 + 0.3 * k)
+        corner = wp.vec3(x, 0.0, 0.3) - wp.quat_rotate(tilt, half)  # the grid turns about its corner: place its centre
         b.add_soft_grid(
-            pos=wp.vec3(x - 0.07, -0.07, 0.25), rot=tilt, vel=wp.vec3(0.0), dim_x=n, dim_y=n, dim_z=n, cell_x=cell,
+            pos=corner, rot=tilt, vel=wp.vec3(0.0), dim_x=n, dim_y=n, dim_z=n, cell_x=cell,
             cell_y=cell, cell_z=cell, density=600.0, k_mu=young / (2 * (1 + nu)),
             k_lambda=young * nu / ((1 + nu) * (1 - 2 * nu)), k_damp=0.0, particle_radius=0.004,
         )
     return Scene(
         "tet_drop", "Tet blocks", "deformable",
         "Two tet blocks of 343 particles each fall on the ground: a soft one (30 kPa) and a stiff one (600 kPa).",
-        _finish(b, soft_ke=1.0e4, soft_mu=0.6), 1.0 / 300.0, 3.0, ((0.0, -1.15, 0.45), -15.0, 90.0),
+        _finish(b, soft_ke=1.0e4, soft_mu=0.6), 1.0 / 300.0, 3.0, look_at((0.0, -1.05, 0.45), (0.0, 0.0, 0.12)),
         pipeline=dict(soft_contact_gap=0.01),
     )
 
@@ -209,7 +225,7 @@ def cloth_on_boxes() -> Scene:
         "cloth_on_boxes", "Cloth over free bodies", "coupling",
         "A cloth falls over two free boxes and a free ball. Rigid and deformable are solved in the same step; the "
         "contact acts on both sides.",
-        _finish(b, soft_ke=1.0e3, soft_mu=0.5), 1.0 / 300.0, 4.0, ((0.9, -0.9, 0.55), -18.0, 135.0),
+        _finish(b, soft_ke=1.0e3, soft_mu=0.5), 1.0 / 300.0, 4.0, look_at((0.8, -0.8, 0.55), (0.0, 0.0, 0.12)),
         solver=dict(particle_enable_self_contact=True, particle_self_contact_margin=0.005, particle_self_contact_gap=0.005),
         pipeline=dict(soft_contact_gap=0.01),
     )
@@ -219,18 +235,19 @@ def box_on_soft() -> Scene:
     """A rigid box falls on a soft tet block."""
     b = newton.ModelBuilder()
     b.add_ground_plane(cfg=shape_cfg(ke=1.0e4))
-    n, cell, young, nu = 8, 0.025, 5.0e4, 0.3
+    n, cell, young, nu = 10, 0.02, 5.0e4, 0.3
     b.add_soft_grid(
-        pos=wp.vec3(-0.1, -0.1, 0.01), rot=wp.quat_identity(), vel=wp.vec3(0.0), dim_x=n, dim_y=n, dim_z=4, cell_x=cell,
+        pos=wp.vec3(-0.1, -0.1, 0.008), rot=wp.quat_identity(), vel=wp.vec3(0.0), dim_x=n, dim_y=n, dim_z=4, cell_x=cell,
         cell_y=cell, cell_z=cell, density=400.0, k_mu=young / (2 * (1 + nu)),
         k_lambda=young * nu / ((1 + nu) * (1 - 2 * nu)), k_damp=0.0, particle_radius=0.004,
     )
-    body = b.add_body(xform=_xf(0.02, 0.0, 0.26, wp.quat_from_axis_angle(wp.normalize(wp.vec3(1.0, 1.0, 0.0)), 0.35)))
-    b.add_shape_box(body, hx=0.05, hy=0.05, hz=0.05, cfg=shape_cfg(ke=1.0e4))
+    # the box lands flat: its bottom face meets the surface particles of the block
+    body = b.add_body(xform=_xf(0.015, -0.01, 0.20, wp.quat_from_axis_angle(wp.vec3(0.0, 0.0, 1.0), 0.4)))
+    b.add_shape_box(body, hx=0.05, hy=0.05, hz=0.04, cfg=shape_cfg(ke=1.0e4))
     return Scene(
         "box_on_soft", "Rigid box on a soft block", "coupling",
-        "A rigid box of 1 kg falls on a soft tet block (50 kPa) and comes to rest on it. Two-way rigid-soft contact.",
-        _finish(b, soft_ke=1.0e4, soft_mu=0.6), 1.0 / 300.0, 3.0, ((0.75, -0.75, 0.4), -18.0, 135.0),
+        "A rigid box of 0.8 kg falls flat on a soft tet block (50 kPa), sinks in and comes to rest on it. Two-way rigid-soft contact.",
+        _finish(b, soft_ke=1.0e4, soft_mu=0.6), 1.0 / 300.0, 3.0, look_at((0.62, -0.62, 0.4), (0.0, 0.0, 0.1)),
         pipeline=dict(soft_contact_gap=0.01),
     )
 
@@ -278,7 +295,7 @@ def grasp() -> Scene:
         "grasp", "Coupled grasp", "coupling",
         "A gripper on three driven prismatic joints lowers, closes on a soft tet cube and lifts it. Drives, friction "
         "and two-way rigid-soft contact in one step.",
-        model, 1.0 / 300.0, 4.0, ((0.75, -0.75, 0.42), -15.0, 135.0), pipeline=dict(soft_contact_gap=0.01), drive=drive,
+        model, 1.0 / 300.0, 4.0, look_at((0.68, -0.68, 0.45), (0.0, 0.0, 0.17)), pipeline=dict(soft_contact_gap=0.01), drive=drive,
     )
 
 

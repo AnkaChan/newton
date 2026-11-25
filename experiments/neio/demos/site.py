@@ -25,8 +25,9 @@ SCENE_ORDER = ("rigid_chain", "box_stack", "chain_on_ground", "cloth_hang", "clo
 KIND_TITLE = {"rigid": "Rigid bodies (NeIO rigid)", "deformable": "Deformables (NeIO deformable)",
               "coupling": "Coupling: both in one step"}
 MAIN_ARMS = (("vbd", "SolverVBD, 30 iterations"), ("neio10", "NeIO, 10 iterations"), ("neio30", "NeIO, 30 iterations"))
-ABLATION_ARMS = (("neio30", "defaults"), ("neio30_velocity", "start at x + dt v"), ("neio30_world", "one group per world"),
-                 ("neio30_clear", "history cleared each step"), ("neio30_keepscale", "vectors cleared, scale kept"))
+ABLATION_ARMS = (("neio30", "page configuration"), ("neio30_split", "group per articulation and per deformable"),
+                 ("neio30_velocity", "start at x + dt v"), ("neio30_clear", "history cleared each step"),
+                 ("neio30_keepscale", "vectors cleared, scale kept"))
 
 CSS = """
 :root { --bg:#fbfbfa; --fg:#1d1d1f; --muted:#5f6368; --line:#d9d9de; --card:#ffffff; --accent:#0b62d6; --bad:#b3261e; --good:#1b7f3b; }

@@ -5,9 +5,10 @@
 
     python -m experiments.neio.demos.record <scene> <arm> <out_dir>
 
-Arms: ``neio10``, ``neio30`` (SolverNeIO with 10 or 30 iterations and its defaults), ``vbd`` (SolverVBD, the look
-reference), and the ablation arms ``neio30_velocity`` (the iterate starts at ``x + dt v``), ``neio30_world`` (one
-normalisation group per world), ``neio30_clear`` and ``neio30_keepscale`` (history option).
+Arms: ``neio10``, ``neio30`` (SolverNeIO with 10 or 30 iterations, one normalisation group per world), ``vbd``
+(SolverVBD, the look reference), and the ablation arms ``neio30_split`` (one group per articulation and per
+deformable), ``neio30_velocity`` (the iterate starts at ``x + dt v``), ``neio30_clear`` and ``neio30_keepscale``
+(history option).
 """
 
 from __future__ import annotations
@@ -27,11 +28,14 @@ CHECKPOINTS = Path(__file__).resolve().parents[2] / "neio-reference" / "checkpoi
 RIGID = str(CHECKPOINTS / "rigid_c" / "weights_80000.pt")
 DEFORMABLE = str(CHECKPOINTS / "particle_local_iso_500k" / "weights_500000.pt")
 
+# The main arms use one normalisation group per world, the grouping the checkpoints trained with: on free bodies in
+# contact it is the robust choice (see the ablation). "neio30_split" is decision D6: one group per articulation and
+# per deformable.
 ARMS = {
     "neio10": dict(iterations=10),
     "neio30": dict(iterations=30),
+    "neio30_split": dict(iterations=30, group_by="split"),
     "neio30_velocity": dict(iterations=30, initialization="inertia-velocity-only"),
-    "neio30_world": dict(iterations=30, group_by="world"),
     "neio30_clear": dict(iterations=30, history="clear"),
     "neio30_keepscale": dict(iterations=30, history="keep_scale"),
     "vbd": dict(iterations=30),
@@ -67,7 +71,7 @@ def make_solver(scene, arm: str, pipeline):
             **scene.solver,
         )
     history = options.pop("history", "carry")
-    world = options.pop("group_by", None) == "world"
+    world = options.pop("group_by", "world") == "world"
     rigid = dict(checkpoint=RIGID, inference="torch", history_at_step_start=history, group_by="world" if world else "articulation")
     particle = dict(checkpoint=DEFORMABLE, inference="torch", history_at_step_start=history, group_by="world" if world else "deformable")
     return SolverNeIO(
