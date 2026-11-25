@@ -48,7 +48,6 @@ SolverNeIO.__init__(
     particle_vertex_contact_buffer_size: int = 32,        # as SolverVBD
     particle_edge_contact_buffer_size: int = 64,          # as SolverVBD
     dat_conservative_bound_relaxation: float = 0.85,      # as SolverVBD
-    rigid_contact_radius: float = 0.005,                  # new [m]: the band r of the cubic law for body-body contact
     rigid_joint_linear_ke: float = 1.0e5,                 # as SolverVBD [N/m]: stiffness of structural linear joint rows
     rigid_joint_angular_ke: float = 1.0e5,                # as SolverVBD [N m/rad]
     rigid_soft_enable_dat: bool = False,                  # as SolverVBD: truncate body pose updates against the rigid-soft division planes
@@ -61,7 +60,7 @@ SolverNeIO.reset(state, world_mask=None, flags=None)            # as solvers/sol
 SolverNeIO.notify_model_changed(flags)                          # as solvers/solver.py:588; rebinds the optimizers
 ```
 
-Names, order and defaults follow `SolverVBD.__init__` (`solver_vbd.py:306-363`). Three names are new: the two optimizer slots with their options, and `rigid_contact_radius`.
+Names, order and defaults follow `SolverVBD.__init__` (`solver_vbd.py:306-363`). Two things are new: the two optimizer slots with their options. Every contact number comes from the model.
 
 `SolverNeIO` adds nothing to `Model` and nothing to `State` (Anka, 2026-11-24, chat: "solver specific data should stay in solver"). It declares no custom attribute and has no `register_custom_attributes`. It reads the standard model arrays and reads and writes the standard state arrays `particle_q`, `particle_qd`, `body_q`, `body_qd`, `particle_f`, `body_f`.
 
@@ -282,7 +281,7 @@ Built by `bind` from the model; N = P or B, G = the number of groups.
 | Attribute | dtype, shape | Meaning |
 |---|---|---|
 | `edges` | int64 [2, E] | graph edges, both directions, plus self loops. Rigid: body-body joints; no edge for a joint to the world (rigid source `rigid/model.py:152-155`). Deformable: triangle and tet edges |
-| `group` | int64 [N] | normalisation group of each node. Rigid: the articulation, from `model.joint_articulation` and `model.joint_child`; a free body is its own articulation (`builder.py:5130`). Deformable: the connected component of the particle graph (triangle, tet and spring edges) |
+| `group` | int64 [N] | normalisation group of each node. Rigid: the articulation, from `model.joint_articulation` and `model.joint_child`; a free body is its own articulation (`sim/builder.py:5130`). Deformable: the connected component of the particle graph (triangle, tet and spring edges) |
 | `kinematic` | bool [N] | nodes the optimizer does not move; they do not count in the RMS |
 | `last_gradient` | float32 [N, 6] or [N, 3] | history. Rigid: body frame components. Deformable: world frame |
 | `last_update` | float32 [N, 6] or [N, 3] | history: the applied update, same frames |
@@ -387,7 +386,7 @@ Names that exist today, in the sources: the network forward (deformable source `
 | Contact normal force | quadratic or log barrier (`rigid_vbd_kernels.py:1961-1989`, `particle_vbd_kernels.py:1226`) | cubic, 3.3 |
 | Contact damping | `rigid_vbd_kernels.py:2016-2019`, `rigid_vbd_kernels.py:1920-1922`, `particle_vbd_kernels.py:882-894` | the same terms (Anka, 2026-11-24, chat: "B") |
 | Friction | `compute_projected_isotropic_friction` (`rigid_vbd_kernels.py:2279-2314`) | the same function with the cubic load. The sources use the same law |
-| Body-body band | none: the force starts at touch | `rigid_contact_radius` (Anka: "A") |
+| Body-body contact distance | the force starts where the surfaces, moved out by their margins, touch: penetration = `-contact_surface_separation` (`rigid_vbd_kernels.py:5239-5241`) | the same start and the same penetration; the band of the cubic law is the summed `shape_margin` of the two shapes (Anka, 2026-11-25, chat: "can we be consistent with newton on this?") |
 
 ### 3.3 Argument list
 
@@ -410,10 +409,14 @@ SolverNeIO._evaluate_forces(
 | Kind | `d` | `r` | `k` |
 |---|---|---|---|
 | Body-particle | `n . (x - bx)` (`rigid_vbd_kernels.py:2071-2075`) | `particle_radius + shape margin`, where `SolverVBD` starts its force | mean of `model.soft_contact_ke` and `shape_material_ke` (`rigid_vbd_kernels.py:1000-1016`) |
-| Body-body | `n . (p1 - p0) - margin0 - margin1`, from the `rigid_contact_*` arrays (`solver_vbd.py:3874-3883`) | `rigid_contact_radius` | from `shape_material_ke` of the two shapes, as `SolverVBD` |
+| Body-body | `r + contact_surface_separation`, so that `p = r - d` is Newton's penetration (`rigid_vbd_kernels.py:5239-5241`) | `shape_margin` of shape 0 + `shape_margin` of shape 1, from the model | from `shape_material_ke` of the two shapes, as `SolverVBD` |
 | Self-contact | the pair distance of `TriMeshCollisionDetector` | `particle_self_contact_radius` | `model.soft_contact_ke`, as `SolverVBD` |
 
-Not arguments: an energy value (stage 1 computes forces only); a Hessian.
+All three bands come from the model or from a `SolverVBD` argument; NeIO adds no contact argument. For all three kinds the force starts at the distance where the `SolverVBD` force starts.
+
+A body-body pair with zero summed margin has no band (`r = 0`), and the cubic law is not defined for it. `SolverNeIO.__init__` refuses a model in which two shapes that can collide both have `shape_margin = 0`, with a message that names the shapes. Newton's default margin is 0 (`sim/builder.py:817`), so a scene for NeIO must author margins; 2.5 mm per shape gives the 5 mm band of the rigid checkpoint's training.
+
+Not arguments: an energy value (stage 1 computes forces only); a Hessian; a contact band (`rigid_contact_radius` of the first draft is gone).
 
 ### 3.4 Input types
 
@@ -488,7 +491,7 @@ accumulate_body_particle_contact_force(contacts):                      # geometr
         body_forces[b] -= f; body_torques[b] -= cross(bx - com, f)   # atomic
 ```
 
-`accumulate_body_body_contact_force` has the same steps per rigid contact, with the band of 3.3 and the damping of `rigid_vbd_kernels.py:1920-1922`, and adds to both bodies. `accumulate_self_contact_force` has the same steps per vertex-triangle and edge-edge pair, with the damping of `particle_vbd_kernels.py:882-894`.
+`accumulate_body_body_contact_force` has the same steps per rigid contact, with the band of 3.3 (the summed shape margins) and the damping of `rigid_vbd_kernels.py:1920-1922`, and adds to both bodies. `accumulate_self_contact_force` has the same steps per vertex-triangle and edge-edge pair, with the damping of `particle_vbd_kernels.py:882-894`.
 
 Every kernel launches over its own elements and adds with atomic adds (Anka, PR #12 review round 1: "parallel launch and automic add?"). No kernel loops over the elements of a node, so the force pass needs no adjacency table, no colouring and no per-body contact list.
 
