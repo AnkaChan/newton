@@ -95,6 +95,8 @@ class SolverNeIO(SolverVBD):
             raise NotImplementedError('initialization "inertia-adaptive" is reserved and not implemented in stage 1')
         if initialization not in INITIALIZATION:
             raise ValueError(f"initialization must be one of {INITIALIZATION}, got {initialization!r}")
+        if int(model.particle_count) > 0 and particle_optimizer is None:
+            raise ValueError("the model has particles: SolverNeIO needs a particle_optimizer to integrate them")
         self.initialization = initialization
         has_bodies = int(model.body_count) > 0
         has_particles = int(model.particle_count) > 0
@@ -129,7 +131,6 @@ class SolverNeIO(SolverVBD):
         self.record_convergence = False
         self.convergence_buffer = torch.zeros(64, 4, dtype=torch.float32, device=wp.device_to_torch(device))
         self.convergence_slot = 0
-        self._in_step = False
         self._first_iteration = True
         self._data = NeIOStateData()
         self._pending_displacement = None
@@ -220,12 +221,8 @@ class SolverNeIO(SolverVBD):
     # ------------------------------------------------------------------------------------------------- Newton
     def step(self, state_in, state_out, control, contacts, dt: float) -> None:
         self._first_iteration = True
-        self._in_step = True
-        try:
-            with torch.no_grad(), self._torch_on_warp_stream():
-                super().step(state_in, state_out, control, contacts, dt)
-        finally:
-            self._in_step = False
+        with torch.no_grad(), self._torch_on_warp_stream():
+            super().step(state_in, state_out, control, contacts, dt)
 
     def reset(self, state, world_mask=None, flags=None) -> None:
         """As ``SolverVBD.reset``; also clears the optimizer histories of the selected worlds."""
@@ -370,7 +367,10 @@ class SolverNeIO(SolverVBD):
                 outputs=[self._body_applied],
                 device=self.device,
             )
-            applied = wp.to_torch(self._body_applied)
+            # a body that the truncation did not shorten keeps its update bit for bit: the optimizer history then
+            # keeps the exact body-frame step (see NeIORigid.commit)
+            truncated = wp.to_torch(self.body_truncation_ts) < 1.0
+            applied = torch.where(truncated[:, None], wp.to_torch(self._body_applied), body_update)
         self.rigid_optimizer.commit(applied)
 
     def _solve_particle_iteration(self, state_in, state_out, contacts, dt: float):
