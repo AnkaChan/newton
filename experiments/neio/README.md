@@ -39,6 +39,7 @@ solver.step(state_0, state_1, control, None, dt)
 | Where | Option | Values |
 |---|---|---|
 | solver | `initialization` | `"inertia-full"` (default: start at the inertial target, as `SolverVBD`), `"inertia-velocity-only"` (start at `x + dt v`, as the checkpoints trained) |
+| solver | `contact_law` | `"cubic"` (default): `N = k p^2 / r`, the law the checkpoints trained with. `"quadratic"`: `N = k p`, the penalty of Newton's solvers. `k` is the stiffness of the model in both |
 | solver | `rigid_contact_band` | band length of the cubic law for body-body contact [m], default `5e-3`; not a scene parameter |
 | optimizer | `group_by` | NeIO rigid: `"articulation"` (default), `"world"`. NeIO deformable: `"deformable"` (default), `"world"`. The checkpoints trained with one group per world; on free bodies in contact that value is the robust one |
 | optimizer | `history_at_step_start` | `"carry"` (default, as trained), `"clear"`, `"keep_scale"` |

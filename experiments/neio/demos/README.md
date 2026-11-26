@@ -122,6 +122,10 @@ Options:
 | `--tag=NAME` | Name of the result files. Default: the arm. Use it with `--iterations` to keep both results |
 | `--no-video` | Write the numbers and the trajectory only |
 | `--rigid=rigid_e` or `--rigid=rigid_c` | Checkpoint of NeIO rigid, as above |
+| `--contact-law=cubic` or `quadratic` | Contact law of `SolverNeIO`. Default `cubic` |
+| `--initialization=inertia-full` or `inertia-velocity-only` | Start of the iterate. Default `inertia-full` (as `SolverVBD`); `inertia-velocity-only` is `x + dt v`, as the checkpoints trained |
+| `--group-by=world` or `split` | Normalisation group. Default `world`; `split` is one group per articulation and per deformable |
+| `--history=carry`, `clear` or `keep_scale` | Optimizer history at the start of a step. Default `carry` |
 
 The `neio` arm does not change the scene of the example. Every model parameter stays as Newton ships it: margins,
 contact stiffness, friction, materials, masses, time step. What differs is on the solver side:

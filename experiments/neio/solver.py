@@ -30,6 +30,7 @@ from .optimizer import NeIOOptimizer, NeIOStateData
 from .rigid import NeIORigid  # noqa: F401  (registers "neio_rigid")
 
 INITIALIZATION = ("inertia-full", "inertia-velocity-only")
+CONTACT_LAW = {"cubic": K.CONTACT_LAW_CUBIC, "quadratic": K.CONTACT_LAW_QUADRATIC}
 
 
 class SolverNeIO(SolverVBD):
@@ -55,6 +56,9 @@ class SolverNeIO(SolverVBD):
         dat_conservative_bound_relaxation: As ``SolverVBD``.
         rigid_joint_linear_ke: Stiffness of the structural linear joint rows [N/m], as ``SolverVBD``.
         rigid_joint_angular_ke: Stiffness of the structural angular joint rows [N m/rad], as ``SolverVBD``.
+        contact_law: Normal load of every contact (body-body, body-particle, self-contact) as a function of the
+            penetration ``p``. ``"cubic"``: ``N = k p^2 / r``, the law the checkpoints trained with. ``"quadratic"``:
+            ``N = k p``, the penalty of Newton's solvers. ``k`` is the stiffness of the model in both.
         rigid_contact_band: Band length ``r`` of the cubic contact law ``N = k p^2 / r`` for body-body contact
             [m]. ``p`` is Newton's penetration: the overlap of the two contact surfaces as the model defines them
             (``shape_margin`` included). The force starts where Newton's starts, so a scene needs no change. The
@@ -87,6 +91,7 @@ class SolverNeIO(SolverVBD):
         dat_conservative_bound_relaxation: float = 0.85,
         rigid_joint_linear_ke: float = 1.0e5,
         rigid_joint_angular_ke: float = 1.0e5,
+        contact_law: str = "cubic",
         rigid_contact_band: float = 5.0e-3,
         rigid_soft_enable_dat: bool = False,
         initialization: str = "inertia-full",
@@ -100,6 +105,10 @@ class SolverNeIO(SolverVBD):
             raise ValueError(f"initialization must be one of {INITIALIZATION}, got {initialization!r}")
         if int(model.particle_count) > 0 and particle_optimizer is None:
             raise ValueError("the model has particles: SolverNeIO needs a particle_optimizer to integrate them")
+        if contact_law not in CONTACT_LAW:
+            raise ValueError(f"contact_law must be one of {tuple(CONTACT_LAW)}, got {contact_law!r}")
+        self.contact_law = contact_law
+        self._contact_law = CONTACT_LAW[contact_law]
         if not rigid_contact_band > 0.0:
             raise ValueError(f"rigid_contact_band must be > 0, got {rigid_contact_band}")
         self.initialization = initialization
@@ -557,6 +566,7 @@ class SolverNeIO(SolverVBD):
                 K.accumulate_body_particle_contact_force,
                 dim=contacts.soft_contact_max,
                 inputs=[
+                    self._contact_law,
                     dt,
                     self.friction_epsilon,
                     state_in.particle_q,
@@ -594,6 +604,7 @@ class SolverNeIO(SolverVBD):
                 K.accumulate_self_contact_force,
                 dim=self.particle_self_contact_evaluation_kernel_launch_size,
                 inputs=[
+                    self._contact_law,
                     dt,
                     state_in.particle_q,
                     self.particle_q_prev,
@@ -615,6 +626,7 @@ class SolverNeIO(SolverVBD):
                 K.accumulate_body_body_contact_force,
                 dim=contacts.rigid_contact_max,
                 inputs=[
+                    self._contact_law,
                     dt,
                     self.friction_epsilon,
                     state_in.body_q,

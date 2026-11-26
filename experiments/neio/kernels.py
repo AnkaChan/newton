@@ -450,13 +450,23 @@ def set_velocity_only_body_start(
 
 
 # -------------------------------------------------------------------------------------------------- contact
-@wp.func
-def neio_cubic_contact(d: float, r: float, k: float) -> float:
-    """Normal load [N] of the cubic contact law: ``p = max(r - d, 0)``, ``N = k p^2 / r`` (energy ``k p^3 / (3 r)``).
+CONTACT_LAW_CUBIC = 0
+CONTACT_LAW_QUADRATIC = 1
 
-    ``d`` is the signed distance [m], ``r`` the band width [m] at which the force starts, ``k`` the stiffness [N/m].
+
+@wp.func
+def neio_contact_load(contact_law: int, d: float, r: float, k: float) -> float:
+    """Normal load [N] of a contact with penetration ``p = max(r - d, 0)``.
+
+    ``contact_law`` 0, cubic (the law of the training): ``N = k p^2 / r``, energy ``k p^3 / (3 r)``.
+    ``contact_law`` 1, quadratic (the penalty of Newton's solvers): ``N = k p``, energy ``k p^2 / 2``.
+
+    ``d`` is the signed distance [m], ``r`` the distance [m] at which the force starts (for the cubic law also its
+    length scale), ``k`` the stiffness [N/m]. The two laws give the same load at ``p = r``.
     """
     p = wp.max(r - d, 0.0)
+    if contact_law == 1:
+        return k * p
     if r <= 0.0:
         return 0.0
     return k * p * p / r
@@ -464,6 +474,7 @@ def neio_cubic_contact(d: float, r: float, k: float) -> float:
 
 @wp.kernel
 def accumulate_body_particle_contact_force(
+    contact_law: int,
     dt: float,
     friction_epsilon: float,
     pos: wp.array[wp.vec3],
@@ -493,7 +504,7 @@ def accumulate_body_particle_contact_force(
     body_forces: wp.array[wp.vec3],
     body_torques: wp.array[wp.vec3],
 ):
-    """Cubic contact, damping and friction of one soft contact on its particles and on its body; one thread per
+    """Contact load (``contact_law``), damping and friction of one soft contact on its particles and on its body; one thread per
     soft contact. The geometry is that of ``_eval_soft_ef_contact`` of ``SolverVBD``: a particle, edge or face
     record against a point on a shape."""
     i = wp.tid()
@@ -543,7 +554,7 @@ def accumulate_body_particle_contact_force(
         shape_material_kd[shape_index],
         shape_material_mu[shape_index],
     )
-    load = neio_cubic_contact(distance, band, ke)
+    load = neio_contact_load(contact_law, distance, band, ke)
     force = load * n
     bx_prev = wp.transform_point(X_wb_prev, soft_contact_body_pos[i])
     bv = (bx - bx_prev) / dt + wp.transform_vector(X_wb, soft_contact_body_vel[i])
@@ -567,6 +578,7 @@ def accumulate_body_particle_contact_force(
 
 @wp.kernel
 def accumulate_body_body_contact_force(
+    contact_law: int,
     dt: float,
     friction_epsilon: float,
     body_q: wp.array[wp.transform],
@@ -591,11 +603,11 @@ def accumulate_body_body_contact_force(
     body_forces: wp.array[wp.vec3],
     body_torques: wp.array[wp.vec3],
 ):
-    """Cubic contact, damping and friction of one rigid contact on its two bodies; one thread per rigid contact.
+    """Contact load (``contact_law``), damping and friction of one rigid contact on its two bodies; one thread per rigid contact.
 
     The penetration is Newton's: minus the separation of the two surfaces moved out by their margins, so the force
     starts where Newton's starts. ``band`` is the length ``r`` of the cubic law, a constant of the solver; it does
-    not come from the scene. The geometry (skeleton points for the normal
+    not come from the scene, and the quadratic law does not use it. The geometry (skeleton points for the normal
     part, surface anchors for friction) is that of ``evaluate_rigid_contact_from_collision`` of ``SolverVBD``."""
     i = wp.tid()
     if i >= rigid_contact_count[0]:
@@ -637,7 +649,7 @@ def accumulate_body_body_contact_force(
         shape_material_kd[s1],
         shape_material_mu[s1],
     )
-    load = neio_cubic_contact(band - penetration, band, ke)
+    load = neio_contact_load(contact_law, band - penetration, band, ke)
     if load <= 0.0:
         return
 
@@ -689,6 +701,7 @@ def neio_self_contact_force(
 
 @wp.kernel
 def accumulate_self_contact_force(
+    contact_law: int,
     dt: float,
     pos: wp.array[wp.vec3],
     pos_prev: wp.array[wp.vec3],
@@ -737,7 +750,7 @@ def accumulate_self_contact_force(
                     c1_prev = pos_prev[a1] + (pos_prev[a2] - pos_prev[a1]) * s
                     c2_prev = pos_prev[b1] + (pos_prev[b2] - pos_prev[b1]) * t
                     dx = (c1 - c1_prev) - (c2 - c2_prev)
-                    load = neio_cubic_contact(dis, band, soft_contact_ke)
+                    load = neio_contact_load(contact_law, dis, band, soft_contact_ke)
                     force, gap_rate = neio_self_contact_force(
                         load, n, dx, soft_contact_kd, friction_mu, friction_epsilon, dt
                     )
@@ -768,7 +781,7 @@ def accumulate_self_contact_force(
                     n = diff / dis
                     closest_prev = bary[0] * pos_prev[ta] + bary[1] * pos_prev[tb] + bary[2] * pos_prev[tc]
                     dx = (pos[v] - pos_prev[v]) - (closest - closest_prev)
-                    load = neio_cubic_contact(dis, band, soft_contact_ke)
+                    load = neio_contact_load(contact_law, dis, band, soft_contact_ke)
                     force, gap_rate = neio_self_contact_force(
                         load, n, dx, soft_contact_kd, friction_mu, friction_epsilon, dt
                     )

@@ -528,6 +528,20 @@ class TestSolver(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "rigid_contact_band"):
             SolverNeIO(model, rigid_optimizer_options=options("rigid"), rigid_contact_band=0.0)
 
+        # the quadratic law, the penalty of Newton's solvers: 4 k p = m g
+        solver = SolverNeIO(
+            model,
+            iterations=30,
+            rigid_optimizer_options=options("rigid"),
+            collision_pipeline=newton.CollisionPipeline(model),
+            contact_law="quadratic",
+        )
+        state = run(solver, model, 120, 1.0 / 240.0)
+        sink = 0.05 - float(state.body_q.numpy()[0, 2])
+        self.assertLess(abs(sink - weight / (4.0 * float(model.shape_material_ke.numpy()[1]))), 5.0e-4)
+        with self.assertRaisesRegex(ValueError, "contact_law"):
+            SolverNeIO(model, rigid_optimizer_options=options("rigid"), contact_law="linear")
+
     def test_options_and_registry(self):
         self.assertIn("neio_rigid", NeIOOptimizer.registry)
         self.assertIn("neio_deformable", NeIOOptimizer.registry)

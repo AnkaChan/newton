@@ -4,7 +4,9 @@
 """Run one of Newton's examples with its own solver or with ``SolverNeIO``; write a video and the numbers.
 
     python -m experiments.neio.demos.newton_examples <example> <arm> <out_dir> [--frames=N] [--no-video]
-        [--iterations=N] [--tag=NAME] [--rigid=rigid_e|rigid_c] [-- <arguments of the example>]
+        [--iterations=N] [--tag=NAME] [--rigid=rigid_e|rigid_c] [--contact-law=cubic|quadratic]
+        [--initialization=inertia-full|inertia-velocity-only] [--group-by=world|split]
+        [--history=carry|clear|keep_scale] [-- <arguments of the example>]
     python -m experiments.neio.demos.newton_examples <example> <arm> --show [--iterations=N] [-- <arguments>]
 
 ``--show`` opens the viewer window and runs until the window is closed; it writes no files.
@@ -38,7 +40,15 @@ import numpy as np
 from .record import DEFORMABLE, FPS, HEIGHT, RIGID_CHECKPOINTS, RIGID_DEFAULT, WIDTH, start_xvfb
 
 
-def make_neio_factory(log: dict, iterations: int | None, rigid_checkpoint: str = RIGID_DEFAULT):
+def make_neio_factory(
+    log: dict,
+    iterations: int | None,
+    rigid_checkpoint: str = RIGID_DEFAULT,
+    contact_law: str = "cubic",
+    initialization: str = "inertia-full",
+    group_by: str = "world",
+    history: str = "carry",
+):
     """A stand-in for ``SolverVBD`` inside an example: same call, returns a ``SolverNeIO``."""
     import torch
 
@@ -53,14 +63,28 @@ def make_neio_factory(log: dict, iterations: int | None, rigid_checkpoint: str =
         log["kept_options"] = sorted(key for key in kept if key != "collision_pipeline")
         if iterations is not None:
             kept["iterations"] = iterations
-        rigid = dict(checkpoint=RIGID_CHECKPOINTS[rigid_checkpoint], inference="torch", group_by="world")
-        particle = dict(checkpoint=DEFORMABLE, inference="torch", group_by="world")
+        # "world": one normalisation group per world; "split": one per articulation and one per deformable
+        world = group_by == "world"
+        rigid = dict(
+            checkpoint=RIGID_CHECKPOINTS[rigid_checkpoint],
+            inference="torch",
+            group_by="world" if world else "articulation",
+            history_at_step_start=history,
+        )
+        particle = dict(
+            checkpoint=DEFORMABLE,
+            inference="torch",
+            group_by="world" if world else "deformable",
+            history_at_step_start=history,
+        )
         bodies = bool(model.body_count) and not external
         solver = SolverNeIO(
             model,
             rigid_optimizer=None if external else "neio_rigid",
             rigid_optimizer_options=rigid if bodies else None,
             particle_optimizer_options=particle if model.particle_count else None,
+            contact_law=contact_law,
+            initialization=initialization,
             **kept,
         )
         solver.record_convergence = True
@@ -68,6 +92,10 @@ def make_neio_factory(log: dict, iterations: int | None, rigid_checkpoint: str =
         log["solver"] = solver
         log["iterations"] = int(solver.iterations)
         log["rigid_checkpoint"] = rigid_checkpoint if bodies else None
+        log["contact_law"] = contact_law
+        log["initialization"] = initialization
+        log["group_by"] = group_by
+        log["history_at_step_start"] = history
         return solver
 
     factory.register_custom_attributes = lambda builder: _vbd().register_custom_attributes(builder)
@@ -81,13 +109,22 @@ def _vbd():
 
 
 @contextlib.contextmanager
-def neio_in_place_of_vbd(module, log: dict, iterations: int | None, rigid_checkpoint: str = RIGID_DEFAULT):
+def neio_in_place_of_vbd(
+    module,
+    log: dict,
+    iterations: int | None,
+    rigid_checkpoint: str = RIGID_DEFAULT,
+    contact_law: str = "cubic",
+    initialization: str = "inertia-full",
+    group_by: str = "world",
+    history: str = "carry",
+):
     """While an example is constructed: ``SolverVBD`` (of ``newton.solvers`` and of the example ``module``) builds
     a ``SolverNeIO``. Nothing else of the example changes."""
     import newton
 
     original_solver = newton.solvers.SolverVBD
-    factory = make_neio_factory(log, iterations, rigid_checkpoint)
+    factory = make_neio_factory(log, iterations, rigid_checkpoint, contact_law, initialization, group_by, history)
     imported = hasattr(module, "SolverVBD")  # the example did ``from newton.solvers import SolverVBD``
     newton.solvers.SolverVBD = factory
     if imported:
@@ -111,6 +148,10 @@ def run(
     tag: str | None = None,
     show: bool = False,
     rigid: str = RIGID_DEFAULT,
+    contact_law: str = "cubic",
+    initialization: str = "inertia-full",
+    group_by: str = "world",
+    history: str = "carry",
 ) -> dict:
     tag = tag or arm
     video = video and not show
@@ -150,7 +191,7 @@ def run(
         if deferred_capture:
             example_class.capture = lambda self: setattr(self, "graph", None)
         try:
-            with neio_in_place_of_vbd(module, log, iterations, rigid):
+            with neio_in_place_of_vbd(module, log, iterations, rigid, contact_law, initialization, group_by, history):
                 example = example_class(viewer, args)
         finally:
             if deferred_capture:
@@ -277,6 +318,10 @@ if __name__ == "__main__":
                 video="--no-video" not in argv,
                 show=show,
                 rigid=options.get("--rigid", RIGID_DEFAULT),
+                contact_law=options.get("--contact-law", "cubic"),
+                initialization=options.get("--initialization", "inertia-full"),
+                group_by=options.get("--group-by", "world"),
+                history=options.get("--history", "carry"),
                 iterations=int(options["--iterations"]) if "--iterations" in options else None,
                 extra=extra,
                 tag=options.get("--tag"),
