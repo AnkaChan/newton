@@ -77,7 +77,7 @@ Options:
 | `--seconds=S` | Length of the run. Default: the length of the scene (3 or 4 s) |
 | `--no-video` | Write the numbers and the trajectory only |
 | `--eager` | No graph capture. Slower; use it to debug |
-| `--rigid=rigid_e` or `--rigid=rigid_c` | Checkpoint of NeIO rigid. Default `rigid_e` (270,000 steps, reads the last three iterations). `rigid_c` (80,000 steps) is the checkpoint of the first results page |
+| `--rigid=rigid_e`, `--rigid=rigid_c` or `--rigid=rigid_two_scales` | Checkpoint of NeIO rigid. Default `rigid_e` (270,000 steps, reads the last three iterations). `rigid_c` (80,000 steps) is the checkpoint of the first results page. `rigid_two_scales` (40,000 steps) comes from a training with a wider stiffness range and with damping |
 
 All 27 main runs, or the 28 ablation runs, in one call (a run that has a result is skipped):
 
@@ -121,7 +121,7 @@ Options:
 | `--iterations=N` | Iterations of `SolverNeIO`. Default: the iteration count of the example |
 | `--tag=NAME` | Name of the result files. Default: the arm. Use it with `--iterations` to keep both results |
 | `--no-video` | Write the numbers and the trajectory only |
-| `--rigid=rigid_e` or `--rigid=rigid_c` | Checkpoint of NeIO rigid, as above |
+| `--rigid=rigid_e`, `--rigid=rigid_c` or `--rigid=rigid_two_scales` | Checkpoint of NeIO rigid, as above |
 | `--contact-law=cubic` or `quadratic` | Contact law of `SolverNeIO`. Default `cubic` |
 | `--initialization=inertia-full` or `inertia-velocity-only` | Start of the iterate. Default `inertia-full` (as `SolverVBD`); `inertia-velocity-only` is `x + dt v`, as the checkpoints trained |
 | `--group-by=world` or `split` | Normalisation group. Default `world`; `split` is one group per articulation and per deformable |

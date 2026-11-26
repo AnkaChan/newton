@@ -1,13 +1,13 @@
 #!/bin/bash
 # Record the nine NeIO stage 1 demo scenes.
 #
-#   experiments/neio/demos/run_scenes.sh <out_dir> [main|ablation] [rigid_e|rigid_c]
+#   experiments/neio/demos/run_scenes.sh <out_dir> [main|ablation] [rigid_e|rigid_c|rigid_two_scales]
 #
 #   main:     every scene with the SolverVBD look reference and NeIO at 10 and 30 iterations (27 runs)
 #   ablation: the four ablation arms on the seven contact scenes (28 runs)
 # A run whose .json result exists is skipped, so the script can be started again.
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-O=$(realpath -m "${1:?usage: run_scenes.sh <out_dir> [main|ablation] [rigid_e|rigid_c]}")
+O=$(realpath -m "${1:?usage: run_scenes.sh <out_dir> [main|ablation] [rigid_e|rigid_c|rigid_two_scales]}")
 SET=${2:-main}
 RIGID=${3:-rigid_e}
 mkdir -p "$O"

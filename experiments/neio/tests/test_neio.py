@@ -22,11 +22,13 @@ import newton
 from experiments.neio import NeIOOptimizer, SolverNeIO, load_neio_checkpoint
 from experiments.neio import kernels as K
 from experiments.neio.network import Graph, group_rms, history_features, soft_clip
-from experiments.neio.rigid import quat_rotate, quat_rotate_inv
+from experiments.neio.rigid import body_lengths, quat_rotate, quat_rotate_inv
 
 REFERENCE = Path(__file__).resolve().parents[2] / "neio-reference"
 RIGID = str(REFERENCE / "checkpoints" / "rigid_c" / "weights_80000.pt")
 RIGID_WINDOW = str(REFERENCE / "checkpoints" / "rigid_e" / "weights_270000.pt")  # reads the last three iterations
+# rotation as an arc length, start step scale as a multiple of the body size, two step scales from the scale head
+RIGID_TWO_SCALES = str(REFERENCE / "checkpoints" / "rigid_two_scales" / "weights_40000.pt")
 DEFORMABLE = str(REFERENCE / "checkpoints" / "particle_local_iso_500k" / "weights_500000.pt")
 DEVICE = "cuda:0" if wp.is_cuda_available() else "cpu"
 TORCH = torch.device("cuda" if DEVICE.startswith("cuda") else "cpu")
@@ -136,6 +138,11 @@ class TestCheckpoints(unittest.TestCase):
             torch.save(saved, path)
             with self.assertRaisesRegex(ValueError, "equivariance"):
                 load_neio_checkpoint(path, "deformable")
+            saved = torch.load(RIGID_TWO_SCALES, map_location="cpu", weights_only=True)
+            saved["config"]["rotation_unit"] = "world_arc"
+            torch.save(saved, path)
+            with self.assertRaisesRegex(ValueError, "rotation_unit"):
+                load_neio_checkpoint(path, "rigid")
 
 
 @unittest.skipUnless(DEVICE.startswith("cuda"), "NeIO tests need a CUDA device")
@@ -148,15 +155,31 @@ class TestNetworkParity(unittest.TestCase):
     def test_rigid_with_history_window(self):
         self.check_rigid("rigid_e.pt", RIGID_WINDOW)
 
+    def test_rigid_with_two_scales(self):
+        net = load_neio_checkpoint(RIGID_TWO_SCALES, "rigid")
+        self.assertEqual((net.scale_split, net.rotation_unit, net.initial_scale_unit), (True, "arc", "body"))
+        self.assertEqual(net.scale_head[-1].out_features, 2)
+        self.check_rigid("rigid_two_scales.pt", RIGID_TWO_SCALES)
+
     def check_rigid(self, reference: str, checkpoint: str):
         ref = torch.load(REFERENCE / "parity" / reference, weights_only=True)
         net = load_neio_checkpoint(checkpoint, "rigid").to(TORCH)
         self.assertEqual(net.history_window, ref.get("history_window", 1))
         group, kin = ref["node_ids"].to(TORCH), ref["kinematic"].to(TORCH)
         graph = Graph(ref["pairs"].T, len(group), group, ~kin)
+        lever = torch.ones((len(group), 1), device=TORCH)
+        if "lever" in ref:  # a reference with the lever of each body and the body size of each group
+            lever, size = body_lengths(
+                ref["mass"].to(TORCH), ref["inertia"].to(TORCH), ~kin, group, graph.group_count, net.rotation_unit
+            )
+            self.assertLess(float((lever / ref["lever"].to(TORCH) - 1).abs().max()), 1.0e-5)
+            self.assertLess(float((size / ref["size"].to(TORCH) - 1).abs().max()), 1.0e-5)
+            start = ref["iterations"][0]["log_scale"][:, 0, :].to(TORCH)
+            expected = net.initial_log_scale + (size.log()[:, None] if net.initial_scale_unit == "body" else 0.0)
+            self.assertLess(float((start - expected).abs().max()), 1.0e-5)
         for recorded in ref["iterations"]:
             it = {k: v.to(TORCH) for k, v in recorded.items() if v is not None}
-            g = it["gradient"].masked_fill(kin[:, None], 0)
+            g = torch.cat((it["gradient"][:, :3], it["gradient"][:, 3:] / lever), -1).masked_fill(kin[:, None], 0)
             rms = group_rms(g, graph.free_count, group)[group, None]
             scale = it["log_scale"][:, 0, :]
             older = it.get("older")
@@ -176,6 +199,9 @@ class TestNetworkParity(unittest.TestCase):
             self.assertLess(float((features - it["features"]).abs().max()), 1.0e-5)
             self.assertLess(float((update - it["update"]).abs().max() / it["update"].abs().max()), 1.0e-4)
             self.assertLess(float((new_scale - it["new_log_scale"][:, 0, :]).abs().max()), 1.0e-4)
+            if "body_step" in it:
+                step = torch.cat((update[:, :3], update[:, 3:] / lever), -1)
+                self.assertLess(float((step - it["body_step"]).abs().max() / it["body_step"].abs().max()), 1.0e-4)
 
     def test_deformable(self):
         ref = torch.load(REFERENCE / "parity" / "deformable.pt", weights_only=True)

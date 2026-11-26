@@ -70,8 +70,19 @@ class LearnedNeIOOptimizer(NeIOOptimizer):
         self.bind(solver)
 
     # ------------------------------------------------------------------------------------------------ caches
-    def _set_graph(self, pairs: Tensor, node_count: int, group: Tensor, free: Tensor, node_world: Tensor) -> None:
-        """The node graph, the groups and fresh history buffers; called by ``bind`` of the subclass."""
+    def _set_graph(
+        self,
+        pairs: Tensor,
+        node_count: int,
+        group: Tensor,
+        free: Tensor,
+        node_world: Tensor,
+        group_length: Tensor | None = None,
+    ) -> None:
+        """The node graph, the groups and fresh history buffers; called by ``bind`` of the subclass.
+
+        ``group_length`` [G]: the length [m] that multiplies the start step scale of each group (a network whose
+        start scale is a multiple of the body size); None: the start scale is the network's value."""
         self.graph = Graph(pairs, node_count, group, free)
         self.kinematic = ~self.graph.free
         self.node_world = node_world.to(torch.long)
@@ -79,12 +90,16 @@ class LearnedNeIOOptimizer(NeIOOptimizer):
         vector = self.network.vector_size
         self.last_gradient = torch.zeros(node_count, vector, dtype=torch.float32, device=device)
         self.last_update = torch.zeros(node_count, vector, dtype=torch.float32, device=device)
-        self.log_scale = torch.full(
+        # start log step scale of each group [G, S]: the history takes it at the start and at every reset
+        self.initial_log_scale = torch.full(
             (self.graph.group_count, self.network.scale_size),
             self.network.initial_log_scale,
             dtype=torch.float32,
             device=device,
         )
+        if group_length is not None:
+            self.initial_log_scale += group_length.to(torch.float32).log()[:, None]
+        self.log_scale = self.initial_log_scale.clone()
         # the (gradient, update) pairs before the last pair, newest first; only a network with history_window > 1
         window = self.network.history_window
         self.older = (
@@ -104,7 +119,7 @@ class LearnedNeIOOptimizer(NeIOOptimizer):
         if self.older is not None:
             self.older.zero_()
         if self.history_at_step_start == "clear":
-            self.log_scale.fill_(self.network.initial_log_scale)
+            self.log_scale.copy_(self.initial_log_scale)
 
     def _gradient_rms(self, gradient: Tensor) -> Tensor:
         """RMS of the gradient over the free coordinates of each node's group, per node [N, 1]."""
@@ -136,9 +151,7 @@ class LearnedNeIOOptimizer(NeIOOptimizer):
             self.older.copy_(torch.where(bad_rows, torch.zeros_like(shifted), shifted))
         self.last_gradient.copy_(torch.where(bad_rows, torch.zeros_like(gradient), gradient))
         self.last_update.copy_(torch.where(bad_rows, torch.zeros_like(update), update))
-        self.log_scale.copy_(
-            torch.where(bad_group[:, None], torch.full_like(new_scale, self.network.initial_log_scale), new_scale)
-        )
+        self.log_scale.copy_(torch.where(bad_group[:, None], self.initial_log_scale, new_scale))
 
     def reset(self, world_mask) -> None:
         """Start history for the groups of the masked worlds (``world_mask`` [world_count + 1] bool with the global
@@ -161,4 +174,4 @@ class LearnedNeIOOptimizer(NeIOOptimizer):
         self.last_update.masked_fill_(rows, 0.0)
         if self.older is not None:
             self.older.masked_fill_(rows, 0.0)
-        self.log_scale.masked_fill_(groups[:, None], self.network.initial_log_scale)
+        self.log_scale.copy_(torch.where(groups[:, None], self.initial_log_scale, self.log_scale))

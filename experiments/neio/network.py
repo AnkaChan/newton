@@ -3,8 +3,9 @@
 
 """``NeIONetwork``: the trained network of both stage 1 optimizers, unchanged (design chapter 2.4).
 
-One module serves NeIO rigid (18 inputs, width 192, 6 outputs) and NeIO deformable (9 inputs, width 96, 3 outputs, one
-step scale). Its parameter names are the checkpoint keys, so a checkpoint loads with ``strict=True``. All group
+One module serves NeIO rigid (6 + 12 ``history_window`` inputs, width 192, 6 outputs, six step scales that the scale
+head gives one by one or as two values, translation and rotation) and NeIO deformable (9 inputs, width 96, 3 outputs,
+one step scale). Its parameter names are the checkpoint keys, so a checkpoint loads with ``strict=True``. All group
 operations are index based (scatter and gather), so the nodes of a normalisation group need not be contiguous.
 """
 
@@ -125,8 +126,16 @@ class NeIONetwork(nn.Module):
         vector_size: Outputs of the direction head per node (3 or 6).
         scale_size: Outputs of the scale head per group (1 = one step scale, or ``vector_size``).
         depth: Number of blocks.
-        initial_scale: Start step scale [m] (and [rad] for the rotation part of a body).
+        initial_scale: Start step scale. Its unit is ``initial_scale_unit``.
         history_window: Number of earlier iterations whose gradient and update the network reads.
+        scale_split: NeIO rigid only. True: the scale head gives two values per group, one for the translation and
+            one for the rotation; each drives three of the six step scales.
+        rotation_unit: NeIO rigid only; the optimizer applies it. ``"radian"``: the rotation part of a node vector
+            is a rotation vector [rad] (a torque for the gradient). ``"arc"``: it is the arc length [m] at the
+            radius of gyration of the body (a force for the gradient).
+        initial_scale_unit: NeIO rigid only; the optimizer applies it. ``"meter"``: ``initial_scale`` is a length
+            [m] (and an angle [rad] with ``rotation_unit`` "radian"). ``"body"``: it is a multiple of the body size
+            of the normalisation group.
     """
 
     def __init__(
@@ -138,9 +147,17 @@ class NeIONetwork(nn.Module):
         depth: int = 1,
         initial_scale: float = 1.0e-4,
         history_window: int = 1,
+        scale_split: bool = False,
+        rotation_unit: str = "radian",
+        initial_scale_unit: str = "meter",
     ):
         super().__init__()
+        if scale_split and scale_size != 6:
+            raise ValueError("scale_split needs six step scales")
         self.history_window = history_window
+        self.scale_split = scale_split
+        self.rotation_unit = rotation_unit
+        self.initial_scale_unit = initial_scale_unit
         self.input_size, self.width, self.vector_size, self.scale_size = input_size, width, vector_size, scale_size
         self.depth = depth
         self.initial_scale = float(initial_scale)
@@ -148,7 +165,8 @@ class NeIONetwork(nn.Module):
         self.blocks = nn.ModuleList(_MeanBlock(width) for _ in range(depth))
         self.output_norm = nn.LayerNorm(width)
         self.direction_head = nn.Sequential(nn.Linear(width, width), nn.SiLU(), nn.Linear(width, vector_size))
-        self.scale_head = nn.Sequential(nn.Linear(width, width), nn.SiLU(), nn.Linear(width, scale_size))
+        head_size = 2 if scale_split else scale_size
+        self.scale_head = nn.Sequential(nn.Linear(width, width), nn.SiLU(), nn.Linear(width, head_size))
 
     @property
     def initial_log_scale(self) -> float:
@@ -178,6 +196,8 @@ class NeIONetwork(nn.Module):
         pooled = torch.zeros((log_scale.shape[0], hidden.shape[1]), dtype=hidden.dtype, device=hidden.device)
         pooled = pooled.index_add_(0, group, hidden) * inv_group_size
         controller = 2.0 * torch.tanh(self.scale_head(pooled) / 2.0) - 1.0
+        if self.scale_split:  # (translation, rotation) -> three step scales each
+            controller = controller.repeat_interleave(3, dim=-1)
         return direction, log_scale + controller.to(log_scale.dtype)
 
 
@@ -213,6 +233,13 @@ _DEFORMABLE_REQUIRED = {
 _DEFORMABLE_IGNORED = {"initial_scale", "attention_heads", "feature_material_ranges", "gravity_axis"}
 _RIGID_REQUIRED = {"width": 192, "depth": 1, "use_pin_feature": False, "vector_size": 6}
 _RIGID_IGNORED = {"initial_scale", "history_window"}  # the window is free: it sets the input size
+# Options of a rigid checkpoint with more than one supported value: (values, value of a file without the key).
+_RIGID_OPTIONS = {
+    "isotropic_scale": ((False,), False),
+    "scale_split": ((False, True), False),
+    "rotation_unit": (("radian", "arc"), "radian"),
+    "initial_scale_unit": (("meter", "body"), "meter"),
+}
 
 
 def _check_config(config: dict, required: dict, ignored: set, path: str) -> None:
@@ -240,12 +267,26 @@ def load_neio_checkpoint(path: str, kind: str) -> NeIONetwork:
         network = NeIONetwork(9, 96, 3, 1, depth=1, initial_scale=float(config["initial_scale"]))
     elif kind == "rigid":
         config = dict(saved["config"])
+        options = {}
+        for key, (values, default) in _RIGID_OPTIONS.items():
+            options[key] = config.pop(key, default)
+            if not any(options[key] is value or (type(value) is str and options[key] == value) for value in values):
+                raise ValueError(f"{path}: network config {key} = {options[key]!r}; NeIO stage 1 supports {values}")
         _check_config(config, _RIGID_REQUIRED, _RIGID_IGNORED, path)
         window = config.get("history_window", 1)
         if type(window) is not int or window < 1:
             raise ValueError(f"{path}: network config history_window = {window!r}; it must be a positive integer")
         network = NeIONetwork(
-            6 + 12 * window, 192, 6, 6, depth=1, initial_scale=float(config["initial_scale"]), history_window=window
+            6 + 12 * window,
+            192,
+            6,
+            6,
+            depth=1,
+            initial_scale=float(config["initial_scale"]),
+            history_window=window,
+            scale_split=options["scale_split"],
+            rotation_unit=options["rotation_unit"],
+            initial_scale_unit=options["initial_scale_unit"],
         )
     else:
         raise ValueError(f"kind must be 'rigid' or 'deformable', got {kind!r}")

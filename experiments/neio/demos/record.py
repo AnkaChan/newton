@@ -4,12 +4,13 @@
 """Run one demo scene with one solver arm; write a video, the trajectory and the convergence numbers.
 
     python -m experiments.neio.demos.record <scene> <arm> <out_dir> [--seconds=S] [--no-video] [--eager]
-        [--rigid=rigid_e|rigid_c]
-    python -m experiments.neio.demos.record <scene> <arm> --show [--eager] [--rigid=rigid_e|rigid_c]
+        [--rigid=rigid_e|rigid_c|rigid_two_scales]
+    python -m experiments.neio.demos.record <scene> <arm> --show [--eager] [--rigid=rigid_e|rigid_c|rigid_two_scales]
 
 ``--show`` opens the viewer window and runs until the window is closed; it writes no files. ``--eager`` runs
 without graph capture. ``--rigid`` selects the checkpoint of NeIO rigid: ``rigid_e`` (default; 270,000 steps,
-history window 3) or ``rigid_c`` (80,000 steps, history window 1; the checkpoint of the first results page).
+history window 3), ``rigid_c`` (80,000 steps, history window 1; the checkpoint of the first results page) or
+``rigid_two_scales`` (40,000 steps of a training with a wider stiffness range and with damping).
 
 Arms: ``neio10``, ``neio30`` (SolverNeIO with 10 or 30 iterations, one normalisation group per world), ``vbd``
 (SolverVBD, the look reference), and the ablation arms ``neio30_split`` (one group per articulation and per
@@ -36,6 +37,8 @@ CHECKPOINTS = Path(__file__).resolve().parents[2] / "neio-reference" / "checkpoi
 RIGID_CHECKPOINTS = {
     "rigid_e": str(CHECKPOINTS / "rigid_e" / "weights_270000.pt"),  # history window 3
     "rigid_c": str(CHECKPOINTS / "rigid_c" / "weights_80000.pt"),  # history window 1
+    # trained with a wider stiffness range and with damping; rotation as an arc length, two step scales
+    "rigid_two_scales": str(CHECKPOINTS / "rigid_two_scales" / "weights_40000.pt"),
 }
 RIGID_DEFAULT = "rigid_e"
 DEFORMABLE = str(CHECKPOINTS / "particle_local_iso_500k" / "weights_500000.pt")

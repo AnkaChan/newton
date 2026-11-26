@@ -4,7 +4,7 @@
 """Run one of Newton's examples with its own solver or with ``SolverNeIO``; write a video and the numbers.
 
     python -m experiments.neio.demos.newton_examples <example> <arm> <out_dir> [--frames=N] [--no-video]
-        [--iterations=N] [--tag=NAME] [--rigid=rigid_e|rigid_c] [--contact-law=cubic|quadratic]
+        [--iterations=N] [--tag=NAME] [--rigid=rigid_e|rigid_c|rigid_two_scales] [--contact-law=cubic|quadratic]
         [--initialization=inertia-full|inertia-velocity-only] [--group-by=world|split]
         [--history=carry|clear|keep_scale] [-- <arguments of the example>]
     python -m experiments.neio.demos.newton_examples <example> <arm> --show [--iterations=N] [-- <arguments>]

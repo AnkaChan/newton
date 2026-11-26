@@ -79,6 +79,11 @@ uv run --extra dev --extra torch-cu12 -m experiments.neio.demos.site <results_di
 
 The rigid checkpoints: `rigid_c` (80,000 steps) reads the last iteration; `rigid_e` (270,000 steps) reads the last
 three iterations (`history_window` 3 in its config). `NeIORigid` takes the window from the checkpoint.
+`rigid_two_scales` (40,000 steps of a training with a wider stiffness range and with damping) also has `rotation_unit`
+"arc", `initial_scale_unit` "body" and `scale_split` in its config. `NeIORigid` then gives the network the torque
+divided by the lever of the body (its radius of gyration) and takes the rotation step as an arc length at that lever;
+the start step scale of a normalisation group is the config value times the mean radius of gyration of its bodies;
+the scale head gives two values per group, one for the translation and one for the rotation.
 
 The parity tensors under `experiments/neio-reference/parity/` were recorded once from the two source checkouts with
 `experiments/neio-reference/make_parity_reference.py`.

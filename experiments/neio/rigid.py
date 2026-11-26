@@ -3,9 +3,12 @@
 
 """``NeIORigid``: the learned optimizer of articulated rigid bodies (design chapter 2).
 
-One node per body, one edge per body-body joint. The 18 inputs of a body are the current gradient, the last gradient
-and the last update, each a 6-vector (translation, rotation) in the body frame. The output is a body-frame step;
-``iterate`` returns it in the world frame, and the solver applies it.
+One node per body, one edge per body-body joint. The inputs of a body are the current gradient and the (gradient,
+update) pairs of the last ``history_window`` iterations, each a 6-vector (translation, rotation) in the body frame.
+The output is a body-frame step; ``iterate`` returns it in the world frame, and the solver applies it.
+
+A network with ``rotation_unit`` "arc" works with the rotation as an arc length at the lever of the body (its radius
+of gyration): its gradient is the torque divided by the lever, and its step is the rotation vector times the lever.
 """
 
 from __future__ import annotations
@@ -54,6 +57,38 @@ def body_groups(model) -> np.ndarray:
     return compact.astype(np.int64)
 
 
+def body_lengths(
+    mass: Tensor, inertia: Tensor, moving: Tensor, group: Tensor, group_count: int, rotation_unit: str
+) -> tuple[Tensor, Tensor]:
+    """(lever of each body [N, 1], body size of each group [G]), both [m], as the source solver defines them.
+
+    The radius of gyration of a body is ``sqrt(trace(inertia) / (3 mass))``; a principal moment below 1 % of the
+    largest moment of the body counts as 1 % (the source model raises it). The body size of a group is the mean
+    radius of gyration of its moving bodies (1 for a group with none). With ``rotation_unit`` "arc" the lever is the
+    radius of gyration, at least 1 % of the body size of the group; with "radian" it is 1.
+
+    Args:
+        mass: Body mass [N] [kg].
+        inertia: Body inertia about the centre of mass, body frame [N, 3, 3] [kg m^2].
+        moving: True for a body that the solver moves [N].
+        group: Normalisation group of each body [N].
+        group_count: Number of groups G.
+        rotation_unit: "radian" or "arc".
+    """
+    moments = torch.linalg.eigvalsh(inertia.double())
+    floor = (0.01 * moments.amax(-1, keepdim=True)).clamp_min(1.0e-9)
+    trace = torch.maximum(moments, floor).sum(-1).to(torch.float32)
+    moving = moving & (mass > 0.0)
+    gyration = (trace / (3.0 * mass.to(torch.float32).clamp_min(1.0e-30))).sqrt()
+    gyration = torch.where(moving, gyration, torch.ones_like(gyration))
+    count = torch.zeros(group_count, dtype=torch.float32, device=mass.device).index_add_(0, group, moving.float())
+    total = torch.zeros_like(count).index_add_(0, group, gyration * moving)
+    size = torch.where(count > 0, total / count.clamp_min(1.0), torch.ones_like(total))
+    if rotation_unit == "arc":
+        return torch.maximum(gyration, 0.01 * size[group])[:, None], size
+    return torch.ones_like(gyration)[:, None], size
+
+
 @NeIOOptimizer.register("neio_rigid")
 class NeIORigid(LearnedNeIOOptimizer):
     """NeIO rigid. Options: see :class:`LearnedNeIOOptimizer`."""
@@ -82,15 +117,26 @@ class NeIORigid(LearnedNeIOOptimizer):
             group = torch.as_tensor(compact.astype(np.int64), device=device)
         else:
             group = torch.as_tensor(body_groups(model), device=device)
-        self._set_graph(torch.as_tensor(pairs, device=device), body_count, group, free, world)
+        network = self.network
+        self.lever, size = body_lengths(
+            wp.to_torch(model.body_mass),
+            wp.to_torch(model.body_inertia).reshape(-1, 3, 3),
+            free,
+            group,
+            int(group.max()) + 1 if body_count else 0,
+            network.rotation_unit,
+        )
+        group_length = size if network.initial_scale_unit == "body" else None
+        self._set_graph(torch.as_tensor(pairs, device=device), body_count, group, free, world, group_length)
 
     def iterate(self, data: NeIOStateData, clear_history: bool) -> Tensor:
         if clear_history:
             self._apply_history_option()
         graph = self.graph
         rotation = data.body_q[:, 3:7]
+        lever = self.lever
         gradient = -torch.cat(
-            (quat_rotate_inv(rotation, data.body_forces), quat_rotate_inv(rotation, data.body_torques)), -1
+            (quat_rotate_inv(rotation, data.body_forces), quat_rotate_inv(rotation, data.body_torques) / lever), -1
         )
         gradient = gradient.masked_fill(self.kinematic[:, None], 0.0)  # +gradient with respect to a body-frame step
         rms = self._gradient_rms(gradient)
@@ -101,7 +147,7 @@ class NeIORigid(LearnedNeIOOptimizer):
         self._gradient = gradient
         self._rotation = rotation.clone()
         self._step = step  # body frame: the history keeps it exactly, with no round trip through the world frame
-        self._proposed = torch.cat((quat_rotate(rotation, step[:, :3]), quat_rotate(rotation, step[:, 3:])), -1)
+        self._proposed = torch.cat((quat_rotate(rotation, step[:, :3]), quat_rotate(rotation, step[:, 3:] / lever)), -1)
         return self._proposed
 
     def commit(self, applied: Tensor) -> None:
@@ -111,6 +157,6 @@ class NeIORigid(LearnedNeIOOptimizer):
         rotation = self._rotation
         changed = (applied != self._proposed).any(dim=1, keepdim=True)
         converted = torch.cat(
-            (quat_rotate_inv(rotation, applied[:, :3]), quat_rotate_inv(rotation, applied[:, 3:])), -1
+            (quat_rotate_inv(rotation, applied[:, :3]), quat_rotate_inv(rotation, applied[:, 3:]) * self.lever), -1
         )
         self._store_history(self._gradient, torch.where(changed, converted, self._step), self._proposed)

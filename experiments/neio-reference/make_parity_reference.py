@@ -147,8 +147,11 @@ def deformable(weights: str, out: str) -> None:
 
 
 def rigid(weights: str, out: str) -> None:
+    from types import SimpleNamespace
+
     from leco._src.nn.features import MeshGraph, packed_node_features
     from leco._src.nn.network import LearnedOptimizer
+    from leco._src.rigid.solver import RigidSim
     from leco._src.sim.state import History
 
     device = torch.device("cuda")
@@ -170,15 +173,45 @@ def rigid(weights: str, out: str) -> None:
     kinematic = torch.zeros(count, dtype=torch.bool, device=device)
     kinematic[0] = True
 
-    window = getattr(network, "history_window", 1)
-    history = History(
-        torch.zeros(count, 6, device=device),
-        torch.zeros(count, 6, device=device),
-        torch.full((len(sizes), 1, 6), float(torch.log(torch.tensor(network.initial_scale))), device=device),
-        torch.zeros(count, 12 * (window - 1), device=device) if window > 1 else None,
+    # Mass and inertia of bodies of very different sizes: the lever of each body and the body size of each group
+    # come from them (a network with rotation_unit "arc" or initial_scale_unit "body"). Body 4 is much smaller than
+    # the others of its group; body 8 is a thin rod with one principal moment of zero.
+    extent = 0.02 + 0.5 * torch.rand(count, 3, generator=g)
+    extent[4] *= 1.0e-3
+    extent[8, 1:] = 0.0
+    mass = 0.1 + 5.0 * torch.rand(count, generator=g)
+    square = extent.square()
+    moments = (
+        mass[:, None]
+        / 12.0
+        * torch.stack((square[:, 1] + square[:, 2], square[:, 0] + square[:, 2], square[:, 0] + square[:, 1]), -1)
     )
+    frames = torch.stack([random_rotation(g) for _ in range(count)])
+    inertia = (frames * moments[:, None, :]) @ frames.transpose(1, 2)
+    # the floor of the source model on small principal moments (leco/_src/rigid/model.py, build of RigidModel)
+    values, vectors = torch.linalg.eigh(inertia.double())
+    floor = (0.01 * values.amax(-1, keepdim=True)).clamp_min(1.0e-9)
+    floored = ((vectors * torch.maximum(values, floor)[:, None, :]) @ vectors.transpose(1, 2)).float()
+    sim = object.__new__(RigidSim)
+    sim.network = network
+    sim.model = SimpleNamespace(
+        bodies=count,
+        worlds=len(sizes),
+        world=node_ids,
+        mass=mass.to(device),
+        inertia=floored.to(device),
+        kinematic=kinematic,
+    )
+    lever, size = sim.lever()
+
+    window = getattr(network, "history_window", 1)
+    history = sim.initial_history()
     record = dict(
         kind="rigid",
+        mass=mass,
+        inertia=inertia,
+        lever=lever,
+        size=size,
         pairs=pairs_t,
         graph_edges=graph.edges,
         row_ptr=graph.row_ptr,
@@ -194,8 +227,9 @@ def rigid(weights: str, out: str) -> None:
             scale = (10.0 ** (2 - k)) * (1.0 + 9.0 * (node_ids == 2).float())[:, None]
             gradient = scale * torch.randn(count, 6, generator=g).to(device)
             gradient[3] *= 500.0
+            # `gradient` is (force, torque) in the body frame; the network reads the torque divided by the lever
             features, raw_gradient = packed_node_features(
-                gradient=gradient,
+                gradient=torch.cat((gradient[:, :3], gradient[:, 3:] / lever), -1),
                 history=history,
                 pinned=kinematic,
                 lengths=lengths,
@@ -219,6 +253,7 @@ def rigid(weights: str, out: str) -> None:
                     older=None if history.older is None else history.older.clone(),
                     features=features,
                     update=update,
+                    body_step=torch.cat((update[:, :3], update[:, 3:] / lever), -1),
                     new_log_scale=log_scale,
                 )
             )
