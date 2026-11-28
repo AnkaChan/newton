@@ -13,6 +13,44 @@ from experiments.neio.tests.test_neio import DEFORMABLE, DEVICE, RIGID, RIGID_TW
 from experiments.neio.warp_network import WarpNetwork
 
 
+@wp.struct
+class _CacheSource:
+    values: wp.array[float]
+    scale: float
+
+
+@wp.kernel
+def _cache_probe(source: _CacheSource, offset: float, out: wp.array[float]):
+    i = wp.tid()
+    out[i] = source.values[i] * source.scale + offset
+
+
+@unittest.skipUnless(DEVICE.startswith("cuda"), "Warp inference needs CUDA")
+class TestWarpLaunchCache(unittest.TestCase):
+    def test_rebind_parameters_dimensions_and_capture(self):
+        """Use current struct contents, scalar arguments and outputs on every launch."""
+        from experiments.neio.warp_optimizer import _LaunchCache
+
+        cache = _LaunchCache(wp.get_device(DEVICE))
+        source = _CacheSource()
+        source.values = wp.array([1.0, 2.0, 8.0], dtype=float, device=DEVICE)
+        source.scale = 2.0
+        first = wp.zeros(3, device=DEVICE)
+        cache.launch(_cache_probe, dim=0, inputs=[source, 1.0], outputs=[first])
+        cache.launch(_cache_probe, dim=2, inputs=[source, 1.0], outputs=[first])
+        self.assertEqual(first.numpy().tolist(), [3.0, 5.0, 0.0])
+        source.values = wp.array([3.0, 4.0, 5.0], dtype=float, device=DEVICE)
+        source.scale = 3.0
+        second = wp.zeros(3, device=DEVICE)
+        with wp.ScopedCapture() as capture:
+            cache.launch(_cache_probe, dim=3, inputs=[source, 2.0], outputs=[second])
+            source.scale = 4.0
+            cache.launch(_cache_probe, dim=2, inputs=[source, -1.0], outputs=[first])
+        wp.capture_launch(capture.graph)
+        self.assertEqual(second.numpy().tolist(), [11.0, 14.0, 17.0])
+        self.assertEqual(first.numpy().tolist(), [11.0, 15.0, 0.0])
+
+
 @unittest.skipUnless(DEVICE.startswith("cuda"), "Warp tile inference needs CUDA")
 class TestWarpNetwork(unittest.TestCase):
     def test_checkpoints_and_tile_boundaries(self):
@@ -24,7 +62,7 @@ class TestWarpNetwork(unittest.TestCase):
             (RIGID_TWO_SCALES, "rigid"),
             (DEFORMABLE, "deformable"),
         ):
-            for nodes in (6, 33):
+            for nodes in (6, 33, 257) if kind == "deformable" else (6, 33):
                 with self.subTest(checkpoint=checkpoint, nodes=nodes), torch.no_grad():
                     model = load_neio_checkpoint(checkpoint, kind).to(TORCH)
                     group = torch.arange(nodes, device=TORCH) % 2
@@ -154,6 +192,40 @@ class TestWarpSolver(unittest.TestCase):
 
 @unittest.skipUnless(DEVICE.startswith("cuda"), "Warp inference needs CUDA")
 class TestWarpHistory(unittest.TestCase):
+    def test_rigid_normalization_boundaries(self):
+        """Match one-warp, one-block and multi-block normalization, including fixed bodies."""
+        from experiments.neio import SolverNeIO
+        from experiments.neio.optimizer import NeIOStateData
+        from experiments.neio.tests.test_neio import chain_model
+
+        torch.manual_seed(23)
+        for nodes, fixed in ((32, False), (33, False), (128, False), (129, False), (6, True)):
+            with self.subTest(nodes=nodes, fixed=fixed):
+                model = chain_model(links=0, free_boxes=nodes)
+                if fixed:
+                    model.body_inv_mass.zero_()
+                data = NeIOStateData(
+                    body_q=wp.to_torch(model.body_q),
+                    body_forces=torch.randn(nodes, 3, device=TORCH),
+                    body_torques=torch.randn(nodes, 3, device=TORCH),
+                )
+                outputs = []
+                for mode in ("torch", "warp"):
+                    solver = SolverNeIO(
+                        model,
+                        iterations=1,
+                        rigid_optimizer_options={
+                            "checkpoint": RIGID_TWO_SCALES,
+                            "inference": mode,
+                            "group_by": "world",
+                        },
+                    )
+                    with solver._torch_on_warp_stream(), torch.no_grad():
+                        outputs.append(solver.rigid_optimizer.iterate(data, True).clone())
+                torch.testing.assert_close(outputs[1], outputs[0], atol=1e-7, rtol=2e-4)
+                if fixed:
+                    self.assertEqual(torch.count_nonzero(outputs[1]), 0)
+
     def test_updates_history_and_resets(self):
         """Match reference updates, truncated history, windows and group-local NaN resets."""
         from experiments.neio import SolverNeIO
@@ -184,6 +256,24 @@ class TestWarpHistory(unittest.TestCase):
                 for opt in opts:
                     opt.initialize(data)
                 for iteration in range(7):
+                    if iteration == 0:
+                        if rigid:
+                            data.body_forces.zero_()
+                            data.body_torques.zero_()
+                        else:
+                            data.particle_forces.zero_()
+                    if iteration in (1, 4):
+                        if rigid:
+                            data.body_forces = torch.randn_like(data.body_forces)
+                            data.body_torques = torch.randn_like(data.body_torques)
+                        else:
+                            data.particle_forces = torch.randn_like(data.particle_forces)
+                    if iteration == 4:
+                        if rigid:
+                            data.body_forces *= 1e20
+                            data.body_torques *= 1e20
+                        else:
+                            data.particle_forces *= 1e20
                     outputs = []
                     for solver, opt in zip(solvers, opts, strict=False):
                         with solver._torch_on_warp_stream(), torch.no_grad():
@@ -226,6 +316,13 @@ class TestWarpHistory(unittest.TestCase):
                 expected = torch.ones_like(filtered).masked_fill(opt.kinematic[:, None], 0.0)
                 expected[-1] = 0.0
                 torch.testing.assert_close(filtered, expected, atol=0, rtol=0)
+                outputs = []
+                for solver, opt in zip(solvers, opts, strict=True):
+                    with solver._torch_on_warp_stream(), torch.no_grad():
+                        solver.notify_model_changed(0)
+                        opt.initialize(data)
+                        outputs.append(opt.iterate(data, True).clone())
+                torch.testing.assert_close(outputs[1], outputs[0], atol=1e-7, rtol=2e-4)
 
 
 if __name__ == "__main__":

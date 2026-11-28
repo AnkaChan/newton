@@ -71,7 +71,8 @@ For a scene with both kinds of entity, the standalone optimizer phase times refe
 Setup and first execution are reported separately from warmed timing; setup includes any uncached Warp JIT work.
 Shared GPU or CPU load can change these measurements.
 
-On the shared L40 VM, two alternating Torch/Warp runs gave the following whole-step medians (milliseconds):
+In the first acceleration pass on the shared L40 VM, two alternating Torch/Warp runs gave the following whole-step
+medians (milliseconds):
 
 | Scene | Torch eager | Warp eager | Torch captured | Warp captured | Captured speedup |
 |---|---:|---:|---:|---:|---:|
@@ -86,6 +87,24 @@ to atomic force accumulation. Keep the reference mode when exact reproduction of
 
 A separate run of the unchanged default `"compiled"` mode gave captured times of 2.138 ms (rigid) and 2.276 ms
 (cloth). Warp is 2.85x and 1.55x faster than those results, respectively.
+
+The second pass reuses recorded Warp launches for optimizer and force kernels. It updates changed arguments and
+launch dimensions, including ping-pong states, controls and contact structures. It also combines rigid gradient
+normalization and feature construction for up to 32 bodies, and uses tuned FP32 matrix tiles for particle batches
+of at least 256 nodes. Larger rigid models and smaller particle batches retain their existing kernel paths.
+
+Fresh alternating runs compare the first Warp implementation (`e812de1cb`) with the current implementation:
+
+| Scene | Previous eager | Current eager | Previous captured | Current captured |
+|---|---:|---:|---:|---:|
+| Six-body rigid chain | 5.512 ms | 2.836 ms | 0.749 ms | 0.686 ms |
+| 1089-particle hanging cloth | 5.433 ms | 3.302 ms | 1.472 ms | 1.411 ms |
+
+This reduces eager time by 49% and 39%, and captured time by 8.4% and 4.1%, respectively. Checkpoints, FP32,
+physics, ten iterations and convergence recording are unchanged. The second 20-step rigid comparison against
+Torch measured 0.26 mm maximum position-component difference and 0.0018 rad maximum rotation difference. These
+short-rollout measurements do not guarantee long-trajectory agreement. See
+[`acceleration_round2_results.json`](acceleration_round2_results.json) for the raw runs and reproduction details.
 
 Contact stiffness, damping and friction come from the model (`shape_material_*`, `soft_contact_*`). The contact force
 starts where Newton's starts: at the contact surfaces as the model defines them (`shape_margin`, `particle_radius`,
@@ -108,9 +127,9 @@ starts where Newton's starts: at the contact surfaces as the model defines them 
 | `rigid.py`, `deformable.py` | `NeIORigid`, `NeIODeformable` |
 | `kernels.py` | Warp kernels: element forces, cubic contact, body update, frame fit |
 | `warp_network.py`, `warp_optimizer.py` | Opt-in FP32 tiled network and optimizer kernels |
-| `benchmark.py`, `acceleration_results.json` | Reproducible timing harness and recorded measurements |
+| `benchmark.py`, `acceleration_results.json`, `acceleration_round2_results.json` | Reproducible timing harness and recorded measurements |
 | `demos/` | nine demo scenes, the recorder, the runner for Newton's examples, batch scripts, the page builder; manual in `demos/README.md` |
-| `tests/test_neio.py`, `tests/test_warp.py` | 20 reference tests and four acceleration tests |
+| `tests/test_neio.py`, `tests/test_warp.py` | 20 reference tests and six acceleration tests |
 
 ## Tests and demos
 

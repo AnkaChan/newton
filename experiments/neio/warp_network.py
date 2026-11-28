@@ -21,7 +21,7 @@ def _gelu(x: float):
 
 
 @functools.cache
-def _linear_kernel(inputs, activation, residual, small):
+def _linear_kernel(inputs, activation, residual, small, tile_m=16, tile_n=32, tile_k=384):
     # With a few bodies or one pooled group, parallelize each dot product over a warp.
     # With a mesh, reuse weight and activation tiles across rows and columns.
     @wp.kernel(module="unique", enable_backward=False)
@@ -48,26 +48,25 @@ def _linear_kernel(inputs, activation, residual, small):
             if lane == 0:
                 out[i, j] = value
         else:
-            # Bound shared memory for the 768-wide rigid MLP on large batches.
-            # The particle MLP fits in one reduction, avoiding repeated GEMM setup.
-            acc = wp.tile_zeros(shape=(16, 32), dtype=float)
-            # A runtime bound keeps Warp from unrolling and reserving a separate
-            # shared-memory tile for every chunk.
-            for k in range((x.shape[1] + 383) // 384):
-                a = wp.tile_load(x, shape=(16, wp.static(min(inputs, 384))), offset=(i * 16, k * 384))
-                b = wp.tile_load(weights, shape=(32, wp.static(min(inputs, 384))), offset=(j * 32, k * 384))
+            acc = wp.tile_zeros(shape=(tile_m, tile_n), dtype=float)
+            # Runtime chunking reuses shared memory instead of unrolling wide MLPs.
+            for k in range((x.shape[1] + tile_k - 1) // tile_k):
+                a = wp.tile_load(x, shape=(tile_m, wp.static(min(inputs, tile_k))), offset=(i * tile_m, k * tile_k))
+                b = wp.tile_load(
+                    weights, shape=(tile_n, wp.static(min(inputs, tile_k))), offset=(j * tile_n, k * tile_k)
+                )
                 wp.tile_matmul(a, wp.tile_transpose(b), acc)
-            bias_tile = wp.tile_load(bias, shape=32, offset=j * 32)
-            values = acc + wp.tile_broadcast(wp.tile_reshape(bias_tile, shape=(1, 32)), shape=(16, 32))
+            bias_tile = wp.tile_load(bias, shape=tile_n, offset=j * tile_n)
+            values = acc + wp.tile_broadcast(wp.tile_reshape(bias_tile, shape=(1, tile_n)), shape=(tile_m, tile_n))
             if wp.static(residual):
-                values += wp.tile_load(skip, shape=(16, 32), offset=(i * 16, j * 32))
+                values += wp.tile_load(skip, shape=(tile_m, tile_n), offset=(i * tile_m, j * tile_n))
             if wp.static(activation == "silu"):
                 values = wp.tile_map(_silu, values)
             elif wp.static(activation == "gelu"):
                 values = wp.tile_map(_gelu, values)
             elif wp.static(activation == "tanh"):
                 values = wp.tile_map(wp.tanh, values)
-            wp.tile_store(out, values, offset=(i * 16, j * 32))
+            wp.tile_store(out, values, offset=(i * tile_m, j * tile_n))
 
     return linear
 
@@ -158,9 +157,17 @@ class WarpNetwork:
         def linear(x, layer, activation="", skip=None):
             small = x.shape[0] <= 16
             out = empty(x.shape[0], layer.out_features)
-            dim = out.shape if small else ((out.shape[0] + 15) // 16, (out.shape[1] + 31) // 32)
+            tile_m, tile_n, tile_k = 16, 32, 384
+            # Measured FP32 layouts for the 96-wide particle network. Keep the
+            # established layout for small meshes and other checkpoint widths.
+            if x.shape[0] >= 256:
+                if layer.in_features == 96 and layer.out_features >= 96:
+                    tile_m, tile_n, tile_k = 32, 64 if layer.out_features >= 384 else 32, 96
+                elif layer.in_features == 384 and layer.out_features == 96:
+                    tile_m, tile_n, tile_k = 32, 32, 192
+            dim = out.shape if small else ((out.shape[0] + tile_m - 1) // tile_m, (out.shape[1] + tile_n - 1) // tile_n)
             launch(
-                _linear_kernel(layer.in_features, activation, skip is not None, small),
+                _linear_kernel(layer.in_features, activation, skip is not None, small, tile_m, tile_n, tile_k),
                 dim,
                 [x, view(layer.weight), view(layer.bias), x if skip is None else skip, out],
                 32 if small else 128,
@@ -190,10 +197,12 @@ class WarpNetwork:
         permutation = torch.argsort(graph.group, stable=True)
         counts = torch.bincount(graph.group, minlength=graph.group_count)
         offsets = torch.cat((counts.new_zeros(1), counts.cumsum(0)))
+        self.group_offsets = view(offsets.int())
+        self.group_nodes = view(permutation.int())
         launch(
             _pool,
             pooled.shape,
-            [hidden, view(offsets.int()), view(permutation.int()), view(graph.inv_group_size), pooled],
+            [hidden, self.group_offsets, self.group_nodes, view(graph.inv_group_size), pooled],
             32,
         )
         head = linear(linear(pooled, model.scale_head[0], "silu"), model.scale_head[2])

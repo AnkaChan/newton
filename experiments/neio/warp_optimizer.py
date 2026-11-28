@@ -10,6 +10,45 @@ wp.set_module_options({"enable_backward": False})
 _TINY = wp.constant(1.1754943508222875e-38)
 
 
+class _LaunchCache:
+    """Retain fixed-shape launches and rebind changed input/output storage."""
+
+    def __init__(self, device):
+        self.device = device
+        self.commands = {}
+
+    def launch(self, kernel, *, dim, inputs, outputs=(), device=None, block_dim=None):
+        bounds = (dim,) if isinstance(dim, int) else tuple(dim)
+        if 0 in bounds:
+            return
+        args = (*inputs, *outputs)
+        signature = []
+        for arg in args:
+            if isinstance(arg, wp.array):
+                signature.append((arg.ptr, arg.shape, arg.strides, arg.dtype))
+            elif arg is None or isinstance(arg, (bool, int, float)):
+                signature.append((type(arg), arg))
+            else:
+                # Struct/vector contents can change in place, including contact
+                # buffers. Repack them even when their Python identity is unchanged.
+                signature.append(object())
+        key = (kernel, block_dim)
+        cached = self.commands.get(key)
+        if cached is None:
+            options = {} if block_dim is None else {"block_dim": block_dim}
+            command = wp.launch(kernel, dim=dim, inputs=list(args), device=self.device, record_cmd=True, **options)
+        else:
+            command, previous, previous_bounds = cached
+            if bounds != previous_bounds:
+                command.set_dim(bounds)
+            for index, (old, new) in enumerate(zip(previous, signature, strict=True)):
+                if old != new:
+                    command.set_param_at_index(index, args[index])
+        # Launch retains its array arguments; rebinding also updates those owners.
+        self.commands[key] = (command, signature, bounds)
+        command.launch()
+
+
 @wp.func
 def _rotate(q: wp.quat, v: wp.vec3, inverse: bool):
     u = wp.vec3(q[0], q[1], q[2])
@@ -121,6 +160,63 @@ def _rigid_features(
     for j in range((features.shape[1] - 18) // 12):
         features[i, 18 + j * 12 + axis] = _clip(older[i, j * 12 + axis] / rms[g])
         features[i, 24 + j * 12 + axis] = _clip(older[i, j * 12 + 6 + axis] / scale)
+
+
+@wp.kernel
+def _rigid_features_small(
+    pose: wp.array[wp.transform],
+    forces: wp.array[wp.vec3],
+    torques: wp.array[wp.vec3],
+    lever: wp.array2d[float],
+    free: wp.array[bool],
+    count: wp.array[float],
+    offsets: wp.array[int],
+    nodes: wp.array[int],
+    rotation: wp.array[wp.quat],
+    gradient: wp.array2d[float],
+    last_gradient: wp.array2d[float],
+    last_update: wp.array2d[float],
+    older: wp.array2d[float],
+    log_scale: wp.array2d[float],
+    features: wp.array2d[float],
+):
+    # One thread per coordinate keeps feature reads/writes coalesced. The
+    # small-body path guarantees that every group fits in one block.
+    group, lane = wp.tid()
+    edge = offsets[group] + lane // 6
+    axis = lane % 6
+    valid = edge < offsets[group + 1]
+    node = int(0)
+    q = wp.quat_identity()
+    value = float(0.0)
+    if valid:
+        node = nodes[edge]
+        q = wp.transform_get_rotation(pose[node])
+        if free[node]:
+            if axis < 3:
+                value = -_rotate(q, forces[node], True)[axis]
+            else:
+                value = -_rotate(q, torques[node], True)[axis - 3] / lever[node, 0]
+    peak = wp.tile_max(wp.tile(wp.abs(value)))[0]
+    divisor = peak
+    if divisor == 0.0:
+        divisor = 1.0
+    scaled = value / divisor
+    ms = wp.tile_sum(wp.tile(scaled * scaled))[0] / wp.max(1.0, 6.0 * count[group])
+    rms = ms
+    if wp.isfinite(ms):
+        rms = wp.max(_TINY, peak * wp.sqrt(wp.max(ms, _TINY)))
+    if valid:
+        if axis == 0:
+            rotation[node] = q
+        gradient[node, axis] = value
+        scale = wp.exp(log_scale[group, axis])
+        features[node, axis] = _clip(value / rms)
+        features[node, 6 + axis] = _clip(last_gradient[node, axis] / rms)
+        features[node, 12 + axis] = _clip(last_update[node, axis] / scale)
+        for j in range((features.shape[1] - 18) // 12):
+            features[node, 18 + j * 12 + axis] = _clip(older[node, j * 12 + axis] / rms)
+            features[node, 24 + j * 12 + axis] = _clip(older[node, j * 12 + 6 + axis] / scale)
 
 
 @wp.kernel
@@ -312,7 +408,9 @@ class WarpIteration:
 
         self.opt = opt
         self.device = opt.solver.device
+        self._commands = _LaunchCache(self.device)
         self.nodes, self.width = opt.last_gradient.shape
+        self._feature_block = min(256, max(32, 1 << (6 * self.nodes - 1).bit_length()))
         groups = opt.graph.group_count
         self.group = wp.from_torch(opt.graph.group.int())
         self.free = wp.from_torch(opt.graph.free)
@@ -341,48 +439,86 @@ class WarpIteration:
         self.network = WarpNetwork(opt.network, opt.graph, self.features, self.scale, self.new_scale)
 
     def launch(self, kernel, dim, *args):
-        wp.launch(kernel, dim=dim, inputs=list(args), device=self.device)
+        self._commands.launch(kernel, dim=dim, inputs=args)
 
     def iterate(self, data):
         opt = self.opt
-        self.peak.zero_()
-        self.rms.zero_()
-        if self.width == 6:
-            self.launch(
-                _rigid_gradient,
-                self.nodes,
-                wp.from_torch(data.body_q, dtype=wp.transform),
-                wp.from_torch(data.body_forces, dtype=wp.vec3),
-                wp.from_torch(data.body_torques, dtype=wp.vec3),
-                self.lever,
-                self.free,
-                self.group,
-                self.rotation,
-                self.gradient,
-                self.peak,
+        if self.width == 6 and self.nodes <= 32:
+            self._commands.launch(
+                _rigid_features_small,
+                dim=(self.scale.shape[0], self._feature_block),
+                block_dim=self._feature_block,
+                inputs=[
+                    wp.from_torch(data.body_q, dtype=wp.transform),
+                    wp.from_torch(data.body_forces, dtype=wp.vec3),
+                    wp.from_torch(data.body_torques, dtype=wp.vec3),
+                    self.lever,
+                    self.free,
+                    self.free_count,
+                    self.network.group_offsets,
+                    self.network.group_nodes,
+                    self.rotation,
+                    self.gradient,
+                    self.last_gradient,
+                    self.last_update,
+                    self.older,
+                    self.scale,
+                    self.features,
+                ],
             )
         else:
-            opt.fit_frames(opt._wp_particle_q)
-            self.launch(
-                _particle_gradient,
-                self.nodes,
-                wp.from_torch(data.particle_forces, dtype=wp.vec3),
-                self.free,
-                self.group,
-                self.gradient,
-                self.peak,
-            )
-        self.launch(_sum_squares, self.nodes, self.gradient, self.group, self.peak, self.rms)
-        self.launch(_finish_rms, self.rms.shape[0], self.width, self.free_count, self.peak, self.rms)
-        shared = (self.gradient, self.last_gradient, self.last_update)
-        if self.width == 6:
-            self.launch(
-                _rigid_features, (self.nodes, 6), *shared, self.older, self.group, self.rms, self.scale, self.features
-            )
-        else:
-            self.launch(
-                _particle_features, self.nodes, *shared, opt._wp_frames, self.group, self.rms, self.scale, self.features
-            )
+            self.peak.zero_()
+            self.rms.zero_()
+            if self.width == 6:
+                self.launch(
+                    _rigid_gradient,
+                    self.nodes,
+                    wp.from_torch(data.body_q, dtype=wp.transform),
+                    wp.from_torch(data.body_forces, dtype=wp.vec3),
+                    wp.from_torch(data.body_torques, dtype=wp.vec3),
+                    self.lever,
+                    self.free,
+                    self.group,
+                    self.rotation,
+                    self.gradient,
+                    self.peak,
+                )
+            else:
+                opt.fit_frames(opt._wp_particle_q)
+                self.launch(
+                    _particle_gradient,
+                    self.nodes,
+                    wp.from_torch(data.particle_forces, dtype=wp.vec3),
+                    self.free,
+                    self.group,
+                    self.gradient,
+                    self.peak,
+                )
+            self.launch(_sum_squares, self.nodes, self.gradient, self.group, self.peak, self.rms)
+            self.launch(_finish_rms, self.rms.shape[0], self.width, self.free_count, self.peak, self.rms)
+            shared = (self.gradient, self.last_gradient, self.last_update)
+            if self.width == 6:
+                self.launch(
+                    _rigid_features,
+                    (self.nodes, 6),
+                    *shared,
+                    self.older,
+                    self.group,
+                    self.rms,
+                    self.scale,
+                    self.features,
+                )
+            else:
+                self.launch(
+                    _particle_features,
+                    self.nodes,
+                    *shared,
+                    opt._wp_frames,
+                    self.group,
+                    self.rms,
+                    self.scale,
+                    self.features,
+                )
         self.network.forward()
         if self.width == 6:
             self.launch(

@@ -168,12 +168,19 @@ class SolverNeIO(SolverVBD):
             # the body side of a soft contact is not written then; the kernel still needs an array
             self._unused_body_forces = wp.zeros(1, dtype=wp.vec3, device=device)
 
+        self._force_launch = wp.launch
+        self._force_cache = None
         self.rigid_optimizer = self._make_optimizer(
             rigid_optimizer, rigid_optimizer_options, self._integrate_bodies, "rigid_optimizer"
         )
         self.particle_optimizer = self._make_optimizer(
             particle_optimizer, particle_optimizer_options, has_particles, "particle_optimizer"
         )
+        if any(getattr(opt, "inference", None) == "warp" for opt in (self.rigid_optimizer, self.particle_optimizer)):
+            from .warp_optimizer import _LaunchCache
+
+            self._force_cache = _LaunchCache(self.device)
+            self._force_launch = self._force_cache.launch
 
     def _make_optimizer(self, optimizer, options, needed: bool, slot: str) -> NeIOOptimizer | None:
         if optimizer is None or not needed:
@@ -223,6 +230,9 @@ class SolverNeIO(SolverVBD):
 
     def notify_model_changed(self, flags) -> None:
         super().notify_model_changed(flags)
+        cache = getattr(self, "_force_cache", None)
+        if cache is not None:
+            cache.commands.clear()
         for optimizer in (getattr(self, "rigid_optimizer", None), getattr(self, "particle_optimizer", None)):
             if optimizer is not None:
                 optimizer.bind(self)
@@ -421,7 +431,7 @@ class SolverNeIO(SolverVBD):
         dt = float(dt)
         if model.particle_count and self.particle_optimizer is not None:
             pos, pos_prev = state_in.particle_q, self.particle_q_prev
-            wp.launch(
+            self._force_launch(
                 K.evaluate_particle_inertia_force,
                 dim=model.particle_count,
                 inputs=[dt, pos, model.particle_mass, self.inertia, model.particle_flags],
@@ -429,7 +439,7 @@ class SolverNeIO(SolverVBD):
                 device=device,
             )
             if model.tri_count:
-                wp.launch(
+                self._force_launch(
                     K.accumulate_triangle_force,
                     dim=model.tri_count,
                     inputs=[
@@ -445,7 +455,7 @@ class SolverNeIO(SolverVBD):
                     device=device,
                 )
             if model.edge_count:
-                wp.launch(
+                self._force_launch(
                     K.accumulate_bending_force,
                     dim=model.edge_count,
                     inputs=[
@@ -461,7 +471,7 @@ class SolverNeIO(SolverVBD):
                     device=device,
                 )
             if model.tet_count:
-                wp.launch(
+                self._force_launch(
                     K.accumulate_tet_force,
                     dim=model.tet_count,
                     inputs=[dt, pos, pos_prev, model.tet_indices, model.tet_poses, model.tet_materials],
@@ -469,7 +479,7 @@ class SolverNeIO(SolverVBD):
                     device=device,
                 )
             if model.spring_count:
-                wp.launch(
+                self._force_launch(
                     K.accumulate_spring_force,
                     dim=model.spring_count,
                     inputs=[
@@ -486,7 +496,7 @@ class SolverNeIO(SolverVBD):
                 )
 
         if self.rigid_optimizer is not None:
-            wp.launch(
+            self._force_launch(
                 K.evaluate_body_inertia_force,
                 dim=model.body_count,
                 inputs=[
@@ -502,7 +512,7 @@ class SolverNeIO(SolverVBD):
                 device=device,
             )
             if model.joint_count:
-                wp.launch(
+                self._force_launch(
                     K.accumulate_joint_force,
                     dim=model.joint_count,
                     inputs=[
@@ -551,7 +561,7 @@ class SolverNeIO(SolverVBD):
         self._evaluate_contact_forces(state_in, state_out, contacts, dt)
 
         if model.particle_count and self.particle_optimizer is not None:
-            wp.launch(
+            self._force_launch(
                 K.mask_kinematic_particle_forces,
                 dim=model.particle_count,
                 inputs=[model.particle_mass, model.particle_flags],
@@ -559,7 +569,7 @@ class SolverNeIO(SolverVBD):
                 device=device,
             )
         if self.rigid_optimizer is not None:
-            wp.launch(
+            self._force_launch(
                 K.mask_kinematic_body_forces,
                 dim=model.body_count,
                 inputs=[self.body_inv_mass_effective],
@@ -583,7 +593,7 @@ class SolverNeIO(SolverVBD):
                 body_q = self._empty_body_q
             if body_q_prev is None:
                 body_q_prev = self._empty_body_q
-            wp.launch(
+            self._force_launch(
                 K.accumulate_body_particle_contact_force,
                 dim=contacts.soft_contact_max,
                 inputs=[
@@ -621,7 +631,7 @@ class SolverNeIO(SolverVBD):
                 device=device,
             )
         if model.particle_count and self.particle_optimizer is not None and self.particle_enable_self_contact:
-            wp.launch(
+            self._force_launch(
                 K.accumulate_self_contact_force,
                 dim=self.particle_self_contact_evaluation_kernel_launch_size,
                 inputs=[
@@ -643,7 +653,7 @@ class SolverNeIO(SolverVBD):
                 device=device,
             )
         if contacts is not None and integrate and contacts.rigid_contact_max:
-            wp.launch(
+            self._force_launch(
                 K.accumulate_body_body_contact_force,
                 dim=contacts.rigid_contact_max,
                 inputs=[
