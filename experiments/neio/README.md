@@ -32,7 +32,8 @@ state_0, state_1, control = model.state(), model.state(), model.control()
 solver.step(state_0, state_1, control, None, dt)
 ```
 
-`step` can be captured with `wp.ScopedCapture`; a captured step is 15 to 30 times faster than an eager one.
+`step` can be captured with `wp.ScopedCapture` to reduce Python launch overhead. The benefit depends on the scene
+and inference mode.
 
 ## Options
 
@@ -43,7 +44,48 @@ solver.step(state_0, state_1, control, None, dt)
 | solver | `rigid_contact_band` | band length of the cubic law for body-body contact [m], default `5e-3`; not a scene parameter |
 | optimizer | `group_by` | NeIO rigid: `"articulation"` (default), `"world"`. NeIO deformable: `"deformable"` (default), `"world"`. The checkpoints trained with one group per world; on free bodies in contact that value is the robust one |
 | optimizer | `history_at_step_start` | `"carry"` (default, as trained), `"clear"`, `"keep_scale"` |
-| optimizer | `inference` | `"compiled"` (default, `torch.compile`), `"torch"` (eager) |
+| optimizer | `inference` | `"compiled"` (default, `torch.compile`), `"torch"` (eager), `"warp"` (experimental Warp FP32 CUDA inference) |
+
+The opt-in `"warp"` mode uses the existing Warp installation for the network, feature construction, update guards,
+and history. It adds no dependency. Torch loads the original checkpoint and builds topology and parameter views
+once when the optimizer binds. The normal step keeps the optimizer computation in Warp. Explicit world resets
+and optional convergence diagnostics still use Torch. Parameters and topology must remain fixed until the next
+`bind`. Set `inference="warp"` in **both** optimizer option dictionaries for a coupled scene.
+
+All arithmetic remains FP32. Reduction order differs from Torch, so the result is not bitwise identical. Small
+pose differences can grow across steps, especially with stiff joint forces and persistent history. The default
+mode is unchanged. The acceleration tests check checkpoint heads, applied updates, history windows and resets,
+poses, convergence, active rigid-cloth contact, and captured steps.
+
+Measure both paths on the same GPU with the same checkpoints and ten iterations:
+
+```bash
+uv run --no-sync -m experiments.neio.benchmark --inference torch --repeats 10 --samples 7
+uv run --no-sync -m experiments.neio.benchmark --inference warp --repeats 10 --samples 7
+uv run --no-sync -m unittest experiments.neio.tests.test_neio experiments.neio.tests.test_warp
+```
+
+The benchmark uses six dynamic articulated bodies and 1089 cloth particles. It reports median whole-step times
+for eager execution and captured two-step replay, plus captured phase times. Both modes record convergence.
+For a scene with both kinds of entity, the standalone optimizer phase times refer to the rigid optimizer.
+Setup and first execution are reported separately from warmed timing; setup includes any uncached Warp JIT work.
+Shared GPU or CPU load can change these measurements.
+
+On the shared L40 VM, two alternating Torch/Warp runs gave the following whole-step medians (milliseconds):
+
+| Scene | Torch eager | Warp eager | Torch captured | Warp captured | Captured speedup |
+|---|---:|---:|---:|---:|---:|
+| Six-body rigid chain | 23.103 | 5.648 | 2.303 | 0.749 | 3.07x |
+| 1089-particle hanging cloth | 18.595 | 5.488 | 2.547 | 1.472 | 1.73x |
+
+The caches were warm; these are not cold-start numbers. See [`acceleration_results.json`](acceleration_results.json)
+for raw runs, commands, checkpoint hashes, setup times and limits. After 20 rigid steps at ten iterations, the
+largest position-component difference from Torch was 0.59 mm and the largest rotation difference was 0.0020 rad.
+Long trajectories are not guaranteed to track the Torch trajectory. A repeated Torch cloth run also differs due
+to atomic force accumulation. Keep the reference mode when exact reproduction of its trajectory is required.
+
+A separate run of the unchanged default `"compiled"` mode gave captured times of 2.138 ms (rigid) and 2.276 ms
+(cloth). Warp is 2.85x and 1.55x faster than those results, respectively.
 
 Contact stiffness, damping and friction come from the model (`shape_material_*`, `soft_contact_*`). The contact force
 starts where Newton's starts: at the contact surfaces as the model defines them (`shape_margin`, `particle_radius`,
@@ -65,8 +107,10 @@ starts where Newton's starts: at the contact surfaces as the model defines them 
 | `learned.py` | what both optimizers share: graph, groups, history |
 | `rigid.py`, `deformable.py` | `NeIORigid`, `NeIODeformable` |
 | `kernels.py` | Warp kernels: element forces, cubic contact, body update, frame fit |
+| `warp_network.py`, `warp_optimizer.py` | Opt-in FP32 tiled network and optimizer kernels |
+| `benchmark.py`, `acceleration_results.json` | Reproducible timing harness and recorded measurements |
 | `demos/` | nine demo scenes, the recorder, the runner for Newton's examples, batch scripts, the page builder; manual in `demos/README.md` |
-| `tests/test_neio.py` | 19 tests |
+| `tests/test_neio.py`, `tests/test_warp.py` | 20 reference tests and four acceleration tests |
 
 ## Tests and demos
 

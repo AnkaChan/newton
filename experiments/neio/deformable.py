@@ -144,6 +144,8 @@ class NeIODeformable(LearnedNeIOOptimizer):
     def iterate(self, data: NeIOStateData, clear_history: bool) -> Tensor:
         if clear_history:
             self._apply_history_option()
+        if self.inference == "warp":
+            return self._warp.iterate(data)
         graph = self.graph
         gradient = (-data.particle_forces).masked_fill(self.kinematic[:, None], 0.0)
         frames = self.fit_frames(self._wp_particle_q)
@@ -160,4 +162,7 @@ class NeIODeformable(LearnedNeIOOptimizer):
         return self._proposed
 
     def commit(self, applied: Tensor) -> None:
+        if self.inference == "warp":
+            self._warp.commit(applied)
+            return
         self._store_history(self._gradient, applied.masked_fill(self.kinematic[:, None], 0.0), self._proposed)

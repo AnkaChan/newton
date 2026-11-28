@@ -1,0 +1,466 @@
+{
+  "date_utc": "2026-11-28T18:37:32.018228+00:00",
+  "base_commit": "8d666ead3e744d2c64ed811b272cb934d43fc314",
+  "benchmark_command": "uv run --no-sync -m experiments.neio.benchmark --inference MODE --repeats 10 --samples 7",
+  "run_order": [
+    "torch",
+    "warp",
+    "torch",
+    "warp"
+  ],
+  "environment": {
+    "CUDA_VISIBLE_DEVICES": "1",
+    "GPU_UUID": "GPU-c35838e8-c234-1b91-eb39-24eb7a83e3f5",
+    "UV_PROJECT_ENVIRONMENT": "/home/horde/Code/Graphics/newton-working-copies/neio-port/.venv",
+    "PYTHONPATH": "/home/horde/Code/Graphics/newton-working-copies/neio-warp-acceleration",
+    "WARP_CACHE_PATH": "/tmp/neio-warp-acceleration-cache",
+    "TORCHINDUCTOR_CACHE_DIR": "/tmp/neio-warp-acceleration-inductor"
+  },
+  "methodology": [
+    "Median of seven samples, each with ten ping-pong pairs; whole-step time is half the pair time.",
+    "Three untimed warmup pairs follow first execution. Synchronize before and after timed batches.",
+    "Both solvers record convergence, including the extra final force evaluation.",
+    "Caches were warm. Setup and first execution are excluded from steady-state timings; cold JIT was not independently timed.",
+    "Shared VM, no exclusive GPU lock. GPU 1 was idle before and after; no test jobs overlapped these measurements.",
+    "Checkpoint, physics, precision and iteration count unchanged. No extra packages installed."
+  ],
+  "checkpoint_sha256": {
+    "experiments/neio-reference/checkpoints/rigid_two_scales/weights_40000.pt": "ca8d3358bb68ea04c34771c015b51c9610db844d36c7312975d7481dd2f772ad",
+    "experiments/neio-reference/checkpoints/particle_local_iso_500k/weights_500000.pt": "60d4eaa413f19f53af554e7c7252d537b6751411993388aacb6666a98f3c0cc5"
+  },
+  "summary": {
+    "rigid_chain": {
+      "eager_step_ms": {
+        "torch": 23.10315,
+        "warp": 5.648325,
+        "speedup": 4.090265698237973
+      },
+      "graph_step_ms": {
+        "torch": 2.302975,
+        "warp": 0.749,
+        "speedup": 3.074732977303071
+      }
+    },
+    "cloth_hang": {
+      "eager_step_ms": {
+        "torch": 18.594900000000003,
+        "warp": 5.4883,
+        "speedup": 3.3880983182406217
+      },
+      "graph_step_ms": {
+        "torch": 2.5467,
+        "warp": 1.47155,
+        "speedup": 1.7306241717916484
+      }
+    }
+  },
+  "runs": [
+    {
+      "run": 1,
+      "scene": "rigid_chain",
+      "inference": "torch",
+      "iterations": 10,
+      "nodes": [
+        6,
+        0
+      ],
+      "first_pair_seconds": 0.245,
+      "setup_seconds": 1.05,
+      "gpu": "NVIDIA L40",
+      "warp": "1.17.0",
+      "torch": "2.11.0+cu128",
+      "repeats": 10,
+      "samples": 7,
+      "initial_pair_convergence": [
+        [
+          0.0,
+          0.0,
+          17.119972229003906,
+          2.2595129013061523
+        ],
+        [
+          0.0,
+          0.0,
+          22.999736785888672,
+          1.6571253538131714
+        ]
+      ],
+      "eager_step_ms": 23.01715,
+      "graph_step_ms": 2.3026,
+      "force_ms": 0.011,
+      "iterate_ms": 0.1436,
+      "network_ms": 0.0536,
+      "history_ms": 0.0611
+    },
+    {
+      "run": 1,
+      "scene": "cloth_hang",
+      "inference": "torch",
+      "iterations": 10,
+      "nodes": [
+        0,
+        1089
+      ],
+      "first_pair_seconds": 0.068,
+      "setup_seconds": 0.11,
+      "gpu": "NVIDIA L40",
+      "warp": "1.17.0",
+      "torch": "2.11.0+cu128",
+      "repeats": 10,
+      "samples": 7,
+      "initial_pair_convergence": [
+        [
+          9.558696183376014e-05,
+          0.002773405984044075,
+          0.0,
+          0.0
+        ],
+        [
+          0.004984660539776087,
+          0.00010453019785927609,
+          0.0,
+          0.0
+        ]
+      ],
+      "eager_step_ms": 18.51735,
+      "graph_step_ms": 2.5467,
+      "force_ms": 0.015,
+      "iterate_ms": 0.1756,
+      "network_ms": 0.1024,
+      "history_ms": 0.0477
+    },
+    {
+      "run": 1,
+      "scene": "rigid_chain",
+      "inference": "warp",
+      "iterations": 10,
+      "nodes": [
+        6,
+        0
+      ],
+      "first_pair_seconds": 0.079,
+      "setup_seconds": 1.117,
+      "gpu": "NVIDIA L40",
+      "warp": "1.17.0",
+      "torch": "2.11.0+cu128",
+      "repeats": 10,
+      "samples": 7,
+      "initial_pair_convergence": [
+        [
+          0.0,
+          0.0,
+          17.119972229003906,
+          2.2594189643859863
+        ],
+        [
+          0.0,
+          0.0,
+          22.999696731567383,
+          1.6568434238433838
+        ]
+      ],
+      "eager_step_ms": 5.64115,
+      "graph_step_ms": 0.74875,
+      "force_ms": 0.011,
+      "iterate_ms": 0.0476,
+      "network_ms": 0.0365,
+      "history_ms": 0.0082
+    },
+    {
+      "run": 1,
+      "scene": "cloth_hang",
+      "inference": "warp",
+      "iterations": 10,
+      "nodes": [
+        0,
+        1089
+      ],
+      "first_pair_seconds": 0.028,
+      "setup_seconds": 0.574,
+      "gpu": "NVIDIA L40",
+      "warp": "1.17.0",
+      "torch": "2.11.0+cu128",
+      "repeats": 10,
+      "samples": 7,
+      "initial_pair_convergence": [
+        [
+          9.558696183376014e-05,
+          0.002816231921315193,
+          0.0,
+          0.0
+        ],
+        [
+          0.005075371358543634,
+          0.00010754696995718405,
+          0.0,
+          0.0
+        ]
+      ],
+      "eager_step_ms": 5.52035,
+      "graph_step_ms": 1.47175,
+      "force_ms": 0.0153,
+      "iterate_ms": 0.1163,
+      "network_ms": 0.0939,
+      "history_ms": 0.0074
+    },
+    {
+      "run": 2,
+      "scene": "rigid_chain",
+      "inference": "torch",
+      "iterations": 10,
+      "nodes": [
+        6,
+        0
+      ],
+      "first_pair_seconds": 0.239,
+      "setup_seconds": 1.042,
+      "gpu": "NVIDIA L40",
+      "warp": "1.17.0",
+      "torch": "2.11.0+cu128",
+      "repeats": 10,
+      "samples": 7,
+      "initial_pair_convergence": [
+        [
+          0.0,
+          0.0,
+          17.119972229003906,
+          2.2595129013061523
+        ],
+        [
+          0.0,
+          0.0,
+          22.999736785888672,
+          1.6571253538131714
+        ]
+      ],
+      "eager_step_ms": 23.18915,
+      "graph_step_ms": 2.30335,
+      "force_ms": 0.011,
+      "iterate_ms": 0.1436,
+      "network_ms": 0.0536,
+      "history_ms": 0.0611
+    },
+    {
+      "run": 2,
+      "scene": "cloth_hang",
+      "inference": "torch",
+      "iterations": 10,
+      "nodes": [
+        0,
+        1089
+      ],
+      "first_pair_seconds": 0.069,
+      "setup_seconds": 0.106,
+      "gpu": "NVIDIA L40",
+      "warp": "1.17.0",
+      "torch": "2.11.0+cu128",
+      "repeats": 10,
+      "samples": 7,
+      "initial_pair_convergence": [
+        [
+          9.558696183376014e-05,
+          0.0027702285442501307,
+          0.0,
+          0.0
+        ],
+        [
+          0.004979484248906374,
+          0.00011061201803386211,
+          0.0,
+          0.0
+        ]
+      ],
+      "eager_step_ms": 18.67245,
+      "graph_step_ms": 2.5467,
+      "force_ms": 0.015,
+      "iterate_ms": 0.176,
+      "network_ms": 0.1025,
+      "history_ms": 0.0476
+    },
+    {
+      "run": 2,
+      "scene": "rigid_chain",
+      "inference": "warp",
+      "iterations": 10,
+      "nodes": [
+        6,
+        0
+      ],
+      "first_pair_seconds": 0.084,
+      "setup_seconds": 1.097,
+      "gpu": "NVIDIA L40",
+      "warp": "1.17.0",
+      "torch": "2.11.0+cu128",
+      "repeats": 10,
+      "samples": 7,
+      "initial_pair_convergence": [
+        [
+          0.0,
+          0.0,
+          17.119972229003906,
+          2.2594189643859863
+        ],
+        [
+          0.0,
+          0.0,
+          22.999696731567383,
+          1.6568434238433838
+        ]
+      ],
+      "eager_step_ms": 5.6555,
+      "graph_step_ms": 0.74925,
+      "force_ms": 0.011,
+      "iterate_ms": 0.0476,
+      "network_ms": 0.0365,
+      "history_ms": 0.0082
+    },
+    {
+      "run": 2,
+      "scene": "cloth_hang",
+      "inference": "warp",
+      "iterations": 10,
+      "nodes": [
+        0,
+        1089
+      ],
+      "first_pair_seconds": 0.029,
+      "setup_seconds": 0.576,
+      "gpu": "NVIDIA L40",
+      "warp": "1.17.0",
+      "torch": "2.11.0+cu128",
+      "repeats": 10,
+      "samples": 7,
+      "initial_pair_convergence": [
+        [
+          9.558696183376014e-05,
+          0.0028138314373791218,
+          0.0,
+          0.0
+        ],
+        [
+          0.005071265622973442,
+          0.00010991346061928198,
+          0.0,
+          0.0
+        ]
+      ],
+      "eager_step_ms": 5.45625,
+      "graph_step_ms": 1.47135,
+      "force_ms": 0.0154,
+      "iterate_ms": 0.1153,
+      "network_ms": 0.0938,
+      "history_ms": 0.0073
+    }
+  ],
+  "rigid_20_step_drift": {
+    "steps": 20,
+    "dt": 0.004166666666666667,
+    "iterations": 10,
+    "max_position_component_m": 0.0005862712860107422,
+    "max_rotation_rad": 0.0020199203863739967
+  },
+  "limits": [
+    "Validated on NVIDIA L40 with Warp 1.17.0 and Torch 2.11.0+cu128.",
+    "FP32 reduction order differs; this is not bitwise trajectory equivalence. See the 20-step rigid drift.",
+    "Original cloth reference also varies between repeated runs due to atomic force accumulation.",
+    "Opt-in runtime-only inference mode; default and checkpoints unchanged.",
+    "Explicit resets and optional convergence diagnostics still use Torch."
+  ],
+  "compiled_reference_runs": [
+    {
+      "scene": "rigid_chain",
+      "inference": "compiled",
+      "iterations": 10,
+      "nodes": [
+        6,
+        0
+      ],
+      "first_pair_seconds": 1.143,
+      "setup_seconds": 2.662,
+      "gpu": "NVIDIA L40",
+      "warp": "1.17.0",
+      "torch": "2.11.0+cu128",
+      "repeats": 10,
+      "samples": 7,
+      "initial_pair_convergence": [
+        [
+          0.0,
+          0.0,
+          17.119972229003906,
+          2.2594730854034424
+        ],
+        [
+          0.0,
+          0.0,
+          22.999719619750977,
+          1.6570032835006714
+        ]
+      ],
+      "eager_step_ms": 22.97485,
+      "graph_step_ms": 2.13755,
+      "force_ms": 0.011,
+      "iterate_ms": 0.1265,
+      "network_ms": 0.0367,
+      "history_ms": 0.0614
+    },
+    {
+      "scene": "cloth_hang",
+      "inference": "compiled",
+      "iterations": 10,
+      "nodes": [
+        0,
+        1089
+      ],
+      "first_pair_seconds": 0.481,
+      "setup_seconds": 0.116,
+      "gpu": "NVIDIA L40",
+      "warp": "1.17.0",
+      "torch": "2.11.0+cu128",
+      "repeats": 10,
+      "samples": 7,
+      "initial_pair_convergence": [
+        [
+          9.558696183376014e-05,
+          0.0027583171613514423,
+          0.0,
+          0.0
+        ],
+        [
+          0.004952562041580677,
+          0.00010228686733171344,
+          0.0,
+          0.0
+        ]
+      ],
+      "eager_step_ms": 18.8423,
+      "graph_step_ms": 2.2757,
+      "force_ms": 0.0151,
+      "iterate_ms": 0.1466,
+      "network_ms": 0.0752,
+      "history_ms": 0.0476
+    }
+  ],
+  "review": "Author self-review against CODING_GUIDELINES.rst and REVIEW_GUIDELINES.rst; no separate reviewer launched, per handoff.",
+  "repository_checks": {
+    "changed_files_pre_commit": "passed",
+    "all_files_pre_commit": "failed on pre-existing ruff/format issues under notes and typos under notes, experiments/learned_intrinsic_solver, experiments/lido and experiments/nio; unrelated formatter changes restored",
+    "uv_lock": "skipped: no dependency changes or installs authorized"
+  },
+  "validation": {
+    "command": "uv run --no-sync -m unittest experiments.neio.tests.test_neio experiments.neio.tests.test_warp",
+    "tests": 24,
+    "result": "passed",
+    "seconds": 63.572,
+    "coverage": [
+      "four original checkpoint layouts; six and 33 nodes, including tile tails",
+      "rigid and deformable updates, truncated history, history windows, kinematic masks, non-finite group resets and step-start policies",
+      "rigid, cloth and coupled poses and convergence",
+      "active body-cloth contact with DAT",
+      "captured ping-pong steps versus eager Warp steps"
+    ],
+    "regressions_observed": [
+      "original wp.rsqrt code failed JIT in checkpoint parity test",
+      "unrolled wide rigid layer failed the 33-node test with excessive shared memory; runtime chunking passes"
+    ]
+  }
+}

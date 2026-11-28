@@ -324,13 +324,19 @@ class SolverNeIO(SolverVBD):
         body_update = None
         if self.rigid_optimizer is not None:
             body_update = self.rigid_optimizer.iterate(self._data, first)
-            keep = torch.isfinite(body_update).all(dim=1) & ~self.rigid_optimizer.kinematic
-            body_update = torch.where(keep[:, None], body_update, torch.zeros_like(body_update))
+            if getattr(self.rigid_optimizer, "inference", None) == "warp":
+                body_update = self.rigid_optimizer._warp.filter_update()
+            else:
+                keep = torch.isfinite(body_update).all(dim=1) & ~self.rigid_optimizer.kinematic
+                body_update = torch.where(keep[:, None], body_update, torch.zeros_like(body_update))
         self._pending_displacement = None
         if self.particle_optimizer is not None:
             displacement = self.particle_optimizer.iterate(self._data, first)
-            keep = torch.isfinite(displacement).all(dim=1) & ~self.particle_optimizer.kinematic
-            self._pending_displacement = torch.where(keep[:, None], displacement, torch.zeros_like(displacement))
+            if getattr(self.particle_optimizer, "inference", None) == "warp":
+                self._pending_displacement = self.particle_optimizer._warp.filter_update()
+            else:
+                keep = torch.isfinite(displacement).all(dim=1) & ~self.particle_optimizer.kinematic
+                self._pending_displacement = torch.where(keep[:, None], displacement, torch.zeros_like(displacement))
 
         if body_update is not None:
             self._apply_rigid_body_update(state_in, contacts, body_update)
@@ -338,7 +344,10 @@ class SolverNeIO(SolverVBD):
     def _apply_rigid_body_update(self, state_in, contacts, body_update: torch.Tensor) -> None:
         model = self.model
         wp.copy(self._body_q_before, state_in.body_q)
-        wp.to_torch(self._body_update).copy_(body_update)
+        if getattr(self.rigid_optimizer, "inference", None) == "warp":
+            wp.copy(self._body_update, wp.from_torch(body_update))
+        else:
+            wp.to_torch(self._body_update).copy_(body_update)
         wp.launch(
             K.apply_body_update,
             dim=model.body_count,
@@ -358,8 +367,11 @@ class SolverNeIO(SolverVBD):
             )
             # a body that the truncation did not shorten keeps its update bit for bit: the optimizer history then
             # keeps the exact body-frame step (see NeIORigid.commit)
-            truncated = wp.to_torch(self.body_truncation_ts) < 1.0
-            applied = torch.where(truncated[:, None], wp.to_torch(self._body_applied), body_update)
+            if getattr(self.rigid_optimizer, "inference", None) == "warp":
+                applied = self.rigid_optimizer._warp.select_truncated(self._body_applied, self.body_truncation_ts)
+            else:
+                truncated = wp.to_torch(self.body_truncation_ts) < 1.0
+                applied = torch.where(truncated[:, None], wp.to_torch(self._body_applied), body_update)
         self.rigid_optimizer.commit(applied)
 
     def _solve_particle_iteration(self, state_in, state_out, contacts, dt: float):
@@ -368,9 +380,18 @@ class SolverNeIO(SolverVBD):
             return
         if self._pending_displacement is not None:
             wp.copy(self._particle_q_before, state_in.particle_q)
-            wp.to_torch(self.particle_displacements).add_(self._pending_displacement)
+            accelerated = getattr(self.particle_optimizer, "inference", None) == "warp"
+            if accelerated:
+                self.particle_optimizer._warp.add_displacement(self.particle_displacements)
+            else:
+                wp.to_torch(self.particle_displacements).add_(self._pending_displacement)
             self._penetration_free_truncation(state_in, contacts)  # writes state_in.particle_q
-            applied = wp.to_torch(state_in.particle_q) - wp.to_torch(self._particle_q_before)
+            if accelerated:
+                applied = self.particle_optimizer._warp.applied_displacement(
+                    self._particle_q_before, state_in.particle_q
+                )
+            else:
+                applied = wp.to_torch(state_in.particle_q) - wp.to_torch(self._particle_q_before)
             self.particle_optimizer.commit(applied)
             self._pending_displacement = None
         wp.copy(state_out.particle_q, state_in.particle_q)

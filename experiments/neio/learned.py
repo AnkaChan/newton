@@ -16,7 +16,7 @@ from .optimizer import NeIOOptimizer
 Tensor = torch.Tensor
 
 HISTORY_AT_STEP_START = ("carry", "clear", "keep_scale")
-INFERENCE = ("compiled", "torch")
+INFERENCE = ("compiled", "torch", "warp")
 
 
 class LearnedNeIOOptimizer(NeIOOptimizer):
@@ -29,6 +29,8 @@ class LearnedNeIOOptimizer(NeIOOptimizer):
             ``"clear"`` resets all parts at the first iteration of a step; ``"keep_scale"`` resets the stored
             gradients and updates and keeps the step scale.
         inference: ``"compiled"`` runs the network through ``torch.compile``; ``"torch"`` runs it eagerly.
+            Experimental ``"warp"`` runs FP32 inference, features and history with Warp CUDA kernels.
+            Torch still loads the unchanged checkpoint and builds the fixed graph at bind time.
         group_by: The normalisation group, the set of nodes that share one gradient RMS, one step scale and the
             pooled mean of the scale head. NeIO rigid: ``"articulation"`` or ``"world"``. NeIO deformable:
             ``"deformable"`` or ``"world"``. The checkpoints trained with one group per world (rigid) and per mesh
@@ -109,10 +111,18 @@ class LearnedNeIOOptimizer(NeIOOptimizer):
         )
         self._gradient = torch.zeros_like(self.last_gradient)
         self._new_log_scale = self.log_scale.clone()
+        if self.inference == "warp":
+            from .warp_optimizer import WarpIteration
+
+            self._warp = WarpIteration(self)
+            self._proposed = self._warp.proposal_tensor
 
     # ----------------------------------------------------------------------------------------------- history
     def _apply_history_option(self) -> None:
         if self.history_at_step_start == "carry":
+            return
+        if self.inference == "warp":
+            self._warp.clear_history(self.history_at_step_start == "keep_scale")
             return
         self.last_gradient.zero_()
         self.last_update.zero_()
@@ -127,6 +137,10 @@ class LearnedNeIOOptimizer(NeIOOptimizer):
         return group_rms(gradient, graph.free_count, graph.group)[graph.group, None]
 
     def _network(self, features: Tensor) -> tuple[Tensor, Tensor]:
+        if self.inference == "warp":
+            wp.copy(self._warp.features, wp.from_torch(features))
+            self._warp.network.forward()
+            return wp.to_torch(self._warp.network.direction), self._new_log_scale
         graph = self.graph
         return self._forward_network(
             features, graph.source, graph.target, graph.inv_degree, graph.group, graph.inv_group_size, self.log_scale

@@ -132,6 +132,8 @@ class NeIORigid(LearnedNeIOOptimizer):
     def iterate(self, data: NeIOStateData, clear_history: bool) -> Tensor:
         if clear_history:
             self._apply_history_option()
+        if self.inference == "warp":
+            return self._warp.iterate(data)
         graph = self.graph
         rotation = data.body_q[:, 3:7]
         lever = self.lever
@@ -151,6 +153,9 @@ class NeIORigid(LearnedNeIOOptimizer):
         return self._proposed
 
     def commit(self, applied: Tensor) -> None:
+        if self.inference == "warp":
+            self._warp.commit(applied)
+            return
         # A body whose update the solver applied unchanged keeps the exact body-frame step of the network. A
         # round trip through the world frame would add rounding noise of the large components to the small ones;
         # divided by a collapsed step scale, that noise would saturate the "last update" input.
